@@ -1,6 +1,6 @@
 # Design: mermaid-text.lua
 
-Status: **draft**, high level, to be refined. Sections marked _Open_ need a decision.
+Status: **draft**, high level, to be refined. What is settled so far is under [Decisions](#decisions).
 
 ## Why
 
@@ -110,15 +110,16 @@ The modules turn LuaJIT's compiler off for themselves on macOS arm64, where comp
 
 ## Distribution
 
-_Open._ rubric promises no plugin dependencies, and so should not ask its users to install a second plugin.
+rubric promises no plugin dependencies, and so should not ask its users to install a second plugin. Each plugin
+therefore carries a copy of a pinned release (option A).
 
 | Option | For | Against |
 | --- | --- | --- |
-| **A. Copy into each plugin** (proposed) | Nothing to install; each plugin pins its version | A copy in each repository; updates need a sync |
+| **A. Copy into each plugin** (chosen) | Nothing to install; each plugin pins its version | A copy in each repository; updates need a sync |
 | B. LuaRocks dependency | One copy, normal versioning | Not every plugin manager installs rocks |
 | C. A plugin dependency | One copy, simple for us | Every user changes their config; versions can clash |
 
-With A, a script in the plugin fetches a tagged release into, say, `lua/rubric/vendor/mermaid_text/` and rewrites the
+A script in the plugin fetches a tagged release into, say, `lua/rubric/vendor/mermaid_text/` and rewrites the
 module prefix in `require()`. Two plugins with different versions then do not clash. The package is still published
 on LuaRocks for everyone else. Versions follow SemVer, starting at 0.1.0.
 
@@ -132,20 +133,22 @@ on LuaRocks for everyone else. Versions follow SemVer, starting at 0.1.0.
 
 ## Plan
 
-1. **Import** the modules and specs from rubric, renamed only, with tooling and CI like rubric's.
+1. **Import** the modules and specs from rubric with their git history, renamed only, with tooling and CI like rubric's.
 2. **Decouple**: `measure`, `util`, structured errors, no cache, no `vim`. Drawings must not change.
 3. **Release 0.1.0** on LuaRocks.
 4. **Switch rubric** to the package and delete its copy. Its Mermaid screenshots must not change.
-5. **Adopt in duet** as the renderer used when `diagrams.cmd` is not set.
+5. **Adopt in duet** as the default renderer. An external program runs only when `diagrams.cmd` names one.
 
 From step 1 to step 4 the code exists twice: renderer fixes should land here first, and be copied to rubric only when
 they cannot wait.
 
-## Open questions
+## Decisions
 
-1. Distribution: is option A right for both plugins?
-2. Git history: import it with `git filter-repo`, or start fresh with a link to rubric? Proposed: import, since the
-   layout's reasons are in its commits.
-3. Is `err` as a table worth it over today's string? Proposed: yes, so hosts need not match on text.
-4. duet: when an external renderer is installed as well, which one wins by default?
-5. Is Lua 5.4 supported from 0.1.0, or only 5.1 and LuaJIT at first?
+Made on 2026-12-26.
+
+1. **Distribution:** each plugin copies in a pinned release, under its own module prefix. LuaRocks serves everyone else.
+2. **Git history:** imported from rubric with `git filter-repo`, since the layout's reasons are in its commits.
+3. **Errors:** `err` is a table with a `kind` and a `message`, so hosts need not match on text.
+4. **duet:** this package draws by default, and a program set in `diagrams.cmd` wins over it. duet no longer picks up
+   `mmdflux` or `mermaid-ascii` from `PATH` by itself: the same diagram then looks the same on every machine.
+5. **Lua versions:** 5.1, LuaJIT and 5.4 from 0.1.0. The trial above needed one small fix for 5.4, and CI keeps it so.
