@@ -2,10 +2,10 @@
 --- (`<br>` starts a new one, entity codes such as `#quot;` and `#9829;` become their characters),
 --- a line without the white space around it, no-break spaces included, and a piece of the
 --- source cut short for an error message. The parsers of the diagram types
---- (lua/rubric/mermaid/flowchart.lua, lua/rubric/mermaid/sequence.lua) share it, so a label
+--- (lua/mermaid_text/flowchart.lua, lua/mermaid_text/sequence.lua) share it, so a label
 --- reads the same in each of them.
 
--- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/rubric/mermaid/layout.lua.
+-- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end

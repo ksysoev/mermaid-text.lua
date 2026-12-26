@@ -1,0 +1,32 @@
+# Dev tools and tasks. Run `mise trust && mise install` once, then:
+#   mise run fmt            -- format with StyLua
+#   mise run lint           -- check formatting (StyLua), lint (selene) and types (lua-language-server)
+#   mise run test [file...] -- run the mini.test specs (all, or the given files)
+# Neovim itself is not pinned here: the tasks use the `nvim` on PATH, or $MERMAID_TEXT_NVIM_BIN.
+
+[tools]
+stylua = "2.6.0"
+"aqua:Kampfkarren/selene" = "0.33.0"
+lua-language-server = "3.19.2"
+
+[tasks.typecheck]
+description = "Type check with lua-language-server at Hint level, opt-in groups on (.luarc.json)"
+# .luarc.json loads the Neovim runtime from $VIMRUNTIME, so take it from the nvim the tasks use.
+run = """
+VIMRUNTIME=$(${MERMAID_TEXT_NVIM_BIN:-nvim} --clean --headless +'lua io.stdout:write(vim.env.VIMRUNTIME)' +qa) || exit 1
+[ -n "$VIMRUNTIME" ] || { echo "typecheck: could not read VIMRUNTIME from nvim" >&2; exit 1; }
+export VIMRUNTIME
+lua-language-server --check=. --checklevel=Hint --check_format=pretty --logpath=.luals
+"""
+
+[tasks.lint]
+description = "Check formatting (StyLua), lint (selene) and types (lua-language-server)"
+run = ["stylua --check .", "selene .", { task = "typecheck" }]
+
+[tasks.fmt]
+description = "Format all Lua with StyLua"
+run = "stylua ."
+
+[tasks.test]
+description = "Run the mini.test specs in headless Neovim: all, or the given spec files"
+run = "scripts/test.sh"

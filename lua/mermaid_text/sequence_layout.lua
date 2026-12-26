@@ -1,4 +1,4 @@
----@brief The layout of sequence diagrams: a rubric.mermaid.Sequence in, a canvas with its
+---@brief The layout of sequence diagrams: a mermaid_text.Sequence in, a canvas with its
 --- drawing out. The participants are boxes in a row at the top (an actor's has round corners),
 --- each with a lifeline below it; the items follow from top to bottom in the order of the source:
 ---
@@ -29,12 +29,12 @@
 --- what the first one had left of column 0, and then drawn: boxes, lifelines, frames, arrows
 --- and text, in that order, as text stands over lines and a frame's border over a lifeline.
 
--- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/rubric/mermaid/layout.lua.
+-- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
-local Canvas = require("rubric.mermaid.canvas")
+local Canvas = require("mermaid_text.canvas")
 
 local M = {}
 
@@ -58,16 +58,16 @@ local OVERHANG = 2
 local NOTE_GAP = 2
 
 ---The words on the line that starts another part of a block, by the kind of the block.
----@type table<rubric.mermaid.sequence.BlockType, string>
+---@type table<mermaid_text.sequence.BlockType, string>
 local DIVIDER_WORDS = { alt = "else", par = "and", critical = "option" }
 
 ---What the canvas draws at the end of a message, by the head of the message; nothing for a
 ---message without a head.
----@type table<rubric.mermaid.sequence.Head, rubric.mermaid.canvas.Head>
+---@type table<mermaid_text.sequence.Head, mermaid_text.canvas.Head>
 local HEADS = { arrow = "arrow", cross = "cross", open = "open" }
 
 ---A participant's column.
----@class rubric.mermaid.sequence_layout.Column
+---@class mermaid_text.sequence_layout.Column
 ---@field x integer the column of its lifeline
 ---@field left integer the cells of its box left of the lifeline
 ---@field right integer the cells of its box right of the lifeline
@@ -76,7 +76,7 @@ local HEADS = { arrow = "arrow", cross = "cross", open = "open" }
 ---@field cuts { [1]: integer, [2]: integer }[] the first and last row of each note over its lifeline
 
 ---Two lifelines that must be `width` columns apart at least: `cols[to].x - cols[from].x`.
----@class rubric.mermaid.sequence_layout.Distance
+---@class mermaid_text.sequence_layout.Distance
 ---@field from integer the index of the left participant
 ---@field to integer the index of the right one
 ---@field width integer
@@ -84,14 +84,14 @@ local HEADS = { arrow = "arrow", cross = "cross", open = "open" }
 ---A line of the text of a message between two lifelines that have others between them. It
 ---starts beside the sender, so it may end right beside one of those: `place_columns()` keeps
 ---them a cell apart.
----@class rubric.mermaid.sequence_layout.Span
+---@class mermaid_text.sequence_layout.Span
 ---@field from integer the index of the left participant
 ---@field to integer the index of the right one
 ---@field width integer the width of the line
 ---@field leftward boolean whether the message goes to the left: the line then ends at `to`
 
 ---A box to draw: a note.
----@class rubric.mermaid.sequence_layout.Box
+---@class mermaid_text.sequence_layout.Box
 ---@field x integer
 ---@field y integer
 ---@field width integer
@@ -99,7 +99,7 @@ local HEADS = { arrow = "arrow", cross = "cross", open = "open" }
 ---@field text string[]
 
 ---A frame to draw.
----@class rubric.mermaid.sequence_layout.Frame
+---@class mermaid_text.sequence_layout.Frame
 ---@field x integer
 ---@field y integer
 ---@field width integer
@@ -108,32 +108,32 @@ local HEADS = { arrow = "arrow", cross = "cross", open = "open" }
 ---@field dividers { y: integer, label: string }[] the lines between its parts
 
 ---The line of a message to draw.
----@class rubric.mermaid.sequence_layout.Arrow
+---@class mermaid_text.sequence_layout.Arrow
 ---@field from integer the column of the sender's lifeline
 ---@field to integer the column of the receiver's; the same for a message to itself
 ---@field y integer its row; the first of two for a message to itself
----@field style rubric.mermaid.sequence.Style
----@field head? rubric.mermaid.canvas.Head what its end has; nil for nothing
+---@field style mermaid_text.sequence.Style
+---@field head? mermaid_text.canvas.Head what its end has; nil for nothing
 
 ---A line of text to draw.
----@class rubric.mermaid.sequence_layout.Text
+---@class mermaid_text.sequence_layout.Text
 ---@field x integer
 ---@field y integer
 ---@field text string
 
 ---A diagram while it is placed, and what there is to draw once it is.
----@class rubric.mermaid.sequence_layout.Plan
----@field cols rubric.mermaid.sequence_layout.Column[]
+---@class mermaid_text.sequence_layout.Plan
+---@field cols mermaid_text.sequence_layout.Column[]
 ---@field index table<string, integer> the index of a participant's column, by its id
 ---@field y integer the next free row
 ---@field aired boolean whether the row above `y` is blank
 ---@field line integer|nil the row of the line of a message, when a message was placed last
 ---@field min_x integer the leftmost column anything is drawn on
 ---@field max_x integer the rightmost one
----@field notes rubric.mermaid.sequence_layout.Box[]
----@field frames rubric.mermaid.sequence_layout.Frame[]
----@field arrows rubric.mermaid.sequence_layout.Arrow[]
----@field texts rubric.mermaid.sequence_layout.Text[]
+---@field notes mermaid_text.sequence_layout.Box[]
+---@field frames mermaid_text.sequence_layout.Frame[]
+---@field arrows mermaid_text.sequence_layout.Arrow[]
+---@field texts mermaid_text.sequence_layout.Text[]
 
 ---The width of the widest of `lines`, in screen cells.
 ---@param lines string[]
@@ -155,7 +155,7 @@ local function titled(word, label)
 end
 
 ---The width of the box of a note, its border included.
----@param note rubric.mermaid.sequence.Note
+---@param note mermaid_text.sequence.Note
 ---@return integer
 local function note_width(note)
   return text_width(note.text) + 4
@@ -163,15 +163,15 @@ end
 
 ---How far a message of a participant to itself reaches to the right of its lifeline: its loop,
 ---or its text, which starts two cells from the lifeline.
----@param message rubric.mermaid.sequence.Message
+---@param message mermaid_text.sequence.Message
 ---@return integer
 local function loop_reach(message)
   return math.max(LOOP, text_width(message.text) + 1)
 end
 
 ---The columns of the participants, without their places yet, and the index of each by its id.
----@param sequence rubric.mermaid.Sequence
----@return rubric.mermaid.sequence_layout.Column[]
+---@param sequence mermaid_text.Sequence
+---@return mermaid_text.sequence_layout.Column[]
 ---@return table<string, integer>
 local function new_columns(sequence)
   local cols, index = {}, {}
@@ -186,9 +186,9 @@ end
 
 ---The distances a note asks for: room for its box between the lifeline it is beside and the
 ---next one, around the lifeline it is over, or between the two it spans.
----@param note rubric.mermaid.sequence.Note
+---@param note mermaid_text.sequence.Note
 ---@param index table<string, integer>
----@param distances rubric.mermaid.sequence_layout.Distance[]
+---@param distances mermaid_text.sequence_layout.Distance[]
 local function note_distances(note, index, distances)
   local first, second = index[note.actors[1]], index[note.actors[2] or note.actors[1]]
   local width = note_width(note)
@@ -207,10 +207,10 @@ local function note_distances(note, index, distances)
 end
 
 ---The distance a message asks for, and the lines of its text that pass other lifelines.
----@param message rubric.mermaid.sequence.Message
+---@param message mermaid_text.sequence.Message
 ---@param index table<string, integer>
----@param distances rubric.mermaid.sequence_layout.Distance[]
----@param spans rubric.mermaid.sequence_layout.Span[]
+---@param distances mermaid_text.sequence_layout.Distance[]
+---@param spans mermaid_text.sequence_layout.Span[]
 local function message_distances(message, index, distances, spans)
   local from, to = index[message.from], index[message.to]
   if from == to then
@@ -230,10 +230,10 @@ end
 
 ---The distances the items ask for, those of the blocks among them included, and the lines of
 ---text that pass lifelines.
----@param items rubric.mermaid.sequence.Item[]
+---@param items mermaid_text.sequence.Item[]
 ---@param index table<string, integer>
----@param distances rubric.mermaid.sequence_layout.Distance[]
----@param spans rubric.mermaid.sequence_layout.Span[]
+---@param distances mermaid_text.sequence_layout.Distance[]
+---@param spans mermaid_text.sequence_layout.Span[]
 local function item_distances(items, index, distances, spans)
   for _, item in ipairs(items) do
     if item.kind == "message" then
@@ -251,8 +251,8 @@ end
 ---The columns the lifeline `position` must not be on: those right after the end of a line of
 ---text that passes it, or right before the start of one that ends at it (see `text_start()`),
 ---where the text would touch a lifeline. The lifelines left of `position` have their columns.
----@param cols rubric.mermaid.sequence_layout.Column[]
----@param spans rubric.mermaid.sequence_layout.Span[]
+---@param cols mermaid_text.sequence_layout.Column[]
+---@param spans mermaid_text.sequence_layout.Span[]
 ---@param position integer
 ---@return table<integer, boolean>
 local function touching(cols, spans, position)
@@ -276,12 +276,12 @@ end
 ---Give every lifeline its column: the first one `origin`, each next one as far left as the
 ---boxes of the participants and the distances allow, and off the columns where a text that
 ---passes a lifeline would touch one.
----@param cols rubric.mermaid.sequence_layout.Column[]
----@param distances rubric.mermaid.sequence_layout.Distance[]
----@param spans rubric.mermaid.sequence_layout.Span[]
+---@param cols mermaid_text.sequence_layout.Column[]
+---@param distances mermaid_text.sequence_layout.Distance[]
+---@param spans mermaid_text.sequence_layout.Span[]
 ---@param origin integer
 local function place_columns(cols, distances, spans, origin)
-  ---@type table<integer, rubric.mermaid.sequence_layout.Distance[]>
+  ---@type table<integer, mermaid_text.sequence_layout.Distance[]>
   local by_end = {}
   for _, distance in ipairs(distances) do
     if distance.from >= 1 and distance.to <= #cols then
@@ -305,7 +305,7 @@ local function place_columns(cols, distances, spans, origin)
 end
 
 ---Leave a blank row above the next item, unless there is one.
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param plan mermaid_text.sequence_layout.Plan
 local function air(plan)
   if not plan.aired then
     plan.y = plan.y + 1
@@ -315,14 +315,14 @@ end
 
 ---Start an activation of a participant: on the line of the message placed last, or on the next
 ---row when a note or a border of a block comes before it.
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param plan mermaid_text.sequence_layout.Plan
 ---@param position integer the index of the participant
 local function activate(plan, position)
   table.insert(plan.cols[position].active, plan.line or plan.y)
 end
 
 ---End the last activation of a participant on the last row placed.
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param plan mermaid_text.sequence_layout.Plan
 ---@param position integer the index of the participant
 ---@param last? integer the row it ends on; default the last row placed
 local function deactivate(plan, position, last)
@@ -352,12 +352,12 @@ end
 
 ---What places an item, by its kind: each returns the first and last column the item is drawn
 ---on, or nothing for an item that is not drawn itself. Filled in below.
----@type table<string, fun(item: rubric.mermaid.sequence.Item, plan: rubric.mermaid.sequence_layout.Plan): integer|nil, integer|nil>
+---@type table<string, fun(item: mermaid_text.sequence.Item, plan: mermaid_text.sequence_layout.Plan): integer|nil, integer|nil>
 local PLACE = {}
 
 ---Place `items` one below the other.
----@param items rubric.mermaid.sequence.Item[]
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param items mermaid_text.sequence.Item[]
+---@param plan mermaid_text.sequence_layout.Plan
 ---@return integer|nil lo the first column they are drawn on, nil when nothing is drawn
 ---@return integer|nil hi the last one
 local function place_items(items, plan)
@@ -372,7 +372,7 @@ end
 ---neighbours; from the sender's lifeline on between two that have others between them, where a
 ---short text in the middle would stand on a lifeline; beside the lifeline for a message of a
 ---participant to itself.
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param plan mermaid_text.sequence_layout.Plan
 ---@param from integer the index of the sender
 ---@param to integer the index of the receiver
 ---@param width integer the width of the line
@@ -389,8 +389,8 @@ end
 
 ---A message: its text, a line each, then its line; two rows of loop for a message of a
 ---participant to itself.
----@param message rubric.mermaid.sequence.Message
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param message mermaid_text.sequence.Message
+---@param plan mermaid_text.sequence_layout.Plan
 ---@return integer lo
 ---@return integer hi
 function PLACE.message(message, plan)
@@ -422,21 +422,21 @@ function PLACE.message(message, plan)
   return lo, from == to and lo + loop_reach(message) or hi
 end
 
----@param item rubric.mermaid.sequence.Activation
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param item mermaid_text.sequence.Activation
+---@param plan mermaid_text.sequence_layout.Plan
 function PLACE.activate(item, plan)
   activate(plan, plan.index[item.actor])
 end
 
----@param item rubric.mermaid.sequence.Activation
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param item mermaid_text.sequence.Activation
+---@param plan mermaid_text.sequence_layout.Plan
 function PLACE.deactivate(item, plan)
   deactivate(plan, plan.index[item.actor])
 end
 
 ---The first column and the width of the box of a note.
----@param note rubric.mermaid.sequence.Note
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param note mermaid_text.sequence.Note
+---@param plan mermaid_text.sequence_layout.Plan
 ---@return integer x
 ---@return integer width
 local function note_box(note, plan)
@@ -455,8 +455,8 @@ local function note_box(note, plan)
 end
 
 ---A note: a box on rows of its own, which the lifelines it stands over end at.
----@param note rubric.mermaid.sequence.Note
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param note mermaid_text.sequence.Note
+---@param plan mermaid_text.sequence_layout.Plan
 ---@return integer lo
 ---@return integer hi
 function PLACE.note(note, plan)
@@ -478,7 +478,7 @@ end
 
 ---Move the side of a frame at `x` away from a lifeline it is on or next to, outward: `step`
 ---is -1 for the left side and 1 for the right one.
----@param cols rubric.mermaid.sequence_layout.Column[]
+---@param cols mermaid_text.sequence_layout.Column[]
 ---@param x integer
 ---@param step integer
 ---@return integer
@@ -493,8 +493,8 @@ end
 
 ---Give a frame its columns: around the columns `lo` to `hi` of what it holds (every lifeline
 ---for a frame that holds nothing), and wide enough for its title and the words on its dividers.
----@param frame rubric.mermaid.sequence_layout.Frame
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param frame mermaid_text.sequence_layout.Frame
+---@param plan mermaid_text.sequence_layout.Plan
 ---@param lo integer|nil
 ---@param hi integer|nil
 local function fit_frame(frame, plan, lo, hi)
@@ -512,13 +512,13 @@ local function fit_frame(frame, plan, lo, hi)
 end
 
 ---A block: the top of its frame, its parts with a divider between them, and the bottom.
----@param block rubric.mermaid.sequence.Block
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param block mermaid_text.sequence.Block
+---@param plan mermaid_text.sequence_layout.Plan
 ---@return integer lo
 ---@return integer hi
 function PLACE.block(block, plan)
   air(plan)
-  ---@type rubric.mermaid.sequence_layout.Frame
+  ---@type mermaid_text.sequence_layout.Frame
   local frame = {
     x = 0,
     y = plan.y,
@@ -552,16 +552,16 @@ function PLACE.block(block, plan)
 end
 
 ---Place the diagram with its first lifeline on column `origin`.
----@param sequence rubric.mermaid.Sequence
----@param distances rubric.mermaid.sequence_layout.Distance[]
----@param spans rubric.mermaid.sequence_layout.Span[]
+---@param sequence mermaid_text.Sequence
+---@param distances mermaid_text.sequence_layout.Distance[]
+---@param spans mermaid_text.sequence_layout.Span[]
 ---@param origin integer
 ---@param top integer the first row below the boxes of the participants
----@return rubric.mermaid.sequence_layout.Plan
+---@return mermaid_text.sequence_layout.Plan
 local function place(sequence, distances, spans, origin, top)
   local cols, index = new_columns(sequence)
   place_columns(cols, distances, spans, origin)
-  ---@type rubric.mermaid.sequence_layout.Plan
+  ---@type mermaid_text.sequence_layout.Plan
   local plan = {
     cols = cols,
     index = index,
@@ -587,7 +587,7 @@ local function place(sequence, distances, spans, origin, top)
 end
 
 ---Write `lines` centered in the box at `x`, `y`, from its first row inside.
----@param canvas rubric.mermaid.Canvas
+---@param canvas mermaid_text.Canvas
 ---@param x integer
 ---@param y integer
 ---@param width integer the width of the box, its border included
@@ -599,9 +599,9 @@ local function draw_centered(canvas, x, y, width, lines)
 end
 
 ---Draw the boxes of the participants and of the notes.
----@param canvas rubric.mermaid.Canvas
----@param sequence rubric.mermaid.Sequence
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param canvas mermaid_text.Canvas
+---@param sequence mermaid_text.Sequence
+---@param plan mermaid_text.sequence_layout.Plan
 ---@param top integer the height of the participants' boxes
 local function draw_boxes(canvas, sequence, plan, top)
   for position, participant in ipairs(sequence.participants) do
@@ -617,7 +617,7 @@ local function draw_boxes(canvas, sequence, plan, top)
 end
 
 ---Whether the lifeline of `col` is hidden between the rows `y` and `y + 1`: in a note over it.
----@param col rubric.mermaid.sequence_layout.Column
+---@param col mermaid_text.sequence_layout.Column
 ---@param y integer
 ---@return boolean
 local function is_cut(col, y)
@@ -631,8 +631,8 @@ end
 
 ---Draw the lifelines, from the boxes of the participants to the row `bottom`: thick on the
 ---rows on which the participant is active, and not through a note over them.
----@param canvas rubric.mermaid.Canvas
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param canvas mermaid_text.Canvas
+---@param plan mermaid_text.sequence_layout.Plan
 ---@param top integer the height of the participants' boxes
 ---@param bottom integer
 local function draw_lifelines(canvas, plan, top, bottom)
@@ -648,8 +648,8 @@ local function draw_lifelines(canvas, plan, top, bottom)
 end
 
 ---Draw the frames of the blocks, with the dotted lines between their parts.
----@param canvas rubric.mermaid.Canvas
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param canvas mermaid_text.Canvas
+---@param plan mermaid_text.sequence_layout.Plan
 local function draw_frames(canvas, plan)
   for position, frame in ipairs(plan.frames) do
     local group = FRAMES + position - 1
@@ -663,8 +663,8 @@ end
 
 ---Draw the lines of the messages, each from the cell next to the sender's lifeline to the one
 ---next to the receiver's, over the lifelines between them.
----@param canvas rubric.mermaid.Canvas
----@param plan rubric.mermaid.sequence_layout.Plan
+---@param canvas mermaid_text.Canvas
+---@param plan mermaid_text.sequence_layout.Plan
 local function draw_arrows(canvas, plan)
   for _, arrow in ipairs(plan.arrows) do
     local x, y = arrow.from, arrow.y
@@ -687,18 +687,18 @@ local function draw_arrows(canvas, plan)
 end
 
 ---Draw a sequence diagram.
----@param sequence rubric.mermaid.Sequence
+---@param sequence mermaid_text.Sequence
 ---@param max_width? integer the most columns of a drawing; default any number
----@return rubric.mermaid.Canvas|nil canvas
+---@return mermaid_text.Canvas|nil canvas
 ---@return string|nil reason why there is no drawing
 function M.draw(sequence, max_width)
   if #sequence.participants == 0 then
     return nil, "the diagram is empty"
   end
   local _, index = new_columns(sequence)
-  ---@type rubric.mermaid.sequence_layout.Distance[]
+  ---@type mermaid_text.sequence_layout.Distance[]
   local distances = {}
-  ---@type rubric.mermaid.sequence_layout.Span[]
+  ---@type mermaid_text.sequence_layout.Span[]
   local spans = {}
   item_distances(sequence.items, index, distances, spans)
   local top = 2

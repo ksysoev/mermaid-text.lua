@@ -1,33 +1,31 @@
 ---@brief Mermaid diagrams as text: the source of a diagram in, the lines of a Unicode drawing
 --- out. `render()` finds the diagram's type from its first word, parses it, lays it out and
---- draws it, all in Lua and at once, and remembers the result until the text changes. A diagram
---- of a type rubric does not draw, or one it cannot parse, gives a short reason instead, which
---- is logged once. A diagram type is a parser and a layout (see TYPES): of flowcharts
---- (lua/rubric/mermaid/flowchart.lua, layout.lua, with the model in graph.lua) and of sequence
---- diagrams (lua/rubric/mermaid/sequence.lua, sequence_layout.lua). The canvas
---- (lua/rubric/mermaid/canvas.lua) and the reading of labels (lua/rubric/mermaid/text.lua) are
---- shared.
---- Nothing here touches a buffer: lua/rubric/elements/mermaid.lua shows the drawing. See
---- |rubric-mermaid|.
+--- draws it, all in Lua and at once, and remembers the result until the text changes. A diagram of
+--- a type this package does not draw, or one it cannot parse, gives a short reason instead. A
+--- diagram type is a parser and a layout (see TYPES): of flowcharts
+--- (lua/mermaid_text/flowchart.lua, layout.lua, with the model in graph.lua) and of sequence
+--- diagrams (lua/mermaid_text/sequence.lua, sequence_layout.lua). The canvas
+--- (lua/mermaid_text/canvas.lua) and the reading of labels (lua/mermaid_text/text.lua) are shared.
+--- Nothing here touches a buffer: the host shows the drawing.
 
 local M = {}
 
----A diagram type rubric draws.
----@class rubric.mermaid.Type
+---A diagram type this package draws.
+---@class mermaid_text.Type
 ---@field name string
 ---@field keywords string[] the words a diagram of the type starts with
----@field draw fun(lines: string[]): rubric.mermaid.Canvas|nil, string|nil the canvas, or nil and a reason
+---@field draw fun(lines: string[]): mermaid_text.Canvas|nil, string|nil the canvas, or nil and a reason
 
 ---A drawn diagram.
----@class rubric.mermaid.Diagram
+---@class mermaid_text.Diagram
 ---@field lines string[] its rows as text
----@field chunks rubric.mermaid.canvas.Chunk[][] its rows as runs of one kind, for highlighting
+---@field chunks mermaid_text.canvas.Chunk[][] its rows as runs of one kind, for highlighting
 ---@field width integer screen columns of its widest row
 ---@field height integer the number of rows
 
 ---What is remembered of a diagram's text: the drawing, or why there is none.
----@class rubric.mermaid.Entry
----@field diagram? rubric.mermaid.Diagram
+---@class mermaid_text.Entry
+---@field diagram? mermaid_text.Diagram
 ---@field err? string
 
 ---The largest graph that is laid out. The layout is done at once, while the editor waits, and
@@ -64,7 +62,7 @@ M.MAX_SEQUENCE_COLUMNS = 700
 ---The ranks that the long links of `graph` add to the layout: a link of length n crosses n - 1
 ---ranks between its ends, each a point to place like a node. A link with text is at least two
 ---ranks long, as the layout puts its text on a rank of its own.
----@param graph rubric.mermaid.Graph
+---@param graph mermaid_text.Graph
 ---@return integer
 local function long_link_ranks(graph)
   local ranks = 0
@@ -76,10 +74,10 @@ local function long_link_ranks(graph)
 end
 
 ---@param lines string[]
----@return rubric.mermaid.Canvas|nil
+---@return mermaid_text.Canvas|nil
 ---@return string|nil err
 local function draw_flowchart(lines)
-  local graph, err = require("rubric.mermaid.flowchart").parse(lines, M.MAX_EDGES)
+  local graph, err = require("mermaid_text.flowchart").parse(lines, M.MAX_EDGES)
   if not graph then
     return nil, err
   end
@@ -95,7 +93,7 @@ local function draw_flowchart(lines)
   if ranks > M.MAX_NODES then
     return nil, ("too large to draw (links %d ranks longer than the shortest)"):format(ranks)
   end
-  local canvas, boxes = require("rubric.mermaid.layout").draw(graph)
+  local canvas, boxes = require("mermaid_text.layout").draw(graph)
   if not canvas then
     return nil, boxes --[[@as string]]
   end
@@ -103,11 +101,11 @@ local function draw_flowchart(lines)
 end
 
 ---The rows that `items` take at most, as the layout places them
----(lua/rubric/mermaid/sequence_layout.lua): a row for each line of a text, one or two for the
+---(lua/mermaid_text/sequence_layout.lua): a row for each line of a text, one or two for the
 ---line of a message, the borders of a note and of a block, a line for each part of a block, and
 ---a blank row above a note, a block and a message without text, which the layout leaves out
 ---where there is one already.
----@param items rubric.mermaid.sequence.Item[]
+---@param items mermaid_text.sequence.Item[]
 ---@return integer
 local function item_rows(items)
   local rows = 0
@@ -128,7 +126,7 @@ end
 
 ---The rows the drawing of `sequence` has at most: the boxes of its participants, a blank row
 ---below them, its items, and the row the lifelines end on.
----@param sequence rubric.mermaid.Sequence
+---@param sequence mermaid_text.Sequence
 ---@return integer
 local function sequence_rows(sequence)
   local box = 0
@@ -139,10 +137,10 @@ local function sequence_rows(sequence)
 end
 
 ---@param lines string[]
----@return rubric.mermaid.Canvas|nil
+---@return mermaid_text.Canvas|nil
 ---@return string|nil err
 local function draw_sequence(lines)
-  local sequence, err = require("rubric.mermaid.sequence").parse(lines)
+  local sequence, err = require("mermaid_text.sequence").parse(lines)
   if not sequence then
     return nil, err
   end
@@ -164,12 +162,12 @@ local function draw_sequence(lines)
   if rows > M.MAX_SEQUENCE_ROWS then
     return nil, ("too large to draw (%d rows)"):format(rows)
   end
-  return require("rubric.mermaid.sequence_layout").draw(sequence, M.MAX_SEQUENCE_COLUMNS)
+  return require("mermaid_text.sequence_layout").draw(sequence, M.MAX_SEQUENCE_COLUMNS)
 end
 
----The diagram types rubric draws. The first one also gets a text that is of none of them: its
+---The diagram types this package draws. The first one also gets a text that is of none of them: its
 ---parser words the reason.
----@type rubric.mermaid.Type[]
+---@type mermaid_text.Type[]
 M.TYPES = {
   { name = "flowchart", keywords = { "flowchart", "graph" }, draw = draw_flowchart },
   { name = "sequence", keywords = { "sequenceDiagram" }, draw = draw_sequence },
@@ -179,18 +177,23 @@ M.TYPES = {
 ---redraw, so the cache must not grow with them.
 M.CACHE_SIZE = 64
 
----@type table<string, rubric.mermaid.Entry>
+---@type table<string, mermaid_text.Entry>
 local cache = {}
 local cached = 0
----What the width of the text in the cached drawings depended on (`util.cell_env()`).
+---What the width of the text in the cached drawings depended on (`cell_env()`).
 ---@type string|nil
 local cached_env
 local stats = { hits = 0, misses = 0 }
 
 ---Why nothing is drawn while a box-drawing character takes two screen cells.
 local WIDTH_REASON = "needs single-width box characters"
----Whether that reason is in the log already: it is logged once per session.
-local width_logged = false
+
+---What the number of screen cells a character takes depends on, as one string: 'ambiwidth', 'emoji'
+---and setcellwidths(). Neovim has no event for the last one.
+---@return string
+local function cell_env()
+  return table.concat({ vim.o.ambiwidth, tostring(vim.o.emoji), vim.json.encode(vim.fn.getcellwidths()) }, "|")
+end
 
 ---The first word of a diagram, which names its type: of the first line that is not blank and
 ---not a `%%` comment. No-break spaces around a line are white space, as they are to the parser
@@ -199,7 +202,7 @@ local width_logged = false
 ---@return string|nil
 local function keyword(lines)
   for _, line in ipairs(lines) do
-    local text = require("rubric.mermaid.text").trim(line)
+    local text = require("mermaid_text.text").trim(line)
     if text ~= "" and not vim.startswith(text, "%%") then
       return text:match("^[^%s;]+")
     end
@@ -208,7 +211,7 @@ local function keyword(lines)
 end
 
 ---@param lines string[]
----@return rubric.mermaid.Type|nil
+---@return mermaid_text.Type|nil
 local function type_of(lines)
   local word = keyword(lines)
   for _, kind in ipairs(M.TYPES) do
@@ -221,7 +224,7 @@ end
 
 ---Draw the diagram `text`, without the cache.
 ---@param text string
----@return rubric.mermaid.Entry
+---@return mermaid_text.Entry
 local function build(text)
   local lines = vim.split(text, "\n", { plain = true })
   -- A text that is no flowchart goes to the flowchart parser too: it words the reason.
@@ -229,7 +232,6 @@ local function build(text)
   -- A layout that fails must not take the rest of the buffer's rendering with it.
   local ok, canvas, err = pcall(kind.draw, lines)
   if not ok then
-    require("rubric.log").error("mermaid: drawing a %s failed: %s", kind.name, canvas)
     return { err = "cannot draw the diagram" }
   end
   if not canvas then
@@ -242,32 +244,27 @@ local function build(text)
 end
 
 ---Why no diagram can be drawn at all now, or nil when one can: the glyphs of a drawing must take
----one screen cell each. Asked on every call, as the answer changes with an option; logged once.
+---one screen cell each. Asked on every call, as the answer changes with an option.
 ---@return string|nil
 local function unfit()
-  if require("rubric.mermaid.canvas").single_width() then
+  if require("mermaid_text.canvas").single_width() then
     return nil
-  end
-  if not width_logged then
-    width_logged = true
-    require("rubric.log").warn("mermaid: %s (see 'ambiwidth' and setcellwidths())", WIDTH_REASON)
   end
   return WIDTH_REASON
 end
 
----Draw a Mermaid diagram as text. The result is cached by `text`; the reason a text cannot be
----drawn is logged when it enters the cache, so once per text. The cache is dropped when the widths
----of characters change ('emoji', setcellwidths()): a drawing is laid out by them. No diagram is drawn while the
----box-drawing characters are not one screen cell wide: that reason is logged once per session.
+---Draw a Mermaid diagram as text. The result, a reason included, is cached by `text`. The cache is
+---dropped when the widths of characters change ('emoji', setcellwidths()): a drawing is laid out by
+---them. No diagram is drawn while the box-drawing characters are not one screen cell wide.
 ---@param text string the diagram's source, its lines joined by "\n"
----@return rubric.mermaid.Diagram|nil diagram the same table for the same text, while it is cached
+---@return mermaid_text.Diagram|nil diagram the same table for the same text, while it is cached
 ---@return string|nil err a short reason when there is no diagram
 function M.render(text)
   local reason = unfit()
   if reason then
     return nil, reason
   end
-  local env = require("rubric.util").cell_env()
+  local env = cell_env()
   if env ~= cached_env then
     cache, cached, cached_env = {}, 0, env
   end
@@ -282,9 +279,6 @@ function M.render(text)
     entry = build(text)
     cache[text] = entry
     cached = cached + 1
-    if entry.err then
-      require("rubric.log").warn("mermaid: %s", entry.err)
-    end
   end
   return entry.diagram, entry.err
 end
@@ -299,21 +293,6 @@ end
 function M.reset()
   cache, cached = {}, 0
   stats = { hits = 0, misses = 0 }
-end
-
----The Mermaid section of :checkhealth rubric.
-function M.health()
-  if require("rubric.config").get().mermaid.enabled then
-    vim.health.ok("Mermaid diagrams are rendered as text (`mermaid.enabled`)")
-  else
-    vim.health.info("Mermaid diagrams are not rendered: `mermaid.enabled` is false")
-  end
-  local types = {}
-  for index, kind in ipairs(M.TYPES) do
-    types[index] = ("%s (%s)"):format(kind.name, table.concat(kind.keywords, ", "))
-  end
-  vim.health.info("supported diagram types: " .. table.concat(types, "; "))
-  vim.health.info("anything else in a mermaid block stays a code block, with the reason in the log")
 end
 
 return M

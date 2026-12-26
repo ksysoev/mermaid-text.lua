@@ -4,9 +4,9 @@ Draw [Mermaid](https://mermaid.js.org) diagrams as text, in pure Lua: the source
 box-drawing characters out. No browser, no Node.js, no external program.
 
 > [!NOTE]
-> Design stage: there is no code here yet. The renderer exists and works inside
-> [rubric.nvim](https://github.com/ksysoev/rubric.nvim), and will move here. See the
-> [design draft](docs/design.md).
+> Not released yet. The renderer was imported from [rubric.nvim](https://github.com/ksysoev/rubric.nvim) and still
+> needs Neovim 0.11 or later to run; plain Lua comes next. The API will change before 0.1.0. See the
+> [design](docs/design.md).
 
 ```
 flowchart LR
@@ -30,6 +30,16 @@ flowchart LR
 - Flowcharts and sequence diagrams, as rubric.nvim draws them today.
 - Neovim, LuaJIT and plain Lua, with no dependencies.
 - Rows as plain strings, and as runs marked `node`, `text` or `edge` for the host to color.
+
+## Development
+
+Install [mise](https://mise.jdx.dev), then run `mise trust && mise install` once.
+
+```sh
+mise run fmt    # format with StyLua
+mise run lint   # StyLua check, selene and the lua-language-server type check
+mise run test   # the specs (mini.test, in headless Neovim), all or the files named
+```
 
 ## License
 

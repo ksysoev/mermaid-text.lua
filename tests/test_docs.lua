@@ -1,14 +1,14 @@
 -- The flowchart examples of Mermaid's documentation (https://mermaid.js.org/syntax/flowchart.html,
--- MIT) that use only syntax rubric draws: each must be drawn, not left as its source, and its
--- drawing must hold the invariants of tests/mermaid_check.lua. They are copied as they are on the
+-- MIT) that use only syntax this package draws: each must be drawn, not left as its source, and its
+-- drawing must hold the invariants of tests/check.lua. They are copied as they are on the
 -- page, numbered in the page's order, without the indentation of the page's code block. The
 -- modules touch no buffer: the cases run in the runner, without a child Neovim.
 
 local MiniTest = require("mini.test")
 
-local check = require("tests.mermaid_check")
-local flowchart = require("rubric.mermaid.flowchart")
-local mermaid = require("rubric.mermaid")
+local check = require("tests.check")
+local flowchart = require("mermaid_text.flowchart")
+local mermaid = require("mermaid_text")
 
 local eq = MiniTest.expect.equality
 
@@ -389,7 +389,7 @@ for _, example in ipairs(EXAMPLES) do
   end
 end
 
--- Examples of the page rubric does not draw yet, written after them, each with its reason: they
+-- Examples of the page this package does not draw yet, written after them, each with its reason: they
 -- stay code blocks. { numbers on the page, lines, reason }
 local FALLBACKS = {
   {

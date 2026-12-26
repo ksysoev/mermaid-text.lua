@@ -1,0 +1,11 @@
+# selene std: LuaJIT-flavoured Lua 5.1 with an open `vim` table, for the specs and for what the
+# modules still take from Neovim (docs/design.md, Plan). lua-language-server checks the uses of vim.
+---
+base: lua51
+name: vim
+globals:
+  vim:
+    any: true
+  # The modules turn LuaJIT's compiler off for themselves on macOS arm64.
+  jit:
+    any: true

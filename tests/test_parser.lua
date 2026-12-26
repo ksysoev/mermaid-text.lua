@@ -1,11 +1,11 @@
 -- The parser of Mermaid flowcharts and the diagram model it fills
--- (lua/rubric/mermaid/flowchart.lua, lua/rubric/mermaid/graph.lua). The modules touch no buffer:
+-- (lua/mermaid_text/flowchart.lua, lua/mermaid_text/graph.lua). The modules touch no buffer:
 -- the cases run in the runner, without a child Neovim.
 
 local MiniTest = require("mini.test")
 
-local flowchart = require("rubric.mermaid.flowchart")
-local Graph = require("rubric.mermaid.graph")
+local flowchart = require("mermaid_text.flowchart")
+local Graph = require("mermaid_text.graph")
 
 local eq = MiniTest.expect.equality
 
@@ -631,7 +631,7 @@ end
 
 T["unsupported syntax"] = MiniTest.new_set()
 
--- Every construct rubric does not draw yet is an error that names its line, never a guess.
+-- Every construct this package does not draw yet is an error that names its line, never a guess.
 local UNSUPPORTED = {
   { "a double circle", "A(((text)))", "line 2: node shapes are not supported yet" },
   { "an ellipse", "A(-text-)", "line 2: node shapes are not supported yet" },

@@ -134,6 +134,7 @@ on LuaRocks for everyone else. Versions follow SemVer, starting at 0.1.0.
 ## Plan
 
 1. **Import** the modules and specs from rubric with their git history, renamed only, with tooling and CI like rubric's.
+   The calls to rubric's log, config and health check are cut here already: they cannot run outside it. **Done.**
 2. **Decouple**: `measure`, `util`, structured errors, no cache, no `vim`. Drawings must not change.
 3. **Release 0.1.0** on LuaRocks.
 4. **Switch rubric** to the package and delete its copy. Its Mermaid screenshots must not change.

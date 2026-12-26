@@ -1,17 +1,16 @@
--- The layout of flowcharts as text and the canvas it draws on (lua/rubric/mermaid/layout.lua,
--- lua/rubric/mermaid/canvas.lua), and the cache of drawn diagrams (lua/rubric/mermaid/init.lua):
+-- The layout of flowcharts as text and the canvas it draws on (lua/mermaid_text/layout.lua,
+-- lua/mermaid_text/canvas.lua), and the cache of drawn diagrams (lua/mermaid_text/init.lua):
 -- the source of a diagram in, lines of text out. The modules touch no buffer: the cases run in
 -- the runner, without a child Neovim, but for one that watches LuaJIT.
 
 local MiniTest = require("mini.test")
 
-local Canvas = require("rubric.mermaid.canvas")
-local Graph = require("rubric.mermaid.graph")
-local flowchart = require("rubric.mermaid.flowchart")
-local layout = require("rubric.mermaid.layout")
-local mermaid = require("rubric.mermaid")
-local check = require("tests.mermaid_check")
-local helpers = require("tests.helpers")
+local Canvas = require("mermaid_text.canvas")
+local Graph = require("mermaid_text.graph")
+local flowchart = require("mermaid_text.flowchart")
+local layout = require("mermaid_text.layout")
+local mermaid = require("mermaid_text")
+local check = require("tests.check")
 
 local eq = MiniTest.expect.equality
 
@@ -23,7 +22,7 @@ local function draw(source)
   local graph = assert(flowchart.parse(lines))
   local canvas, boxes, frames = layout.draw(graph)
   assert(canvas, boxes)
-  ---@cast boxes rubric.mermaid.layout.Box[]
+  ---@cast boxes mermaid_text.layout.Box[]
   return canvas, boxes, frames
 end
 
@@ -2493,10 +2492,10 @@ T["layout"]["draws the same lines for the same graph"] = function()
 end
 
 T["layout"]["is not compiled by LuaJIT on macOS arm64"] = function()
-  -- Compiled, the layout garbled a diagram now and then on Neovim 0.11.7 (issue #72). In a child:
+  -- Compiled, the layout garbled a diagram now and then on Neovim 0.11.7 (ksysoev/rubric.nvim#72). In a child:
   -- what LuaJIT compiles depends on what ran before.
-  local child = helpers.new_child()
-  child.setup()
+  local child = MiniTest.new_child_neovim()
+  child.restart({ "-u", "tests/minit.lua" })
   local compiled = child.lua([[
     if not (jit and jit.os == "OSX" and jit.arch == "arm64") then
       return {}
@@ -2504,11 +2503,11 @@ T["layout"]["is not compiled by LuaJIT on macOS arm64"] = function()
     local compiled = {}
     jit.attach(function(what, _, func)
       local source = what == "stop" and debug.getinfo(func, "S").source
-      if source and source:find("rubric/mermaid/", 1, true) and not source:find("init.lua", 1, true) then
+      if source and source:find("mermaid_text/", 1, true) and not source:find("init.lua", 1, true) then
         compiled[vim.fs.basename(source)] = true
       end
     end, "trace")
-    local mermaid = require("rubric.mermaid")
+    local mermaid = require("mermaid_text")
     for _ = 1, 100 do
       mermaid.reset()
       assert(mermaid.render("graph TD\nsubgraph S\nA --> B\nend\nA -->|yes| C\nB --> D\nC --> D\nD --> A"))
@@ -2553,17 +2552,6 @@ end
 
 T["render()"] = MiniTest.new_set({ hooks = { pre_case = mermaid.reset } })
 
--- The lines of rubric's log that mention Mermaid.
-local function log_lines()
-  local path = require("rubric.log").path()
-  if not vim.uv.fs_stat(path) then
-    return {}
-  end
-  return vim.tbl_filter(function(line)
-    return line:find("mermaid: ", 1, true) ~= nil
-  end, vim.fn.readfile(path))
-end
-
 T["render()"]["draws a flowchart"] = function()
   local diagram, err = mermaid.render("graph LR\nA --> B")
   eq(err, nil)
@@ -2600,15 +2588,11 @@ T["render()"]["forgets its diagrams when there are too many"] = function()
   eq(mermaid.stats(), { hits = 1, misses = mermaid.CACHE_SIZE + 2 })
 end
 
-T["render()"]["gives the reason a text is not drawn, and logs it once"] = function()
-  local before = #log_lines()
+T["render()"]["gives the reason a text is not drawn"] = function()
   local source = ("graph TD\nA%d ~~~ B"):format(vim.uv.hrtime())
   eq({ mermaid.render(source) }, { nil, "line 2: invisible links are not supported yet" })
   eq({ mermaid.render(source) }, { nil, "line 2: invisible links are not supported yet" })
   eq(mermaid.stats(), { hits = 1, misses = 1 })
-  local lines = log_lines()
-  eq(#lines, before + 1)
-  eq(lines[#lines]:match("WARN  mermaid: line 2: invisible links are not supported yet$") ~= nil, true)
 end
 
 T["render()"]["does not draw another diagram type or an empty block"] = function()
@@ -2654,13 +2638,10 @@ T["render()"]["does not draw a graph with too many nodes or edges"] = function()
   eq({ mermaid.render(table.concat(nodes, "\n")) }, { nil, "too large to draw (101 nodes, 0 edges)" })
   -- 30 nodes: enough pairs for more than 100 edges.
   eq(mermaid.render(long_edges("LR", 30, mermaid.MAX_EDGES)) ~= nil, true)
-  local before = #log_lines()
   local source = long_edges("LR", 30, mermaid.MAX_EDGES + 1)
   -- The parse stops at the edge past the limit.
   eq({ mermaid.render(source) }, { nil, "too large to draw (more than 100 edges)" })
   eq({ mermaid.render(source) }, { nil, "too large to draw (more than 100 edges)" })
-  -- Logged like any other reason: once for the text.
-  eq(#log_lines(), before + 1)
 end
 
 T["render()"]["does not draw a graph with too many subgraphs"] = function()

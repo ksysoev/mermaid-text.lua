@@ -1,14 +1,14 @@
--- Mermaid sequence diagrams: their parser (lua/rubric/mermaid/sequence.lua), their layout as
--- text (lua/rubric/mermaid/sequence_layout.lua), and their part of render()
--- (lua/rubric/mermaid/init.lua): the source of a diagram in, a model, lines of text or a reason
+-- Mermaid sequence diagrams: their parser (lua/mermaid_text/sequence.lua), their layout as
+-- text (lua/mermaid_text/sequence_layout.lua), and their part of render()
+-- (lua/mermaid_text/init.lua): the source of a diagram in, a model, lines of text or a reason
 -- out. The modules touch no buffer: the cases run in the runner, without a child Neovim. The
 -- blocks in a buffer are in tests/test_mermaid.lua.
 
 local MiniTest = require("mini.test")
 
-local layout = require("rubric.mermaid.sequence_layout")
-local mermaid = require("rubric.mermaid")
-local sequence = require("rubric.mermaid.sequence")
+local layout = require("mermaid_text.sequence_layout")
+local mermaid = require("mermaid_text")
+local sequence = require("mermaid_text.sequence")
 
 local eq = MiniTest.expect.equality
 

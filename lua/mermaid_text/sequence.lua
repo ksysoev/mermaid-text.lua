@@ -1,7 +1,7 @@
 ---@brief The parser of Mermaid sequence diagrams: the lines of a `sequenceDiagram` in, a
---- rubric.mermaid.Sequence out: the participants in the order of their columns, and the items
+--- mermaid_text.Sequence out: the participants in the order of their columns, and the items
 --- (messages, notes, activations and blocks) in the order of the source. It reads the part of
---- the syntax rubric draws: `participant` and `actor` with `as` aliases, participants named by
+--- the syntax this package draws: `participant` and `actor` with `as` aliases, participants named by
 --- a message, a note or an activation only, the arrows `->>`, `-->>`, `->`, `-->`, `-x`, `--x`,
 --- `-)` and `--)`, messages of a participant to itself, `activate` and `deactivate` with the
 --- `+` and `-` of a message, notes (`Note left of`, `right of`, `over` one or two
@@ -10,18 +10,18 @@
 --- comment lines and `#` comments to the end of a line. Keywords are read in any case, as in
 --- Mermaid. `link`, `links`, `properties` and `details` draw nothing but the participant they
 --- name; `accTitle` and `accDescr` draw nothing and are left out. Anything else is an error
---- that names the line and the construct, never a guess: a diagram rubric cannot draw right is
+--- that names the line and the construct, never a guess: a diagram this package cannot draw right is
 --- left as its source. Errors are returned, not thrown.
 ---
 --- `autonumber` is applied here: the number of a message is the start of its text. As in
 --- Mermaid, every message counts, also the ones before `autonumber` and after `autonumber off`.
 
--- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/rubric/mermaid/layout.lua.
+-- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
-local Text = require("rubric.mermaid.text")
+local Text = require("mermaid_text.text")
 
 local clip, label_lines = Text.clip, Text.label_lines
 
@@ -31,83 +31,83 @@ local M = {}
 M.KEYWORD = "sequenceDiagram"
 
 ---How the line of a message is drawn.
----@alias rubric.mermaid.sequence.Style "normal"|"dotted"
+---@alias mermaid_text.sequence.Style "normal"|"dotted"
 
 ---What the end of a message has: a filled arrowhead, nothing, a cross or an open arrowhead.
----@alias rubric.mermaid.sequence.Head "arrow"|"none"|"cross"|"open"
+---@alias mermaid_text.sequence.Head "arrow"|"none"|"cross"|"open"
 
----@alias rubric.mermaid.sequence.BlockType "loop"|"alt"|"opt"|"par"|"critical"|"break"
+---@alias mermaid_text.sequence.BlockType "loop"|"alt"|"opt"|"par"|"critical"|"break"
 
 ---A participant: a column of the diagram.
----@class rubric.mermaid.sequence.Participant
+---@class mermaid_text.sequence.Participant
 ---@field id string the name the statements use
 ---@field label string[] the lines of its text: its alias, or its id
 ---@field actor boolean declared with `actor`
 
 ---A message from a participant to another one, or to itself.
----@class rubric.mermaid.sequence.Message
+---@class mermaid_text.sequence.Message
 ---@field kind "message"
 ---@field from string the id of the sender
 ---@field to string the id of the receiver
 ---@field text string[] the lines of its text, none for a message without text
----@field style rubric.mermaid.sequence.Style
----@field head rubric.mermaid.sequence.Head
+---@field style mermaid_text.sequence.Style
+---@field head mermaid_text.sequence.Head
 ---@field activate boolean the receiver is activated by it (`->>+`)
 ---@field deactivate boolean the sender is deactivated by it (`->>-`)
 
 ---A note beside a participant, or over one or two.
----@class rubric.mermaid.sequence.Note
+---@class mermaid_text.sequence.Note
 ---@field kind "note"
 ---@field place "left"|"right"|"over"
 ---@field actors string[] the id of its participant, or of the two it spans
 ---@field text string[] the lines of its text
 
 ---The start or the end of an activation of a participant.
----@class rubric.mermaid.sequence.Activation
+---@class mermaid_text.sequence.Activation
 ---@field kind "activate"|"deactivate"
 ---@field actor string the id of the participant
 
 ---A part of a block: the block's own, or the one an `else`, `and` or `option` starts.
----@class rubric.mermaid.sequence.Section
+---@class mermaid_text.sequence.Section
 ---@field label string its text, "" when it has none
----@field items rubric.mermaid.sequence.Item[]
+---@field items mermaid_text.sequence.Item[]
 
 ---A block: a frame around its items.
----@class rubric.mermaid.sequence.Block
+---@class mermaid_text.sequence.Block
 ---@field kind "block"
----@field type rubric.mermaid.sequence.BlockType
----@field sections rubric.mermaid.sequence.Section[] one at least
+---@field type mermaid_text.sequence.BlockType
+---@field sections mermaid_text.sequence.Section[] one at least
 
----@alias rubric.mermaid.sequence.Item
----| rubric.mermaid.sequence.Message
----| rubric.mermaid.sequence.Note
----| rubric.mermaid.sequence.Activation
----| rubric.mermaid.sequence.Block
+---@alias mermaid_text.sequence.Item
+---| mermaid_text.sequence.Message
+---| mermaid_text.sequence.Note
+---| mermaid_text.sequence.Activation
+---| mermaid_text.sequence.Block
 
 ---The size of a diagram, for the limits of what is drawn.
----@class rubric.mermaid.sequence.Counts
+---@class mermaid_text.sequence.Counts
 ---@field items integer its messages and notes
 ---@field activations integer its `activate` and `deactivate` statements
 ---@field blocks integer
 ---@field depth integer how deep its blocks are nested: 1 for a block in no other
 
 ---A sequence diagram.
----@class rubric.mermaid.Sequence
----@field participants rubric.mermaid.sequence.Participant[] in the order of their columns
----@field items rubric.mermaid.sequence.Item[] in the order of the source
----@field counts rubric.mermaid.sequence.Counts
+---@class mermaid_text.Sequence
+---@field participants mermaid_text.sequence.Participant[] in the order of their columns
+---@field items mermaid_text.sequence.Item[] in the order of the source
+---@field counts mermaid_text.sequence.Counts
 
 ---A block whose `end` is not read yet.
----@class rubric.mermaid.sequence.Open
----@field block rubric.mermaid.sequence.Block
+---@class mermaid_text.sequence.Open
+---@field block mermaid_text.sequence.Block
 ---@field lnum integer the line of its statement
 
 ---What the parser keeps while it reads.
----@class rubric.mermaid.sequence.State
----@field sequence rubric.mermaid.Sequence
----@field by_id table<string, rubric.mermaid.sequence.Participant>
----@field items rubric.mermaid.sequence.Item[] where the next item goes: the diagram's, or a section's
----@field open rubric.mermaid.sequence.Open[] the blocks being read, the innermost last
+---@class mermaid_text.sequence.State
+---@field sequence mermaid_text.Sequence
+---@field by_id table<string, mermaid_text.sequence.Participant>
+---@field items mermaid_text.sequence.Item[] where the next item goes: the diagram's, or a section's
+---@field open mermaid_text.sequence.Open[] the blocks being read, the innermost last
 ---@field active table<string, integer> how many activations of a participant are not ended
 ---@field number integer the number of the next message
 ---@field step integer what the number grows by
@@ -116,10 +116,10 @@ M.KEYWORD = "sequenceDiagram"
 ---@field statement string the statement being read
 
 ---Reads the rest of a statement, after its keyword, into the state.
----@alias rubric.mermaid.sequence.Handler fun(state: rubric.mermaid.sequence.State, rest: string): boolean|nil, string|nil
+---@alias mermaid_text.sequence.Handler fun(state: mermaid_text.sequence.State, rest: string): boolean|nil, string|nil
 
 ---The arrows of a message, the longer of two that start alike first.
----@type { [1]: string, [2]: rubric.mermaid.sequence.Style, [3]: rubric.mermaid.sequence.Head }[]
+---@type { [1]: string, [2]: mermaid_text.sequence.Style, [3]: mermaid_text.sequence.Head }[]
 local ARROWS = {
   { "-->>", "dotted", "arrow" },
   { "->>", "normal", "arrow" },
@@ -132,10 +132,10 @@ local ARROWS = {
 }
 
 ---The keywords that start another part of a block, and the block each belongs to.
----@type table<string, rubric.mermaid.sequence.BlockType>
+---@type table<string, mermaid_text.sequence.BlockType>
 local DIVIDERS = { ["else"] = "alt", ["and"] = "par", option = "critical" }
 
----Statements rubric does not draw, and what to call them in an error.
+---Statements this package does not draw, and what to call them in an error.
 ---@type table<string, string>
 local UNSUPPORTED = {
   box = "participant boxes are",
@@ -155,7 +155,7 @@ local IGNORED = { acctitle = true, accdescr = true }
 ---@type table<string, boolean>
 local MENUS = { link = true, links = true, properties = true, details = true }
 
----@param state rubric.mermaid.sequence.State
+---@param state mermaid_text.sequence.State
 ---@param message string
 ---@return nil
 ---@return string
@@ -163,7 +163,7 @@ local function fail(state, message)
   return nil, ("line %d: %s"):format(state.lnum, message)
 end
 
----@param state rubric.mermaid.sequence.State
+---@param state mermaid_text.sequence.State
 ---@param what string the construct, with its verb: "titles are"
 ---@return nil
 ---@return string
@@ -171,8 +171,8 @@ local function unsupported(state, what)
   return fail(state, what .. " not supported yet")
 end
 
----The error for a statement that is no sequence diagram syntax rubric knows.
----@param state rubric.mermaid.sequence.State
+---The error for a statement that is no sequence diagram syntax this package knows.
+---@param state mermaid_text.sequence.State
 ---@return nil
 ---@return string
 local function cannot_parse(state)
@@ -256,9 +256,9 @@ local function is_id(id)
 end
 
 ---The participant `id`, added as the last one when no statement named it before.
----@param state rubric.mermaid.sequence.State
+---@param state mermaid_text.sequence.State
 ---@param id string
----@return rubric.mermaid.sequence.Participant
+---@return mermaid_text.sequence.Participant
 local function participant(state, id)
   local found = state.by_id[id]
   if not found then
@@ -281,7 +281,7 @@ end
 ---Read a `participant` or an `actor` statement: `participant A`, `participant A as Alice`. A
 ---participant named before keeps its column; an alias gives it its text and its kind.
 ---@param actor boolean
----@return rubric.mermaid.sequence.Handler
+---@return mermaid_text.sequence.Handler
 local function declaration(actor)
   return function(state, rest)
     local id, alias = rest:match("^(.-)%s+[aA][sS]%s+(.+)$")
@@ -302,14 +302,14 @@ local function declaration(actor)
 end
 
 ---Start an activation of the participant `id`.
----@param state rubric.mermaid.sequence.State
+---@param state mermaid_text.sequence.State
 ---@param id string
 local function activate(state, id)
   state.active[id] = (state.active[id] or 0) + 1
 end
 
 ---End an activation of the participant `id`, which must have one.
----@param state rubric.mermaid.sequence.State
+---@param state mermaid_text.sequence.State
 ---@param id string
 ---@return boolean|nil ok
 ---@return string|nil err
@@ -324,7 +324,7 @@ end
 
 ---Read an `activate` or a `deactivate` statement.
 ---@param kind "activate"|"deactivate"
----@return rubric.mermaid.sequence.Handler
+---@return mermaid_text.sequence.Handler
 local function activation(kind)
   return function(state, rest)
     if not is_id(rest) then
@@ -357,7 +357,7 @@ local PLACES = {
 
 ---Read a note: `Note left of A: text`, `Note right of A: text`, `Note over A: text`,
 ---`Note over A,B: text`.
----@type rubric.mermaid.sequence.Handler
+---@type mermaid_text.sequence.Handler
 local function note(state, rest)
   for _, place in ipairs(PLACES) do
     local after = rest:match(place[1])
@@ -398,11 +398,11 @@ local function block_label(rest)
 end
 
 ---Read the statement that opens a block of `type`: `loop Every minute`.
----@param type rubric.mermaid.sequence.BlockType
----@return rubric.mermaid.sequence.Handler
+---@param type mermaid_text.sequence.BlockType
+---@return mermaid_text.sequence.Handler
 local function open_block(type)
   return function(state, rest)
-    ---@type rubric.mermaid.sequence.Block
+    ---@type mermaid_text.sequence.Block
     local block = { kind = "block", type = type, sections = { { label = block_label(rest), items = {} } } }
     table.insert(state.items, block)
     table.insert(state.open, { block = block, lnum = state.lnum })
@@ -417,7 +417,7 @@ end
 ---Read the statement that starts another part of a block: `else`, `and` or `option`, each in
 ---its own kind of block only.
 ---@param word string
----@return rubric.mermaid.sequence.Handler
+---@return mermaid_text.sequence.Handler
 local function divider(word)
   return function(state, rest)
     local open = state.open[#state.open]
@@ -432,7 +432,7 @@ local function divider(word)
 end
 
 ---Read `end`: close the innermost block.
----@type rubric.mermaid.sequence.Handler
+---@type mermaid_text.sequence.Handler
 local function close_block(state, rest)
   if rest ~= "" then
     return cannot_parse(state)
@@ -453,7 +453,7 @@ end
 ---Read `autonumber`, `autonumber <start>`, `autonumber <start> <step>` or `autonumber off`. As
 ---in Mermaid, a start without a step counts by 1 again, and a start or a step of 0 leaves the
 ---number or the step as it is.
----@type rubric.mermaid.sequence.Handler
+---@type mermaid_text.sequence.Handler
 local function autonumber(state, rest)
   if rest:lower() == "off" then
     state.numbering = false
@@ -473,7 +473,7 @@ end
 
 ---Read a `link`, `links`, `properties` or `details` statement: `link A: Docs @ https://…`.
 ---Nothing of it is drawn, but the participant it names is one of the diagram, as in Mermaid.
----@type rubric.mermaid.sequence.Handler
+---@type mermaid_text.sequence.Handler
 local function menu(state, rest)
   local id = rest:match("^([^:]*):")
   id = id and trim(id)
@@ -485,7 +485,7 @@ local function menu(state, rest)
 end
 
 ---What reads the rest of a statement, by the keyword it starts with, in lower case.
----@type table<string, rubric.mermaid.sequence.Handler>
+---@type table<string, mermaid_text.sequence.Handler>
 local HANDLERS = {
   participant = declaration(false),
   actor = declaration(true),
@@ -509,7 +509,7 @@ local HANDLERS = {
 ---the left. A `-` that starts no arrow is part of a name (`web-app->>db`).
 ---@param head string
 ---@return integer|nil first the position of the arrow
----@return { [1]: string, [2]: rubric.mermaid.sequence.Style, [3]: rubric.mermaid.sequence.Head }|nil arrow
+---@return { [1]: string, [2]: mermaid_text.sequence.Style, [3]: mermaid_text.sequence.Head }|nil arrow
 local function find_arrow(head)
   local pos = 1
   while true do
@@ -527,7 +527,7 @@ local function find_arrow(head)
 end
 
 ---Give a message its number, when messages are numbered, and count it.
----@param state rubric.mermaid.sequence.State
+---@param state mermaid_text.sequence.State
 ---@param text string[]
 local function number_message(state, text)
   if state.numbering then
@@ -538,7 +538,7 @@ end
 
 ---Read a message: `A->>B: text`, with `+` or `-` after the arrow to activate the receiver or
 ---deactivate the sender.
----@param state rubric.mermaid.sequence.State
+---@param state mermaid_text.sequence.State
 ---@return boolean|nil ok
 ---@return string|nil err
 local function message(state)
@@ -592,7 +592,7 @@ end
 
 ---Read the statement of the state: by its keyword, or as a message. A keyword is a word with a
 ---space, a `:` or the end of the statement after it: `loop->>A: x` is a message of `loop`.
----@param state rubric.mermaid.sequence.State
+---@param state mermaid_text.sequence.State
 ---@return boolean|nil ok
 ---@return string|nil err
 local function read_statement(state)
@@ -624,7 +624,7 @@ local function read_statement(state)
 end
 
 ---Read the header, the first statement of a diagram: its keyword.
----@param state rubric.mermaid.sequence.State
+---@param state mermaid_text.sequence.State
 ---@return boolean|nil ok
 ---@return string|nil err
 local function read_header(state)
@@ -641,9 +641,9 @@ local function read_header(state)
   return true
 end
 
----@return rubric.mermaid.sequence.State
+---@return mermaid_text.sequence.State
 local function new_state()
-  ---@type rubric.mermaid.Sequence
+  ---@type mermaid_text.Sequence
   local sequence = { participants = {}, items = {}, counts = { items = 0, activations = 0, blocks = 0, depth = 0 } }
   return {
     sequence = sequence,
@@ -661,7 +661,7 @@ end
 
 ---Parse a sequence diagram.
 ---@param lines string[] the lines of the diagram, without the fences of its code block
----@return rubric.mermaid.Sequence|nil sequence
+---@return mermaid_text.Sequence|nil sequence
 ---@return string|nil err a short reason, with the line it is about when there is one
 function M.parse(lines)
   local state = new_state()

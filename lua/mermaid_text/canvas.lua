@@ -12,7 +12,7 @@
 --- Coordinates are 0-based, x to the right and y down. No diagram type is known here: any text
 --- diagram can draw on a canvas.
 
--- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/rubric/mermaid/layout.lua.
+-- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
@@ -20,19 +20,19 @@ end
 local M = {}
 
 ---What a cell belongs to: the border of a box, the text in one, or a line between boxes.
----@alias rubric.mermaid.canvas.Kind "node"|"text"|"edge"
+---@alias mermaid_text.canvas.Kind "node"|"text"|"edge"
 
 ---How a line is drawn: as a normal, dotted or thick line.
----@alias rubric.mermaid.canvas.Style "normal"|"dotted"|"thick"
+---@alias mermaid_text.canvas.Style "normal"|"dotted"|"thick"
 
 ---What an end of a line has on it: an arrowhead, a circle, a cross or an open arrowhead.
----@alias rubric.mermaid.canvas.Head "arrow"|"circle"|"cross"|"open"
+---@alias mermaid_text.canvas.Head "arrow"|"circle"|"cross"|"open"
 
----The outline of a box (see rubric.mermaid.Shape).
----@alias rubric.mermaid.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"
+---The outline of a box (see mermaid_text.Shape).
+---@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"
 
 ---A side of a cell, as the bit that stands for it in a cell's mask.
----@alias rubric.mermaid.canvas.Side 1|2|4|8
+---@alias mermaid_text.canvas.Side 1|2|4|8
 
 M.UP = 1
 M.DOWN = 2
@@ -100,7 +100,7 @@ local ARROW_GLYPHS = { up = "▲", down = "▼", left = "◄", right = "►" }
 local OPEN_GLYPHS = { up = "^", down = "v", left = "<", right = ">" }
 
 ---The glyphs of the heads that look the same whichever way they point.
----@type table<rubric.mermaid.canvas.Head, string>
+---@type table<mermaid_text.canvas.Head, string>
 local HEAD_GLYPHS = { circle = "○", cross = "×" }
 
 ---The fixed glyphs of the shapes of boxes: rounded corners, round and pointed sides, slants.
@@ -134,25 +134,25 @@ function M.single_width()
   return true
 end
 
----@class rubric.mermaid.canvas.Cell
----@field kind rubric.mermaid.canvas.Kind
+---@class mermaid_text.canvas.Cell
+---@field kind mermaid_text.canvas.Kind
 ---@field mask integer the sides a line cell connects to, a sum of UP, DOWN, LEFT and RIGHT
 ---@field group? integer the group of the line drawn there last
----@field style? rubric.mermaid.canvas.Style the style of the line drawn there last; nil for a normal one
+---@field style? mermaid_text.canvas.Style the style of the line drawn there last; nil for a normal one
 ---@field glyph? string a fixed glyph: text, a head or a part of a shape; "" for the second cell of a wide character
 
 ---A run of cells of one kind on a row; the kind is nil for blank cells.
----@alias rubric.mermaid.canvas.Chunk { [1]: string, [2]: rubric.mermaid.canvas.Kind? }
+---@alias mermaid_text.canvas.Chunk { [1]: string, [2]: mermaid_text.canvas.Kind? }
 
----@class rubric.mermaid.Canvas
----@field private rows table<integer, table<integer, rubric.mermaid.canvas.Cell>> by y, then x
+---@class mermaid_text.Canvas
+---@field private rows table<integer, table<integer, mermaid_text.canvas.Cell>> by y, then x
 ---@field private ends table<integer, integer> by y: the x of the row's last cell
 ---@field private last_row integer the y of the last row with a cell, -1 when there is none
 local Canvas = {}
 Canvas.__index = Canvas
 
 ---An empty canvas.
----@return rubric.mermaid.Canvas
+---@return mermaid_text.Canvas
 function M.new()
   return setmetatable({ rows = {}, ends = {}, last_row = -1 }, Canvas)
 end
@@ -162,8 +162,8 @@ end
 ---@private
 ---@param x integer
 ---@param y integer
----@param kind rubric.mermaid.canvas.Kind
----@return rubric.mermaid.canvas.Cell
+---@param kind mermaid_text.canvas.Kind
+---@return mermaid_text.canvas.Cell
 function Canvas:cell(x, y, kind)
   local row = self.rows[y]
   if not row then
@@ -184,10 +184,10 @@ end
 ---@private
 ---@param x integer
 ---@param y integer
----@param side rubric.mermaid.canvas.Side
----@param kind rubric.mermaid.canvas.Kind
+---@param side mermaid_text.canvas.Side
+---@param kind mermaid_text.canvas.Kind
 ---@param group? integer
----@param style? rubric.mermaid.canvas.Style
+---@param style? mermaid_text.canvas.Style
 function Canvas:connect(x, y, side, kind, group, style)
   local cell = self:cell(x, y, kind)
   if group and cell.group and cell.group ~= group then
@@ -211,9 +211,9 @@ end
 ---@param y1 integer
 ---@param x2 integer
 ---@param y2 integer either equal to `y1` (a horizontal line), or `x2` equals `x1` (a vertical one)
----@param kind rubric.mermaid.canvas.Kind
+---@param kind mermaid_text.canvas.Kind
 ---@param group? integer the lines this one joins where it meets them
----@param style? rubric.mermaid.canvas.Style default "normal"; a cell of kind "node" is always drawn normal
+---@param style? mermaid_text.canvas.Style default "normal"; a cell of kind "node" is always drawn normal
 function Canvas:line(x1, y1, x2, y2, kind, group, style)
   if y1 == y2 then
     for x = math.min(x1, x2), math.max(x1, x2) - 1 do
@@ -290,7 +290,7 @@ end
 ---@param y integer
 ---@param width integer in cells, the border included; at least 2, at least 5 for a circle or a hexagon
 ---@param height integer in cells, the border included; at least 2, at least 3 for a cylinder
----@param shape? rubric.mermaid.canvas.Shape default "rect"
+---@param shape? mermaid_text.canvas.Shape default "rect"
 function Canvas:box(x, y, width, height, shape)
   local right, bottom = x + width - 1, y + height - 1
   shape = shape or "rect"
@@ -338,7 +338,7 @@ end
 ---@param x integer
 ---@param y integer
 ---@param text string one line
----@param kind rubric.mermaid.canvas.Kind
+---@param kind mermaid_text.canvas.Kind
 function Canvas:text(x, y, text, kind)
   for _, char in ipairs(vim.fn.split(text, [[\zs]])) do
     local width = vim.api.nvim_strwidth(char)
@@ -362,7 +362,7 @@ end
 ---@param x integer
 ---@param y integer
 ---@param direction "up"|"down"|"left"|"right" where the head points; a circle and a cross look the same either way
----@param head? rubric.mermaid.canvas.Head default "arrow"; "open" is an arrowhead of two strokes (`>`)
+---@param head? mermaid_text.canvas.Head default "arrow"; "open" is an arrowhead of two strokes (`>`)
 function Canvas:arrow(x, y, direction, head)
   local cell = self:cell(x, y, "edge")
   cell.kind = "edge"
@@ -370,7 +370,7 @@ function Canvas:arrow(x, y, direction, head)
 end
 
 ---The glyph of a cell drawn as a line.
----@param cell rubric.mermaid.canvas.Cell
+---@param cell mermaid_text.canvas.Cell
 ---@return string|nil
 local function line_glyph(cell)
   if cell.kind ~= "node" then
@@ -387,7 +387,7 @@ end
 ---@param x integer
 ---@param y integer
 ---@return string|nil glyph nil for a blank cell, "" for the second cell of a wide character
----@return rubric.mermaid.canvas.Kind|nil kind
+---@return mermaid_text.canvas.Kind|nil kind
 function Canvas:get(x, y)
   local cell = self.rows[y] and self.rows[y][x]
   if not cell then
@@ -398,18 +398,18 @@ end
 
 ---The rows of the canvas as runs of cells of one kind, for highlighting. A row has no run after
 ---its last cell, so no trailing spaces.
----@return rubric.mermaid.canvas.Chunk[][]
+---@return mermaid_text.canvas.Chunk[][]
 function Canvas:chunks()
   local rows = {}
   for y = 0, self.last_row do
     local cells = self.rows[y] or {}
-    ---@type rubric.mermaid.canvas.Chunk[]
+    ---@type mermaid_text.canvas.Chunk[]
     local chunks = {}
     -- The glyphs of the run being read, joined once when it ends: a row of a large diagram has
     -- hundreds of cells.
     ---@type string[]
     local glyphs = {}
-    ---@type rubric.mermaid.canvas.Kind|nil
+    ---@type mermaid_text.canvas.Kind|nil
     local kind
     for x = 0, self.ends[y] or -1 do
       local cell = cells[x]
@@ -430,7 +430,7 @@ function Canvas:chunks()
 end
 
 ---The rows of the canvas as text, without trailing spaces.
----@param chunks? rubric.mermaid.canvas.Chunk[][] what `chunks()` returned, when the caller has it
+---@param chunks? mermaid_text.canvas.Chunk[][] what `chunks()` returned, when the caller has it
 ---@return string[]
 function Canvas:lines(chunks)
   local lines = {}

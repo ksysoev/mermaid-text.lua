@@ -1,11 +1,11 @@
 ---@brief The parser of Mermaid flowcharts: the lines of a `flowchart` or `graph` diagram in, a
---- rubric.mermaid.Graph out. It reads the part of the syntax rubric draws: the header with its
+--- mermaid_text.Graph out. It reads the part of the syntax this package draws: the header with its
 --- direction, nodes of the classic shapes (`A`, `A[Text]`, `A(Text)`, `A{Text}`, …) with quoted
 --- text and entity codes, links of each kind (`-->`, `---`, `-.->`, `==>`, longer ones, with
 --- arrowheads, circles or crosses on one end or both, and labels), chains of them, `&` between nodes,
 --- subgraphs (`subgraph` … `end`, nested, with links to and from them), `;` and `%%` comment lines.
---- Styles, classes and click actions are read and left out: rubric does not apply them. Anything
---- else is an error that names the line and the construct, never a guess: a diagram rubric cannot
+--- Styles, classes and click actions are read and left out: this package does not apply them. Anything
+--- else is an error that names the line and the construct, never a guess: a diagram this package cannot
 --- draw right is left as its source. Errors are returned, not thrown.
 ---
 --- A node is a member of the first subgraph to end that names it in its body, as in Mermaid: a
@@ -14,13 +14,13 @@
 --- A subgraph at the top that another one's body names is nested in that one, the first to end
 --- that names it, as in Mermaid: `subgraph two; one; end` puts the subgraph `one` in `two`.
 
--- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/rubric/mermaid/layout.lua.
+-- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
-local Graph = require("rubric.mermaid.graph")
-local Text = require("rubric.mermaid.text")
+local Graph = require("mermaid_text.graph")
+local Text = require("mermaid_text.text")
 
 local clip, label_lines = Text.clip, Text.label_lines
 
@@ -31,10 +31,10 @@ local M = {}
 M.KEYWORDS = { "flowchart", "graph" }
 
 ---The directions of the header, and what the graph calls them (`TD` is another name of `TB`).
----@type table<string, rubric.mermaid.Direction>
+---@type table<string, mermaid_text.Direction>
 local DIRECTIONS = { TD = "TB", TB = "TB", BT = "BT", LR = "LR", RL = "RL" }
 
----Statements that are not nodes and links and that rubric does not read, and what to call them in
+---Statements that are not nodes and links and that this package does not read, and what to call them in
 ---an error.
 ---@type table<string, string>
 local STATEMENTS = {
@@ -48,7 +48,7 @@ local IGNORED = { style = true, classDef = true, class = true, linkStyle = true,
 
 ---The shapes of a node, by the brackets around its text. The longer opener of two that start
 ---alike comes first.
----@type { [1]: string, [2]: string, [3]: rubric.mermaid.Shape }[]
+---@type { [1]: string, [2]: string, [3]: mermaid_text.Shape }[]
 local SHAPES = {
   { "([", "])", "stadium" },
   { "[[", "]]", "subroutine" },
@@ -60,16 +60,16 @@ local SHAPES = {
   { "{", "}", "rhombus" },
 }
 
----The openers of shapes rubric does not draw: a double circle, an ellipse, a flag, the
+---The openers of shapes this package does not draw: a double circle, an ellipse, a flag, the
 ---parallelograms and trapezoids, and a shape object. Looked for before SHAPES, as some start like
 ---one of those.
 ---@type string[]
 local OTHER_SHAPES = { "(((", "(-", ">", "[/", "[\\", "@{" }
 
 ---What the end of a link has, by the character after its line, and by the one before it.
----@type table<string, rubric.mermaid.Head>
+---@type table<string, mermaid_text.Head>
 local HEADS = { [">"] = "arrow", o = "circle", x = "cross" }
----@type table<string, rubric.mermaid.Head>
+---@type table<string, mermaid_text.Head>
 local TAILS = { ["<"] = "arrow", o = "circle", x = "cross" }
 
 -- The bytes of a node id: letters, digits, `_`, and the bytes of any non-ASCII character.
@@ -81,33 +81,33 @@ local NODE_TEXT = '^[^%[%]%(%){}"]*()'
 local BAR_TEXT = '^[^|"]*()'
 
 ---The line being read, and how far it is read.
----@class rubric.mermaid.flowchart.Scanner
+---@class mermaid_text.flowchart.Scanner
 ---@field text string the line, trimmed
 ---@field pos integer byte index of the next character to read
 ---@field lnum integer the line's number in the diagram, from 1
 
 ---A subgraph whose `end` is not read yet.
----@class rubric.mermaid.flowchart.Open
----@field subgraph rubric.mermaid.Subgraph
+---@class mermaid_text.flowchart.Open
+---@field subgraph mermaid_text.Subgraph
 ---@field lnum integer the line of its `subgraph` statement
 ---@field mentioned string[] the ids its statements name, in order, once each
 ---@field seen table<string, boolean>
 
 ---What the parser keeps while it reads, besides the graph.
----@class rubric.mermaid.flowchart.State
----@field graph rubric.mermaid.Graph
----@field open rubric.mermaid.flowchart.Open[] the subgraphs being read, the innermost last
----@field closed rubric.mermaid.flowchart.Open[] the subgraphs read, in the order of their `end`
+---@class mermaid_text.flowchart.State
+---@field graph mermaid_text.Graph
+---@field open mermaid_text.flowchart.Open[] the subgraphs being read, the innermost last
+---@field closed mermaid_text.flowchart.Open[] the subgraphs read, in the order of their `end`
 ---@field outlined table<string, integer> the ids given a text or a shape, with the line of the first time
 ---@field links table<string, integer> the line of each link between a subgraph and another end, by "from\0to"
 ---@field max_edges? integer the most edges the graph may have; nil for no limit
 
 ---A link as it is read, before it joins its nodes.
----@class rubric.mermaid.flowchart.Link: rubric.mermaid.EdgeOptions
----@field line rubric.mermaid.Line
+---@class mermaid_text.flowchart.Link: mermaid_text.EdgeOptions
+---@field line mermaid_text.Line
 ---@field length integer
 
----@param scanner rubric.mermaid.flowchart.Scanner
+---@param scanner mermaid_text.flowchart.Scanner
 ---@param message string
 ---@return nil
 ---@return string
@@ -115,7 +115,7 @@ local function fail(scanner, message)
   return nil, ("line %d: %s"):format(scanner.lnum, message)
 end
 
----@param scanner rubric.mermaid.flowchart.Scanner
+---@param scanner mermaid_text.flowchart.Scanner
 ---@param what string the construct, with its verb: "invisible links are"
 ---@return nil
 ---@return string
@@ -123,22 +123,22 @@ local function unsupported(scanner, what)
   return fail(scanner, what .. " not supported yet")
 end
 
----The error for text that is no flowchart syntax rubric knows, from the scanner's position on.
----@param scanner rubric.mermaid.flowchart.Scanner
+---The error for text that is no flowchart syntax this package knows, from the scanner's position on.
+---@param scanner mermaid_text.flowchart.Scanner
 ---@return nil
 ---@return string
 local function cannot_parse(scanner)
   return fail(scanner, ('cannot parse "%s"'):format(clip(scanner.text:sub(scanner.pos))))
 end
 
----@param scanner rubric.mermaid.flowchart.Scanner
+---@param scanner mermaid_text.flowchart.Scanner
 local function skip_spaces(scanner)
   scanner.pos = scanner.text:match("^%s*()", scanner.pos)
 end
 
 ---Read text and the `closer` after it, from the scanner's position: `"quoted"`, which may hold
 ---any character but `"`, or unquoted text of the characters `chars` allows.
----@param scanner rubric.mermaid.flowchart.Scanner
+---@param scanner mermaid_text.flowchart.Scanner
 ---@param closer string
 ---@param chars string a pattern that matches the allowed characters from its start and gives the position after them
 ---@return string|nil raw the text, without the quotes; nil when there is no such text or on an error
@@ -166,13 +166,13 @@ local function read_text(scanner, closer, chars)
 end
 
 ---The shape and text of a node, as they are read.
----@class rubric.mermaid.flowchart.Outline
----@field shape rubric.mermaid.Shape
+---@class mermaid_text.flowchart.Outline
+---@field shape mermaid_text.Shape
 ---@field label string[]
 
 ---Read the shape and text of a node at the scanner's position, if it has them.
----@param scanner rubric.mermaid.flowchart.Scanner
----@return rubric.mermaid.flowchart.Outline|false|nil outline false when the node has no brackets, nil on an error
+---@param scanner mermaid_text.flowchart.Scanner
+---@return mermaid_text.flowchart.Outline|false|nil outline false when the node has no brackets, nil on an error
 ---@return string|nil err
 local function read_shape(scanner)
   local text, pos = scanner.text, scanner.pos
@@ -206,8 +206,8 @@ end
 ---Read a node at the scanner's position and add it to the graph, and to what the innermost open
 ---subgraph names. A class after it (`A:::name`) is skipped. The id of a subgraph is no node: it
 ---is returned as it is.
----@param scanner rubric.mermaid.flowchart.Scanner
----@param state rubric.mermaid.flowchart.State
+---@param scanner mermaid_text.flowchart.Scanner
+---@param state mermaid_text.flowchart.State
 ---@return string|nil id
 ---@return string|nil err
 local function read_node(scanner, state)
@@ -252,8 +252,8 @@ local function read_node(scanner, state)
 end
 
 ---Read nodes joined by `&` (`A & B`), or a single node.
----@param scanner rubric.mermaid.flowchart.Scanner
----@param state rubric.mermaid.flowchart.State
+---@param scanner mermaid_text.flowchart.Scanner
+---@param state mermaid_text.flowchart.State
 ---@return string[]|nil ids
 ---@return string|nil err
 local function read_group(scanner, state)
@@ -285,13 +285,13 @@ end
 ---and `===` (thick), the longer forms of each, and the character of the head after it.
 ---@param text string
 ---@param pos integer
----@return rubric.mermaid.Line|nil line nil when no line starts at `pos`
+---@return mermaid_text.Line|nil line nil when no line starts at `pos`
 ---@return integer count the dashes, dots or equals signs that make its length
 ---@return string head the character after the line, "" at the end of the text
 ---@return integer stop the position after the line
 local function read_line(text, pos)
   local dots, stop = text:match("^%-(%.+)%-()", pos)
-  ---@type rubric.mermaid.Line|nil
+  ---@type mermaid_text.Line|nil
   local line
   local count = 0
   if dots then
@@ -316,9 +316,9 @@ end
 
 ---The length of a link, Mermaid's way: one rank for the shortest form (`-->`, `---`, `-.->`,
 ---`==>`), one more for each dash, dot or equals sign more.
----@param line rubric.mermaid.Line
+---@param line mermaid_text.Line
 ---@param count integer the dashes, dots or equals signs
----@param head? rubric.mermaid.Head
+---@param head? mermaid_text.Head
 ---@return integer
 local function link_length(line, count, head)
   if line == "dotted" then
@@ -330,9 +330,9 @@ end
 
 ---Read the text of a link written inside it (`-- text -->`, `-. text .->`, `== text ==>`), from
 ---the scanner's position after its opening part, and the closing part.
----@param scanner rubric.mermaid.flowchart.Scanner
----@param line rubric.mermaid.Line
----@return rubric.mermaid.flowchart.Link|nil link without its tail; nil when it does not parse
+---@param scanner mermaid_text.flowchart.Scanner
+---@param line mermaid_text.Line
+---@return mermaid_text.flowchart.Link|nil link without its tail; nil when it does not parse
 ---@return string|nil err
 local function read_inner_label(scanner, line)
   local text = scanner.text
@@ -377,8 +377,8 @@ local function read_inner_label(scanner, line)
 end
 
 ---Read what follows a group of nodes: a link, or the end of the statement.
----@param scanner rubric.mermaid.flowchart.Scanner
----@return rubric.mermaid.flowchart.Link|false|nil link false at the end of the statement, nil on an error
+---@param scanner mermaid_text.flowchart.Scanner
+---@return mermaid_text.flowchart.Link|false|nil link false at the end of the statement, nil on an error
 ---@return string|nil err
 local function read_link(scanner)
   skip_spaces(scanner)
@@ -395,7 +395,7 @@ local function read_link(scanner)
   end
   local pos = start
   local first = text:sub(pos, pos)
-  ---@type rubric.mermaid.Head|nil
+  ---@type mermaid_text.Head|nil
   local tail
   -- `o` and `x` are heads only right before a line: else they are the id of a node.
   if TAILS[first] and (first == "<" or text:match("^[%-=]", pos + 1)) then
@@ -405,7 +405,7 @@ local function read_link(scanner)
   local line, count, head_char, stop = read_line(text, pos)
   local head = HEADS[head_char]
   -- The line of a link whose text is inside it: `--`, `-.` or `==` before the text.
-  ---@type rubric.mermaid.Line|nil
+  ---@type mermaid_text.Line|nil
   local opener
   if not line then
     local after = text:match("^%-%.()", pos)
@@ -417,7 +417,7 @@ local function read_link(scanner)
     -- `--` or `==` alone: text follows. A dotted line has its opener above; `-..-` is a link.
     opener = line
   end
-  ---@type rubric.mermaid.flowchart.Link|nil
+  ---@type mermaid_text.flowchart.Link|nil
   local link
   if opener then
     scanner.pos = stop
@@ -495,7 +495,7 @@ end
 ---Read the rest of a `subgraph` statement, from the scanner's position after the keyword: an id
 ---(`one`), an id and a title in brackets (`one [Title]`, `one["Title"]`), a quoted title
 ---(`"Title"`), or a title of words (`Title with spaces`), which is then the id too.
----@param scanner rubric.mermaid.flowchart.Scanner
+---@param scanner mermaid_text.flowchart.Scanner
 ---@return string|nil id
 ---@return string[]|string|nil title the lines of the title; the error when there is no id
 local function read_subgraph_header(scanner)
@@ -551,8 +551,8 @@ local function read_subgraph_header(scanner)
 end
 
 ---Read a `subgraph` statement: open a subgraph, nested in the innermost open one.
----@param scanner rubric.mermaid.flowchart.Scanner
----@param state rubric.mermaid.flowchart.State
+---@param scanner mermaid_text.flowchart.Scanner
+---@param state mermaid_text.flowchart.State
 ---@return boolean|nil ok
 ---@return string|nil err
 local function open_subgraph(scanner, state)
@@ -583,8 +583,8 @@ end
 ---Read one statement into the graph: a chain of nodes, or groups of nodes joined by `&`, joined by
 ---links, or the start or the end of a subgraph. A link joins every node of the group before it to
 ---every node of the group after it.
----@param scanner rubric.mermaid.flowchart.Scanner
----@param state rubric.mermaid.flowchart.State
+---@param scanner mermaid_text.flowchart.Scanner
+---@param state mermaid_text.flowchart.State
 ---@return boolean|nil ok
 ---@return string|nil err
 local function read_statement(scanner, state)
@@ -659,8 +659,8 @@ local function read_statement(scanner, state)
 end
 
 ---Read the statements from the scanner's position to the end of its line.
----@param scanner rubric.mermaid.flowchart.Scanner
----@param state rubric.mermaid.flowchart.State
+---@param scanner mermaid_text.flowchart.Scanner
+---@param state mermaid_text.flowchart.State
 ---@return boolean|nil ok
 ---@return string|nil err
 local function read_statements(scanner, state)
@@ -677,8 +677,8 @@ local function read_statements(scanner, state)
 end
 
 ---Read the header: the diagram's keyword and its direction.
----@param scanner rubric.mermaid.flowchart.Scanner
----@return rubric.mermaid.Direction|nil
+---@param scanner mermaid_text.flowchart.Scanner
+---@return mermaid_text.Direction|nil
 ---@return string|nil err
 local function read_header(scanner)
   local word, stop = scanner.text:match("^([^%s;]+)()")
@@ -711,7 +711,7 @@ end
 ---took before, and the subgraphs they named that are at the top, unless that one is the subgraph
 ---or a subgraph it is in. Then check what a layout cannot draw: an empty subgraph, and a link between a
 ---subgraph and a node or a subgraph inside it.
----@param state rubric.mermaid.flowchart.State
+---@param state mermaid_text.flowchart.State
 ---@return boolean|nil ok
 ---@return string|nil err
 local function resolve_subgraphs(state)
@@ -728,7 +728,7 @@ local function resolve_subgraphs(state)
       end
     end
   end
-  ---@param subgraph rubric.mermaid.Subgraph
+  ---@param subgraph mermaid_text.Subgraph
   ---@return boolean
   local function has_nodes(subgraph)
     if #subgraph.nodes > 0 then
@@ -763,16 +763,16 @@ end
 ---@param lines string[] the lines of the diagram, without the fences of its code block
 ---@param max_edges? integer the most edges to read: the parse stops at one more, with the reason
 ---"too large to draw (more than … edges)"; nil for no limit
----@return rubric.mermaid.Graph|nil graph
+---@return mermaid_text.Graph|nil graph
 ---@return string|nil err a short reason, with the line it is about when there is one
 function M.parse(lines, max_edges)
-  ---@type rubric.mermaid.flowchart.State|nil
+  ---@type mermaid_text.flowchart.State|nil
   local state
   for lnum, line in ipairs(lines) do
     local text = vim.trim(line)
     -- Only a whole line is a comment in Mermaid.
     if text ~= "" and not vim.startswith(text, "%%") then
-      ---@type rubric.mermaid.flowchart.Scanner
+      ---@type mermaid_text.flowchart.Scanner
       local scanner = { text = text, pos = 1, lnum = lnum }
       if not state then
         local direction, err = read_header(scanner)

@@ -4,73 +4,73 @@
 --- subgraphs, which nest: a node is a member of one subgraph at most, and an end of an edge may be
 --- a subgraph instead of a node.
 
--- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/rubric/mermaid/layout.lua.
+-- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
 local M = {}
 
----@alias rubric.mermaid.Direction "TB"|"BT"|"LR"|"RL"
+---@alias mermaid_text.Direction "TB"|"BT"|"LR"|"RL"
 
 ---The outline of a node: a rectangle, one with rounded corners, a stadium (round ends), a
 ---subroutine (double sides), a cylinder (a database), a circle, a rhombus (a decision) or a
 ---hexagon.
----@alias rubric.mermaid.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"
+---@alias mermaid_text.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"
 
 ---How the line of an edge is drawn.
----@alias rubric.mermaid.Line "normal"|"dotted"|"thick"
+---@alias mermaid_text.Line "normal"|"dotted"|"thick"
 
 ---What an end of an edge has on it: an arrowhead, a circle or a cross.
----@alias rubric.mermaid.Head "arrow"|"circle"|"cross"
+---@alias mermaid_text.Head "arrow"|"circle"|"cross"
 
----@class rubric.mermaid.Node
+---@class mermaid_text.Node
 ---@field id string
 ---@field label string[] the lines of the node's text; its id until it gets a label
----@field shape rubric.mermaid.Shape "rect" until it gets another one
+---@field shape mermaid_text.Shape "rect" until it gets another one
 
----@class rubric.mermaid.Edge
+---@class mermaid_text.Edge
 ---@field from string id of the node the edge leaves, or of a subgraph
 ---@field to string id of the node the edge points at, or of a subgraph
----@field line rubric.mermaid.Line
----@field head? rubric.mermaid.Head what the end at `to` has; nil for none
----@field tail? rubric.mermaid.Head what the end at `from` has; nil for none
+---@field line mermaid_text.Line
+---@field head? mermaid_text.Head what the end at `to` has; nil for none
+---@field tail? mermaid_text.Head what the end at `from` has; nil for none
 ---@field length integer the least number of ranks the edge spans, from 1
 ---@field label? string[] the lines of the edge's text
 
 ---What an edge looks like, for `add_edge()`. A field left out is the one of a `-->` link,
 ---except the heads: with options, an end without a head has none.
----@class rubric.mermaid.EdgeOptions
----@field line? rubric.mermaid.Line default "normal"
----@field head? rubric.mermaid.Head
----@field tail? rubric.mermaid.Head
+---@class mermaid_text.EdgeOptions
+---@field line? mermaid_text.Line default "normal"
+---@field head? mermaid_text.Head
+---@field tail? mermaid_text.Head
 ---@field length? integer default 1
 ---@field label? string[]
 
 ---A group of nodes drawn in a frame with a title. Its own nodes are its direct members; the nodes
 ---of the subgraphs nested in it are inside its frame too.
----@class rubric.mermaid.Subgraph
+---@class mermaid_text.Subgraph
 ---@field id string
 ---@field title string[] the lines of its title; its id until it gets one
----@field parent? rubric.mermaid.Subgraph the subgraph it is nested in; nil for one at the top
----@field children rubric.mermaid.Subgraph[] the subgraphs nested directly in it, in the order they were added
+---@field parent? mermaid_text.Subgraph the subgraph it is nested in; nil for one at the top
+---@field children mermaid_text.Subgraph[] the subgraphs nested directly in it, in the order they were added
 ---@field nodes string[] the ids of its direct members, in the order they were added
 
----@class rubric.mermaid.Graph
----@field direction rubric.mermaid.Direction where the edges point: top to bottom, left to right, or the reverse of either
----@field nodes rubric.mermaid.Node[] in the order they were first named
----@field edges rubric.mermaid.Edge[] in the order they were first written
----@field subgraphs rubric.mermaid.Subgraph[] in the order they were added, but a subgraph after the one it is nested in
----@field private by_id table<string, rubric.mermaid.Node>
----@field private seen table<string, rubric.mermaid.Edge> the edges added, by "from\0to"
----@field private subgraph_by_id table<string, rubric.mermaid.Subgraph>
----@field private member_of table<string, rubric.mermaid.Subgraph> the subgraph of each member node, by its id
+---@class mermaid_text.Graph
+---@field direction mermaid_text.Direction where the edges point: top to bottom, left to right, or the reverse of either
+---@field nodes mermaid_text.Node[] in the order they were first named
+---@field edges mermaid_text.Edge[] in the order they were first written
+---@field subgraphs mermaid_text.Subgraph[] in the order they were added, but a subgraph after the one it is nested in
+---@field private by_id table<string, mermaid_text.Node>
+---@field private seen table<string, mermaid_text.Edge> the edges added, by "from\0to"
+---@field private subgraph_by_id table<string, mermaid_text.Subgraph>
+---@field private member_of table<string, mermaid_text.Subgraph> the subgraph of each member node, by its id
 local Graph = {}
 Graph.__index = Graph
 
 ---An empty graph.
----@param direction? rubric.mermaid.Direction default "TB"
----@return rubric.mermaid.Graph
+---@param direction? mermaid_text.Direction default "TB"
+---@return mermaid_text.Graph
 function M.new(direction)
   return setmetatable({
     direction = direction or "TB",
@@ -88,8 +88,8 @@ end
 ---the one of a subgraph.
 ---@param id string
 ---@param label? string[] the lines of its text; nil keeps the label it has
----@param shape? rubric.mermaid.Shape nil keeps the shape it has
----@return rubric.mermaid.Node
+---@param shape? mermaid_text.Shape nil keeps the shape it has
+---@return mermaid_text.Node
 function Graph:add_node(id, label, shape)
   local node = self.by_id[id]
   if not node then
@@ -108,14 +108,14 @@ end
 
 ---The node `id`, if the graph has it.
 ---@param id string
----@return rubric.mermaid.Node|nil
+---@return mermaid_text.Node|nil
 function Graph:node(id)
   return self.by_id[id]
 end
 
 ---Whether two edges between the same nodes look the same.
----@param a rubric.mermaid.Edge
----@param b rubric.mermaid.Edge
+---@param a mermaid_text.Edge
+---@param b mermaid_text.Edge
 ---@return boolean
 local function same_look(a, b)
   return a.line == b.line
@@ -131,7 +131,7 @@ end
 ---error, as a layout draws one line between them.
 ---@param from string
 ---@param to string
----@param opts? rubric.mermaid.EdgeOptions what the edge looks like; nil for a `-->` link
+---@param opts? mermaid_text.EdgeOptions what the edge looks like; nil for a `-->` link
 ---@return true|nil ok
 ---@return string|nil err
 function Graph:add_edge(from, to, opts)
@@ -140,7 +140,7 @@ function Graph:add_edge(from, to, opts)
       self:add_node(id)
     end
   end
-  ---@type rubric.mermaid.Edge
+  ---@type mermaid_text.Edge
   local edge
   if opts then
     edge = {
@@ -198,8 +198,8 @@ end
 ---Add the subgraph `id`, nested in `parent` or at the top.
 ---@param id string
 ---@param title? string[] the lines of its title; nil for its id
----@param parent? rubric.mermaid.Subgraph
----@return rubric.mermaid.Subgraph|nil subgraph nil when the graph has a subgraph or a node of that id
+---@param parent? mermaid_text.Subgraph
+---@return mermaid_text.Subgraph|nil subgraph nil when the graph has a subgraph or a node of that id
 ---@return string|nil err
 function Graph:add_subgraph(id, title, parent)
   if self.subgraph_by_id[id] then
@@ -208,7 +208,7 @@ function Graph:add_subgraph(id, title, parent)
   if self.by_id[id] then
     return nil, ('"%s" names a node and a subgraph'):format(id)
   end
-  ---@type rubric.mermaid.Subgraph
+  ---@type mermaid_text.Subgraph
   local subgraph = { id = id, title = title or { id }, parent = parent, children = {}, nodes = {} }
   self.subgraph_by_id[id] = subgraph
   self.subgraphs[#self.subgraphs + 1] = subgraph
@@ -220,15 +220,15 @@ end
 
 ---Nest `subgraph`, which is at the top, in `parent`, with the subgraphs in it: a parser that
 ---learns only after both were added that one is in the other. `parent` must not be in `subgraph`.
----@param subgraph rubric.mermaid.Subgraph
----@param parent rubric.mermaid.Subgraph
+---@param subgraph mermaid_text.Subgraph
+---@param parent mermaid_text.Subgraph
 function Graph:nest(subgraph, parent)
   subgraph.parent = parent
   parent.children[#parent.children + 1] = subgraph
   -- Keep each subgraph after the one it is in: the subgraphs at the top in their order, each
   -- followed by the ones in it.
   local ordered = {}
-  ---@param list rubric.mermaid.Subgraph[]
+  ---@param list mermaid_text.Subgraph[]
   local function add(list)
     for _, each in ipairs(list) do
       ordered[#ordered + 1] = each
@@ -244,7 +244,7 @@ end
 
 ---Make the node `id` a direct member of `subgraph`. A node is a member of one subgraph at most:
 ---one that is a member already stays where it is.
----@param subgraph rubric.mermaid.Subgraph
+---@param subgraph mermaid_text.Subgraph
 ---@param id string a node of the graph
 ---@return boolean added
 function Graph:add_member(subgraph, id)
@@ -258,21 +258,21 @@ end
 
 ---The subgraph `id`, if the graph has it.
 ---@param id string
----@return rubric.mermaid.Subgraph|nil
+---@return mermaid_text.Subgraph|nil
 function Graph:subgraph(id)
   return self.subgraph_by_id[id]
 end
 
 ---The subgraph the node `id` is a direct member of, or nil for a node at the top.
 ---@param id string
----@return rubric.mermaid.Subgraph|nil
+---@return mermaid_text.Subgraph|nil
 function Graph:subgraph_of(id)
   return self.member_of[id]
 end
 
 ---Whether `inner` is `outer` or nested in it, at any depth.
----@param inner rubric.mermaid.Subgraph|nil
----@param outer rubric.mermaid.Subgraph
+---@param inner mermaid_text.Subgraph|nil
+---@param outer mermaid_text.Subgraph
 ---@return boolean
 function M.within(inner, outer)
   while inner do
