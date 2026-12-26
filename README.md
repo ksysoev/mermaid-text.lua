@@ -41,6 +41,10 @@ mise run lint   # StyLua check, selene and the lua-language-server type check
 mise run test   # the specs (mini.test, in headless Neovim), all or the files named
 ```
 
+## Contributing and releasing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), which also explains how to cut a release.
+
 ## License
 
 [MIT](LICENSE)
