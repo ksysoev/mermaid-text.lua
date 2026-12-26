@@ -1,0 +1,87 @@
+# The documentation site on GitHub Pages (https://ksysoev.github.io/mermaid-text.lua/): the landing page,
+# generated from README.md, and one page per docs/*.md, built by scripts/site.lua (`mise run site`, into
+# .site/). A build fails on a link to a page or anchor the site does not have, a duplicate anchor or an
+# unclosed code fence.
+# A pull request that changes the sources builds the site and deploys nothing. A push to main deploys. A
+# manual run on another branch builds only.
+name: Site
+
+on:
+  # The same paths for both: what the build reads, and the package that draws the diagrams.
+  pull_request:
+    paths:
+      - README.md
+      - docs/**
+      - scripts/site.lua
+      - scripts/site/**
+      - lua/**
+      - .github/workflows/site.yml
+      - mise.toml
+      - mise.lock
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - docs/**
+      - scripts/site.lua
+      - scripts/site/**
+      - lua/**
+      - .github/workflows/site.yml
+      - mise.toml
+      - mise.lock
+  workflow_dispatch:
+
+permissions: {}
+
+# One deploy at a time, and a running one is never cancelled: a newer run waits behind it (of the runs
+# waiting, GitHub keeps the newest). Runs that do not deploy have a group per ref, so they never take a
+# waiting deploy's place. A newer push cancels a pull request's build.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('site-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # checkout
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No step pushes or calls the API with the job token: keep it out of .git/config.
+          persist-credentials: false
+      - uses: rhysd/action-setup-vim@6bdd3f21930f4d3603cae241f2addd0df566dad8 # v1.6.2
+        with:
+          neovim: true
+          # Keep it equal to the lint job's in ci.yml.
+          version: v0.12.6
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          # No cache in a workflow that deploys: a pull request's run could otherwise fill the cache
+          # main uses.
+          cache: false
+      - run: mise run site
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: .site
+
+  deploy:
+    name: Deploy
+    needs: build
+    # main only: a manual run on another branch builds and stops there, whatever the github-pages
+    # environment's branch rule says.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write # deploy to Pages
+      id-token: write # the OIDC token deploy-pages proves the deployment's origin with
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
