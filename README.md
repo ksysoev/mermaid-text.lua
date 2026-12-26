@@ -8,22 +8,14 @@ box-drawing characters out. No browser, no Node.js, no external program.
 > needs Neovim 0.11 or later to run; plain Lua comes next. The API will change before 0.1.0. See the
 > [design](docs/design.md).
 
-```
+```mermaid
 flowchart LR
     draft[Write a draft] --> review{Approved?}
     review -->|Yes| publish[Publish]
     review -->|No| revise[Revise]
 ```
 
-```
-                                            ┌─────────┐
-                                  ┌─ Yes ──►│ Publish │
-┌───────────────┐   ╱───────────╲ │         └─────────┘
-│ Write a draft ├──►< Approved? >─┤
-└───────────────┘   ╲───────────╱ │         ┌────────┐
-                                  └─ No ───►│ Revise │
-                                            └────────┘
-```
+The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
 ## Planned for the first release
 
@@ -39,6 +31,7 @@ Install [mise](https://mise.jdx.dev), then run `mise trust && mise install` once
 mise run fmt    # format with StyLua
 mise run lint   # StyLua check, selene and the lua-language-server type check
 mise run test   # the specs (mini.test, in headless Neovim), all or the files named
+mise run site   # build the documentation site into .site/
 ```
 
 ## Contributing and releasing
