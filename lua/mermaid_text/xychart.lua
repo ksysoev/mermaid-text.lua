@@ -43,13 +43,11 @@ local M = {}
 ---@field starts integer[] where each series starts
 ---@field first integer where the statement being read starts
 
----The keywords of the grammar, by their names, as patterns of text in lower case. A text ends before one.
+---The keywords of the grammar, by their names, as patterns of text in lower case, but for those of the texts for screen
+---readers. A text ends before one.
 ---@type { [1]: string, [2]: string }[]
 local KEYWORDS = {
   { "title", "^title%f[^%w_]()" },
-  { "accessibility", "^acctitle%s*:()" },
-  { "accessibility", "^accdescr%s*:()" },
-  { "description", "^accdescr%s*{()" },
   { "chart", "^xychart%-beta%f[^%w_]()" },
   { "chart", "^xychart%f[^%w_]()" },
   { "vertical", "^vertical()" },
@@ -59,29 +57,11 @@ local KEYWORDS = {
   { "line", "^line%f[^%w_]()" },
   { "bar", "^bar%f[^%w_]()" },
 }
--- No keyword is longer, but for the white space in one.
-local KEYWORD_LENGTH = 40
+-- No keyword is longer, with the character after it.
+local KEYWORD_LENGTH = 16
 
 -- The least size of a number that is told from 0: one with less precision than others is of no use on a scale.
 local LEAST = 1e-300
-
----The keyword at `pos`.
----@param text string
----@param pos integer
----@return string|nil name
----@return integer after
-local function keyword_at(text, pos)
-  if text:find("^%a", pos) then
-    local start = text:sub(pos, pos + KEYWORD_LENGTH):lower()
-    for _, keyword in ipairs(KEYWORDS) do
-      local after = start:match(keyword[2])
-      if after then
-        return keyword[1], pos + after - 1
-      end
-    end
-  end
-  return nil, pos
-end
 
 ---The end of the line that `pos` is on.
 ---@param text string
@@ -89,6 +69,28 @@ end
 ---@return integer
 local function line_end(text, pos)
   return text:find("\n", pos, true) or #text + 1
+end
+
+---The position after the directive at `pos`. One that is not closed before the next one starts is a comment.
+---@param text string
+---@param pos integer
+---@return integer|nil
+local function after_directive(text, pos)
+  if text:sub(pos, pos + 2) ~= "%%{" then
+    return nil
+  end
+  -- What ends the search is looked for at once, so that many that are not closed take no longer.
+  local from = pos + 3
+  while true do
+    local found = text:find("[}%%]%%[%%{]", from)
+    local sign = found and text:sub(found, found + 2)
+    if sign == "}%%" then
+      return found + 3
+    elseif not found or sign == "%%{" then
+      return nil
+    end
+    from = found + 1
+  end
 end
 
 ---The position after the white space, the comments and the directives at `pos`.
@@ -102,8 +104,7 @@ local function skip(text, pos, over_lines)
     local after = text:match(blank, pos)
     if not after then
       if text:sub(pos, pos + 1) == "%%" then
-        local _, closed = text:find("^%%%%{.-}%%%%", pos)
-        after = closed and closed + 1 or line_end(text, pos)
+        after = after_directive(text, pos) or line_end(text, pos)
       elseif text:sub(pos, pos + #Text.NBSP - 1) == Text.NBSP then
         after = pos + #Text.NBSP
       elseif text:sub(pos, pos + #Text.WIDE_SPACE - 1) == Text.WIDE_SPACE then
@@ -114,6 +115,35 @@ local function skip(text, pos, over_lines)
     end
     pos = after
   end
+end
+
+---The keyword at `pos`.
+---@param text string
+---@param pos integer
+---@return string|nil name
+---@return integer after
+local function keyword_at(text, pos)
+  if not text:find("^%a", pos) then
+    return nil, pos
+  end
+  local start = text:sub(pos, pos + KEYWORD_LENGTH):lower()
+  for _, keyword in ipairs(KEYWORDS) do
+    local after = start:match(keyword[2])
+    if after then
+      return keyword[1], pos + after - 1
+    end
+  end
+  local word = start:match("^acctitle") or start:match("^accdescr")
+  if word then
+    local sign_pos = skip(text, pos + #word, false)
+    local sign = text:sub(sign_pos, sign_pos)
+    if sign == ":" then
+      return "accessibility", sign_pos + 1
+    elseif sign == "{" and word == "accdescr" then
+      return "description", sign_pos + 1
+    end
+  end
+  return nil, pos
 end
 
 ---The line of the source that `pos` is on.

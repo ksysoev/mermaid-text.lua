@@ -89,6 +89,12 @@ local READS = {
       .. "bar [1] %% line [2]\n%%{init: {\n}}%% line [3]\naccDescr {\n bar\n}\naccDescr: line [4]\nline [5]%% c",
     { "bar (1)", "line (3)", "line (5)" },
   },
+  {
+    "directives that are not closed as comments",
+    "%%{ a\nbar b [1]\n%%{init: {}}%%\nline [2]\n%%{",
+    { "bar b(1)", "line (2)" },
+  },
+  { "no-break spaces after `accTitle`", "accTitle\194\160: a\naccDescr\194\160{ b\n}\nbar [1]", { "bar (1)" } },
   { "`%%` in quotes", 'title "a %% b"\nbar [1]', { "title a %% b", "bar (1)" } },
   { "labels of bars, which are ignored", 'bar [1 "a", 2]\nline [3 "", 4]', { "bar (1 2)", "line (3 4)" } },
   {
@@ -354,12 +360,68 @@ T["draws"]["the numbers of the values without categories, or their range"] = fun
   eq(lines[#lines]:match("^%s+1990%s+199%d%s.*%s2020$") ~= nil, true)
 end
 
+T["draws"]["the numbers of a range with their decimals, and never cut"] = function()
+  local lines = assert(draw("xychart\nx-axis 1.25 --> 3.25\nbar [1, 2, 3]", 40))
+  eq(lines[#lines]:match("^%s+1%.25%s+2%.25%s+3%.25$") ~= nil, true)
+  local source = "xychart horizontal\nx-axis 1000000 --> 2000000\nbar [1, 2, 3]"
+  eq({ draw(source, 17) }, { nil, { kind = "too_large", message = "too large to draw (needs a width of 18)" } })
+  eq(assert(draw(source, 18))[2], " 1000000 ┤██▋")
+end
+
+T["draws"]["a horizontal chart only with room for two numbers of its scale"] = function()
+  local source = "xychart horizontal\ny-axis 1000000 --> 2000000\nbar [1, 1200000]"
+  local _, err = draw(source, 14)
+  local least = tonumber((err and err.message or ""):match("needs a width of (%d+)")) or 0
+  local lines = assert(draw(source, least))
+  eq(lines[#lines]:match("%d+%s+%d+") ~= nil, true)
+end
+
+T["draws"]["the points of values below 0 where their bars end"] = function()
+  eq(
+    draw(
+      "xychart\nx-axis [a, b, c, d]\ny-axis -2 --> 2\nbar [1, -1, -2, 0.01]\nline [1, -1, -2, 0.01]",
+      28,
+      { height = 4 }
+    ),
+    {
+      "  2 ┐",
+      "    │ █●██╮         ╭▁●▁▁",
+      "  0 ┤     ╰█●██╮████│",
+      "    │          ╰█●██╯",
+      " -2 ┴──┬────┬────┬────┬──",
+      "       a    b    c    d",
+    }
+  )
+end
+
+T["draws"]["lines that turn between two categories in cells of their own"] = function()
+  eq(draw("xychart horizontal\nx-axis [a, b]\ny-axis 0 --> 3\nline [1, 2]\nline [3, 0]", 20), {
+    "   │",
+    " a ┤     ●         ◆",
+    "   │     ╰────╮    │",
+    "   │╭──────────────╯",
+    " b ┤◆         ●",
+    "   │",
+    "   ├─────┬────┬────┐",
+    "   0     1    2    3",
+    " ● line 1   ◆ line 2",
+  })
+end
+
 T["draws"]["a line of fewer values over the whole range"] = function()
   local lines = assert(draw("xychart\ny-axis 0 --> 2\nline [2, 2, 2, 2, 2]\nline [1, 1]", 30, { height = 2 }))
   eq({ lines[1], lines[2] }, {
     " 2 ┐  ●────●────●────●────●",
     "   │  ◆───────────────────◆",
   })
+end
+
+T["draws"]["no number that is none in a range as large as there is"] = function()
+  local value = "17" .. ("0"):rep(307)
+  for height = 2, 9 do
+    local lines = assert(draw(("xychart\nline [-%s, %s]"):format(value, value), 40, { height = height }))
+    eq({ height, table.concat(lines):find("nan") or table.concat(lines):find("inf") }, { height, nil })
+  end
 end
 
 T["draws"]["values of any size"] = function()
@@ -471,6 +533,12 @@ T["width"]["cuts the labels of categories to their columns"] = function()
 end
 
 T["limits"] = MiniTest.new_set()
+
+T["limits"]["are not needed for a source with many directives that are not closed"] = function()
+  local started = os.clock()
+  eq(draw("xychart\nbar [1]\n" .. ("%%{a\n"):rep(30000), 20) ~= nil, true)
+  eq(os.clock() - started < 2, true)
+end
 
 T["limits"]["are checked before a large chart is drawn"] = function()
   -- { lines after the keyword, options, the message }

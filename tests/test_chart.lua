@@ -166,6 +166,8 @@ T["the ticks of an axis"]["are round numbers in its range"] = function()
     { 0.001, 0.0035, 5, "0.001 0.0015 0.002 0.0025 0.003 0.0035" },
     { 0, 4e-7, 4, "0 1e-07 2e-07 3e-07 4e-07" },
     { 3, 9, 1, "" },
+    { 1.0000001, 1.0000003, 2, "1.0000001 1.0000002 1.0000003" },
+    { 1e15, 1.01e15, 2, "1e+15 1.005e+15 1.01e+15" },
   }) do
     local values, step = chart.ticks(case[1], case[2], case[3])
     local labels = {}

@@ -143,8 +143,9 @@ Every other type is as wide as its diagram needs and ignores the option.
 A scaled type cannot be drawn in any width: a kanban board needs 11 cells for each column, less one, a packet diagram 33,
 a cynefin diagram 36, a timeline 15, and a user journey 23, or a few more when a score has a fraction. The last two need
 less when their texts are short. An event model needs up to 28, by the names of its lanes, and a pie chart up to 19, or
-more with `showData`, by its longest value. An XY chart needs 3 cells for each category, or one for each of its bars and
-one more, and those of the numbers on its left. Below that the error is of the kind `"too_large"`, and its message has the
+more with `showData`, by its longest value. An XY chart needs 3 cells for each category, or 2 for each value without
+categories, or one for each of its bars and one more, and those of the numbers on its left. A horizontal one needs 8 beside
+its labels, or more by the numbers below it. Below that the error is of the kind `"too_large"`, and its message has the
 width that is needed.
 
 ### The diagram

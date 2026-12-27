@@ -878,18 +878,21 @@ The categories are side by side, each with its bars, and the values go up. The d
 exact to an eighth of a row. The label of a category is one line, cut with `…` when it is wider than its columns.
 
 `xychart horizontal` has the categories below each other, and bars that grow to the right, exact to an eighth of a cell. A
-label is cut there to a third of the width.
+label is cut there to a third of the width, but a number of the x axis is not.
 
 Several bars of a category are side by side, with the fills `█ ▓ ▒ ░`. The points of the lines are `● ◆ ■ ▲`, each on the
-row where a bar of its value would end. The fifth one starts again with the first fill or point. A line goes over the bars,
+row where a bar of its value would end. The fifth one starts again with the first fill or point, and the end of a bar that
+is only a part of a cell has the same block in every fill. A line goes over the bars,
 but behind the cells where they end, so that their length can be read; a point is drawn over them. Where lines are on the
 same cells, the last one shows. The legend has the series with a name, as in Mermaid. When there are several bars, or several
 lines, those without a name are in it too, as `bar 1` or `line 2`.
 
 A range of the y axis is honored: a value outside it is drawn at its edge. Without a range it goes from the smallest value
 to the largest one, and with bars it has 0 in it, as otherwise the smallest bar would have no length, as in Mermaid. A
-range from a larger number to a smaller one turns the axis around. When the range goes below 0, bars start at 0, and those
-below it go the other way. Unicode has fewer blocks for these: they are exact to a quarter of a cell.
+range from a larger number to a smaller one turns the axis around. When all values are the same, or both ends of the range,
+the axis goes from half of that number to one and a half of it, or from 0 to 1. When 0 is in a range that goes below it, bars
+start at 0, and those below it go the other way. Unicode has fewer blocks for these: they are exact to about a third of a
+cell. In any other range bars start at its first number, and one whose value is not beyond that has no length.
 
 As in Mermaid, values without a category are left out. Without categories, the x axis has a range, or the numbers of the
 values from 1 on, and each line goes over all of it. Bars beside a series with another number of values are then

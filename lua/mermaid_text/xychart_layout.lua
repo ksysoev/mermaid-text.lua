@@ -4,7 +4,8 @@
 --- categories, `along` those along the axis of the values, both from 0 where the axes meet.
 ---
 --- The place of a value is a level: how many cells it is from there, with a fraction. A bar ends at its level, exact to an
---- eighth of a cell, and what marks a value, a point or a tick, is in the cell where a bar of that value would end.
+--- eighth of a cell, and a point is in the cell where a bar of its value would end. The tick of a value is in the cell that
+--- its level is the end of.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -121,11 +122,25 @@ local function level_of(scale, value)
   return (value / 2 - scale.low / 2) / (scale.high / 2 - scale.low / 2) * scale.cells
 end
 
----The cell that a bar to `level` ends in; -1, the cell of the axis, for a level of 0.
+---The cell whose end is the nearest to `level` from there on; -1, the cell of the axis, for a level of 0.
 ---@param level number
 ---@return integer
 local function cell_of(level)
   return math.ceil(math.floor(level * 8 + 0.5) / 8) - 1
+end
+
+---The cell of a point: the one that a bar of its value ends in.
+---@param scale mermaid_text.xychart.Scale
+---@param value number
+---@return integer
+local function point_cell(scale, value)
+  local length = level_of(scale, value) - scale.base
+  -- As the meter of the canvas counts them.
+  local cells = math.max(cell_of(math.abs(length)) + 1, 1)
+  if length < 0 then
+    return scale.base - cells
+  end
+  return length > 0 and scale.base + cells - 1 or math.max(scale.base - 1, 0)
 end
 
 ---@param scale mermaid_text.xychart.Scale
@@ -142,16 +157,17 @@ local function value_ticks(scale, count)
   return ticks
 end
 
----Share `size` cells of a slot between its bars.
+---Share the cells of a slot between its bars and the space to the next one.
 ---@param count integer
----@param size integer more than `bars`
+---@param size integer the cells, at least `bars` and `gap`
 ---@param bars integer
+---@param gap integer the least cells of the space
 ---@return mermaid_text.xychart.Slots
-local function slots_of(count, size, bars)
+local function slots_of(count, size, bars, gap)
   ---@type mermaid_text.xychart.Slots
   local slots = { count = count, size = size, bars = bars, bar = 0, offset = 0, center = math.floor(size / 2) }
   if bars > 0 then
-    slots.bar = math.max(math.floor((size - math.max(math.floor(size / GAP_PART), 1)) / bars), 1)
+    slots.bar = math.floor((size - gap) / bars)
     slots.offset = math.ceil((size - bars * slots.bar) / 2)
     slots.center = slots.offset + math.floor((bars * slots.bar - 1) / 2)
   end
@@ -171,8 +187,10 @@ local function slot_labels(chart, count)
   ---@type string[]
   local labels = {}
   for index = 1, count do
-    -- The same number in every slot when the range has only one.
-    labels[index] = step == 0 and Chart.number(from) or Chart.tick_label(from + (index - 1) * step, math.abs(step))
+    -- The same number in every slot when the range has only one. As the first one may be no round number, all have two
+    -- decimals at least.
+    labels[index] = step == 0 and Chart.number(from)
+      or Chart.tick_label(from + (index - 1) * step, math.min(math.abs(step), 0.1))
   end
   return labels
 end
@@ -226,7 +244,7 @@ local function slot_ticks(chart, slots, labels, plot_x, width, measure)
   end
 end
 
----The ticks below a horizontal chart: as many as have room.
+---The ticks below a horizontal chart: as many as have room, and none when it is not enough for the two that a scale needs.
 ---@param scale mermaid_text.xychart.Scale
 ---@param plot_x integer
 ---@param width integer
@@ -237,7 +255,7 @@ local function bottom_ticks(scale, plot_x, width, measure)
   for count = math.floor(scale.cells / TICK_COLUMNS), 1, -1 do
     local ticks = value_ticks(scale, count)
     local starts = place_labels(ticks, plot_x, width, measure)
-    if starts and #ticks > 0 then
+    if starts and #ticks > 1 then
       return ticks, starts
     end
   end
@@ -310,8 +328,7 @@ local function points_of(plot, values, categories)
     if not categories and #values > 1 then
       across = math.floor((index - 1) * (slots.count - 1) * slots.size / (#values - 1) + 0.5)
     end
-    local along = math.max(cell_of(level_of(plot.scale, values[index])), 0)
-    points[index] = { across = across + slots.center, along = along }
+    points[index] = { across = across + slots.center, along = point_cell(plot.scale, values[index]) }
   end
   return points
 end
@@ -419,11 +436,16 @@ end
 function M.draw(chart, measure, width, limits, title)
   width = math.min(width, MAX_WIDTH)
   local horizontal, categories = chart.horizontal, chart.x.categories
+  if width > limits.columns then
+    return nil, too_large(width, "columns")
+  end
   local bars, longest = 0, 0
   for _, series in ipairs(chart.series) do
     bars = bars + (series.kind == "bar" and 1 or 0)
     longest = math.max(longest, #series.values)
   end
+  -- A line turns between two categories, in a cell of its own where there is room.
+  local turns = math.max(#chart.series - bars, 1)
   local count = categories and #categories or longest
   local labels = slot_labels(chart, count)
   local from, to = range_of(chart, count, bars > 0)
@@ -432,28 +454,38 @@ function M.draw(chart, measure, width, limits, title)
   -- The plot, and the labels on its left.
   ---@type mermaid_text.xychart.Tick[]
   local side = {}
+  ---@type mermaid_text.xychart.Tick[], integer[]
+  local bottom, starts
   local plot_x, plot_columns, plot_rows, slots, scale
   if horizontal then
-    slots = slots_of(count, math.max(bars, 1) + 1, bars)
+    slots = slots_of(count, math.max(bars, 1) + turns, bars, turns)
     plot_rows = count * slots.size
     local widest = 0
     for _, label in ipairs(labels) do
       widest = math.max(widest, measure.width(label))
     end
-    -- The cells before the plot in a drawing of `columns`: the labels, a space and the axis.
+    ---Fit the plot in a drawing of `columns`, with the labels, a space and the axis before it.
     ---@param columns integer
-    ---@return integer
-    local function before(columns)
-      return LEFT + math.min(widest, math.floor(columns / LABEL_PART)) + 2
+    ---@return boolean fits
+    local function fit_plot(columns)
+      -- A number that is cut would be another one.
+      local label = categories and math.min(widest, math.floor(columns / LABEL_PART)) or widest
+      plot_x = LEFT + label + 2
+      plot_columns = columns - plot_x
+      if plot_columns < MIN_PLOT then
+        return false
+      end
+      scale = fit(from, to, plot_columns, bars > 0)
+      bottom, starts = bottom_ticks(scale, plot_x, columns, measure)
+      return #bottom > 0
     end
-    if width - before(width) < MIN_PLOT then
+    if not fit_plot(width) then
       local needed = width
       repeat
         needed = needed + 1
-      until needed - before(needed) >= MIN_PLOT
+      until fit_plot(needed)
       return nil, too_narrow(needed)
     end
-    plot_x, plot_columns = before(width), width - before(width)
   else
     plot_rows = math.max(limits.height, 2)
     scale = fit(from, to, plot_rows, bars > 0)
@@ -466,7 +498,8 @@ function M.draw(chart, measure, width, limits, title)
     if size < least_slot then
       return nil, too_narrow(plot_x + count * least_slot)
     end
-    slots = slots_of(count, size, bars)
+    local gap = math.max(math.floor(size / GAP_PART), math.min(turns, math.floor(size / 2)))
+    slots = slots_of(count, size, bars, math.min(gap, size - bars))
     plot_columns = count * size
   end
 
@@ -481,21 +514,15 @@ function M.draw(chart, measure, width, limits, title)
   local names, marks = legend_of(chart)
   local legend = Chart.legend(names, width - LEFT, measure)
   local rows = #above + plot_rows + 2 + #below + legend.rows
-  if width > limits.columns then
-    return nil, too_large(width, "columns")
-  elseif rows > limits.rows then
+  if rows > limits.rows then
     return nil, too_large(rows, "rows")
   end
 
-  ---@type mermaid_text.xychart.Tick[], integer[]
-  local bottom, starts
   if horizontal then
-    scale = fit(from, to, plot_columns, bars > 0)
     for index, label in ipairs(labels) do
       local at = (index - 1) * slots.size + slots.center
       side[index] = { at = at, label = Text.cut(label, plot_x - LEFT - 2, measure) }
     end
-    bottom, starts = bottom_ticks(scale, plot_x, width, measure)
   else
     bottom, starts = slot_ticks(chart, slots, labels, plot_x, width, measure)
   end

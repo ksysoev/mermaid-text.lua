@@ -71,6 +71,9 @@ function M.ticks(low, high, count)
   for _, factor in ipairs({ 5, 2, 1 }) do
     step = factor * power >= least and factor * power or step
   end
+  if step == math.huge then
+    return {}, step
+  end
   ---@type number[]
   local values = {}
   -- A little less and more, as a multiple may be rounded to just outside.
@@ -88,10 +91,14 @@ end
 function M.tick_label(value, step)
   if math.abs(value) < step * 1e-9 then
     return "0"
-  elseif step < SMALL then
-    return ("%.6g"):format(value)
   end
-  return M.number(value, math.max(1 - math.floor(math.log(step) / math.log(10)), 1))
+  local place = math.floor(math.log(step) / math.log(10))
+  if step < SMALL or math.abs(value) >= LARGE then
+    -- The digits from the first one of the value to the second one of the step.
+    local digits = math.floor(math.log(math.abs(value)) / math.log(10)) - place + 2
+    return ("%." .. math.max(math.min(digits, 17), 1) .. "g"):format(value)
+  end
+  return M.number(value, math.max(1 - place, 1))
 end
 
 ---Place the legend of the series `names`, in their order: side by side, in as many rows as they need.
