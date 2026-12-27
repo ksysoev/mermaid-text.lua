@@ -317,7 +317,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | no | A list down a vertical line, a point for each period |
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | no | Tasks by section, each with its score as a bar and its actors |
 | [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph`, `gitGraph:` | yes | Commits as points on a lane for each branch, from left to right, down (`TB:`) or up (`BT:`). [Not drawn](#git-graphs): another name of the main branch |
-| [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | no | Rows of 32 bits, split into fields |
+| [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | yes | Rows of 32 bits, split into fields with the numbers of their bits above; they fit in [`opts.width`](../README.md#width). [Not drawn](#packet): other lengths of a row, a descending order of the bits, rows without numbers |
 | [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | yes | A horizontal spine that ends in the effect, with the causes above and below it and their sub-causes listed along them; [styling and the title](#ishikawa) are not drawn |
 | [JSON and YAML](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta`, `yaml`, `yaml-beta` | no | A tree of keys and values |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | no | A grid: time from left to right, a lane for each kind of step |
@@ -496,6 +496,43 @@ to that branch, merges it, or makes a branch `main` beside it. In other graphs t
 
 What Mermaid refuses is an error of the kind `syntax`, such as a merge of a branch into itself, a `checkout` of a branch
 that does not exist, or a cherry-pick of a commit that is on the branch already.
+
+### Packet
+
+```text
+ 0     3 4     7 8            15 16                           31
+┌───────┬───────┬───────────────┬───────────────────────────────┐
+│Version│  IHL  │Type of Service│         Total Length          │
+└───────┴───────┴───────────────┴───────────────────────────────┘
+ 32                                                          127
+┌────────────────────────────────────────────────────────────────
+│                             Data
+└────────────────────────────────────────────────────────────────
+                              Data
+────────────────────────────────────────────────────────────────┐
+                              Data                              │
+────────────────────────────────────────────────────────────────┘
+```
+
+A row is 32 bits, and every bit takes the same number of cells, the most that fit in [`opts.width`](../README.md#width):
+2 with the default of 80. A border between two fields is the last cell of a bit, so at 65 to 96 cells a field of one bit has
+room for one character, and at 129 for three. A label is one line, where a `<br>` is a space, and one that is too long for
+its field is cut with `…`. At fewer than 65 cells the label of a single bit is not shown.
+
+A field that goes on in the next row is open on that side, in both rows, and has its label in each of its rows. The
+numbers of its first and last bit are above the first of them. A row in which no field starts has no numbers. Numbers
+that would touch each other are left out, as in Mermaid: first those of last bits, then those of single bits.
+
+As in Mermaid, the first field starts at bit 0 and any other right after the one before it. A gap, an overlap, a field
+that ends before it starts and a field of no bits are errors of the kind `syntax`.
+
+The `title` of the diagram is drawn above it, rather than the one of the front matter. In a markdown string
+(``"`**text**`"``) the marks of bold and italic text are left out; in other labels they are drawn as written.
+
+Ignored: the `packet` part of the `config`. The rows always have 32 bits (`bitsPerRow`) and their numbers (`showBits`), in
+ascending order (`bitOrder`). Mermaid has no styling in packet diagrams. Here `classDef`, `class`, `style`, `linkStyle`,
+`click`, `link` and `links` are ignored, and so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a line.
+All the syntax of Mermaid 13 is read, so nothing is an error of the kind `unsupported`.
 
 ## Charts
 

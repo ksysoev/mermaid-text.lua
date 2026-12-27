@@ -23,6 +23,8 @@ local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
 local mindmap = require("mermaid_text.mindmap")
 local mindmap_layout = require("mermaid_text.mindmap_layout")
+local packet = require("mermaid_text.packet")
+local packet_layout = require("mermaid_text.packet_layout")
 local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
@@ -186,6 +188,11 @@ local KINDS = {
   { "an Ishikawa diagram that does not parse", "ishikawa\na\nishikawa b", "syntax" },
   { "an Ishikawa diagram without an effect", "ishikawa", "syntax" },
   { "an Ishikawa diagram of too many columns", "ishikawa\na" .. ("\n b"):rep(999), "too_large" },
+  { "a packet that does not parse", "packet\n0-15 a", "syntax" },
+  { "a packet with a gap", 'packet\n0: "a"\n2: "b"', "syntax" },
+  { "a packet without fields", "packet", "syntax" },
+  { "a packet of too many fields", "packet" .. ('\n+1: "a"'):rep(501), "too_large" },
+  { "a packet of too many rows", 'packet\n+99999: "a"', "too_large" },
   { "an entity of too many attributes", "erDiagram\na {\n" .. ("int x\n"):rep(101) .. "}", "too_large" },
   { "an architecture diagram with a markdown title", 'architecture\nservice a["`b`"]', "unsupported" },
   { "an architecture diagram that does not parse", "architecture\nservice a b", "syntax" },
@@ -241,6 +248,8 @@ local THROWS = {
   { "the git graph layout", gitgraph_layout, "draw", "gitGraph\ncommit" },
   { "the Ishikawa parser", ishikawa, "parse", "ishikawa\na" },
   { "the Ishikawa layout", ishikawa_layout, "draw", "ishikawa\na" },
+  { "the packet parser", packet, "parse", 'packet\n0: "a"' },
+  { "the packet layout", packet_layout, "draw", 'packet\n0: "a"' },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -325,6 +334,7 @@ for _, case in ipairs(UNTYPED) do
       mindmap,
       gitgraph,
       ishikawa,
+      packet,
     }) do
       replace(parser, "parse", function()
         error("called")

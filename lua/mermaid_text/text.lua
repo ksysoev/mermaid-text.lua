@@ -1,8 +1,8 @@
 ---@brief The text of Mermaid diagrams, as every diagram type reads it: the lines of a label
 --- (`<br>` starts a new one, entity codes such as `#quot;` and `#9829;` become their characters),
 --- a line without the white space around it, no-break spaces included, the type parameters of a
---- line (`List~T~`), a markdown string without its marks, lines wrapped to a width, and a piece of the
---- source cut short for an error message. The parsers of the diagram types
+--- line (`List~T~`), a quoted text with escapes, a markdown string without its marks, lines wrapped to a width, and a
+--- piece of the source cut short for an error message. The parsers of the diagram types
 --- (lua/mermaid_text/flowchart.lua, lua/mermaid_text/sequence.lua) share it, so a label
 --- reads the same in each of them.
 
@@ -19,6 +19,10 @@ local M = {}
 ---The characters of entity codes with a name (`#quot;`).
 ---@type table<string, string>
 local ENTITIES = { quot = '"', amp = "&", lt = "<", gt = ">", nbsp = " ", apos = "'" }
+
+---What the escapes of a quoted text stand for. Any other escaped character stands for itself.
+---@type table<string, string>
+local ESCAPES = { b = "", f = "", v = "", ["0"] = "", n = "\n", r = "\n", t = "\t" }
 
 -- The longest piece of source quoted in an error, in characters.
 local QUOTE_LENGTH = 20
@@ -121,6 +125,36 @@ function M.strip(text)
     end
   end
   return text:sub(first, last), indent
+end
+
+---The text in double or single quotes at `pos`, which may be on several lines, in the types where `\` escapes a
+---character in it: git graphs and packet diagrams.
+---@param text string
+---@param pos integer
+---@return string|nil quoted nil when no text starts there, or nothing closes it
+---@return integer after the position after the closing quote; `pos` without one
+function M.read_quoted(text, pos)
+  local quote = text:match("^[\"']", pos)
+  if not quote then
+    return nil, pos
+  end
+  local stop = quote == '"' and '["\\]' or "['\\]"
+  ---@type string[]
+  local parts = {}
+  local from = pos + 1
+  while true do
+    local found = text:find(stop, from)
+    if not found then
+      return nil, pos
+    end
+    parts[#parts + 1] = text:sub(from, found - 1)
+    if text:sub(found, found) == quote then
+      return table.concat(parts), found + 1
+    end
+    local escaped = text:sub(found + 1, found + 1)
+    parts[#parts + 1] = ESCAPES[escaped] or escaped
+    from = found + 2
+  end
 end
 
 ---`text`, cut to the longest piece of source an error quotes.

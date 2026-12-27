@@ -1,7 +1,8 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
--- tests/test_mindmap.lua, tests/test_gitgraph.lua and tests/test_ishikawa.lua.
+-- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua and
+-- tests/test_packet.lua.
 
 local MiniTest = require("mini.test")
 
@@ -38,6 +39,7 @@ local DEFAULTS = {
   kanban = { tasks = 200, rows = 1000, columns = 700 },
   gitgraph = { commits = 500, rows = 1000, columns = 700 },
   ishikawa = { nodes = 1000, rows = 1000, columns = 700 },
+  packet = { fields = 500, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -230,6 +232,10 @@ local CASES = {
   { "ishikawa", "nodes", "ishikawa\na\n b\n  c", 3, "3 nodes" },
   { "ishikawa", "rows", "ishikawa\na\n b\n c", 5, "5 rows" },
   { "ishikawa", "columns", "ishikawa\na\n b", 12, "12 columns" },
+  { "packet", "fields", 'packet\n0: "a"\n1: "b"', 2, "2 fields" },
+  { "packet", "rows", 'packet\n0-95: "a"\n96: "b"', 12, "12 rows" },
+  { "packet", "rows", '---\ntitle: T\n---\npacket\n0: "a"', 5, "5 rows" },
+  { "packet", "columns", 'packet\n0-31: "a"', 65, "65 columns" },
 }
 
 for _, case in ipairs(CASES) do
