@@ -59,6 +59,7 @@ local TIGHT = { across = 2, down = 1, pad_across = 1, pad_down = 0 }
 ---@field wide? boolean whether columns are far enough apart for the labels
 ---@field high? boolean whether rows are
 ---@field detours? boolean whether a link whose shortest path has no place for its label may take a longer one
+---@field padded? boolean whether a frame has room at its sides for the labels of links between blocks above one another
 ---@field grow integer how much larger blocks with many links are
 ---@field lanes? number how much room there is for the links between two rows or columns, as a multiple of what they
 --- take when all are spread evenly
@@ -74,6 +75,7 @@ local LEVELS = {
   { spacing = CLOSE, grow = 0, wide = true },
   { spacing = CLOSE, grow = 0, wide = true, high = true },
   { spacing = CLOSE, grow = 0, wide = true, high = true, detours = true },
+  { spacing = CLOSE, grow = 0, wide = true, high = true, detours = true, padded = true },
   {
     spacing = { across = 6, down = 4, pad_across = 4, pad_down = 2 },
     grow = 1,
@@ -81,6 +83,7 @@ local LEVELS = {
     wide = true,
     high = true,
     detours = true,
+    padded = true,
   },
   {
     spacing = { across = 10, down = 6, pad_across = 6, pad_down = 4 },
@@ -89,6 +92,7 @@ local LEVELS = {
     wide = true,
     high = true,
     detours = true,
+    padded = true,
   },
   {
     spacing = { across = 16, down = 10, pad_across = 10, pad_down = 7 },
@@ -97,6 +101,7 @@ local LEVELS = {
     wide = true,
     high = true,
     detours = true,
+    padded = true,
   },
 }
 
@@ -163,6 +168,7 @@ local NAMES = { "up", "right", "down", "left" }
 ---@field level mermaid_text.block.Level
 ---@field spacing mermaid_text.block.Spacing where links are
 ---@field linked table<mermaid_text.block.Block, boolean> the composites with an end of a link in them
+---@field pads table<mermaid_text.block.Block, integer> the blank cells at the sides of the frames that have more
 ---@field looped table<mermaid_text.block.Block, boolean> the blocks with a link to themselves
 ---@field degrees table<mermaid_text.block.Block, integer> the ends of links at each block
 ---@field labels table<mermaid_text.block.Edge, { width: integer, height: integer }>
@@ -238,6 +244,42 @@ function Layout:tracks()
   return across / root.width / (rows + 1), down / root.height / (columns + 1)
 end
 
+---The frames around `block`.
+---@param block mermaid_text.block.Block
+---@return table<mermaid_text.block.Block, boolean>
+local function frames_around(block)
+  local frames = {}
+  local parent = block.parent
+  while parent do
+    frames[parent] = true
+    parent = parent.parent
+  end
+  return frames
+end
+
+---The room at the sides of frames for a level. A link between two blocks above one another that cannot go straight
+---down runs beside them, with its label.
+---@param level mermaid_text.block.Level
+---@return table<mermaid_text.block.Block, integer>
+function Layout:pads_of(level)
+  local pads = {}
+  for _, edge in ipairs(level.padded and self.diagram.edges or {}) do
+    local label, from, to = self.labels[edge], self.items[edge.from], self.items[edge.to]
+    if label and from and to and edge.from ~= edge.to then
+      local around = frames_around(edge.from)
+      -- The innermost frame around both.
+      local frame = edge.to.parent
+      while frame and not around[frame] do
+        frame = frame.parent
+      end
+      if frame and frame.parent and from.x < to.x + to.width and to.x < from.x + from.width then
+        pads[frame] = math.max(pads[frame] or 0, label.width + 2)
+      end
+    end
+  end
+  return pads
+end
+
 ---The spacing of a level where links are. The room for the labels is that of the links between blocks side by side,
 ---across, and between blocks above one another, down, as they were placed by the try before. The last levels have
 ---room for each label in both ways.
@@ -273,6 +315,15 @@ end
 ---@param block mermaid_text.block.Block
 ---@return mermaid_text.block.Grid
 function Layout:arrange(block)
+  local spacing = self.linked[block] and self.spacing or TIGHT
+  if self.pads[block] then
+    spacing = {
+      across = spacing.across,
+      down = spacing.down,
+      pad_across = math.max(spacing.pad_across, self.pads[block]),
+      pad_down = spacing.pad_down,
+    }
+  end
   ---@type mermaid_text.block.Grid
   local grid = {
     items = {},
@@ -280,9 +331,11 @@ function Layout:arrange(block)
     rows = 1,
     column_width = 1,
     heights = {},
-    spacing = self.linked[block] and self.spacing or TIGHT,
+    spacing = spacing,
   }
   local position, columns = 0, block.columns
+  -- Up to the last block: the columns and the cells that it and the ones before it take.
+  local last_column, last_position = 1, 1
   for _, child in ipairs(block.children) do
     if child.kind == "space" then
       position = position + child.cells
@@ -301,7 +354,13 @@ function Layout:arrange(block)
         label_width = 0,
       }
       position = position + span
+      last_column, last_position = math.max(last_column, column + span), position
     end
+  end
+  if not block.parent then
+    -- Nothing shows the spaces after the last block of the diagram, as a frame does.
+    grid.columns, grid.rows = last_column, columns and math.ceil(last_position / columns) or 1
+    return grid
   end
   -- Columns that nothing stands in take no room.
   grid.columns = math.max(columns and math.min(columns, position) or position, 1)
@@ -471,19 +530,6 @@ end
 ---@field router mermaid_text.Router
 ---@field taken table<mermaid_text.block.Block, table<string, boolean>> the cells of each border that have a line
 ---@field routes mermaid_text.block.Route[]
-
----The frames around `block`.
----@param block mermaid_text.block.Block
----@return table<mermaid_text.block.Block, boolean>
-local function frames_around(block)
-  local frames = {}
-  local parent = block.parent
-  while parent do
-    frames[parent] = true
-    parent = parent.parent
-  end
-  return frames
-end
 
 ---The board with the blocks on it.
 ---@param width integer
@@ -753,18 +799,24 @@ function Layout:solve()
   local stuck
   ---@type table<string, boolean>
   local tried = {}
-  -- The least growth whose drawing was too large: more makes it larger.
+  -- The least growth whose drawing was too large: more makes it larger, while another level of the same may fit.
   local too_large = math.huge
   local levels = self:levels()
   for _, level in ipairs(levels) do
-    local spacing = self:spacing_of(level)
-    self.level, self.spacing = level, spacing
+    local spacing, pads = self:spacing_of(level), self:pads_of(level)
+    self.level, self.spacing, self.pads = level, spacing, pads
     -- A level that only makes room for labels may have the same as one before it.
     local detours = level.detours and next(self.labels) ~= nil
-    local key = ("%d,%d,%d,%s"):format(spacing.across, spacing.down, level.grow, tostring(detours or false))
+    local key = ("%d,%d,%d,%s,%s"):format(
+      spacing.across,
+      spacing.down,
+      level.grow,
+      tostring(detours or false),
+      tostring(next(pads) ~= nil)
+    )
     -- The levels that do not grow leave half of the steps to those that do.
     local kept = level.grow == 0 and levels[#levels].grow > 0 and STEPS / 2 or 0
-    if not tried[key] and steps > kept and level.grow < too_large then
+    if not tried[key] and steps > kept and level.grow <= too_large then
       local attempt, err = self:attempt(steps - kept)
       if attempt then
         steps, stuck = kept + attempt.steps, attempt.stuck or stuck
@@ -775,9 +827,10 @@ function Layout:solve()
         if ok then
           return attempt.routes
         end
-        too_large = level.grow
+        too_large = math.min(too_large, level.grow)
       end
-      size_err = err or size_err
+      -- The levels after the first that is too large are mostly larger still.
+      size_err = size_err or err
     end
     tried[key] = true
     if #edges == 0 or steps <= 0 then
@@ -1001,6 +1054,7 @@ function M.draw(diagram, measure, limits, title_rows)
     level = LEVELS[1],
     spacing = LEVELS[1].spacing,
     linked = {},
+    pads = {},
     looped = {},
     degrees = {},
     labels = {},

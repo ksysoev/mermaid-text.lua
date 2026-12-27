@@ -139,7 +139,8 @@ A text in brackets that goes on over several lines is an error of the kind `synt
 ### Block diagrams
 
 The columns of a grid all have the width that its widest block needs, and the blocks of a row have one height. A grid in
-a block has columns of its own. A block that is wider than the columns left in its row is cut to them.
+a block has columns of its own. A block that is wider than the columns left in its row is cut to them. A block that has
+blocks in it is a frame with its text as the title, whatever its shape, as in Mermaid.
 
 A block arrow (`id<["Label"]>(right)`) is a box with an arrowhead in the border of each side it points to: `x` is left
 and right, `y` is up and down, and several may be given, as in `(x, down)`. No link meets the box at an arrowhead.
@@ -156,7 +157,7 @@ drawn as written. As in Mermaid, a block with a link after it loses its span.
 Not drawn, each an error of the kind `unsupported`:
 
 - flags, parallelograms, trapezoids and double circles;
-- a shape of a block that has blocks in it;
+- a shape or a text that a block with blocks in it is given after its `end`;
 - a link between a block and one in it;
 - invisible links (`~~~`), and texts of links between bars (`-->|text|`);
 - markdown strings, and quoted texts of several lines.

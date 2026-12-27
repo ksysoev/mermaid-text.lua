@@ -621,6 +621,53 @@ T["links"]["from a block to itself leave the short way to its neighbours"] = fun
   )
 end
 
+T["links"]["there and back have room for their labels in a frame"] = function()
+  eq(
+    draw('block:g\ncolumns 1\na\nb\nend\na -- "request data" --> b\nb -- "second thing" --> a'),
+    drawing([[
+┌─────────────────────────────────┐
+│                                 │
+│              ┌───┐              │
+│              │ a │◄────┐        │
+│              └─┬─┘     │        │
+│                │       │        │
+│           request data │        │
+│                ▼  second thing  │
+│              ┌───┐     │        │
+│              │ b ├─────┘        │
+│              └───┘              │
+│                                 │
+└─────────────────────────────────┘
+]])
+  )
+end
+
+-- Two labels between two blocks, one line there and one back.
+local function there_and_back(blocks_of, first, second)
+  return ('%s\na -- "%s" --> b\nb -- "%s" --> a'):format(blocks_of, first, second)
+end
+
+T["links"]["there and back are drawn with labels of any length"] = function()
+  -- The blocks, and the largest drawing for the labels: its columns without them, and its rows.
+  local cases = {
+    { "columns 1\na\nb", 14, 9 },
+    { "a\nb", 16, 5 },
+    { "block:g\ncolumns 1\na\nb\nend", 16, 15 },
+    { "block:g\na\nb\nend", 22, 7 },
+  }
+  for _, case in ipairs(cases) do
+    for first = 1, 24 do
+      for second = 1, 24 do
+        local body = there_and_back(case[1], ("x"):rep(first), ("y"):rep(second))
+        local canvas, err = render(body)
+        assert(canvas, body .. "\n" .. (err and err.message or ""))
+        local columns = case[2] + 2 * math.max(first, second)
+        assert(canvas.width <= columns and canvas.height <= case[3], body .. "\n" .. table.concat(canvas.lines, "\n"))
+      end
+    end
+  end
+end
+
 T["links"]["is unsupported when there is no free path"] = function()
   -- A round side has one place for a line.
   local body = 'a(("x"))' .. ("\na --> a"):rep(5)
@@ -932,6 +979,24 @@ T["limits"]["count the title and the links around the grid"] = function()
   local body = "a b c\na --> c"
   eq(assert(render(body)).height, 5)
   eq(select(2, render(body, { rows = 4 })), { kind = "too_large", message = "too large to draw (5 rows)" })
+end
+
+T["limits"]["do not count the spaces after the last block"] = function()
+  local huge = ("9"):rep(30)
+  local alone = draw("a")
+  eq(draw("a space:100"), alone)
+  eq(draw("a space:" .. huge), alone)
+  eq(draw("columns 1\na space:" .. huge), alone)
+  eq(draw("columns 3\na space:5"), alone)
+  eq(assert(render("a space:3", { columns = 5, rows = 3 })).width, 5)
+  -- The frame of a block shows them.
+  eq(select(2, render("block\na space:100\nend")).kind, "too_large")
+end
+
+T["limits"]["are kept with other room for the labels when the first drawing is too large"] = function()
+  local body = 'columns 1\nn1(["x"])\nn2[("x")]\nn1 --> n2\nn1 -- "no" --> n2\nn2 --> n1'
+  eq(assert(render(body)).width, 9)
+  eq(assert(render(body, { columns = 8 })).width, 8)
 end
 
 return T

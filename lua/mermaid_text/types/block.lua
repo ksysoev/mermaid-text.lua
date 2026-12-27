@@ -14,7 +14,8 @@ local LIMITS = {
   -- Those with blocks in them too; spaces do not count, the rows and columns they take do.
   blocks = 100,
   -- The time of a drawing goes into the paths of the links. The search for them gives up after a number of
-  -- steps (lua/mermaid_text/block_layout.lua), so that no diagram takes more than a few seconds.
+  -- steps (lua/mermaid_text/block_layout.lua). The slowest diagrams take up to 4 s on Lua 5.1, and about 7 s when
+  -- the machine is busy.
   edges = 100,
   -- How deep blocks are nested.
   block_depth = 8,
