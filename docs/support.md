@@ -24,7 +24,8 @@ Mermaid's `flowchart-elk`, a flowchart with another layout, is not drawn.
 ### Flowcharts
 
 An id may have letters, digits, `_`, the characters `.`, `+`, `*`, `/`, `!`, `?`, `'` and `$`, and single dashes between
-them: `my-node`, `a.b`. The id of a subgraph with a title may be several words: `subgraph one two[Title]`.
+them: `my-node`, `a.b`. As in Mermaid, a node's id may not start with a keyword and a sign, such as `end-1`.
+The id of a subgraph with a title may be several words: `subgraph one two[Title]`.
 
 Not drawn, each an error of the kind `unsupported`:
 

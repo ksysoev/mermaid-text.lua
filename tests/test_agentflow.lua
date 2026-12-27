@@ -469,6 +469,7 @@ local ERRORS = {
   { 'a -->|"first\nsecond"| b', "unsupported", SEVERAL_LINES },
   { 'a -- "first\nsecond" --> b', "unsupported", SEVERAL_LINES },
   { 'flow f["first\nsecond"]\na\nend', "unsupported", SEVERAL_LINES },
+  { 'a["first]\nb["x"]', "syntax", 'line 2: cannot parse "["first]"' },
   { 'a["first\nb', "syntax", 'line 2: cannot parse "["first"' },
   { 'a -- "first --> b', "syntax", 'line 2: cannot parse "-- "first --> b"' },
   { "a ==> b", "syntax", 'line 2: cannot parse "==> b"' },

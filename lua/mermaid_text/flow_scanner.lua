@@ -106,8 +106,9 @@ end
 ---The error for the quoted text at the scanner's position when it is not drawn: a markdown string, or one that
 ---only a line below closes.
 ---@param scanner mermaid_text.flowchart.Scanner
+---@param after string a pattern for what follows the closing quote: the next quote below may start another text
 ---@return mermaid_text.Error|nil err nil also when no quote is there, or nothing closes it
-function M.quote_error(scanner)
+function M.quote_error(scanner, after)
   local text, pos = scanner.text, scanner.pos
   if text:sub(pos, pos) ~= '"' then
     return nil
@@ -119,8 +120,10 @@ function M.quote_error(scanner)
     return nil
   end
   for index = scanner.lnum + 1, #scanner.lines do
-    if scanner.lines[index]:find('"', 1, true) then
-      return errors.not_supported("quoted texts of several lines are", scanner.lnum)
+    local rest = scanner.lines[index]:match('"(.*)$')
+    if rest then
+      return rest:find("^%s*" .. after) and errors.not_supported("quoted texts of several lines are", scanner.lnum)
+        or nil
     end
   end
 end
@@ -133,7 +136,7 @@ end
 ---@return string|nil raw the text, without the quotes; nil when there is no such text or on an error
 ---@return mermaid_text.Error|nil err
 function M.read_text(scanner, closer, chars)
-  local err = M.quote_error(scanner)
+  local err = M.quote_error(scanner, (closer:gsub("%p", "%%%0")))
   if err then
     return nil, err
   end

@@ -59,6 +59,20 @@ local STATEMENTS = {
   direction = "direction statements are",
 }
 
+---The words that no id of a node may start with when a sign follows, as Mermaid reads them as keywords: `end-1`.
+---@type table<string, boolean>
+local RESERVED = {
+  subgraph = true,
+  ["end"] = true,
+  graph = true,
+  flowchart = true,
+  style = true,
+  class = true,
+  classDef = true,
+  linkStyle = true,
+  interpolate = true,
+}
+
 ---The shapes of a node, by the brackets around its text. The longer opener of two that start
 ---alike comes first.
 ---@type mermaid_text.flowchart.Brackets[]
@@ -126,6 +140,9 @@ local function read_node(scanner, state)
     return cannot_parse(scanner)
   end
   local id = text:sub(scanner.pos, stop - 1)
+  if RESERVED[id:match("^([%w_]+)[^%w_\128-\255]")] then
+    return cannot_parse(scanner)
+  end
   scanner.pos = stop
   local outline, err = read_shape(scanner, SHAPES, OTHER_SHAPES)
   if outline == nil then
@@ -206,7 +223,7 @@ end
 local function read_inner_label(scanner, line)
   local text = scanner.text
   skip_spaces(scanner)
-  local err = Scan.quote_error(scanner)
+  local err = Scan.quote_error(scanner, line == "thick" and "==" or line == "dotted" and "%-?%." or "%-%-")
   if err then
     return nil, err
   end
@@ -351,7 +368,11 @@ local function read_subgraph_header(scanner)
     -- Mermaid draws one without a title.
     return nil, errors.at_line(errors.unsupported("a subgraph has no name"), scanner.lnum)
   end
-  local id, bracket = text:match('^([^%[%]%(%){}"|;@<>]+)%[()', scanner.pos)
+  local id, bracket = text:match('^([^%[%]%(%){}"|;@<>=~]+)%[()', scanner.pos)
+  if id and id:find("%-[%-.]") then
+    -- The dashes of a link.
+    id, bracket = nil, nil
+  end
   ---@type string|nil
   local raw
   if bracket then

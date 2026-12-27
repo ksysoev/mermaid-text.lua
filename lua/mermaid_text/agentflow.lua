@@ -317,7 +317,7 @@ local function read_link(scanner, state)
     local opened = text:match("^%-%-%s*()", pos)
     if opened then
       scanner.pos = opened
-      local err = Scan.quote_error(scanner)
+      local err = Scan.quote_error(scanner, "%-%-")
       if err then
         return nil, err
       end

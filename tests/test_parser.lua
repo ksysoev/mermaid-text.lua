@@ -162,7 +162,10 @@ T["nodes"]["have ids with dashes, dots and other signs"] = function()
 end
 
 T["nodes"]["may have an id that starts like a keyword or a head"] = function()
-  eq(parse("graph TD\nend-1 --> style-a --> subgraph.b").edges, { "end-1>style-a", "style-a>subgraph.b" })
+  eq(parse("graph TD\nendpoint-1 --> my-end --> click.b").edges, { "endpoint-1>my-end", "my-end>click.b" })
+  -- Mermaid ends the subgraph at `end-1`.
+  eq(err_of("graph TD\nsubgraph s\na\nend-1 --> b\nend"), 'line 4: cannot parse "end-1 --> b"')
+  eq(err_of("graph TD\nA --> style.a"), 'line 2: cannot parse "style.a"')
   eq(parse("graph TD\nx-a --- o-b --> x.c").edges, { "x-a>o-b head=none", "o-b>x.c" })
 end
 
@@ -663,6 +666,9 @@ local SUBGRAPH_ERRORS = {
   { "text after the title", "subgraph one[T] x\na\nend", 'line 2: cannot parse "x"' },
   { "brackets in a title of words", "subgraph one two(x)\na\nend", 'line 2: cannot parse "(x)"' },
   { "a link in the id before a title", "subgraph a --> b[T]\nc\nend", 'line 2: cannot parse "[T]"' },
+  { "an open link in the id before a title", "subgraph a --- b[T]\nc\nend", 'line 2: cannot parse "[T]"' },
+  { "a dotted link in the id before a title", "subgraph a-.-b[T]\nc\nend", 'line 2: cannot parse "[T]"' },
+  { "a thick link in the id before a title", "subgraph a === b[T]\nc\nend", 'line 2: cannot parse "[T]"' },
   { "a markdown title", 'subgraph one["`**b**`"]\na\nend', "line 2: markdown strings are not supported yet" },
   {
     "two subgraphs of one name",
@@ -764,6 +770,9 @@ local UNSUPPORTED = {
   { "a label of several lines in a dotted link", 'A -. "first\nsecond" .-> B', SEVERAL_LINES },
   { "a title of several lines", 'subgraph a["first\nsecond"]\nb\nend', SEVERAL_LINES },
   { "a quoted name of several lines", 'subgraph "first\nsecond"\nb\nend', SEVERAL_LINES },
+  { "a label of several lines in a thick link", 'A == "first\nsecond" ==> B', SEVERAL_LINES },
+  { "a quote before another text", 'A["Start]\nB["Done"]', 'line 2: cannot parse "["Start]"' },
+  { "a quote in a link before a text", 'A -- "yes --> B\nB["Done"]', 'line 2: cannot parse "-- "yes --> B"' },
   { "a quoted label that nothing closes", 'A["first\nB', 'line 2: cannot parse "["first"' },
   { "a quoted label in bars that nothing closes", 'A -->|"first| B\nC', 'line 2: cannot parse "-->|"first| B"' },
   { "a quoted label in a link that nothing closes", 'A -- "first --> B\nC', 'line 2: cannot parse "-- "first --> B"' },
