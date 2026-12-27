@@ -41,6 +41,7 @@ local CASES = {
   { "spaces within a line", { "a  b cdef" }, 4, { "a  b", "cdef" } },
   { "a line that fits, its spaces too", { " a  b " }, 6, { " a  b " } },
   { "a no-break space", { "a b\194\160c" }, 4, { "a", "b\194\160c" } },
+  { "a no-break space next to Japanese", { "価格は\194\160km" }, 7, { "価格", "は\194\160km" } },
   { "bytes that are no UTF-8", { "\255\128a" }, 2, { "\255\128", "a" } },
 }
 

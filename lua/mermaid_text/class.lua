@@ -174,8 +174,7 @@ local function read_lines(state, raw, quoted)
   if raw:find(quoted and "^`[^`]*`$" or '^"`[^`]*`"$') then
     return unsupported(state, "markdown strings are")
   end
-  -- `#nbsp;` is read as a plain space, at which a note could wrap; `#160;` is the no-break space itself.
-  return Text.label_lines((raw:gsub("\\n", "<br>"):gsub("#nbsp;", "#160;"))) or false
+  return Text.label_lines((raw:gsub("\\n", "<br>"))) or false
 end
 
 ---The error for a quote that nothing on its line closes. Mermaid lets a quoted text go on over the lines below.
@@ -533,7 +532,7 @@ local function read_note(state)
   elseif not raw then
     return cannot_parse(state)
   end
-  lines, err = read_lines(state, raw, true)
+  lines, err = read_lines(state, Text.keep_nbsp(raw), true)
   if lines == nil then
     return nil, err
   end

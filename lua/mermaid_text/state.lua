@@ -181,8 +181,7 @@ local function read_lines(state, raw, quoted)
   if raw:find(quoted and "^`[^`]*`$" or '^"`[^`]*`"$') then
     return unsupported(state, "markdown strings are")
   end
-  -- `#nbsp;` is read as a plain space, at which a note could wrap; `#160;` is the no-break space itself.
-  return Text.label_lines((raw:gsub("\\n", "<br>"):gsub("#nbsp;", "#160;"))) or false
+  return Text.label_lines((raw:gsub("\\n", "<br>"))) or false
 end
 
 ---Whether `scope` is in the composite state `record`, at any depth.
@@ -272,9 +271,10 @@ end
 
 ---Read `: text` at the position, if it is there.
 ---@param state mermaid_text.state.State
+---@param note? boolean whether it is the text of a note, which wraps
 ---@return string[]|false|nil lines false when there is none, nil on an error
 ---@return mermaid_text.Error|nil err
-local function read_text(state)
+local function read_text(state, note)
   local after = state.text:match("^%s*:()", state.pos)
   if not after or state.text:sub(after, after) == ":" then
     return false
@@ -287,7 +287,7 @@ local function read_text(state)
     skip_spaces(state)
     return cannot_parse(state)
   end
-  return read_lines(state, raw)
+  return read_lines(state, note and Text.keep_nbsp(raw) or raw)
 end
 
 ---@param state mermaid_text.state.State
@@ -471,7 +471,7 @@ local function read_note(state)
     state.pos = #state.text + 1
   elseif state.text:find("^%s*:", state.pos) then
     local lines
-    lines, err = read_text(state)
+    lines, err = read_text(state, true)
     if lines == nil then
       return nil, err
     end
@@ -506,7 +506,7 @@ local function read_note_line(state)
   while note.text[1] == "" do
     table.remove(note.text, 1)
   end
-  local lines, err = read_lines(state, table.concat(note.text, "<br>"))
+  local lines, err = read_lines(state, Text.keep_nbsp(table.concat(note.text, "<br>")))
   if lines == nil then
     return nil, err
   end

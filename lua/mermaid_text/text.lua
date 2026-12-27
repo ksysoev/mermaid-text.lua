@@ -128,7 +128,15 @@ function M.label_lines(raw)
   return not empty and lines or nil
 end
 
----Whether a line may break before and after `char`, with no space there.
+---`raw`, a text that will be wrapped, with `#nbsp;` written as `#160;`. `label_lines()` reads the first as a plain
+---space, at which a line may break, and the second as a no-break space.
+---@param raw string
+---@return string
+function M.keep_nbsp(raw)
+  return (raw:gsub("#nbsp;", "#160;"))
+end
+
+---Whether `char` is of a script without spaces: a line may break before and after it.
 ---@param char string one character of a measure
 ---@return boolean
 local function is_unspaced(char)
@@ -142,6 +150,14 @@ local function is_unspaced(char)
     end
   end
   return false
+end
+
+---Whether a line may break between two characters that are no spaces.
+---@param before string
+---@param after string
+---@return boolean
+local function may_break(before, after)
+  return before ~= M.NBSP and after ~= M.NBSP and (is_unspaced(before) or is_unspaced(after))
 end
 
 ---Add `line`, broken into lines of at most `width` cells, to `wrapped`.
@@ -170,7 +186,7 @@ local function wrap_line(wrapped, line, width, measure)
       end
       at = at + 1
     else
-      if last and (last < at - 1 or is_unspaced(char) or is_unspaced(chars[last])) then
+      if last and (last < at - 1 or may_break(chars[last], char)) then
         stop, next_first = last, at
       end
       if last and after > width then
@@ -189,8 +205,9 @@ local function wrap_line(wrapped, line, width, measure)
 end
 
 ---`lines` with each one wider than `width` broken into several. A line breaks at spaces, which are left out there,
----and beside a character of a script without spaces (Chinese, Japanese). A word that is wider than `width` alone
----starts a line and breaks between its characters. The lines given stay apart, and one that fits stays as it is.
+---and beside a character of a script without spaces (Chinese, Japanese), but not at a no-break space. A word that
+---is wider than `width` alone starts a line and breaks between its characters. The lines given stay apart, and one
+---that fits stays as it is.
 ---
 ---No line of the result is wider than `width`, unless a single character is: that one has a line of its own.
 ---@param lines string[] as `label_lines()` gives them
