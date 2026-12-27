@@ -82,30 +82,36 @@ local function after_any(text, pos, patterns)
   end
 end
 
----`text`, metadata, with the attributes of its HTML tags in two single quotes each where a text in single quotes that
----starts on the line of the tag is around it: one would end that text.
----@param text string with the attributes in single quotes
----@param plain string the same as it is written, as long as `text`
+---`line`, one of metadata, with the attributes of its HTML tags in two single quotes each where a text in single quotes
+---is around the tag: one would end that text.
+---@param line string with the attributes in single quotes
+---@param plain string the same as it is written, as long as `line`
 ---@return string
-local function double_quotes(text, plain)
-  -- Where the line of the tag starts, and the next one.
-  local start, next_start = 1, 1
+local function double_quotes(line, plain)
   return (
-    text:gsub("()(<%w[^<>]*>?)", function(pos, tag)
-      while next_start and next_start <= pos do
-        start = next_start
-        next_start = plain:match("^[^\n]*\n()", start)
-      end
-      local written = plain:sub(pos, pos + #tag - 1)
-      if written == tag or not plain:sub(start, pos - 1):find(":%s*'[^']*$") then
+    line:gsub("()(<%w[^<>]*>)", function(pos, tag)
+      if not plain:sub(1, pos - 1):find(":%s*'[^']*$") then
         return tag
       end
-      return (written:gsub('="([^"]*)"', "=''%1''"))
+      return (plain:sub(pos, pos + #tag - 1):gsub('="([^"]*)"', "=''%1''"))
     end)
   )
 end
 
+---Whether an HTML tag is open after `part`, a piece of a text.
+---@param part string
+---@param open boolean whether one is open before it
+---@return boolean
+local function in_tag(part, open)
+  local last = part:match(".*()[<>]")
+  if not last then
+    return open
+  end
+  return part:find("^<%w", last) ~= nil
+end
+
 ---Read the text in the brackets that are open at the scanner's position, and their end, which may be on a line below.
+---The attributes of a tag on one line have single quotes already. Those of a tag over several lines get them here.
 ---@param scanner mermaid_text.kanban.Scanner
 ---@return string|nil raw with its line breaks
 ---@return boolean|nil markdown whether it is a markdown string
@@ -116,22 +122,32 @@ local function read_text(scanner)
   local text, pos, lnum = scanner.text, scanner.pos + #opener, scanner.lnum
   ---@type string[]
   local parts = {}
+  local tag, attribute = false, false
   while text do
-    local found = text:find(ENDS[opener], pos)
-    parts[#parts + 1] = text:sub(pos, found and found - 1)
+    local found = text:find(attribute and '"' or ENDS[opener], pos)
+    local part = text:sub(pos, found and found - 1)
+    parts[#parts + 1] = part
+    tag = in_tag(part, tag)
     if found then
-      local closed = text:sub(found, found + #closer - 1) == closer
+      local closed = not attribute and text:sub(found, found + #closer - 1) == closer
       local after = closed and after_any(text, found + #closer, CLOSERS)
-      if not after then
+      if after then
+        scanner.text, scanner.pos, scanner.lnum = text, after, lnum
+        return table.concat(parts), opener == '"`'
+      end
+      local quote = text:sub(found, found) == '"'
+      if not attribute and not (quote and tag and part:sub(-1) == "=") then
         break
       end
-      scanner.text, scanner.pos, scanner.lnum = text, after, lnum
-      return table.concat(parts, "\n"), opener == '"`'
+      parts[#parts + 1] = "'"
+      attribute, pos = not attribute, found + 1
+    else
+      parts[#parts + 1] = "\n"
+      repeat
+        lnum = lnum + 1
+      until not scanner.comments[lnum]
+      text, pos = scanner.lines[lnum], 1
     end
-    repeat
-      lnum = lnum + 1
-    until not scanner.comments[lnum]
-    text, pos = scanner.lines[lnum], 1
   end
   local _, err = cannot_parse(scanner)
   return nil, nil, err
@@ -354,6 +370,9 @@ local function find_names(scanner)
   local maybe_classes, maybe_ids = Styling.classes(scanner.lines), find_ids(scanner.lines)
   ---@type string[]
   local starts = {}
+  -- Whether a line that may be styling was no item. No other such line is read then: each may look for its end in all of
+  -- the lines below.
+  local failed = false
   while true do
     local found, err = next_statement(scanner)
     if err then
@@ -363,12 +382,14 @@ local function find_names(scanner)
     end
     starts[#starts + 1] = scanner.text
     local text, lnum = scanner.text:gsub(COMMENT, ""), scanner.lnum
-    if not Styling.applies(text, maybe_classes, maybe_ids) and not read_item(scanner) then
+    local styling = Styling.is_statement(text, maybe_classes)
+    local skipped = styling and (failed or Styling.applies(text, maybe_classes, maybe_ids))
+    if not skipped and not read_item(scanner) then
       -- An error when the board is read, if it is no styling after all.
-      if not Styling.is_statement(text, maybe_classes) then
+      if not styling then
         break
       end
-      scanner.lnum = lnum
+      failed, scanner.lnum = true, lnum
     end
     scanner.lnum = scanner.lnum + 1
   end
@@ -395,14 +416,14 @@ function M.parse(source, measure)
   lines[lnum] = header:sub(#word + 1)
   ---@type table<integer, boolean>
   local comments = {}
-  for index = lnum, #lines do
-    lines[index] = with_plain_blanks(lines[index])
-    comments[index] = lines[index]:find("^%s*%%%%") ~= nil
+  ---@type string[], string[]
+  local quoted, metadata = {}, {}
+  for index, line in ipairs(lines) do
+    line = with_plain_blanks(line)
+    lines[index], comments[index] = line, line:find("^%s*%%%%") ~= nil
+    quoted[index] = Text.quote_attributes(line)
+    metadata[index] = double_quotes(quoted[index], line)
   end
-  -- A tag may be on several lines.
-  local plain = table.concat(lines, "\n")
-  local text = Text.quote_attributes(plain)
-  local quoted = util.split(text, "\n")
   ---@type mermaid_text.kanban.Scanner
   local scanner = {
     text = "",
@@ -411,7 +432,7 @@ function M.parse(source, measure)
     measure = measure,
     lines = quoted,
     plain = lines,
-    metadata = util.split(double_quotes(text, plain), "\n"),
+    metadata = metadata,
     comments = comments,
   }
 

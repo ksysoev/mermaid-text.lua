@@ -150,7 +150,7 @@ local TEXTS = {
   {
     "tags on continued lines",
     'a["b\n<span style="color:red">c</span>"]\n d["e: \'f\n g: \'h <i class="x">i</i>"]\n j[<b\n class="k">l]',
-    { { "b|<span style='color:red'>c</span>", "e: 'f|g: 'h <i class='x'>i</i>", "<b|class='k'>l" } },
+    { { "b|<span style='color:red'>c</span>", "e: 'f|g: 'h <i class='x'>i</i>", '<b|class="k">l' } },
   },
   {
     "tags in metadata after a text over lines",
@@ -159,8 +159,36 @@ local TEXTS = {
   },
   {
     "tags over lines in metadata",
-    'a\n b@{\n  label: \'x <b\n   class="k">y</b>\'\n }\n c@{ label: "<b\n d="e">" }',
-    { { "a", "x <b class='k'>y</b>", "<b|d='e'>" } },
+    [[a
+ b@{
+  label: 'x <b
+   class="k">y</b>'
+ }
+ c@{ label: 'x <b c="d
+ e">y</b>' }]],
+    { { "a", 'x <b class="k">y</b>', 'x <b c="d<br> e">y</b>' } },
+  },
+  {
+    "tags over lines in quoted texts",
+    [[a["<b
+ class="k" id=""
+ title="l
+ m">n</b>"]
+ o["`<i
+ class="p">*q*</i>`"]
+ r["x <y
+ z="]
+ s]],
+    { { "<b|class='k' id=''|title='l|m'>n</b>", "<i|class='p'>q</i>", "x <y|z=", "s" } },
+  },
+  {
+    "signs like those of a tag in several items",
+    [[a[count <n]
+ %% if x <y
+ b@{ label: "k=" }
+ c@{ label: "d->e" }
+ f["y > z"] ]],
+    { { "count <n", "k=", "d->e", "y > z" } },
   },
   {
     "styling after items over lines that read like styling",
@@ -186,6 +214,9 @@ T["reads"]["many lines in linear time"] = function()
   local start = vim.uv.hrtime()
   eq(kanban.parse(vim.split("kanban\n" .. lines, "\n"), neovim), nil)
   eq(#kanban.parse(vim.split("kanban\na[" .. lines .. "]", "\n"), neovim).columns, 1)
+  for _, line in ipairs({ ' click x "s" @{', ' click x "s" [y', ' b["<i c="d"' }) do
+    eq(kanban.parse(vim.split("kanban\na\n" .. (line .. "\n"):rep(20000), "\n"), neovim), nil)
+  end
   eq((vim.uv.hrtime() - start) / 1e9 < 10, true)
 end
 
