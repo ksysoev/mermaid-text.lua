@@ -21,7 +21,7 @@ local M = {}
 ---How a form is written.
 ---@class mermaid_text.railroad.Form
 ---@field comments table<string, string> what closes a comment, by the two characters that open it
----@field line_comment? fun(text: string, pos: integer): boolean whether a comment that takes the rest of its line is at `pos`
+---@field line_comment? fun(text: string, pos: integer, in_rule: boolean): boolean whether a comment to the end of the line is at `pos`
 ---@field name? string the pattern of a name, anchored with `^`; default NAME
 ---@field plain_quotes? boolean whether a `\` in quotes is a character like any other
 ---@field defines string[] the patterns of what may be between the name of a rule and its expression
@@ -117,7 +117,7 @@ function Scanner:skip()
         return true
       end
       self.pos = last + 1
-    elseif self.form.line_comment and self.form.line_comment(text, self.pos) then
+    elseif self.form.line_comment and self.form.line_comment(text, self.pos, self.rule ~= nil) then
       self.pos = text:find("\n", self.pos, true) or #text + 1
     else
       return self.pos <= #text
@@ -320,20 +320,21 @@ end
 
 ---The text of a `title` line, or nil when it has none. A comment may follow it; in quotes, `%%` is text.
 ---@param line string what follows the word
----@param plain? boolean whether a `\` in quotes is a character like any other
+---@param form mermaid_text.railroad.Form
 ---@return string|nil
-local function read_title(line, plain)
+local function read_title(line, form)
   local title = Text.strip(line)
   ---@type string|nil, integer
   local quoted, after
-  if plain then
+  if form.plain_quotes then
     local _
     _, quoted, after = title:match("^([\"'])(.-)%1()")
   else
     quoted, after = Text.read_quoted(title, 1, ESCAPES)
   end
   local rest = quoted and Text.skip_blanks(title, after) or 1
-  if quoted and (rest > #title or title:find("^%%%%", rest)) then
+  local comment = title:find("^%%%%", rest) or (form.line_comment and form.line_comment(title, rest, false))
+  if quoted and (rest > #title or comment) then
     title = quoted
   else
     title = title:sub(1, (title:find("%%", 1, true) or #title + 1) - 1)
@@ -357,7 +358,7 @@ function Scanner:statement(model)
     self.pos = line_end
     return true
   elseif word == "title" and ends and #model.rules == 0 then
-    model.title, self.pos = read_title(text:sub(after, line_end - 1), self.form.plain_quotes), line_end
+    model.title, self.pos = read_title(text:sub(after, line_end - 1), self.form), line_end
     return true
   end
   -- As in the other types, these are read in any case and anywhere.

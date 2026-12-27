@@ -324,7 +324,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | yes | The same tree as for JSON. [Not drawn](#yaml): tags, complex keys, several documents, the links of aliases, and what is not drawn for JSON |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | yes | A grid with a column for each frame, from left to right, and a lane for each kind and namespace, joined by arrows; it goes on in another band below when it is wider than [`opts.width`](../README.md#width). [Not drawn](#event-modeling): frames that come from themselves, notes, specifications, colors, the `swimlane` layout |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta`, `cynefin:`, `cynefin-beta:` | yes | Four frames in a 2x2 grid, with confusion between them, items as lists and transitions as arrows, as wide as [`opts.width`](../README.md#width). [Not drawn](#cynefin): the subtitles of the domains, wavy boundaries; diagonal transitions are in a list |
-| [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | yes | A track from left to right for each rule, with branches, lines past what is optional and lines back from what is repeated. [Not drawn](#railroad): in ABNF, prose values (`<...>`) and texts with `%s` or `%i` |
+| [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | yes | A track from left to right for each rule, with branches, lines past what is optional and lines back from what is repeated. [Not drawn](#railroad): in ABNF, repetitions of zero times, prose values (`<...>`) and texts with `%s` or `%i` |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
 
 ### Mindmaps
@@ -831,7 +831,8 @@ Two readings are Mermaid's, but not those of the W3C: `a - b*` is `(a - b)*`, fo
 other, and `[a-z]` is no class of characters but the rule `a-z`, optional.
 
 In ABNF (`railroad-abnf`), as in Mermaid, the `;` of a rule is the last thing on its line, but for a `%%` comment: with
-other text after it, it starts a comment, which the rule goes on after. Names have no `_`, and texts are in double quotes, where a
+other text after it, it starts a comment, which the rule goes on after. Outside of a rule every `;` starts one, also
+without text. Names have no `_`, and texts are in double quotes, where a
 `\` is a character like any other. A numeric value is drawn as the text it stands for (`%x47.45.54` as `"GET"`, `%d13.10` as
 `"\r\n"`) and a range of digits or of letters of one case as `[0-9]`; one with other characters stays as it is written, such as
 `%x80-FF`. The drawing does not say that `"get"` stands for `GET` too in ABNF. `a =/ b` adds alternatives to the last rule `a` above
@@ -846,8 +847,8 @@ Ignored: the `railroad` part of the `config`. Mermaid has no styling in railroad
 (`::icon(...)`) and the statements `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, each
 statement with the rest of its line.
 
-Not drawn, each an error of the kind `unsupported`, are two things that Mermaid does not read either: prose values of ABNF
-(`<any octet>`) and its texts that say whether case counts (`%s"a"`, `%i"a"`).
+Not drawn, each an error of the kind `unsupported`, are in ABNF: repetitions of zero times (`0a`, `*0a`), and two things that
+Mermaid does not read either, prose values (`<any octet>`) and texts that say whether case counts (`%s"a"`, `%i"a"`).
 
 ## Charts
 

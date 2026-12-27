@@ -181,7 +181,7 @@ local ABNF = {
       "a = (+2..5(b) +3(c) +2+(d) *0..4(e) *0..4(f) +12((g h)))",
     },
   },
-  { "repetitions that are none", "\na = 1b 1*1c *1d 0*1e 0f ;", { "a = (b c ?(d) ?(e) *0(f))" } },
+  { "repetitions that are none", "\na = 1b 1*1c *1d 0*1e ;", { "a = (b c ?(d) ?(e))" } },
   {
     "repetitions with zeros in front and with white space",
     "\na = 002*010 b 01*\nc 000*001d ;",
@@ -239,6 +239,9 @@ local ABNF = {
   },
   { "quotes without escapes", '\na = "\\" "it\'s; %% / #quot;" ;', { [[a = ("\" "it's; %% / "")]] } },
   { "a title", '\ntitle "a\\nb" %% c\na = b ;', { "a = b" }, "a\\nb" },
+  { "a title with a comment", '\ntitle "a" ; b\na = b ;', { "a = b" }, "a" },
+  { "a title without quotes", "\ntitle a; b\na = b ;", { "a = b" }, "a; b" },
+  { "comments without text", "\n;\n; b\n;\na = b ;\n;\n;\nc = d\n;\n;", { "a = b", "c = d" } },
   { "names", "\na-1 = b--c- title class ;\ntitle-x = b ;", { "a-1 = (b--c- title class)", "title-x = b" } },
   {
     "styling",
@@ -282,7 +285,7 @@ a <- [a-z] [^0-9_]+ [\]\\] ["';#/] [ #93;] [[] !['] ;]],
 
 a <- "\n\"" '\'' "\\" ;]], { 'a = ("\n"" "\'" "\\")' } },
   { "rules without white space", "\na<-b;c_d<-e-f/_g;", { "a = b", "c_d = /(e-f _g)" } },
-  { "a title", '\ntitle "A \\"b\\"" # c\ntitle "D" %% e\na <- b ;', { "a = b" }, "D" },
+  { "a title", '\ntitle "A \\"b\\"" # c\na <- b ;', { "a = b" }, 'A "b"' },
   {
     "styling",
     '\nclassDef x fill:#f00,stroke:red;\na:::x <- !b:::x? "c":::x*:::x [d]:::x ::icon(fa:d) ;\nclass a x\n'
@@ -332,6 +335,18 @@ local ERRORS = {
     'railroad-abnf\na = [ 2%s"b" ] ;',
     "unsupported",
     'line 2: texts with `%s"` or `%i"` are not supported yet',
+  },
+  {
+    "a repetition of zero times",
+    "railroad-abnf\na = b\n 00*0c ;",
+    "unsupported",
+    "line 3: repetitions of zero times are not supported yet",
+  },
+  {
+    "a repetition of exactly zero times",
+    "railroad-abnf\na = 0b ;",
+    "unsupported",
+    "line 2: repetitions of zero times are not supported yet",
   },
   { "no `;` in ABNF", "railroad-abnf\na = b\nc = d ;", "syntax", "line 2: " .. MISSING .. " at the end of a line" },
   {

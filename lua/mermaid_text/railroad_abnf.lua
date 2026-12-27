@@ -143,6 +143,8 @@ local function read_element(scanner)
   if least and tonumber(least) > tonumber(most) then
     scanner.pos = pos
     return scanner:fail()
+  elseif range and range:find("^0*%*?0+$") then
+    return scanner:stop(errors.unsupported("repetitions of zero times are not supported yet"), pos)
   end
   local node = read_primary(scanner)
   if range and not node then
@@ -164,13 +166,16 @@ function read_alternation(scanner)
   return scanner:choice(read_concatenation, "^/")
 end
 
----Whether a `;` with more on its line than a comment of Mermaid (`%%`) is at `pos`.
+---Whether a comment is at `pos`: a `;` with more on its line than a comment of Mermaid (`%%`), or any outside of a rule.
 ---@param text string
 ---@param pos integer
+---@param in_rule boolean
 ---@return boolean
-local function is_comment(text, pos)
+local function is_comment(text, pos, in_rule)
   if not text:find("^;", pos) then
     return false
+  elseif not in_rule then
+    return true
   end
   local rest = Text.skip_blanks(text, pos + 1)
   return rest <= #text and not text:find("^%%%%", rest) and not text:sub(pos, rest - 1):find("\n", 1, true)
