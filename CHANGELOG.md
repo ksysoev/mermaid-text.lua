@@ -166,6 +166,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   the end, such as `a:b` and `A-`. A quoted id of a subgraph may have a title: `subgraph "q r"[Title]`.
 - Unquoted texts of several lines in these three types are `unsupported` errors that name them, as quoted ones are, no
   longer `syntax` errors.
+- A value of a chart that is far smaller than the smallest number shown, such as one with 152 zeros after its point, is
+  drawn as `<0.01` on Neovim 0.12 too. A bug in its LuaJIT made it a huge number, or an error about the width.
 
 ## 0.1.0
 

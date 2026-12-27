@@ -209,6 +209,23 @@ T["a number"]["that is not 0 is not shown as 0"] = function()
   eq(chart.number(0.001), "<0.01")
   eq(chart.number(-0.001), ">-0.01")
   eq(chart.number(0.006), "0.01")
+  eq(chart.number(0.004), "<0.01")
+end
+
+T["a number"]["that is far smaller than the smallest one shown is less than it"] = function()
+  -- The LuaJIT of Neovim 0.12 writes other digits for these.
+  for _, value in ipairs({ 5e-324, 1e-300 }) do
+    eq(chart.number(value), "<0.01")
+    eq(chart.number(-value), ">-0.01")
+    eq(chart.percent(value), "<0.1%")
+    eq(chart.percent(-value), ">-0.1%")
+  end
+end
+
+T["a number"]["has as many decimals as asked for"] = function()
+  eq(chart.number(0.0000001, 7), "0.0000001")
+  eq(chart.number(0.00000006, 7), "0.0000001")
+  eq(chart.number(0.00000004, 7), "<0.0000001")
 end
 
 T["a number"]["that is very large has an exponent"] = function()

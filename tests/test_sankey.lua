@@ -272,7 +272,7 @@ T["draws"]["no bar for zero, and the thinnest one for little"] = function()
 end
 
 T["draws"]["less than the smallest number for one that is far smaller"] = function()
-  -- LuaJIT writes other digits for these.
+  -- The LuaJIT of Neovim 0.12 writes other digits for these.
   for _, value in ipairs({ "5e-324", "1e-300" }) do
     eq(assert(draw("sankey\na,b," .. value, 24))[1], " a ──► b  ███████ <0.001")
   end
