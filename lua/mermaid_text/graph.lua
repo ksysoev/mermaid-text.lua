@@ -28,10 +28,16 @@ local M = {}
 ---What an end of an edge has on it: an arrowhead, a circle or a cross.
 ---@alias mermaid_text.Head "arrow"|"circle"|"cross"
 
+---A compartment of a node: rows of text under its title, below a rule.
+---@class mermaid_text.Section
+---@field rows string[][] the cells of each row, one line of text each; the cells of a column are aligned, and a row may have fewer cells than others
+---@field keep_empty? boolean draw the section also when it has no rows, as a blank row; default false
+
 ---@class mermaid_text.Node
 ---@field id string
 ---@field label string[] the lines of the node's text; its id until it gets a label
 ---@field shape mermaid_text.Shape "rect" until it gets another one
+---@field sections? mermaid_text.Section[] the compartments under the label, which is then their title; nil for a plain node
 
 ---@class mermaid_text.Edge
 ---@field from string id of the node the edge leaves, or of a subgraph
@@ -88,13 +94,14 @@ function M.new(direction)
   }, Graph)
 end
 
----Add the node `id`, or give the node a new label or shape when it exists. The id must not be
----the one of a subgraph.
+---Add the node `id`, or give the node a new label, shape or compartments when it exists. The id
+---must not be the one of a subgraph.
 ---@param id string
 ---@param label? string[] the lines of its text; nil keeps the label it has
 ---@param shape? mermaid_text.Shape nil keeps the shape it has
+---@param sections? mermaid_text.Section[] nil keeps the compartments it has
 ---@return mermaid_text.Node
-function Graph:add_node(id, label, shape)
+function Graph:add_node(id, label, shape, sections)
   local node = self.by_id[id]
   if not node then
     node = { id = id, label = { id }, shape = "rect" }
@@ -106,6 +113,9 @@ function Graph:add_node(id, label, shape)
   end
   if shape then
     node.shape = shape
+  end
+  if sections then
+    node.sections = sections
   end
   return node
 end
