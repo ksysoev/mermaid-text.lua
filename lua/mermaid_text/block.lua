@@ -211,7 +211,7 @@ end
 ---@return string[]
 ---@return boolean blank whether there is nothing to see
 local function label_of(raw)
-  local lines = Text.label_lines((raw:gsub("&#?(%w+);", function(name)
+  local lines = Text.label_lines((Text.without_blank_lines(raw):gsub("&#?(%w+);", function(name)
     return Text.entity(name) and "#" .. name .. ";" or nil
   end))) or { "" }
   for _, line in ipairs(lines) do

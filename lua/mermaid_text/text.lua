@@ -356,6 +356,28 @@ function M.label_lines(raw)
   return not empty and lines or nil
 end
 
+---`raw`, the text of a label, with nothing in the place of its lines that have only plain and no-break spaces. In types
+---whose no-break spaces are white space, such a line is an empty one, and such a text is none.
+---@param raw string
+---@return string
+function M.without_blank_lines(raw)
+  if not raw:find(M.NBSP, 1, true) then
+    return raw
+  end
+  local pieces = {}
+  local from = 1
+  while true do
+    local first, last = raw:find("<[bB][rR]%s*/?>", from)
+    local line = raw:sub(from, first and first - 1 or -1)
+    pieces[#pieces + 1] = M.trim(line) ~= "" and line or ""
+    if not first then
+      return table.concat(pieces)
+    end
+    pieces[#pieces + 1] = raw:sub(first, last)
+    from = last + 1
+  end
+end
+
 ---`raw`, a text that will be wrapped, with `#nbsp;` written as `#160;`. `label_lines()` reads the first as a plain
 ---space, at which a line may break, and the second as a no-break space.
 ---@param raw string

@@ -420,7 +420,7 @@ local function read_text(scanner, statements)
     local title = line:sub(title_pos)
     title = Blanks.strip(title:match("^(.-)%%%%") or title)
     if title ~= "" then
-      statements.title = table.concat(Text.label_lines(title) or {}, " ")
+      statements.title = table.concat(Text.label_lines(Blanks.breaks(title)) or {}, " ")
     end
   else
     -- In any case, as in the other types.

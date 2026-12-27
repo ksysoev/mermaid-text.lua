@@ -183,7 +183,7 @@ local function read_lines(state, raw, quoted)
   if raw:find(quoted and "^`[^`]*`$" or '^"`[^`]*`"$') then
     return unsupported(state, "markdown strings are")
   end
-  return Text.label_lines((raw:gsub("\\n", "<br>"))) or false
+  return Text.label_lines(Text.without_blank_lines((raw:gsub("\\n", "<br>")))) or false
 end
 
 ---Whether `scope` is in the composite state `record`, at any depth.

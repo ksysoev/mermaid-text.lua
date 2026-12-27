@@ -247,7 +247,7 @@ local function open_box(scanner, state, kind)
   if not accept(scanner, "{") or not at_end(scanner) then
     return cannot_parse(scanner)
   end
-  local lines = Text.label_lines(name)
+  local lines = Text.label_lines(Text.without_blank_lines(name))
   if not lines then
     -- Mermaid draws it.
     return nil, errors.at_line(errors.unsupported("a name is blank"), scanner.lnum)
@@ -320,7 +320,7 @@ local function read_body(scanner, state, box)
         if not raw then
           return nil, err
         end
-        lines = Text.label_lines(raw) or { "" }
+        lines = Text.label_lines(Text.without_blank_lines(raw)) or { "" }
       end
       if not at_end(scanner) then
         return cannot_parse(scanner)

@@ -21,6 +21,7 @@ end
 local Blanks = require("mermaid_text.blanks")
 local C4Graph = require("mermaid_text.c4_graph")
 local Source = require("mermaid_text.source")
+local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
 
@@ -105,6 +106,10 @@ local STYLE_MACROS = {
 ---The arguments that name an element or a boundary: the same one with any blank in the name.
 ---@type table<string, boolean>
 local NAMES = { alias = true, from = true, to = true }
+
+---The arguments that are shown in brackets, which a blank text has none of.
+---@type table<string, boolean>
+local BRACKETED = { techn = true, type = true }
 
 ---The arguments whose text is drawn.
 ---@type table<string, boolean>
@@ -275,6 +280,7 @@ local function read_arguments(state, slots)
         -- Without the quotes the backticks are text.
         return nil, errors.not_supported("markdown strings are", state.lnum)
       end
+      value = BRACKETED[name] and Blanks.strip(value) == "" and "" or Text.without_blank_lines(value)
       if name then
         values[name] = NAMES[name] and Blanks.strip(Blanks.spaced(value)) or value
       end

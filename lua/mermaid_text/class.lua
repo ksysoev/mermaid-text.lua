@@ -178,7 +178,7 @@ local function read_lines(state, raw, quoted)
   if raw:find(quoted and "^`[^`]*`$" or '^"`[^`]*`"$') then
     return unsupported(state, "markdown strings are")
   end
-  return Text.label_lines((raw:gsub("\\n", "<br>"))) or false
+  return Text.label_lines(Text.without_blank_lines((raw:gsub("\\n", "<br>")))) or false
 end
 
 ---The error for a quote that nothing on its line closes. Mermaid lets a quoted text go on over the lines below.
@@ -267,6 +267,7 @@ local function read_name(state)
   local text = state.text
   local written, after = state.raw:match("^`([^`]+)`()", state.pos)
   local id = written and Blanks.spaced(written)
+  written = written and Text.without_blank_lines(written)
   if written and not Text.label_lines(written) then
     -- Mermaid draws it.
     return nil, errors.at_line(errors.unsupported("a name is blank"), state.lnum)
@@ -284,7 +285,7 @@ local function read_name(state)
   local generic = first and state.raw:sub(first, last - 1)
   state.pos = after or state.pos
   skip_style(state)
-  local lines = generic and Text.label_lines(generic)
+  local lines = generic and Text.label_lines(Text.without_blank_lines(generic))
   return { id = id, text = written or id, generic = lines and table.concat(lines, " ") or nil }
 end
 
@@ -307,7 +308,8 @@ end
 ---@param record mermaid_text.class.Record
 ---@param raw string
 local function annotate(record, raw)
-  record.annotations[#record.annotations + 1] = Text.label_lines("«" .. Blanks.label(raw) .. "»")
+  record.annotations[#record.annotations + 1] =
+    Text.label_lines("«" .. Blanks.label(Text.without_blank_lines(raw)) .. "»")
 end
 
 ---Add a member: an annotation (`<<name>>`), a method, which has a `)`, or an attribute.
@@ -327,7 +329,7 @@ local function add_member(state, record, raw)
   end
   local rows = raw:find(")", 2, true) and record.methods or record.attributes
   -- Split into lines before its tildes are read: `List~BR~` has no line break.
-  for index, line in ipairs(Text.label_lines(raw) or {}) do
+  for index, line in ipairs(Text.label_lines(Text.without_blank_lines(raw)) or {}) do
     -- The sign of the visibility may be a tilde too.
     local sign = index == 1 and line:match("^[#+~%-]") or ""
     local member = line:sub(#sign + 1)
@@ -367,7 +369,7 @@ local function read_annotation(state)
   local first, last, after = state.text:match("^%s*<<()[^<>]*()>>()", state.pos)
   local raw = first and state.raw:sub(first, last - 1)
   -- Not in the pattern, which would take quadratic time on a long text that is not closed.
-  if not raw or not raw:find("%S") then
+  if not raw or Text.trim(raw) == "" then
     return nil
   end
   state.pos = after

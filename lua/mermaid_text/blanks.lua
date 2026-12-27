@@ -70,6 +70,19 @@ function M.spaced(text)
   return (replaced(text, SPACE):gsub("%s", " "))
 end
 
+---`text` with plain spaces for the blanks in its line breaks, `<br />`, as many as each has bytes. What reads a label finds
+---the break then, and its other blanks stay.
+---@param text string
+---@return string
+function M.breaks(text)
+  return (
+    text:gsub("(<[bB][rR])([^<>]+>)", function(name, rest)
+      local masked = M.mask(rest)
+      return masked:find("^%s*/?>") and name .. masked or nil
+    end)
+  )
+end
+
 ---The bytes of the blank at `pos`, or before it, that `%s` does not find.
 ---@param text string
 ---@param pos integer

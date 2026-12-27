@@ -221,6 +221,10 @@ function M.is_keyword(word, keywords)
   return util.contains(keywords, word) or util.contains(keywords, (word:gsub("%-beta$", "")))
 end
 
+-- More bytes than any first word of a diagram has with the blank after it. No more are looked at for it: many directives
+-- without a plain space between them are one word, looked at for each of them.
+local WORD_LENGTH = 40
+
 ---The word that `text` starts with, to a plain space or a `;`. The keyword of a cynefin diagram ends with its `:`, and
 ---before a comment, as those of a pie chart, a quadrant, an XY and a radar chart, a wardley map and a Venn diagram do. A
 ---`:` may follow the one of a radar chart, and is not part of it. That of a treemap also ends before a name.
@@ -360,7 +364,7 @@ end
 ---@return mermaid_text.source.Place
 local function place_on_line(line, start, place)
   if place == "header" then
-    local word = line:match("^[^%s;]*", start)
+    local word = line:sub(start, start + WORD_LENGTH - 1):match("^[^%s;]*")
     for _, name in ipairs({ "services", "causes" }) do
       if M.is_keyword(word, PLACE_WORDS[name]) then
         return name
@@ -1351,9 +1355,10 @@ local function read_line(raw, lines, lnum, place, quotes)
   end
   while true do
     if place == "header" and kept == "" then
-      local start, text = skip_spaces(rest, 1), Blanks.mask(rest)
-      if place_on_line(text, start, place) == "causes" then
-        local word = text:match("^[^%s;]*;?", start)
+      local start = skip_spaces(rest, 1)
+      local text = Blanks.mask(rest:sub(start, start + WORD_LENGTH - 1))
+      if place_on_line(text, 1, place) == "causes" then
+        local word = text:match("^[^%s;]*;?")
         -- `rest` is the end of the line.
         return read_causes(raw, lines, lnum, #raw[lnum] - #rest + start + #word, word)
       end
@@ -1362,7 +1367,8 @@ local function read_line(raw, lines, lnum, place, quotes)
     local what, first, after
     -- The keyword of a type with quoted places may come after a directive, and a statement after the keyword.
     if place == "header" then
-      local word = first_word(kept .. Text.trim(rest)) or ""
+      local start = skip_spaces(rest, 1)
+      local word = first_word(kept .. Text.trim(rest:sub(start, start + WORD_LENGTH - 1))) or ""
       if not begun then
         quotes.blanks = M.is_keyword(word, BLANK_WORDS)
       end
@@ -1545,6 +1551,10 @@ function M.read(text, measure)
   end
   if not word then
     return nil, errors.syntax("the diagram is empty")
+  end
+  if M.is_keyword(word, BLANK_WORDS) and not M.is_keyword(word, { "eventmodeling" }) then
+    -- The data of an event modeling diagram is shown as it is written. As one text, since a tag may go on over lines.
+    lines = util.split(Blanks.breaks(table.concat(lines, "\n")), "\n")
   end
   return { lines = lines, raw = given, title = title, word = word, lnum = word_lnum }
 end

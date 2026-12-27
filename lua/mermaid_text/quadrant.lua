@@ -131,13 +131,13 @@ local function read_text(text, pos)
   return { text = stripped, markdown = false }, after
 end
 
----The lines of a text, without those that are empty.
+---The lines of a text, without those that are blank.
 ---@param raw mermaid_text.quadrant.Raw
 ---@return string[]
 local function lines_of(raw)
   local lines = {}
   for _, line in ipairs(Text.label_lines(raw.markdown and Text.strip_markers(raw.text) or raw.text) or {}) do
-    if line ~= "" then
+    if Blanks.strip(line) ~= "" then
       lines[#lines + 1] = line
     end
   end

@@ -381,14 +381,100 @@ local BLANK_TEXTS = {
   "swimlane LR\nA -- · --> B",
   "agentflow LR\nA -- · --> B",
   'agentflow LR\nflow "·"\nA\nend',
+}
+
+-- The same in types where such a text of no-break spaces is an empty one.
+local BLANK_TEXTS_BUT_NBSP = {
   "classDiagram\nclass A <<·>>",
   "classDiagram\nclass A {\n<<·>>\n}",
   "classDiagram\nclass `·`",
+  'classDiagram\nclass A["·"]',
+  "classDiagram\nclass A~·~",
+  'classDiagram\nA --> B : x\nnote for A "a<br>·<br>b"',
+  'stateDiagram\nstate "·" as A',
+  "stateDiagram\nA --> B : a<br>·<br>b",
+  'requirementDiagram\nelement a {\ndocref: "·"\n}',
+  'block\na["·"]\nb["c"]\na --> b',
+  'C4Context\nPerson(a, "·")',
   'requirementDiagram\nrequirement "·" {\n}',
   'block\na\nb\na -- "·" --> b',
   'C4Context\nPerson(a, "A", "·")',
-  'C4Context\nPerson(a, "·A·")',
 }
+
+-- What `drawn()` gives, an error without what it quotes.
+local function without_source(lines)
+  return type(lines) == "string" and lines:gsub('cannot parse ".*', "cannot parse") or lines
+end
+
+T["a type with all blanks"]["breaks a line at a tag with each in it"] = function()
+  for keyword, body in pairs({
+    flowchart = "A[a<br·/>b] -->|c<br··>d| B",
+    swimlane = "A[a<br·/>b] --> B",
+    agentflow = 'A[a<br·/>b] --> B@{ label: "c<BR·/>d" }',
+    sequenceDiagram = "participant A as a<br·/>b\nA->>B: c<br·>d\nNote over A: e<Br·/>f",
+    stateDiagram = "A --> B : a<br·/>b\nnote left of A : c<br·>d\nnote right of B\ne<br·/>f\nend note",
+    classDiagram = 'class A["a<br·/>b"]\nA --> B : c<br·>d\nnote for A "e<br·/>f"',
+    requirementDiagram = 'requirement "a<br·/>b" {\ntext: "c<br·>d"\n}',
+    block = 'a["a<br·/>b"]\nb\na -- "c<br·>d" --> b',
+    C4Context = 'Person(a, "a<br·/>b", "c<br·>d")',
+    mindmap = 'a<br·/>b\n c["d<br·\n·/>e"]',
+    kanban = "a<br·/>b\n c[d<br·>e]",
+    timeline = "a<br·/>b : c<br·>d",
+    journey = "section a<br·/>b\nc<br·>d: 5: e",
+    ishikawa = "a<br·/>b\n c<br·>d",
+    eventmodeling = "title a<br·/>b\ntf 01 ui A",
+    xychart = 'title "a<br·/>b"\nbar [1, 2]',
+    gantt = "section a<br·/>b\nc<br·>d :2024-01-01, 3d",
+    quadrantChart = 'title a<br·/>b\nquadrant-1 "c<br·>d"\ne: [0.1, 0.2]',
+  }) do
+    local joint = keyword == "eventmodeling" and " " or "\n"
+    local plain = draw(keyword .. joint .. fill(body, " "))
+    for _, char in ipairs(WIDE) do
+      eq({ keyword, char[1], drawn(keyword .. joint .. fill(body, char[2])) }, { keyword, char[1], plain })
+    end
+  end
+  -- A tag that a directive parts, the data of an event modeling diagram, and a type with fewer blanks.
+  eq(draw("sequenceDiagram\nA->>B: a<br" .. NBSP .. "%%{x}%%/>b"), draw("sequenceDiagram\nA->>B: a<br/>b"))
+  local data = table.concat(draw("eventmodeling\ntf 01 ui A {a<br" .. NBSP .. "/>b}"), "\n")
+  eq(data:find("<br" .. NBSP .. "/>", 1, true) ~= nil, true)
+  eq(table.concat(draw('erDiagram\nA ||--|| B : "a<br' .. EM_SPACE .. '/>b"'), ""):find("<br", 1, true) ~= nil, true)
+end
+
+T["a type with all blanks"]["leaves out a blank line of a quadrant chart"] = function()
+  for _, body in ipairs({
+    'quadrant-1 "a<br>·<br>b"',
+    'quadrant-1 "·<br>b"',
+    'quadrant-1 "·"',
+    'x-axis "·" --> High',
+    'y-axis "·"',
+    '"·": [0.5, 0.5]',
+  }) do
+    local plain = draw("quadrantChart\n" .. fill(body, " ") .. "\na: [0.1, 0.1]")
+    for _, char in ipairs(WIDE) do
+      eq(
+        { body, char[1], drawn("quadrantChart\n" .. fill(body, char[2]) .. "\na: [0.1, 0.1]") },
+        { body, char[1], plain }
+      )
+    end
+  end
+end
+
+T["a type with all blanks"]["has no brackets around a blank text of a C4 diagram"] = function()
+  for _, body in ipairs({
+    'Container(a, "A", "·", "d")',
+    'Container(a, "A", $techn="·")',
+    'Person(a, "A")\nPerson(b, "B")\nRel(a, b, "x", "·")',
+    'Boundary(a, "A", "·") {\nPerson(b, "B")\n}',
+  }) do
+    local plain = draw("C4Container\n" .. fill(body, " "))
+    for _, char in ipairs(WIDE) do
+      eq({ body, char[1], drawn("C4Container\n" .. fill(body, char[2])) }, { body, char[1], plain })
+    end
+  end
+  eq(draw('C4Context\nPerson(a, "A", "' .. NBSP .. '")'), draw('C4Context\nPerson(a, "A", " ")'))
+  local lines = table.concat(draw('C4Context\nPerson(a, "' .. IDEOGRAPHIC .. "A" .. NBSP .. '")'), "\n")
+  eq(lines:find(IDEOGRAPHIC .. "A" .. NBSP, 1, true) ~= nil, true)
+end
 
 T["a type with all blanks"]["draws a text of nothing else that is closed"] = function()
   for _, source in ipairs(BLANK_TEXTS) do
@@ -396,6 +482,13 @@ T["a type with all blanks"]["draws a text of nothing else that is closed"] = fun
       local lines = table.concat(draw(fill(source, blank)), "\n")
       eq({ source, lines:find(blank, 1, true) ~= nil }, { source, true })
     end
+  end
+  for _, source in ipairs(BLANK_TEXTS_BUT_NBSP) do
+    for _, blank in ipairs({ EM_SPACE, IDEOGRAPHIC }) do
+      local lines = table.concat(draw(fill(source, blank)), "\n")
+      eq({ source, lines:find(blank, 1, true) ~= nil }, { source, true })
+    end
+    eq({ source, without_source(drawn(fill(source, NBSP))) }, { source, without_source(drawn(fill(source, " "))) })
   end
   for _, source in ipairs({ "flowchart LR\nA --   --> B", "agentflow LR\nA --   --> B" }) do
     eq(refusal(source), 'line 2: cannot parse "--   --> B"')
@@ -693,6 +786,16 @@ T["every type"]["has only its own blanks after a directive below the keyword"] =
       { keyword, vim.deep_equal(drawn(keyword .. " %%{init: {\n}}%%" .. fill(body, EM_SPACE)), plain) },
       { keyword, false }
     )
+  end
+end
+
+T["every type"]["takes many directives with blanks between them without a long pause"] = function()
+  for _, keyword in ipairs({ "flowchart\nA", "erDiagram\nA", "ishikawa\nA", 'pie\n"a" : 1' }) do
+    for _, blank in ipairs({ NBSP, EM_SPACE, IDEOGRAPHIC }) do
+      local start = os.clock()
+      draw(("%%{a}%%" .. blank):rep(8000) .. keyword)
+      eq({ keyword, os.clock() - start < 5 }, { keyword, true })
+    end
   end
 end
 
