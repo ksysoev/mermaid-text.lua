@@ -59,10 +59,11 @@ fit to show to a user, and a `kind`:
 Install [mise](https://mise.jdx.dev), then run `mise trust && mise install` once.
 
 ```sh
-mise run fmt    # format with StyLua
-mise run lint   # StyLua check, selene and the lua-language-server type check
-mise run test   # the specs (mini.test, in headless Neovim), all or the files named
-mise run site   # build the documentation site into .site/
+mise run fmt      # format with StyLua
+mise run lint     # StyLua check, selene and the lua-language-server type check
+mise run test     # the specs (mini.test, in headless Neovim), all or the files named
+mise run site     # build the documentation site into .site/
+mise run unicode  # generate the table of character widths from Unicode's data files
 ```
 
 ## Contributing and releasing
