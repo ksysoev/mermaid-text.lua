@@ -100,6 +100,7 @@ local DECLARED_ID = '^([^%s:{};"<%[]+)()'
 ---@field note? { record: mermaid_text.state.Record, side: "left"|"right", text: string[], lnum: integer } the note whose lines are being read
 ---@field frames integer the composite states and regions read
 ---@field notes integer the notes read
+---@field left_out table<integer, boolean> the lines that are no part of a note, by their number
 
 ---@param state mermaid_text.state.State
 ---@param message string
@@ -494,6 +495,11 @@ end
 ---@return boolean|nil ok
 ---@return mermaid_text.Error|nil err
 local function read_note_line(state)
+  if state.left_out[state.lnum] then
+    -- It may have a wide space, which is no white space to the statements.
+    state.pos = #state.text + 1
+    return true
+  end
   local note = state.note --[[@as { record: mermaid_text.state.Record, side: "left"|"right", text: string[], lnum: integer }]]
   if not accept(state, "end%s+note%f[^%w_]") then
     note.text[#note.text + 1] = state.text
@@ -823,9 +829,10 @@ end
 ---@param measure mermaid_text.Measure
 ---@param limits? table<string, integer> `edges`, `subgraphs` (composite states and regions) and `notes`: the
 ---parse stops at one more; nil for no limits
+---@param left_out? table<integer, boolean> the lines that are no part of a note, as lua/mermaid_text/source.lua gives them
 ---@return mermaid_text.Graph|nil graph
 ---@return mermaid_text.Error|nil err a short reason, with the line it is about when there is one
-function M.parse(lines, measure, limits)
+function M.parse(lines, measure, limits, left_out)
   ---@type mermaid_text.state.State|nil
   local state
   for lnum, line in ipairs(lines) do
@@ -853,6 +860,7 @@ function M.parse(lines, measure, limits)
         direction = "TB",
         frames = 0,
         notes = 0,
+        left_out = left_out or {},
       }
     end
     if state then

@@ -24,7 +24,7 @@ local LIMITS = {
 ---@return mermaid_text.Canvas|nil
 ---@return mermaid_text.Error|nil err
 local function draw(source, measure, limits)
-  local diagram, err = require("mermaid_text.mindmap").parse(source.lines, measure)
+  local diagram, err = require("mermaid_text.mindmap").parse(source.lines, measure, source.left_out)
   if not diagram then
     return nil, err
   end

@@ -265,6 +265,10 @@ local METADATA = {
   { "a `%%` without quotes", "@{\n label: 50 %% off\n shape: tool\n}", "subroutine 50 %% off" },
   { "quoted lines like comments", '@{ label: "a\n%% b\naccTitle: c" }', "round a|%% b|accTitle: c" },
   { "a `%%` after an apostrophe", "@{\n label: it's 5 %% b\n} %% it's", "round it's 5 %% b" },
+  { "a directive of several lines in a text", '@{ label: "x %%{init:\n{}\n}%% z" }', "round x z" },
+  { "a directive of one line alone on it", '@{ label: "x\n%%{init: {}}%%\ny" }', "round x||y" },
+  { "a directive alone on its lines", '@{ label: "x\n%%{init:\n{}\n}%%\ny" }', "round x||y" },
+  { "a line like a comment below blank lines", '@{ label: "x\n\n%% c\ny" }', "round x||%% c|y" },
   { "a directive in a text", '@{ label: "a%%{init: {}}%%b" }', "round a b" },
   { "a pictogram", '@{ icon: "fa:star", img: "https://example.com/a.png", w: 60, view: collapsed }', "round a" },
 }
@@ -564,6 +568,7 @@ local ERRORS = {
   { "a@{ shape: Tool }", "syntax", 'line 2: "Tool" is no node shape' },
   { "b\na@{\nshape: tool", "syntax", "line 3: `@{` is not closed" },
   { 'b %% c\na@{ label: "x\n5 %% d\n%% e', "syntax", "line 3: `@{` is not closed" },
+  { 'a@{ label: "x\n%%{y\n\n}%%\nz" }\nb ==> c', "syntax", 'line 7: cannot parse "==> c"' },
   { "a@{\nshape: tool %% why\n}", "unsupported", 'line 2: the node shape "tool %% why" is not supported yet' },
   { "a@{ shape: tool %% why }", "unsupported", 'line 2: the node shape "tool %% why" is not supported yet' },
   { 'a@{ label: "x\n5 %% y" } %% c\n%% d\nb ==> c', "syntax", 'line 5: cannot parse "==> c"' },

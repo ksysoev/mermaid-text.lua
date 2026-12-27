@@ -20,7 +20,7 @@ local DIRECTIONS = { "TB", "BT", "LR", "RL" }
 
 local function parse(...)
   local source = assert(read(table.concat({ "stateDiagram-v2", ... }, "\n"), neovim))
-  return state.parse(source.lines, neovim)
+  return state.parse(source.lines, neovim, nil, source.left_out)
 end
 
 -- The graph of a diagram that parses.
@@ -237,6 +237,34 @@ T["parse()"]["keeps all lines of a note but comments"] = function()
     { side = "left", text = { "one" } },
   })
   eq(#graph.nodes, 1)
+end
+
+-- { name, lines of a note, its text }
+local LEFT_OUT = {
+  { "a comment line", { "x", "%% c", "y" }, { "x", "y" } },
+  { "comment lines in a row", { "x", "%% c", "  %% d", "%%", "y" }, { "x", "y" } },
+  { "blank lines above comment lines", { "x", "", " \194\160", "%% c", "", "%% d", "y" }, { "x", "y" } },
+  { "a wide space above a comment line", { "x", "\227\128\128", "%% c", "y" }, { "x", "y" } },
+  { "no blank line below a comment line", { "x", "", "%% c", "", "y" }, { "x", "", "y" } },
+  { "no blank lines without a comment", { "x", "", "", "y" }, { "x", "", "", "y" } },
+  { "a directive of several lines in a line", { "x %%{init:", "{}", "}%% z" }, { "x z" } },
+  { "a directive of one line alone on it as a blank line", { "x", "%%{init: {}}%%", "y" }, { "x", "", "y" } },
+  { "a directive alone on its lines as a blank line", { "x", "%%{init:", "{}", "}%%", "y" }, { "x", "", "y" } },
+  { "a directive and the comment below it", { "x", "%%{init:", "{}}%%", "%% c", "y" }, { "x", "y" } },
+}
+
+for _, case in ipairs(LEFT_OUT) do
+  T["parse()"]["leaves out of a note " .. case[1]] = function()
+    local lines = vim.list_extend({ "note right of A" }, case[2])
+    lines[#lines + 1] = "end note"
+    local graph = graph_of(unpack(lines))
+    eq(graph:node("A").notes, { { side = "right", text = case[3] } })
+    eq(#graph.nodes, 1)
+    -- The lines count in the number of an error below.
+    lines[#lines + 1] = "}"
+    local _, err = parse(unpack(lines))
+    eq(err and err.message:match("^line %d+"), "line " .. #lines + 1)
+  end
 end
 
 T["parse()"]["reads no-break spaces as spaces"] = function()

@@ -45,7 +45,7 @@ local M = {}
 
 ---The line being read, or the last one of what goes on over several.
 ---@class mermaid_text.kanban.Scanner: mermaid_text.metadata.Scanner
----@field comments table<integer, boolean>
+---@field left_out table<integer, boolean>
 ---@field plain string[] the lines before their attributes got single quotes, each as long as in `lines`
 ---@field metadata string[] the lines as they are read in metadata
 
@@ -145,7 +145,7 @@ local function read_text(scanner)
       parts[#parts + 1] = "\n"
       repeat
         lnum = lnum + 1
-      until not scanner.comments[lnum]
+      until not scanner.left_out[lnum]
       text, pos = scanner.lines[lnum], 1
     end
   end
@@ -187,7 +187,7 @@ local function read_metadata(scanner)
     lnum = scanner.lnum,
     measure = scanner.measure,
     lines = scanner.metadata,
-    comments = scanner.comments,
+    left_out = scanner.left_out,
   }
   local data, err = Metadata.read(inner, true)
   scanner.text, scanner.pos, scanner.lnum = inner.text, inner.pos, inner.lnum
@@ -399,9 +399,11 @@ end
 ---Read a kanban board.
 ---@param source string[] its lines, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure what cuts the text an error quotes
+---@param added? table<integer, boolean> the lines that are no part of a text but for the comments, as lua/mermaid_text/source.lua
+---gives them
 ---@return mermaid_text.Kanban|nil
 ---@return mermaid_text.Error|nil err
-function M.parse(source, measure)
+function M.parse(source, measure, added)
   local lines = util.copy(source)
   local lnum = 1
   while lines[lnum] and Text.trim(lines[lnum]) == "" do
@@ -433,7 +435,7 @@ function M.parse(source, measure)
     lines = quoted,
     plain = lines,
     metadata = metadata,
-    comments = comments,
+    left_out = Source.left_out(lines, comments, added),
   }
 
   local classes, ids, name_err = find_names(scanner)

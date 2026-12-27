@@ -14,6 +14,7 @@ end
 local Styling = require("mermaid_text.styling")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
+local util = require("mermaid_text.util")
 
 local M = {}
 
@@ -34,6 +35,7 @@ local M = {}
 ---@field text string the source
 ---@field pos integer where the next character to read is
 ---@field lnum integer the line of that character
+---@field left_out table<integer, boolean> the lines that are no part of a text, by their number
 ---@field measure mermaid_text.Measure
 ---@field nodes mermaid_text.mindmap.Node[]
 ---@field open { index: integer, indent: integer }[] the last node and those above it in the tree, the root first
@@ -144,9 +146,23 @@ function Parser:read_decorations()
   end
 end
 
+---`raw`, a text that starts on line `lnum`, without the lines that are no part of it.
+---@param raw string
+---@param lnum integer
+---@return string
+function Parser:without_left_out(raw, lnum)
+  local kept = {}
+  for index, line in ipairs(util.split(raw, "\n")) do
+    if not self.left_out[lnum + index - 1] then
+      kept[#kept + 1] = line
+    end
+  end
+  return table.concat(kept, "\n")
+end
+
 ---Read the text of a shape, up to what closes it.
 ---@param lnum integer the line of the node
----@return string|nil raw nil when it is empty
+---@return string|nil raw nil when it is empty; without what is no part of it
 ---@return boolean|nil markdown
 ---@return mermaid_text.Error|nil err
 function Parser:read_text(lnum)
@@ -154,7 +170,7 @@ function Parser:read_text(lnum)
   if text:sub(first, first) ~= '"' then
     local raw = not mark_at(text, first, CLOSERS) and text:match("^[^%)%]%(}]+", first) or ""
     self:move(first + #raw)
-    return raw ~= "" and raw or nil, false
+    return raw ~= "" and self:without_left_out(raw, lnum) or nil, false
   end
   local markdown = text:sub(first + 1, first + 1) == "`"
   first = first + (markdown and 2 or 1)
@@ -166,7 +182,7 @@ function Parser:read_text(lnum)
   end
   self:move(last + #closer)
   self:skip_blank()
-  return last > first and text:sub(first, last - 1) or nil, markdown
+  return last > first and self:without_left_out(text:sub(first, last - 1), lnum) or nil, markdown
 end
 
 ---Read the node at the next character.
@@ -251,14 +267,18 @@ end
 ---Read the source of a mindmap.
 ---@param lines string[] as `read()` of lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure
+---@param left_out? table<integer, boolean> the lines that are no part of a text, as `read()` gives them
 ---@return mermaid_text.mindmap.Diagram|nil
 ---@return mermaid_text.Error|nil err
-function M.parse(lines, measure)
+function M.parse(lines, measure, left_out)
   -- As in Mermaid, the attributes of an HTML tag have single quotes: double ones would end the text the tag is in.
   local text = table.concat(lines, "\n"):gsub("<%w[^<>]*>", function(tag)
     return (tag:gsub('="([^"]*)"', "='%1'"))
   end)
-  local parser = setmetatable({ text = text, pos = 1, lnum = 1, measure = measure, nodes = {}, open = {} }, Parser)
+  local parser = setmetatable(
+    { text = text, pos = 1, lnum = 1, left_out = left_out or {}, measure = measure, nodes = {}, open = {} },
+    Parser
+  )
   parser:skip_blank()
   -- The keyword. The root may be on its line.
   parser:move(text:match("^[^%s;]+;?()", parser.pos) or parser.pos)

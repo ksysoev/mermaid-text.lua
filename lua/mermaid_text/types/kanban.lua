@@ -25,7 +25,7 @@ local LIMITS = {
 ---@return mermaid_text.Canvas|nil
 ---@return mermaid_text.Error|nil err
 local function draw(source, measure, limits, width)
-  local board, err = require("mermaid_text.kanban").parse(source.lines, measure)
+  local board, err = require("mermaid_text.kanban").parse(source.lines, measure, source.left_out)
   if not board then
     return nil, err
   end
