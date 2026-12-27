@@ -10,16 +10,19 @@ end
 
 local M = {}
 
----An expression that is a text: some characters, the name of a rule, or a description.
----@alias mermaid_text.railroad.LeafKind "terminal"|"nonterminal"|"special"
+---An expression that is a text: some characters, the name of a rule, a description, or one character of several, such as
+---`[a-z]`.
+---@alias mermaid_text.railroad.LeafKind "terminal"|"nonterminal"|"special"|"characters"
 
----An expression made of others. An exception is its first one, but not its second one.
----@alias mermaid_text.railroad.GroupKind "sequence"|"choice"|"optional"|"zero_or_more"|"one_or_more"|"exception"
+---An expression made of others. An exception is its first one, but not its second one. The last two take no text: they
+---say what must follow, or must not.
+---@alias mermaid_text.railroad.GroupKind "sequence"|"choice"|"optional"|"zero_or_more"|"one_or_more"|"exception"|"followed_by"|"not_followed_by"
 
 ---@class mermaid_text.railroad.Node
 ---@field kind mermaid_text.railroad.LeafKind|mermaid_text.railroad.GroupKind
 ---@field text? string of a leaf
 ---@field items mermaid_text.railroad.Node[] two or more of a sequence and a choice, two of an exception, none of a leaf, else one
+---@field count? string how often one that is repeated comes, when that is limited: `3`, `2..5` or `2+`
 ---@field height integer how deep expressions are nested in it: 0 for a leaf
 
 ---@class mermaid_text.railroad.Rule

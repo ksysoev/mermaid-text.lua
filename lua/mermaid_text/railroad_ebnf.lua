@@ -7,13 +7,10 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Scanner = require("mermaid_text.railroad_scanner")
 local Text = require("mermaid_text.text")
 
 local M = {}
-
----What a sign after an element makes of it.
----@type table<string, mermaid_text.railroad.GroupKind>
-local POSTFIXES = { ["?"] = "optional", ["*"] = "zero_or_more", ["+"] = "one_or_more" }
 
 ---The brackets: the pattern of the closing one, and what is made of an element in them.
 ---@type table<string, { closer: string, kind?: mermaid_text.railroad.GroupKind }>
@@ -85,7 +82,7 @@ local function read_primary(scanner)
     local inner = scanner:enclosed(bracket.closer, read_choice)
     return inner and bracket.kind and scanner:group(bracket.kind, { inner }) or inner
   end
-  local name = not scanner:rule_name() and not scanner:at_styling() and scanner:name()
+  local name = scanner:reference()
   if not name then
     return nil
   end
@@ -120,7 +117,7 @@ local function read_term(scanner)
       end
       node = scanner:group("exception", { node, except })
     else
-      node = scanner:group(POSTFIXES[sign], { node })
+      node = scanner:group(Scanner.POSTFIXES[sign], { node })
     end
   end
   return nil
@@ -129,34 +126,13 @@ end
 ---@param scanner mermaid_text.railroad.Scanner
 ---@return mermaid_text.railroad.Node|nil
 local function read_sequence(scanner)
-  local items = {}
-  local comma
-  repeat
-    local item = read_term(scanner)
-    if not item then
-      if scanner.err or comma or #items == 0 then
-        return scanner:fail()
-      end
-      break
-    end
-    items[#items + 1] = item
-    comma = scanner:take("^,")
-  until false
-  return scanner:group("sequence", items)
+  return scanner:sequence(read_term, "^,")
 end
 
 ---@param scanner mermaid_text.railroad.Scanner
 ---@return mermaid_text.railroad.Node|nil
 function read_choice(scanner)
-  local items = {}
-  repeat
-    local item = read_sequence(scanner)
-    if not item then
-      return nil
-    end
-    items[#items + 1] = item
-  until not scanner:take("^|")
-  return scanner:group("choice", items)
+  return scanner:choice(read_sequence, "^|")
 end
 
 ---@type mermaid_text.railroad.Form
@@ -173,7 +149,7 @@ local FORM = {
 ---@return mermaid_text.Railroad|nil
 ---@return mermaid_text.Error|nil err
 function M.parse(lines, measure, max_depth)
-  return require("mermaid_text.railroad_scanner").parse(lines, measure, FORM, max_depth)
+  return Scanner.parse(lines, measure, FORM, max_depth)
 end
 
 return M
