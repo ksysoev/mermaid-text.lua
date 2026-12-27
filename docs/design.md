@@ -44,6 +44,7 @@ source ─► init ─► parser ─► model ─► layout ─► canvas ─►
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
 | `text.lua` | same | Labels: `<br>`, entity codes, trimming |
 | `measure.lua` | new | Default character splitting and width |
+| `unicode.lua` | new, generated | The character ranges `measure.lua` reads |
 | `util.lua` | new | The few `vim.*` helpers the code uses |
 
 A diagram type stays what it is today: keywords, a parser and a layout. Adding one changes the table of types and adds
@@ -85,7 +86,9 @@ many cells each character takes.
   cells. Splitting it by code point and adding up the widths gives another result.
 - **It is an argument, not a global setting.** Two plugins in one Neovim may share the module.
 - **The default** covers plain Lua: UTF-8 decoding, a generated table of wide and zero-width ranges, and simple rules
-  for joined emoji. It will not match every terminal.
+  for joined emoji. It will not match every terminal. `scripts/unicode.lua` generates the table from Unicode's data
+  files: East Asian Width W and F and the emoji shown as such by default are two cells, ambiguous characters one. Where
+  it differs from Neovim, and why, is in `tests/measure_samples.lua`.
 - **Box characters must be one cell wide.** `render()` checks them with the given `width` and returns `glyph_width`
   when they are not, as with `'ambiwidth'` set to `double`.
 
