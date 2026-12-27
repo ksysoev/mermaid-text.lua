@@ -573,4 +573,44 @@ for _, case in ipairs(TITLES) do
   end
 end
 
+-- { name, width of the box, title, rows }
+local TITLES_OF_LINES = {
+  {
+    "narrower than the drawing",
+    9,
+    { "abc", "", "ab" },
+    { "   abc", "", "   ab", "┌───────┐", "└───────┘" },
+  },
+  { "wider than the drawing", 3, { "abcdefg", "abcde" }, { "abcdefg", " abcde", "  ┌─┐", "  └─┘" } },
+  -- Each line is centered over the lines below it: over the whole width, the "ab" would be a cell further right.
+  { "narrower and wider", 3, { "a", "abcdef", "ab" }, { "  a", "abcdef", " ab", " ┌─┐", " └─┘" } },
+  { "of wide characters", 3, { "日本語", "日本" }, { "日本語", " 日本", " ┌─┐", " └─┘" } },
+  -- It has no cell before it to belong to when it is written.
+  {
+    "with a combining character at the start",
+    3,
+    { "abcdefg", "\204\129abc" },
+    { "abcdefg", "  abc", "  ┌─┐", "  └─┘" },
+  },
+  { "without lines", 3, {}, { "┌─┐", "└─┘" } },
+}
+
+for _, case in ipairs(TITLES_OF_LINES) do
+  T["Canvas:title()"]["centers lines " .. case[1]] = function()
+    -- Neovim measures a combining character at the start of a text as a cell.
+    local measure = require("mermaid_text.measure")
+    local canvas, by_line = Canvas.new(measure), Canvas.new(measure)
+    canvas:box(0, 0, case[2], 2)
+    canvas:title(case[3])
+    eq(canvas:lines(), case[4])
+    -- The same as one call for each line, from the last.
+    by_line:box(0, 0, case[2], 2)
+    for index = #case[3], 1, -1 do
+      by_line:title(case[3][index])
+    end
+    eq(canvas:chunks(), by_line:chunks())
+    eq({ canvas:width(), canvas:height() }, { by_line:width(), #case[4] })
+  end
+end
+
 return T

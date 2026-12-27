@@ -619,9 +619,7 @@ function M.draw(model, measure, width, limits, title)
     end
     top = top + band.height + 1
   end
-  for index = #above, 1, -1 do
-    canvas:title(above[index])
-  end
+  canvas:title(above)
   return canvas
 end
 

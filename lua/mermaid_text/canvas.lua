@@ -552,24 +552,39 @@ function Canvas:text(x, y, text, kind)
   end
 end
 
----Write `text`, the title of the diagram, on a new row above all that is drawn, centered over it. A
----title wider than the drawing moves the drawing to the right, to its middle. Call it last: the
----coordinates of what is drawn change.
----@param text string one line
-function Canvas:title(text)
-  local spare = self:width() - self.measure.width(text)
-  local shift = math.max(math.floor(-spare / 2), 0)
+---Write the title of the diagram on new rows above all that is drawn. Its lines are placed from the last to the first,
+---each centered over the drawing with the lines below it. A line wider than that moves all below it to the right, to its
+---middle. Call it once, with the whole title, and last: every call moves all that is drawn, so its coordinates change.
+---@param title string|string[] one line, or the lines from the top
+function Canvas:title(title)
+  local lines = type(title) == "string" and { title } or title --[[@as string[] ]]
+  local count = #lines
+  local width = self:width()
+  -- How far the drawing moves to the right in all, and by the index of a line, how far it had moved when that line was
+  -- written. The lines are written above row 0, and everything moves to its place once, at the end.
+  local shift = 0
+  ---@type table<integer, integer>
+  local shift_at = {}
+  for index = count, 1, -1 do
+    local spare = width - self.measure.width(lines[index])
+    local step = math.max(math.floor(-spare / 2), 0)
+    local y = index - 1 - count
+    self:text(math.max(math.floor(spare / 2), 0), y, lines[index], "text")
+    shift = shift + step
+    shift_at[index] = shift
+    width = math.max(width + step, (self.ends[y] or -1) + 1)
+  end
   ---@type table<integer, table<integer, mermaid_text.canvas.Cell>>, table<integer, integer>
   local rows, ends = {}, {}
   for y, row in pairs(self.rows) do
+    local by = shift - (shift_at[y + count + 1] or 0)
     local moved = {}
     for x, cell in pairs(row) do
-      moved[x + shift] = cell
+      moved[x + by] = cell
     end
-    rows[y + 1], ends[y + 1] = moved, self.ends[y] + shift
+    rows[y + count], ends[y + count] = moved, self.ends[y] + by
   end
-  self.rows, self.ends, self.last_row = rows, ends, self.last_row + 1
-  self:text(math.max(math.floor(spare / 2), 0), 0, text, "text")
+  self.rows, self.ends, self.last_row = rows, ends, self.last_row + count
 end
 
 ---Put `glyph` at `x`, `y`: a part of a head, over the line there.

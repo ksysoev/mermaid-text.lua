@@ -177,9 +177,7 @@ function M.draw(packet, measure, width, limits, title)
     end
     bottom = top + 2
   end
-  for index = #above, 1, -1 do
-    canvas:title(above[index])
-  end
+  canvas:title(above)
   return canvas
 end
 

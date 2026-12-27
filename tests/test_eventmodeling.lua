@@ -313,6 +313,18 @@ T["draws"]["the title of the diagram, or that of the front matter"] = function()
   eq(#lines("eventmodeling title one two three four five six\ntf 1 evt A", { width = 21 }), 2 + 4)
 end
 
+T["draws"]["a long title without a long pause"] = function()
+  -- Moving the drawing once for each line would take far longer than the 3 seconds.
+  local source = "---\ntitle: " .. ("word "):rep(80000) .. "\n---\neventmodeling\ntf 1 evt A"
+  local start = vim.uv.hrtime()
+  local diagram = assert(mermaid.render(source, { width = 80, limits = { eventmodeling = { rows = 6000 } } }))
+  local elapsed = (vim.uv.hrtime() - start) / 1e6
+  eq(diagram.height, 5000 + 4)
+  if elapsed > 3000 then
+    error(("rendering took %.0f ms"):format(elapsed), 0)
+  end
+end
+
 T["opts.width"] = MiniTest.new_set()
 
 T["opts.width"]["has to fit the lanes and a frame"] = function()
