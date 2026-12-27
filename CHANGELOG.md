@@ -130,6 +130,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   diagram, as in Mermaid, only comments on a line of their own are skipped, and `accTitle` and `accDescr` are text.
 - A `%%{...}%%` directive may be anywhere between two parts of the document of a JSON or a YAML diagram, such as a key and
   its value. It was a `syntax` error there. In quoted texts it is text.
+- As in Mermaid, a `%%{...}%%` directive over several lines no longer splits the statement it is in: `A --> B` is a link
+  also with one before the `B`. An error in such a statement has the number of the directive's last line. XY and
+  radar charts, wardley maps, and Venn, `c4-beta`, event modeling, railroad, ZenUML, JSON and YAML diagrams read
+  directives in ways of their own.
 - As in Mermaid, nothing in the metadata of an agentflow (`@{ ... }`) is a comment, so one after a value is part of the
   value. In the brackets of a mindmap's node only a line that starts with `%%` is a comment. Both hold over several lines,
   where text after `%%` was lost.
