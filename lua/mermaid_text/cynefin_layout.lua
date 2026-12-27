@@ -188,10 +188,16 @@ end
 ---@param measure mermaid_text.Measure
 ---@return mermaid_text.cynefin.Arrow[]
 local function pick_down(transitions, upper, lower, side, measure)
-  -- What is left for the labels of two arrows is shared equally.
-  local half = math.floor((side - 7) / 2)
-  local up = first_fitting(between(transitions, lower, upper, true), half, measure)
-  local down = first_fitting(between(transitions, upper, lower, true), half, measure)
+  -- What two arrows leave for their labels. When one label needs more than half of it, it gets what the other leaves.
+  local room = side - 7
+  local half = math.floor(room / 2)
+  local ups, downs = between(transitions, lower, upper, true), between(transitions, upper, lower, true)
+  local up, down = first_fitting(ups, half, measure), first_fitting(downs, half, measure)
+  if up and not down then
+    down = first_fitting(downs, room - up.width, measure)
+  elseif down and not up then
+    up = first_fitting(ups, room - down.width, measure)
+  end
   if up and down then
     return { up, down }
   end

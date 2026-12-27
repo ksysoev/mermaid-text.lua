@@ -562,6 +562,7 @@ its label beside it. These are in a list below the grid, in the order of the sou
 - a transition from corner to corner across the grid (complex and clear, complicated and chaotic);
 - one with a label that does not fit beside its arrow: a word is too wide, or it takes more than four lines. In a wider
   drawing it may fit;
+- one of two opposite ones above each other, when both labels together do not fit beside confusion;
 - one that repeats an arrow, from and to the same domains;
 - a second one between confusion and the same corner;
 - between frames beside each other, any transition when the drawing is narrower than 39 cells.

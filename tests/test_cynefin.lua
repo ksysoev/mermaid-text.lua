@@ -334,6 +334,16 @@ T["draws"]["one of two opposite arrows when there is no room for both labels"] =
   eq(list(source, 80), {})
 end
 
+T["draws"]["two opposite arrows when a label leaves room for the shorter one"] = function()
+  local both = "cynefin\ncomplex --> chaotic%s\nchaotic --> complex%s"
+  eq(list(both:format(': "Disorganization"', ': "Fix"'), 80), {})
+  eq(list(both:format(': "Fix"', ': "Disorganization"'), 80), {})
+  eq(list(both:format(': "Disorganization"', ""), 80), {})
+  eq(list(both:format(': "Disorganization"', ': "Disorganization"'), 80), {
+    "Chaotic ──► Complex: Disorganization",
+  })
+end
+
 T["draws"]["the title above, wrapped to the width"] = function()
   local lines = draw("---\ntitle: b\n---\ncynefin\ntitle " .. ("cc "):rep(20), 40)
   eq({ vim.trim(lines[1]), vim.trim(lines[2]) }, { ("cc "):rep(12) .. "cc", ("cc "):rep(6) .. "cc" })

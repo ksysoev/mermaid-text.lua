@@ -584,6 +584,13 @@ local function after_header(text, place)
   return text:match("^[LTB][RBT]%s*:%s*()", start) or start
 end
 
+---Spaces, as many as `text` has bytes.
+---@param text string
+---@return string
+local function blanks(text)
+  return (" "):rep(#text)
+end
+
 ---The first text without quotes in a part of a line of a cynefin diagram: a title, or a text for screen readers. It goes
 ---on to the end of the line, and may come after the items of a domain.
 ---@param line string
@@ -592,7 +599,8 @@ end
 ---@return integer|nil pos
 ---@return boolean is_title
 local function find_bare_text(line, first, last)
-  local part = line:sub(first, last)
+  -- Without the names of classes and icons, which may be the same words.
+  local part = line:sub(first, last):gsub(":::[%w_%-]+", blanks):gsub("::icon%([^)]*%)", blanks)
   local title = part:match("()title%f[%z%s\194\227]")
   local pos = part:match("()acc[TD]%l%l%l%l%f[%A]")
   while pos and pos < (title or math.huge) do
