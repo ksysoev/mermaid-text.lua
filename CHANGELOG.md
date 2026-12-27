@@ -7,6 +7,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 
 - Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in
   `opts.limits.requirement`.
+- Draws swimlane diagrams (`swimlane`): flowcharts whose subgraphs at the top are lanes, bands across the whole drawing,
+  as columns or rows. The [support matrix](docs/support.md#swimlanes) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
