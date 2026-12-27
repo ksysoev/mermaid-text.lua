@@ -28,6 +28,7 @@ local DEFAULTS = {
   swimlane = { nodes = 100, edges = 100, subgraphs = 50 },
   er = { nodes = 100, edges = 100, node_rows = 100 },
   agentflow = { nodes = 100, edges = 100, subgraphs = 50 },
+  c4 = { nodes = 100, edges = 100, subgraphs = 50, node_rows = 100 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -76,6 +77,9 @@ local ER_PAIR = "erDiagram\na ||--|| b : x\na ||--|| b : y\na ||--|| b : z"
 
 -- Three relations of two classes.
 local CLASS_PAIR = "classDiagram\nA --> B : x\nA --> B : y\nA --> B : z"
+
+-- Three relations of two elements.
+local C4_PAIR = "C4Context\nSystem(a, A)\nSystem(b, B)\nRel(a, b, x)\nRel(a, b, y)\nRel(a, b, z)"
 
 T["opts.limits"] = MiniTest.new_set()
 
@@ -161,6 +165,18 @@ local CASES = {
     2,
     "more than 1 containers",
   },
+  -- A boundary that holds nothing is a node, not a subgraph.
+  { "c4", "nodes", "C4Context\nSystem(a, A)\nBoundary(b, B) {\n}", 2, "2 nodes, 0 edges" },
+  { "c4", "nodes", C4_PAIR, 3, "links 3 ranks longer than the shortest" },
+  { "c4", "edges", C4_PAIR, 3, "more than 2 relations" },
+  {
+    "c4",
+    "subgraphs",
+    "C4Context\nBoundary(a, A) {\nBoundary(b, B) {\nBoundary(c, C) {\n}\n}\n}",
+    2,
+    "more than 1 subgraphs",
+  },
+  { "c4", "node_rows", 'C4Context\nSystem(a, A, "x<br>y")', 4, "4 rows in a node" },
 }
 
 for _, case in ipairs(CASES) do

@@ -7,6 +7,7 @@
 local MiniTest = require("mini.test")
 
 local agentflow = require("mermaid_text.agentflow")
+local c4 = require("mermaid_text.c4")
 local check = require("tests.check")
 local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
@@ -29,6 +30,10 @@ local eq = MiniTest.expect.equality
 local CHECKS = {
   agentflow = function(source)
     local graph = assert(agentflow.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
+  c4 = function(source)
+    local graph = assert(c4.parse(assert(read(source, neovim)).lines, neovim))
     eq(check.problem(graph), nil)
   end,
   -- The invariants of tests/check.lua.

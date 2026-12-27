@@ -14,8 +14,8 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane and agentflow diagrams are drawn
-today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
+Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow and C4 diagrams are
+drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -197,6 +197,10 @@ nil	too_large: too large to draw (more than 100 edges)
 | `agentflow` | `nodes` | 100 | as for `flowchart`; a collapsed container is one, and the nodes in it do not count |
 | `agentflow` | `edges` | 100 | as for `flowchart`, with the links in collapsed containers |
 | `agentflow` | `subgraphs` | 50 | containers (`flow`), with the collapsed ones and those in them |
+| `c4` | `nodes` | 100 | elements, and the boundaries that hold nothing; also the relations with a text between two different ones |
+| `c4` | `edges` | 100 | relations; one written twice alike is drawn once |
+| `c4` | `subgraphs` | 50 | boundaries and deployment nodes that hold something |
+| `c4` | `node_rows` | 100 | rows of one box: its name, type and description, once wrapped |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

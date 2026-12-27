@@ -56,7 +56,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram`, `classDiagram-v2` | yes | Boxes with compartments for attributes and methods; UML [line ends](#line-ends); namespaces are frames. [Not drawn](#class-diagrams): markdown strings, quoted texts of several lines, lollipops with another end |
 | [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | yes | Boxes with a table of attributes; crow's-foot line ends |
 | [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation |
-| [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`, `c4-beta` | no | Boxes with name, technology and wrapped description; boundaries are frames |
+| [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment` | yes | Boxes with name, type, technology and wrapped description; databases are cylinders; boundaries are frames. [Not drawn](#c4-diagrams): the direction of a relation, styles, markdown strings, quoted texts of several lines, `c4-beta` |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | no | Stick figures for actors and rounded boxes for use cases; the system is a frame |
 | [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | yes | Boxes [shaped by the kind of step](#agentflow); flows are frames; [some syntax](#agentflow) is not drawn |
@@ -168,6 +168,44 @@ Not drawn, each an error of the kind `unsupported`:
 - markdown strings.
 
 A text in brackets that goes on over several lines is an error of the kind `syntax`.
+
+### C4 diagrams
+
+| Part | Drawn as |
+| --- | --- |
+| Person | A box marked `«person»` above its name |
+| System, container, component | A box with its name and its type and technology, such as `[Container: Java]` |
+| Database (`SystemDb`, `ContainerDb`, `ComponentDb`) | The same in a cylinder |
+| Queue (`SystemQueue`, `ContainerQueue`, `ComponentQueue`) | The same in a box marked `«queue»` |
+| External element (`..._Ext`) | Marked `«external»` |
+| Description | Below a rule in the box |
+| Boundary, deployment node | A frame with its name and type on the border: `Shop [SYSTEM]`. One that holds nothing is a box |
+| Relation | An arrow with its label, and its technology below it; `BiRel` has an arrow at both ends, `Rel_Back` runs back |
+| `title` | A line above the diagram, in place of the title of the front matter |
+
+The texts of a box and of a relation wrap at 40 cells. Every macro is drawn in every one of the five diagrams. A relation
+may join boundaries. One written twice alike is drawn once.
+
+As in Mermaid, the relations of a `C4Dynamic` diagram are numbered in the order they are written in, and the index of
+`RelIndex` is not looked at. An alias given twice changes the element that has it, and a relation without a label
+argument is left out; one to an alias that nothing has is an error of the kind `syntax`.
+
+Unlike in Mermaid, the layout decides where the elements are:
+
+- `Rel_U`, `Rel_Down` and the others with a direction are drawn as plain relations;
+- `Node_L` and `Node_R` are drawn as `Node`;
+- `direction` turns the whole diagram, as in a flowchart.
+
+Not drawn, each an error of the kind `unsupported`:
+
+- a `direction` in a boundary that is not the diagram's;
+- a relation of a boundary with itself or with what is in it;
+- markdown strings (``"`**text**`"``) and quoted texts of several lines;
+- `c4-beta` diagrams, which have a syntax of their own.
+
+Styles and layout settings (`UpdateElementStyle`, `UpdateRelStyle`, `UpdateLayoutConfig`, `AddElementTag`, `AddRelTag`,
+`classDef`, `style`, `click`), sprites, tags and links are ignored, and so are the description of a relation and the one
+of a deployment node that is a frame.
 
 ## Trees, lists and lanes
 
