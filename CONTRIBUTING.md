@@ -38,7 +38,7 @@ that a user of the package can notice adds a line to `CHANGELOG.md`.
 
 ## Releasing
 
-A tag is a release, and the tag is the only version: no file in the repository holds one (the rockspec is generated).
+A tag is a release, and the tag is the only version: no file but `CHANGELOG.md` holds one (the rockspec is generated).
 `.github/workflows/release.yml` runs on a pushed `v*` tag.
 
 - **Before a release**, check that `CHANGELOG.md` on `main` has a section for the version.

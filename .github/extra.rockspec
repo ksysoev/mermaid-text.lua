@@ -13,6 +13,10 @@
 -- Lux ignores a `description` it cannot read (a bad URL, a wrong type) and keeps the generated one, without
 -- failing: after a change here, read the rockspec the Rock (test mode) job prints (step "Generate rockspec"),
 -- not only its status.
+
+-- Lux's default is 3.1, which LuaRocks before 3.12 refuses ("unknown rockspec format").
+rockspec_format = "3.0"
+
 description = {
   summary = "Draw Mermaid diagrams as text, in pure Lua: the source of a diagram in, lines of box-drawing characters out.",
   detailed = [[
