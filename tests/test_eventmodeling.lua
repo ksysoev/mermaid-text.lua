@@ -163,7 +163,20 @@ T["reads"]["comments with what is skipped in other places"] = function()
   eq(outline("%%{init: {}}%% eventmodeling %%{a}%%\ntf 1 ui A"), one)
 end
 
+T["reads"]["directives anywhere, and blocks of YAML, as nothing"] = function()
+  local source = "eventmodeling\ntf 1 ui A { a %%{init: {}}%% b } %%{x}%%\n---\ntf 3 ui C\n--- tf 2 ui B [[D]]\n"
+    .. "data D {\nc%%{\n}\n}%%d\n%% e\n}"
+  eq(outline(source), { "1 ui " .. UI .. "/A: a  b", "2 ui " .. UI .. "/B: c||d|%% e" })
+  local start = os.clock()
+  parse("eventmodeling\n" .. ("%%{\n"):rep(20000) .. "tf 1 ui A")
+  -- It took 4 seconds.
+  eq(os.clock() - start < 2, true)
+end
+
 T["reads"]["a diagram that is indented as a whole"] = function()
+  local spaces = "\194\160\194\160"
+  local wide = ("%seventmodeling\n%stf 1 ui A [[D]]\n%sdata D {\na\n%s}"):format(spaces, spaces, spaces, spaces)
+  eq(outline(wide), { "1 ui " .. UI .. "/A: a" })
   local source = "  eventmodeling\n  tf 1 ui A [[D]]\n  data D {\n    a: {\n    }\n  }\n  tf 2 ui B"
   eq(outline(source), { "1 ui " .. UI .. "/A: a: {|}", "2 ui " .. UI .. "/B" })
 end
@@ -195,6 +208,8 @@ end
 T["reads"]["a title after something else on its line"] = function()
   eq(parse("eventmodeling title My #35;1 %% c\ntf 1 ui A").title, "My #1")
   eq(parse("eventmodeling title a\ntf 1 ui A title b").title, "b")
+  eq(parse("eventmodeling\n/* c */ title a\ntf 1 ui A title").title, "a")
+  eq(parse("eventmodeling title\ntf 1 ui A").title, nil)
   eq(parse("eventmodeling accTitle: a\ntf 1 ui A accDescr: b\ntf 2 ui B accDescr { c\n d } tf 3 ui C").title, nil)
 end
 

@@ -669,7 +669,7 @@ width is smaller.
 
 As in Mermaid, a `title` in the diagram counts only after something else on its line (`eventmodeling title My model`); a
 `title` at the start of a line is an error of the kind `syntax`. So are two frames of one number, and inline data of
-several lines, which needs a `data` block. `//` and `/* */` are comments too, and all of a `data` block is text. The type
+several lines, which needs a `data` block. `//` and `/* */` are comments too, and all of a `data` block but `%%{...}%%` is text. The type
 of some data (`` `json` ``) is not shown.
 
 Mermaid has no styling in event models. Here classes (`:::name`), icons (`::icon(...)`) and the statements `classDef`,

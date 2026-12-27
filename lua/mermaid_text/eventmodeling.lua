@@ -3,7 +3,7 @@
 --- out.
 ---
 --- As in Mermaid, white space only separates words, so statements need no line of their own, and `//` and `/* */` are
---- comments. A frame without sources comes from the nearest earlier one in another lane, unless it is a reset frame.
+--- comments. A block between two `---` is skipped. A frame without sources comes from the nearest earlier one in another lane, unless it is a reset frame.
 --- `entity`, `note` and `gwt` are read but draw nothing, as in Mermaid. Mermaid has no styling here; this package ignores
 --- it. Errors are returned, not thrown.
 
@@ -111,11 +111,22 @@ local TAB = 4
 ---@field lines string[]
 ---@field measure mermaid_text.Measure
 ---@field indent integer the characters before the keyword, which may be there on every line
----@field behind boolean whether something was read before the statement on its line
+---@field text_lnum integer the line that `text_pos` is of
+---@field text_pos integer where the text of that line starts
 ---@field lnum integer
 ---@field pos integer
 local Scanner = {}
 Scanner.__index = Scanner
+
+---Whether something is before the statement on its line, be it a comment.
+---@return boolean
+function Scanner:is_behind()
+  -- Looked for once for each line, which may have many statements after many blanks.
+  if self.text_lnum ~= self.lnum then
+    self.text_lnum, self.text_pos = self.lnum, (Text.skip_blanks(self.lines[self.lnum], 1))
+  end
+  return self.text_pos < self.pos
+end
 
 ---Move to the next line.
 function Scanner:next_line()
@@ -152,11 +163,23 @@ function Scanner:skip()
         self.pos = from
         return true
       end
-    elseif not line:find("^%%%%{", from) or not self:skip_to("}%%") then
-      if from <= #line and two ~= "//" and two ~= "%%" then
-        return true
-      end
+    elseif from > #line or two == "//" or two == "%%" then
       self:next_line()
+    elseif not line:find("^%-%-%-%s*$", from) or not self:skip_yaml() then
+      return true
+    end
+  end
+  return false
+end
+
+---Move past a block of YAML, which is from a `---` to one at the start of a line below. Without one nothing changes.
+---@return boolean found
+function Scanner:skip_yaml()
+  for lnum = self.lnum + 1, #self.lines do
+    local after = self.lines[lnum]:match("^%s*%-%-%-()%f[%s]") or self.lines[lnum]:match("^%s*%-%-%-()$")
+    if after then
+      self.lnum, self.pos = lnum, after
+      return true
     end
   end
   return false
@@ -290,8 +313,8 @@ function Scanner:block()
   local lines = {}
   for lnum = self.lnum + 1, #self.lines do
     local line = self.lines[lnum]
-    local brace = line:match("^%s*()}%s") or line:match("^%s*()}$")
-    if brace and brace <= self.indent + 1 then
+    local brace, indent = Text.skip_blanks(line, 1)
+    if indent <= self.indent and (line:find("^}%s", brace) or line:sub(brace) == "}") then
       self.lnum, self.pos = lnum, brace + 1
       return data_lines(lines, self.measure)
     end
@@ -386,7 +409,8 @@ end
 ---@return boolean found
 local function read_text(scanner, statements)
   local line = scanner.lines[scanner.lnum]
-  local title = scanner.behind and line:match("^title%s(.*)$", scanner.pos)
+  local title = scanner:is_behind()
+    and (line:match("^title%s(.*)$", scanner.pos) or line:match("^title(%s*)$", scanner.pos))
   if title then
     title = Text.trim(title:match("^(.-)%%%%") or title)
     if title ~= "" then
@@ -414,6 +438,7 @@ local function read_statement(scanner, statements)
   if read_text(scanner, statements) then
     return true
   end
+  local behind = scanner:is_behind()
   local word = scanner:take("^[%a_][%w_]*")
   if not word then
     return false
@@ -435,7 +460,7 @@ local function read_statement(scanner, statements)
     return scanner:names() ~= nil
   elseif word == "gwt" then
     return skip_gwt(scanner)
-  elseif util.contains(STYLING, word) and not scanner.behind then
+  elseif util.contains(STYLING, word) and not behind then
     scanner:next_line()
     return true
   end
@@ -530,6 +555,27 @@ local function resolve(statements)
   return model
 end
 
+---The lines without their directives, which are not even text in data. One that nothing closes is a comment.
+---@param source string[]
+---@return string[] lines as many as there were
+local function strip_directives(source)
+  local text = table.concat(source, "\n")
+  local kept = {}
+  local from = 1
+  while true do
+    local first = text:find("%%{", from, true)
+    local _, last = text:find("}%%", first and first + 3 or #text + 1, true)
+    if not first or not last then
+      break
+    end
+    kept[#kept + 1] = text:sub(from, first - 1)
+    kept[#kept + 1] = (text:sub(first, last):gsub("[^\n]+", ""))
+    from = last + 1
+  end
+  kept[#kept + 1] = text:sub(from)
+  return util.split(table.concat(kept), "\n")
+end
+
 ---Read an event modeling diagram.
 ---@param source string[] its lines, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure what cuts the text an error quotes
@@ -537,8 +583,10 @@ end
 ---@return mermaid_text.Error|nil err
 function M.parse(source, measure)
   ---@type mermaid_text.eventmodeling.Scanner
-  local scanner =
-    setmetatable({ lines = source, measure = measure, lnum = 1, pos = 1, indent = 0, behind = false }, Scanner)
+  local scanner = setmetatable(
+    { lines = strip_directives(source), measure = measure, lnum = 1, pos = 1, indent = 0, text_lnum = 0, text_pos = 1 },
+    Scanner
+  )
   local word = scanner:take("^[%w%-]+")
   if not word or not Source.is_keyword(word, { "eventmodeling" }) then
     local lnum = math.min(scanner.lnum, math.max(#source, 1))
@@ -546,16 +594,11 @@ function M.parse(source, measure)
   end
   ---@type mermaid_text.eventmodeling.Statements
   local statements = { frames = {}, blocks = {} }
-  scanner.indent = #source[scanner.lnum]:match("^%s*")
-  while true do
-    local before = scanner.pos > 1 and scanner.lnum
-    if not scanner:skip() then
-      break
-    end
-    scanner.behind = scanner.lnum == before
+  scanner.indent = select(2, Text.skip_blanks(source[scanner.lnum], 1))
+  while scanner:skip() do
     local lnum, pos = scanner.lnum, scanner.pos
     if not read_statement(scanner, statements) then
-      return nil, errors.cannot_parse(Text.trim(source[lnum]:sub(pos)), measure, lnum)
+      return nil, errors.cannot_parse(Text.trim(scanner.lines[lnum]:sub(pos)), measure, lnum)
     end
   end
   if #statements.frames == 0 then
