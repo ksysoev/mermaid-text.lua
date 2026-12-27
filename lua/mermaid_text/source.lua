@@ -16,6 +16,7 @@
 --- all text, only at the start of a line. In ER and class diagrams only quotes hold text:
 --- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
 --- In a C4 diagram the brackets of a macro hold text too, but not the braces of a boundary.
+--- In a use case diagram single quotes hold text as double ones do.
 --- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
 --- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
 
@@ -45,6 +46,7 @@ local M = {}
 ---@type table<string, string>
 local CLOSERS = {
   ['"'] = '"',
+  ["'"] = "'",
   ["`"] = "`",
   ["|"] = "|",
   ["["] = "]",
@@ -56,15 +58,16 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of an ER diagram, among those of a C4 diagram, among those of a class diagram, on a line that starts in the braces of a class, among those of a
+---of an ER diagram, among those of a C4 diagram, among those of a use case diagram, among those of a class diagram, on a line that starts in the braces of a class, among those of a
 ---state diagram, or in a note of several lines of one.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"classes"|"members"|"states"|"note"
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"usecases"|"classes"|"members"|"states"|"note"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
 local PLACE_WORDS = {
   quotes = { "erDiagram" },
   macros = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment" },
+  usecases = { "usecase" },
   classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
 }
@@ -73,7 +76,7 @@ local PLACE_WORDS = {
 local STOPS = '["%%;#|%[%({%-=]'
 -- The ones of a place that has its own.
 ---@type table<mermaid_text.source.Place, string>
-local PLACE_STOPS = { classes = '["`%%;#{]', macros = '["%%;#%(]' }
+local PLACE_STOPS = { classes = '["`%%;#{]', macros = '["%%;#%(]', usecases = "[\"'%%;#|%[%({%-=]" }
 -- Those before the text of a statement in a state diagram.
 local STATE_STOPS = '["%%;#:]'
 
@@ -127,7 +130,7 @@ local function after_closed(line, pos, opener)
   local closer = CLOSERS[opener]
   local from = pos + #opener
   local found = line:find(closer, from, true)
-  if opener == '"' or opener == "`" or (opener == "|" and line:sub(from, from) ~= '"') then
+  if opener == '"' or opener == "'" or opener == "`" or (opener == "|" and line:sub(from, from) ~= '"') then
     return found and found + 1
   end
   while found do
@@ -368,6 +371,10 @@ local function find_skipped(line, place)
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
       if place == "quotes" and char ~= '"' then
+        opener = nil
+      end
+      if place == "usecases" and opener ~= "'" and line:find("^%s*'", next_pos) then
+        -- The quoted text in brackets or on a line, which may have what closes them in it, is read first.
         opener = nil
       end
       if opener and not unclosed[opener] then

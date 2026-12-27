@@ -69,6 +69,27 @@ T["parse()"]["reads use cases"] = function()
   })
 end
 
+T["parse()"]["makes the name of a text in quotes as Mermaid does"] = function()
+  -- One `_` for each UTF-16 unit: two for the rocket, and one for each part of the flag's and the accent's.
+  local graph = parse('actor User\n"🚀 Launch"\nUser --> ___Launch\n"e\204\129é-🇺🇦"\nUser --> e_______')
+  eq(nodes(graph), {
+    { "User", "actor", "User" },
+    { "___Launch", "stadium", "🚀 Launch" },
+    { "e_______", "stadium", "e\204\129é-🇺🇦" },
+  })
+end
+
+T["parse()"]["keeps %% in single quotes"] = function()
+  local graph = parse("A('b) 5 %% c') %% comment\nnote for A 'Save 50 %% today'\nA -- 'x -- 5 %% y' --> B")
+  eq(nodes(graph), { { "A", "stadium", "b) 5 %% c" }, { "B", "stadium", "B" } })
+  eq(graph:node("A").notes, { { side = "right", text = { "Save 50 %% today" } } })
+  eq(graph.edges[1].label, { "x -- 5 %% y" })
+end
+
+T["parse()"]["compares stereotypes without the white space around them"] = function()
+  eq(nodes(parse("A <<Core>>\nA << Core >>")), { { "A", "stadium", "«Core»/A" } })
+end
+
 T["parse()"]["reads a name before its declaration"] = function()
   local graph = parse('Customer --> Login\nactor Customer\nLogin["Sign in"]\nLogin --> Home')
   eq(nodes(graph), {
@@ -358,7 +379,7 @@ Guest --> Browse]],
 ]],
   },
   {
-    "ends lines below a short label at the label",
+    "draws a side below an actor for more lines than fit under its label",
     [[
 direction TB
 actor A
@@ -378,7 +399,8 @@ A --x Z]],
           ○
          ─┼─
          ╱ ╲
-        ┌─A─┐
+          A
+      ──┬─┬─┬──
   ┌─────┘ │ └────┐
   ○       ×      │
 ╭───╮   ╭───╮    │
@@ -389,6 +411,80 @@ A --x Z]],
                ╭───╮
                ( X )
                ╰───╯
+]],
+  },
+  {
+    "keeps the lines of an actor apart from its self-loop, left to right",
+    [[
+actor Bob
+Bob --> Bob
+Bob --> A
+Bob --o A
+Bob --x A
+Bob -- hi --> A
+Bob -- yo --> A]],
+    [[
+        ┌────────┐
+      │ │        │ ╭───╮
+      ├─┘┌──────┐└►(   )
+   ○  ├──┘      └─○(   )
+  ─┼─ ├───────────×( A )
+  ╱ ╲ ├──┐      ┌─►(   )
+  Bob ├─┐└─ hi ─┘┌►(   )
+──┬───┘ │        │ ╰───╯
+  │ ▲   └── yo ──┘
+  └─┘
+]],
+  },
+  {
+    "keeps the lines of an actor apart from its self-loops, top to bottom",
+    [[
+direction TB
+actor Bob
+Bob --> Bob
+Bob -- x --> Bob
+Bob --> A]],
+    [[
+      │
+      ├──┐
+      │  │
+   ○  │◄─┘
+  ─┼─ │
+  ╱ ╲ ├──┐
+  Bob │  x
+   │  │◄─┘
+   │  │
+   │  │
+   │
+   ▼
+ ╭───╮
+ ( A )
+ ╰───╯
+]],
+  },
+  {
+    "keeps the lines of an actor apart from its note, right to left",
+    [[
+direction RL
+actor U("Customer")
+X --> U
+X --o U
+X --x U
+X -- a -- U
+X -- b -- U
+note for U hi]],
+    [[
+             ┌───────┐
+             │       │ ╭───╮
+           │◄┘┌─────┐└─(   )
+     ○     │○─┘     └──(   )
+    ─┼─    │×──────────( X )
+    ╱ ╲    ├──┐     ┌──(   )
+  Customer └─┐└─ a ─┘┌─(   )
+     ┆       │       │ ╰───╯
+   ┌────┐    └── b ──┘
+   │ hi │
+   └────┘
 ]],
   },
   {
@@ -442,7 +538,8 @@ Bob -- calls --> Bob]],
       ○
      ─┼─
      ╱ ╲
-  ┌──Bob──┐
+     Bob
+──┬──────────
   │       ▲
   └ calls ┘
 ]],
@@ -522,14 +619,11 @@ T["render()"]["draws every kind of line at an actor, in every direction"] = func
     "B --|> A",
     'note for A "A note"',
   }, "\n")
-  for _, label in ipairs({ "A", "A long name of an actor", "用户", "Two<br>lines" }) do
+  for _, label in ipairs({ "A", "Ann", "Anna", "A long name of an actor", "用户", "Two<br>lines" }) do
     for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
       local source = ("direction %s\n%s"):format(direction, body:format(label))
       parse(source)
-      -- Under a short label, the line of a self-loop is next to the heads there, which the reader takes for one line.
-      if label ~= "A" then
-        parse(source .. "\nA --> A")
-      end
+      parse(source .. "\nA --> A\nA -- again --x A")
     end
   end
 end

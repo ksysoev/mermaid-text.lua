@@ -384,7 +384,7 @@ function M.read_edges(canvas, boxes, frames)
     -- The end of the loop, its last cell at `end_x`, `end_y`.
     local function finish(end_x, end_y)
       local reached = box_at(boxes, end_x + STEP[side][1], end_y + STEP[side][2])
-      -- By its id, as the rows of an actor are boxes of their own (see with_actors()).
+      -- By its id, as the cells of an actor are boxes of their own (see with_actors()).
       if side ~= BACK[out] or not reached or reached.id ~= box.id then
         return nil
       end
@@ -490,7 +490,10 @@ function M.read_edges(canvas, boxes, frames)
         local glyph = canvas:get(x, y)
         for side, step in pairs(STEP) do
           local nx, ny = x + step[1], y + step[2]
-          if not box_at(boxes, nx, ny) and not (box.within and box_at({ box.within }, nx, ny) and step[1] == 0) then
+          if
+            not box_at(boxes, nx, ny)
+            and not (box.within and box_at({ box.within }, nx, ny) and (step[1] ~= 0) ~= box.along)
+          then
             local next_glyph = canvas:get(nx, ny)
             -- Or from a head that points at the box.
             if line_leaves(box, glyph, next_glyph, side) or head_at(canvas, nx, ny, side) then
@@ -1063,24 +1066,15 @@ end
 -- The rows of the stick figure of an actor, from its middle: the glyphs of its cells.
 local FIGURE = { { " ", "○", " " }, { "─", "┼", "─" }, { "╱", " ", "╲" } }
 
--- Where the rows of an actor are in its box: the x of the middle of the figure, the y of its first row, and the
--- first and the last x of each row, by its y.
-local function actor_rows(node, box)
-  local centre = box.x + math.floor((box.width - 1) / 2)
-  local top = box.y + math.floor((box.height - #FIGURE - #node.label) / 2)
-  local rows =
-    { [top] = { centre, centre }, [top + 1] = { centre - 1, centre + 1 }, [top + 2] = { centre - 1, centre + 1 } }
-  for index, line in ipairs(node.label) do
-    local width = neovim.width(line)
-    local first = box.x + 1 + math.floor((box.width - 2 - width) / 2)
-    rows[top + #FIGURE + index - 1] = { first, first + math.max(width, 1) - 1 }
-  end
-  return centre, top, rows
-end
-
--- What is wrong with the actor `node` in `box`, or nil: its figure is broken or its label is not under it.
+-- What is wrong with the actor `node` in `box`, or nil: its figure is broken, or not in the middle, or its label is not under it.
 local function actor_problem(canvas, node, box)
-  local centre, top, rows = actor_rows(node, box)
+  local centre, top = box.x + math.floor((box.width - 1) / 2), box.y
+  while canvas:get(centre, top) ~= "○" or select(2, canvas:get(centre, top)) ~= "node" do
+    top = top + 1
+    if top >= box.y + box.height then
+      return ("%s has no figure"):format(box.id)
+    end
+  end
   for index, glyphs in ipairs(FIGURE) do
     for offset, expected in ipairs(glyphs) do
       local glyph, kind = canvas:get(centre + offset - 2, top + index - 1)
@@ -1092,9 +1086,11 @@ local function actor_problem(canvas, node, box)
   for index, line in ipairs(node.label) do
     local y = top + #FIGURE + index - 1
     local glyphs = {}
-    for x = rows[y][1], rows[y][2] do
+    local width = neovim.width(line)
+    local first = box.x + 1 + math.floor((box.width - 2 - width) / 2)
+    for x = first, first + width - 1 do
       local glyph, kind = canvas:get(x, y)
-      if kind ~= "text" and vim.trim(line) ~= "" then
+      if kind ~= "text" then
         return ("the label of %s is not under it"):format(box.id)
       end
       glyphs[#glyphs + 1] = glyph or " "
@@ -1106,37 +1102,29 @@ local function actor_problem(canvas, node, box)
   return nil
 end
 
--- `canvas` and `boxes` as read_edges() reads them, whose lines end at boxes. An actor has no border, and its lines go
--- on inside its box: left to right and right to left, each row of it, with a blank cell on either side, is a box
--- of its own here, the middle alone where the row is above the figure or under the label. Else its whole box is one,
--- as is the row that the self-loops of a node start on. No line leaves a row up or down inside the box `within`.
+-- `canvas` and `boxes` as read_edges() reads them, whose lines end at boxes. The lines of an actor go on inside its box,
+-- as it has no border: each cell of what is drawn of it, and a blank one on either side, is a box of its own here. A
+-- line that ends anywhere else in the box ends at nothing. Inside the box, lines run only along the way the ranks follow
+-- each other. The dotted line of a note is not one of them, and an actor has no other dotted line.
 local function with_actors(graph, canvas, boxes)
   local horizontal = graph.direction == "LR" or graph.direction == "RL"
-  local looped, split, solid = {}, {}, {}
-  for _, edge in ipairs(graph.edges) do
-    looped[edge.from] = looped[edge.from] or edge.from == edge.to
-  end
+  local split, solid = {}, {}
   for _, box in ipairs(boxes) do
     if box.shape ~= "actor" then
       split[#split + 1] = box
     else
-      local centre, _, rows = actor_rows(graph:node(box.id), box)
-      local last_row = box.y + box.height - 1
-      for y = box.y, last_row do
-        local first, last = box.x, box.x + box.width - 1
-        if horizontal and looped[box.id] and y == last_row then
-          -- But for its ends, where the head of another line may be.
-          first, last = first + 1, last - 1
-        elseif horizontal then
-          first, last = centre, centre
-          if rows[y] then
-            first, last = rows[y][1] - 1, rows[y][2] + 1
+      local function drawn(x, y)
+        local glyph, kind = canvas:get(x, y)
+        return box_at({ box }, x, y) and (kind == "node" or kind == "text" or glyph == "┄" or glyph == "┆")
+      end
+      for y = box.y, box.y + box.height - 1 do
+        for x = box.x, box.x + box.width - 1 do
+          local blank = not canvas:get(x, y) and (drawn(x - 1, y) or drawn(x + 1, y))
+          if drawn(x, y) or blank then
+            solid[x .. "," .. y] = true
+            split[#split + 1] =
+              { id = box.id, shape = "actor", x = x, y = y, width = 1, height = 1, within = box, along = horizontal }
           end
-        end
-        local width = last - first + 1
-        split[#split + 1] = { id = box.id, shape = "actor", x = first, y = y, width = width, height = 1, within = box }
-        for x = first, last do
-          solid[x .. "," .. y] = true
         end
       end
     end

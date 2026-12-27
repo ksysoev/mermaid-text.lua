@@ -105,17 +105,16 @@ local M = {}
 ---@field cluster? mermaid_text.layout.Cluster the cluster a node is a member of, or a point is inside; nil at the top
 ---@field border? mermaid_text.layout.Cluster the cluster a border item is a side of
 ---@field side? "left"|"right" the side of its cluster's block a border item is on
----@field figure? mermaid_text.layout.Figure what is drawn of an actor; nil for any other node
+---@field sides? mermaid_text.layout.Sides the sides of an actor that have a border; nil for any other node
 ---@field cut? boolean a point inside the frame a line is cut short at, which is not drawn (see split_edges())
 
----The rows of an actor on the canvas, those of the stick figure and then those of its label. They are in the middle of
----its box, which has no border: the lines of the edges go on inside it, up to a row.
----@class mermaid_text.layout.Figure
----@field centre integer the x of the middle of the stick figure
----@field top integer the y of the first row
----@field bottom integer the y of the last row
----@field first table<integer, integer> the x of the first cell of each row, by its y
----@field last table<integer, integer> the x of its last cell
+---Which sides of an actor are drawn as a line, as those of a box are. An actor has no border: a line ends at its figure
+---or its label. A side where a line would miss both, as there are more of them than fit, has one, and so has the side
+---of its self-loops, so that no two lines meet at the actor.
+---@class mermaid_text.layout.Sides
+---@field up boolean the side that faces the rank before
+---@field down boolean the side that faces the rank after
+---@field beside boolean the side of the self-loops
 
 ---A compartment of a node as it is drawn, below its rule.
 ---@class mermaid_text.layout.Section
@@ -229,7 +228,7 @@ local M = {}
 ---@field key number the mean order of the vertices at the net's other end
 ---@field offset integer along the cross axis, from the start of the vertex
 ---@field clip? mermaid_text.layout.Cluster the cluster whose frame its line ends at, short of the vertex
----@field inset? integer at an actor, left to right and right to left: how far inside its box the last cell of the line is, 0 for the first cell of the box
+---@field inset? integer at a side of an actor without a border: how far inside its box the last cell of the line, or its head, is: 0 for the first cell of the box
 
 ---A piece of a net that takes one track of its gap: stubs to the ports of the upper rank,
 ---stubs to the ports of the lower rank, and the line along the track that joins them. A net is
@@ -326,8 +325,8 @@ local SHAPES = {
   ["end"] = { width = 0, height = 0, across = 0, down = 0, bare = { across = 1, down = 1 } },
   -- A bar goes on past the lines at its ends.
   bar = { width = 0, height = 0, across = 1, down = 1, bare = { across = 7, down = 3 } },
-  -- An actor has no border, but keeps the cells of its sides: its label is a cell away from what is beside it. The
-  -- rows of the border are the first of the figure and the last of the label.
+  -- An actor has no border, but keeps the cells of its sides: its label is a cell away from what is beside it. Above
+  -- and below it has a row more only for a side with a border (see size_actor()).
   actor = { width = 0, height = FIGURE_SIZE - 2, across = 2, down = 0 },
 }
 
@@ -1498,7 +1497,7 @@ local function size_loops(vertex, metrics, measure, direction)
   end
   -- The side the loops are on runs along the main axis.
   local shape = SHAPES[vertex.node.shape] or SHAPES.rect
-  local margin = metrics.horizontal and shape.across or shape.down
+  local margin = metrics.horizontal and shape.across or math.max(shape.down, 1)
   local missing = math.max(total + 2 * margin - vertex.msize, 0)
   -- Two cells at a time, so the label stays in the middle.
   vertex.msize = vertex.msize + missing + missing % 2
@@ -1602,6 +1601,57 @@ local function size_notes(vertex, metrics, measure)
   end
 end
 
+---The first and the last cell of a label line `width` wide, in the middle of the box of an actor.
+---@param box_width integer
+---@param width integer
+---@return integer first counted from 0
+---@return integer last
+local function label_cells(box_width, width)
+  local first = 1 + math.floor((box_width - 2 - width) / 2)
+  return first, first + math.max(width, 1) - 1
+end
+
+---Find the sides of the actor `vertex` that have a border, once its box has its size along the cross axis, and give
+---the box a row for each of those above and below it. The one below the self-loops, left to right, it has already.
+---@param vertex mermaid_text.layout.Vertex
+---@param metrics mermaid_text.layout.Metrics
+---@param measure mermaid_text.Measure
+---@param direction mermaid_text.Direction
+local function size_actor(vertex, metrics, measure, direction)
+  local label = vertex.node.label
+  local beside = vertex.loops ~= nil
+  -- The places on a side where a line comes to the figure or the label.
+  ---@param side "up"|"down"
+  ---@return integer first
+  ---@return integer last
+  local function reached(side)
+    if metrics.horizontal then
+      local last = vertex.csize - 1 - (beside and 1 or 0)
+      return last - FIGURE_SIZE - #label + 1, last
+    elseif (side == "up") == (direction == "TB") then
+      -- The head.
+      local middle = math.floor((vertex.csize - 1) / 2)
+      return middle, middle
+    end
+    return label_cells(vertex.csize, measure.width(label[#label]))
+  end
+  ---@param side "up"|"down"
+  ---@return boolean
+  local function missed(side)
+    local first, last = reached(side)
+    for index, place in ipairs(port_places(vertex.csize, vertex[side], side, metrics)) do
+      if not vertex[side][index].clip and (place < first or place > last) then
+        return true
+      end
+    end
+    return false
+  end
+  vertex.sides = { up = missed("up"), down = missed("down"), beside = beside }
+  if not metrics.horizontal then
+    vertex.msize = vertex.msize + (vertex.sides.up and 1 or 0) + (vertex.sides.down and 1 or 0)
+  end
+end
+
 ---Give every vertex its size and its ports their place. A box is its label, and its compartments
 ---under it, with a space on either side and a border, and the extra lines of its shape; it grows when its ports need more
 ---room than that, or its self-loops do, whose room comes after the box; its notes have theirs before and
@@ -1631,6 +1681,12 @@ local function size_vertices(vertices, metrics, measure, direction)
       end
       -- No port on a corner, or on a part of the border that is no straight line.
       local margin = metrics.horizontal and shape.down or shape.across
+      local actor = vertex.node.shape == "actor"
+      if actor and metrics.horizontal and vertex.loops then
+        -- The border on the side of the loops, a row below the label where no line of an edge ends.
+        vertex.csize = vertex.csize + 1
+        margin = 1
+      end
       ---@param side "up"|"down"
       ---@return boolean
       local function fits(side)
@@ -1640,6 +1696,9 @@ local function size_vertices(vertices, metrics, measure, direction)
       while not (fits("up") and fits("down")) do
         -- Two cells at a time, so the label stays in the middle.
         vertex.csize = vertex.csize + metrics.port_step
+      end
+      if actor then
+        size_actor(vertex, metrics, measure, direction)
       end
       size_loops(vertex, metrics, measure, direction)
     elseif vertex.label then
@@ -2924,104 +2983,115 @@ function Pen:arrow(m, c, upward, head)
   self.canvas:arrow(x, y, ARROWS[self.direction][upward and 2 or 1], head)
 end
 
----Draw the end of a line that comes to the box of an actor from its first cell inside it, `x`, `y`, up to the figure
----or its label, so that it does not end at a border that is not there. One that comes from a side ends a blank cell
----before the row it is on; one from above or below turns towards the middle when it is beside the row it comes to.
----Past the first or the last row, a line goes to the middle and along it.
----@param figure mermaid_text.layout.Figure
----@param x integer
----@param y integer
----@param from mermaid_text.canvas.Direction the side it comes from
----@param line? mermaid_text.Line
-function Pen:reach(figure, x, y, from, line)
-  local row = math.max(math.min(y, figure.bottom), figure.top)
-  ---@param x1 integer
-  ---@param y1 integer
-  ---@param x2 integer
-  ---@param y2 integer
-  local function draw(x1, y1, x2, y2)
-    self.canvas:line(x1, y1, x2, y2, "edge", nil, line)
-  end
-  if (from == "left" or from == "right") and row == y then
-    local stop = from == "left" and figure.first[y] - 2 or figure.last[y] + 2
-    if (from == "left") == (x < stop) then
-      draw(x, y, stop, y)
-    end
-    return
-  end
-  if from == "up" or from == "down" then
-    row = from == "up" and figure.top or figure.bottom
-    if x < figure.first[row] or x > figure.last[row] then
-      -- With the cell before the box, where a head may be: the line turns here.
-      draw(x, y + (from == "up" and -1 or 1), x, y)
-      if y == row then
-        draw(x, y, x < figure.centre and figure.first[row] or figure.last[row], y)
-        return
+---Where the parts of an actor are on the canvas: its box, its figure and the rows of its figure and its label.
+---@class mermaid_text.layout.ActorRows
+---@field x integer
+---@field y integer
+---@field right integer the last column of the box
+---@field bottom integer the last row of the box
+---@field centre integer the column of the middle of the figure
+---@field top integer the row of the head
+---@field first table<integer, integer> the first cell of what is drawn in a row
+---@field last table<integer, integer>
+
+---Tell the ports of the actor `vertex` how far their lines go on inside its box, on the sides without a border.
+---@param vertex mermaid_text.layout.Vertex
+---@param rows mermaid_text.layout.ActorRows
+function Pen:actor_ports(vertex, rows)
+  local horizontal = self.direction == "LR" or self.direction == "RL"
+  local forward = self.direction == "LR" or self.direction == "TB"
+  for _, side in ipairs({ "up", "down" }) do
+    -- Whether the ports are on the left or the top on the canvas.
+    local near = (side == "up") == forward
+    for _, port in ipairs(vertex[side]) do
+      if not port.clip and not vertex.sides[side] then
+        if horizontal then
+          -- A blank cell before the row.
+          local row = column(port)
+          port.inset = near and rows.first[row] - 2 - rows.x or rows.right - rows.last[row] - 2
+        else
+          -- Next to the head of the figure or the label. A line without a head joins it.
+          local head = port.net.upper_head
+          if side == "up" then
+            head = port.net.lower_head
+          end
+          port.inset = (near and rows.top - rows.y or rows.bottom - (rows.top + FIGURE_SIZE + #vertex.node.label - 1))
+            - (head and 1 or 0)
+        end
       end
-    else
-      draw(x, y, x, row)
-      return
     end
   end
-  draw(x, y, figure.centre, y)
-  draw(figure.centre, y, figure.centre, row)
 end
 
----Draw the actor `vertex`, whose box is given, and tell its ports how far the lines go on inside the box, which has
----no border.
+---Draw the dotted lines of the notes of the actor `vertex` inside its box.
+---@param vertex mermaid_text.layout.Vertex
+---@param rows mermaid_text.layout.ActorRows
+function Pen:actor_notes(vertex, rows)
+  local horizontal = self.direction == "LR" or self.direction == "RL"
+  -- The dotted line of a note goes on inside the box too, unless self-loops are between them.
+  local middle = rows.y + math.floor((rows.bottom - rows.y) / 2)
+  if self.direction == "BT" then
+    middle = rows.y + math.ceil((rows.bottom - rows.y) / 2)
+  end
+  for _, note in ipairs(vertex.notes or {}) do
+    if horizontal and note.side == "left" then
+      self.canvas:line(rows.centre, rows.y, rows.centre, rows.top, "edge", nil, "dotted")
+    elseif not horizontal and note.side == "left" then
+      self.canvas:line(rows.x, middle, rows.first[middle] - 2, middle, "edge", nil, "dotted")
+    elseif not horizontal and note.joined then
+      self.canvas:line(rows.last[middle] + 2, middle, rows.right, middle, "edge", nil, "dotted")
+    end
+  end
+end
+
+---Draw the actor `vertex`, whose box is given, with the sides that have a border, and tell its ports how far the lines
+---go on inside the box on the others.
 ---@param vertex mermaid_text.layout.Vertex
 ---@param x integer
 ---@param y integer
 ---@param width integer
 ---@param height integer
 function Pen:actor(vertex, x, y, width, height)
-  local label = vertex.node.label
-  local centre, top = x + math.floor((width - 1) / 2), y + math.floor((height - FIGURE_SIZE - #label) / 2)
-  ---@type mermaid_text.layout.Figure
-  local figure = {
-    centre = centre,
-    top = top,
-    bottom = top + FIGURE_SIZE + #label - 1,
-    first = { [top] = centre, [top + 1] = centre - 1, [top + 2] = centre - 1 },
-    last = { [top] = centre, [top + 1] = centre + 1, [top + 2] = centre + 1 },
-  }
-  vertex.figure = figure
-  self.canvas:box(centre - 1, top, FIGURE_SIZE, FIGURE_SIZE, "actor")
-  for index, line in ipairs(label) do
-    local row, columns = top + FIGURE_SIZE + index - 1, self.measure.width(line)
-    local left = x + 1 + math.floor((width - 2 - columns) / 2)
-    figure.first[row], figure.last[row] = left, left + math.max(columns, 1) - 1
-    self.canvas:text(left, row, line, "text")
-  end
+  local label, sides = vertex.node.label, vertex.sides --[[@as mermaid_text.layout.Sides]]
   local horizontal = self.direction == "LR" or self.direction == "RL"
-  for _, side in ipairs({ "up", "down" }) do
-    -- The side of the canvas the ports are on.
-    local before = (side == "up") == (self.direction == "LR" or self.direction == "TB")
-    for _, port in ipairs(vertex[side]) do
-      local at, line = column(port), port.net.line
-      if port.clip then
-        -- The line ends at a frame around the actor.
-        port.inset = nil
-      elseif not horizontal then
-        self:reach(figure, at, before and y or y + height - 1, before and "up" or "down", line)
-      elseif figure.first[at] then
-        port.inset = before and figure.first[at] - 2 - x or x + width - 1 - (figure.last[at] + 2)
-      else
-        -- The cell next to the middle, as that one may be the end of a line from the other side too.
-        local stop = centre + (before and -1 or 1)
-        port.inset = math.abs(stop - (before and x or x + width - 1))
-        local head = port.net.upper_head
-        if side == "up" then
-          head = port.net.lower_head
-        end
-        if not head then
-          self:reach(figure, stop, at, before and "left" or "right", line)
-        else
-          self.canvas:line(centre, at, centre, at < top and top or figure.bottom, "edge", nil, line)
-        end
-      end
+  -- The sides on the canvas.
+  local forward = self.direction == "LR" or self.direction == "TB"
+  local before, after = sides[forward and "up" or "down"], sides[forward and "down" or "up"]
+  local right, bottom = x + width - 1, y + height - 1
+  local borders = {
+    { before, x, y, horizontal and x or right, horizontal and bottom or y },
+    { after, horizontal and right or x, horizontal and y or bottom, right, bottom },
+    { sides.beside, horizontal and x or right, horizontal and bottom or y, right, bottom },
+  }
+  for _, border in ipairs(borders) do
+    if border[1] then
+      self.canvas:line(border[2], border[3], border[4], border[5], "node")
     end
   end
+
+  -- In the middle of the rows between the borders. Left to right a note or a loop is below: the rows to spare are above.
+  local first_row = y + ((not horizontal and before) and 1 or 0)
+  local last_row = bottom - ((horizontal and sides.beside or not horizontal and after) and 1 or 0)
+  local spare = last_row - first_row + 1 - FIGURE_SIZE - #label
+  local centre, top = x + math.floor((width - 1) / 2), first_row + (horizontal and spare or math.floor(spare / 2))
+  self.canvas:box(centre - 1, top, FIGURE_SIZE, FIGURE_SIZE, "actor")
+  -- The first and the last cell of each row.
+  ---@type table<integer, integer>, table<integer, integer>
+  local first, last = {}, {}
+  for row = top, top + FIGURE_SIZE - 1 do
+    first[row], last[row] = centre - 1, centre + 1
+  end
+  first[top], last[top] = centre, centre
+  for index, line in ipairs(label) do
+    local row = top + FIGURE_SIZE + index - 1
+    local from, to = label_cells(width, self.measure.width(line))
+    first[row], last[row] = x + from, x + to
+    self.canvas:text(x + from, row, line, "text")
+  end
+
+  local rows = { x = x, y = y, right = right, bottom = bottom, centre = centre, top = top, first = first, last = last }
+  self:actor_ports(vertex, rows)
+  self:actor_notes(vertex, rows)
 end
 
 ---Draw the box of `vertex` with its label, each line in the middle of the room its shape leaves, and
@@ -3084,10 +3154,6 @@ function Pen:loops(vertex)
     local function finish(m, head, text)
       -- A line with a head there starts next to the box, one without joins its border.
       self:line(m, side + (head and 1 or 0), m, along, nil, edge.line)
-      if vertex.figure then
-        local x, y = self:cell(m, side)
-        self:reach(vertex.figure, x, y, horizontal and "down" or "right", edge.line)
-      end
       if head then
         local x, y = self:cell(m, side + 1)
         self.canvas:arrow(x, y, horizontal and "up" or "left", head)
@@ -3128,6 +3194,10 @@ end
 function Pen:notes(vertex)
   local horizontal = self.direction == "LR" or self.direction == "RL"
   local middle = vertex.m + math.floor((vertex.msize - 1) / 2)
+  if vertex.sides and self.direction == "RL" then
+    -- The middle on the canvas, where the figure of an actor is.
+    middle = vertex.m + math.ceil((vertex.msize - 1) / 2)
+  end
   ---@type mermaid_text.layout.NoteBox[]
   local drawn = {}
   for _, note in ipairs(vertex.notes) do
@@ -3144,14 +3214,6 @@ function Pen:notes(vertex)
       local from = note.side == "left" and first + note.csize or first - NOTE_GAP[horizontal]
       local left, top = self:cell(middle, from)
       self.canvas:text(left, top, NOTE_JOINS[horizontal], "edge")
-      local before = note.side == "left"
-      local edge_c = vertex.c + vertex.box_offset + (before and 0 or vertex.box_csize - 1)
-      -- Only the first note of a side is joined to the actor itself.
-      if vertex.figure and from == (before and edge_c - NOTE_GAP[horizontal] or edge_c + 1) then
-        local edge_x, edge_y = self:cell(middle, edge_c)
-        local side = before and (horizontal and "up" or "left") or (horizontal and "down" or "right")
-        self:reach(vertex.figure, edge_x, edge_y, side, "dotted")
-      end
     end
     drawn[#drawn + 1] =
       { id = vertex.node.id, side = note.side, text = note.text, x = x, y = y, width = width, height = height }

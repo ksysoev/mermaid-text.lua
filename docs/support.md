@@ -211,7 +211,7 @@ of a deployment node that is a frame.
 
 | Part | Drawn as |
 | --- | --- |
-| Actor | A stick figure with its label under it, without a border |
+| Actor | A stick figure with its label under it, without a box around it |
 | Use case `Login`, `Login("Sign in")` | A box with round sides: `( Sign in )` |
 | Use case `Login[Sign in]` | A box with square corners |
 | `<<Employee>>` | `«Employee»` above the label |
@@ -240,8 +240,16 @@ Not drawn, each an error of the kind `unsupported`:
 
 The metadata of an actor, a use case, a boundary or a relation (`@{ type: hollow, icon: "fa:user", business: true }`) is
 read and ignored: every actor is the same figure, and a `package` is a frame. So are `classDef`, `class`, `style`, `:::`,
-`click` and `linkStyle`, and the ids of relations (`e1@-->`). What Mermaid refuses is an error of the kind `syntax`, such
-as a name with two labels, an `include` from an actor, a relation in or to a boundary, or a boundary in another one.
+`click` and `linkStyle`, and the ids of relations (`e1@-->`). What is ignored is not checked either: an unknown key or
+value of the metadata, a class or a style of a name that nothing has, or an id that two relations share is no error here,
+though it is in Mermaid.
+
+What would change the drawing is an error of the kind `syntax`, as in Mermaid: a name with two labels, shapes or
+stereotypes, or of two kinds, an `include` or `extend` with an actor, a generalization between an actor and a use case, a
+relation in or to a boundary, or a boundary in another one.
+
+An actor with more lines on a side than fit at its figure and label, or with a relation to itself, has a border on that
+side, which the lines join.
 
 ## Trees, lists and lanes
 

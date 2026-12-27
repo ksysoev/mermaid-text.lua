@@ -145,6 +145,13 @@ T["read()"]["keeps the lines in the braces of a class but comments"] = function(
   eq(source.lines, { "C4Context", "title 5%%", "Node(a, b)", "{", "}" })
 end
 
+T["read()"]["keeps %% in the single quotes of a use case diagram"] = function()
+  local source = assert(read("usecase\nnote for A '5 %% x' %% y\nA('b) %% c') %% d\nA('e %% f\nB \"it's\" %% g's"))
+  eq(source.lines, { "usecase", "note for A '5 %% x'", "A('b) %% c')", "A('e", 'B "it\'s"' })
+  -- In other diagrams they are apostrophes.
+  eq(assert(read("graph TD\nA --> B 'x %% y'")).lines[2], "A --> B 'x")
+end
+
 T["read()"]["leaves out directives"] = function()
   eq(lines_of("%%{init: {}}%%\nA"), { "", "A" })
   eq(lines_of(" %%{wrap}%%\194\160"), { "" })

@@ -246,11 +246,9 @@ end
 local function read_name(state, square)
   local raw = read_quoted(state)
   if raw then
-    local chars = state.measure.chars(raw)
-    for index, char in ipairs(chars) do
-      chars[index] = char:find("^[%w_]$") and char or "_"
-    end
-    return { id = table.concat(chars), raw = raw, explicit = false }
+    -- As in JavaScript: `_` for each UTF-16 unit that is no word character, so two for a character of four bytes.
+    local id = raw:gsub("[\240-\247][\128-\191]*", "__"):gsub("[\194-\239][\128-\191]*", "_"):gsub("[^%w_]", "_")
+    return { id = id, raw = raw, explicit = false }
   end
   local id = not state.err and read_id(state)
   if not id then
@@ -323,7 +321,8 @@ local function read_item(state, square)
   end
   if take(state, "^<<") then
     item.stereotype = take(state, "^(.-)>>")
-    if not item.stereotype or Text.trim(item.stereotype) == "" then
+    item.stereotype = item.stereotype and Text.trim(item.stereotype)
+    if not item.stereotype or item.stereotype == "" then
       return nil
     end
   end
