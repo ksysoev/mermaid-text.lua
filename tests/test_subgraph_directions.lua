@@ -14,6 +14,8 @@ local neovim = require("tests.neovim_measure")
 
 local eq = MiniTest.expect.equality
 
+local follows = check.follows
+
 local DIRECTIONS = { "TB", "BT", "LR", "RL" }
 
 local T = MiniTest.new_set()
@@ -33,18 +35,6 @@ local function places(source)
     by_id[item.id] = item
   end
   return by_id, boxes, frames
-end
-
--- Whether `b` comes after `a` in `direction`.
-local function follows(a, b, direction)
-  if direction == "TB" then
-    return a.y + a.height <= b.y
-  elseif direction == "BT" then
-    return b.y + b.height <= a.y
-  elseif direction == "LR" then
-    return a.x + a.width <= b.x
-  end
-  return b.x + b.width <= a.x
 end
 
 local function lines_of(source)
@@ -306,6 +296,23 @@ T["parts"]["are none in a graph with one direction"] = function()
   eq(parts, {})
 end
 
+T["parts"]["leave a region where it is, with one node in it"] = function()
+  local graph = Graph.new("TB")
+  local one = assert(graph:add_subgraph("one"))
+  local first, second = assert(graph:add_region("one:1", one)), assert(graph:add_region("one:2", one))
+  first.direction = "LR"
+  for id, region in pairs({ a = first, b = second }) do
+    graph:add_node(id)
+    graph:add_member(region, id)
+  end
+  local around, parts = Parts.split(graph)
+  local regions = around:subgraph("one").children
+  eq({ #regions, regions[1].region, regions[2].region }, { 2, true, true })
+  eq({ regions[1].nodes, regions[2].nodes }, { { "one:1" }, { "b" } })
+  eq({ #parts, parts[1].graph.direction, #parts[1].graph.nodes }, { 1, "LR", 1 })
+  eq(check.problem(graph), nil)
+end
+
 T["parts"]["are the outermost subgraphs with a direction, each a node of the graph around"] = function()
   local graph = parse(table.concat({
     "graph LR",
@@ -340,6 +347,24 @@ T["parts"]["are the outermost subgraphs with a direction, each a node of the gra
   eq(#parts, 1)
   eq(parts[1].subgraph.id, "one")
   eq(described(parts[1].graph), { "TB", { "a in two", "b in two", "c" }, { "a b", "c two" }, { "two RL" } })
+end
+
+-- The columns of several subgraphs side by side would add up, and a drawing from left to right would change.
+T["a direction of its own"]["is drawn as narrow as it can be, with a bend for two columns"] = function()
+  eq(lines_of("graph LR\nsubgraph S\ndirection TB\nN2 --> N4\nN3 --> N4\nN3 --> N1\nend"), {
+    "┌─ S ──────────────────┐",
+    "│                      │",
+    "│ ┌────┐   ┌────┐      │",
+    "│ │ N2 │   │ N3 │      │",
+    "│ └─┬──┘   └─┬──┘      │",
+    "│   └┐ ┌─────┴────┐    │",
+    "│    ▼ ▼          ▼    │",
+    "│  ┌────┐       ┌────┐ │",
+    "│  │ N4 │       │ N1 │ │",
+    "│  └────┘       └────┘ │",
+    "│                      │",
+    "└──────────────────────┘",
+  })
 end
 
 return T

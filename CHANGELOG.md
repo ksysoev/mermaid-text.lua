@@ -141,6 +141,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 - Some graphs, such as flowcharts with solid and dotted links between the same boxes or with a cycle, are drawn much
   narrower: their boxes no longer move apart for nothing. This goes for every type made of nodes and edges.
+- From top to bottom and bottom to top, diagrams made of nodes and edges may be up to two columns wider, which can keep
+  a line straight that had a bend. Subgraphs with a direction of their own stay as they were.
 - Boxes without any relation no longer stand in one long row: from top to bottom and bottom to top, those of a frame, and
   those outside all frames, are put in rows of at most 120 columns. This goes for every type made of nodes and edges but
   swimlanes. Boxes that fit in one such row are drawn as before.
@@ -156,11 +158,11 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - A comment or an `accTitle` below a label of a packet diagram is skipped also when the label has an HTML tag over several
   lines with an apostrophe in an attribute. In packet, cynefin and quadrant diagrams, pie charts and treemaps, such a
   label may start on the line of the keyword.
-- A subgraph of a flowchart is drawn in its own `direction`, such as a top-down frame in a left-to-right diagram. One with
-  a link from something in it to something outside takes the direction around it, as in Mermaid.
-- A `direction` in a subgraph that changes nothing is accepted in swimlane and agentflow diagrams: one that is the same as
-  the direction around the subgraph. In agentflow and state diagrams so is one in a subgraph with a link from something in
-  it to something outside, where it is ignored, as in Mermaid. Any other one is still `unsupported` in these types.
+- A subgraph of a flowchart or an ER diagram, a container of an agentflow diagram and a composite state or a concurrent
+  region of a state diagram are drawn in their own `direction`, such as a top-down frame in a left-to-right diagram. One
+  with a link from something in it to something outside takes the direction around it, as in Mermaid.
+- A `direction` in a subgraph of a swimlane diagram is accepted when it is the same as the diagram's. Any other one is still
+  `unsupported` there.
 - `A&B` is now one node in flowcharts, swimlane and agentflow diagrams, as in Mermaid. It was drawn as two, `A` and `B`:
   write `A & B`, with a blank on both sides of the `&`, for these. `A& B`, `A &B` and `A[x]&B` are `syntax` errors.
 - The ids in these three types may also have `:`, `,`, `#`, `%`, `\`, `` ` `` and `&` in them, and a dash at the start or
@@ -169,6 +171,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   longer `syntax` errors.
 - A value of a chart that is far smaller than the smallest number shown, such as one with 152 zeros after its point, is
   drawn as `<0.01` on Neovim 0.12 too. A bug in its LuaJIT made it a huge number, or an error about the width.
+- Flowcharts and swimlane diagrams with thousands of subgraphs named in the body of another one are refused quickly. With
+  20,000 nested ones, the error is `too_large` also when another subgraph names the outermost; it was `internal`.
 - As in Mermaid, no-break spaces, the spaces of typography such as an em space, the wide space of Chinese and Japanese and
   a byte order mark are white space between words, around statements and after the keyword. This goes for flowcharts,
   swimlane, sequence, state, class, requirement, block, C4 (but not `c4-beta`), agentflow, Ishikawa and event modeling

@@ -98,13 +98,14 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | yes | Boxes on the grid of columns the source gives, with lines around them; [some syntax](#block-diagrams) is not drawn |
 
 In an ER diagram a `subgraph` is a frame around its entities, with relationships to and from it by its name, not by its
-title. An entity named in two subgraphs is in the first one to end, as in a flowchart. Not drawn, with an error of the
-kind `unsupported`: a `direction` in a subgraph that is not the diagram's, an empty subgraph, a relationship between a
-subgraph and itself or what is in it, two subgraphs of one name, a subgraph with the name of an entity that has an alias
-or attributes, markdown strings (``"`**text**`"``), quoted texts and attributes of several lines, a blank name, and the
-parent end `u`. The marks of `**bold**` and `_italic_` in other texts are drawn as written. A relationship written twice alike is drawn once. As in Mermaid, an
-unquoted label is one word, a word of the syntax, such as `class`, `one` or `to`, is a name only in quotes, and `2FA`
-without quotes is two entities, `2` and `FA`.
+title. An entity named in two subgraphs is in the first one to end, and a subgraph is drawn in its own `direction`
+unless a relationship leads from something in it to something outside, both as in a [flowchart](#flowcharts). Not drawn,
+with an error of the kind `unsupported`: an empty subgraph, a relationship between a subgraph and itself or what is in
+it, two subgraphs of one name, a subgraph with the name of an entity that has an alias or attributes, markdown strings
+(``"`**text**`"``), quoted texts and attributes of several lines, a blank name, and the parent end `u`. The marks of
+`**bold**` and `_italic_` in other texts are drawn as written. A relationship written twice alike is drawn once. As in
+Mermaid, an unquoted label is one word, a word of the syntax, such as `class`, `one` or `to`, is a name only in quotes,
+and `2FA` without quotes is two entities, `2` and `FA`.
 
 Not drawn in a requirement diagram: markdown strings (``"`**text**`"``) and quoted texts of several lines, which give
 an error of the kind `unsupported`. The marks of `**bold**` and `*italic*` in other texts are drawn as written. As
@@ -117,11 +118,13 @@ A left note is drawn on the left of its state and a right one on its right. In a
 `RL`, where the transitions leave on those sides, a left note is above its state and a right one below it, and
 concurrent regions are one above the other. The text of a note wraps at 40 cells.
 
+A composite state with a `direction` is drawn in it, whatever the direction around it, and one without takes the one
+around it. Each concurrent region has a `direction` of its own. As in Mermaid, it is ignored when a transition leads from
+a state in the composite state or the region to one outside, or the other way. The line to a note never does, as a note
+is where its state is. When a composite state is opened twice, the `direction` of the first part counts.
+
 Not drawn, an error of the kind `unsupported`:
 
-- a `direction` in a composite state that is not the diagram's, unless a transition leads from a state in it to one
-  outside, or the other way: as in Mermaid, it is then ignored. The line to a note never does, as a note is where its
-  state is;
 - a transition from a composite state to itself, or between it and a state in it;
 - a note beside a composite state;
 - history states (`[H]`), and `state id <<...>>` with another word than `choice`, `fork` or `join`;
@@ -201,11 +204,12 @@ Mermaid, `view` belongs on the line of the `flow` or after its `end`. A `flow` w
 node may be named `connectors`, which Mermaid leaves out. Nothing in the metadata is a `%%` comment, also on a line of its
 own: `#` starts one there.
 
+A container with a `direction` is drawn in it, unless a link leads from something in it to something outside, as a
+subgraph of a [flowchart](#flowcharts) is. A collapsed one is a box, whatever its `direction`.
+
 Not drawn, each an error of the kind `unsupported`:
 
-- a `direction` in a container that changes something, one outside of any container, and one that is not alone on its
-  line. One that is the same as the direction around it is accepted, and so is one in a container with a link from
-  something in it to something outside, which is ignored as in a subgraph of a [flowchart](#flowcharts);
+- a `direction` outside of any container, and one that is not alone on its line;
 - shapes of other names, double circles, ellipses, flags and trapezoids;
 - a `flow` without a name;
 - a link from a container to itself or to what is in it, unless the container is collapsed;

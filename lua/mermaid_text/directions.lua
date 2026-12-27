@@ -1,7 +1,7 @@
 ---@brief Which `direction` statements of a diagram's scopes (subgraphs, containers, the regions of composite states)
---- change something, and which nothing. The parsers read the statements, this module keeps Mermaid's rule: a scope whose frame a link
---- crosses, from something in it to something outside of it, ignores its direction and has the one around it. A
---- link to or from the scope itself does not cross its frame.
+--- change something, and which nothing. The parsers read the statements, this module keeps Mermaid's rule: a scope whose
+--- frame a link crosses, from something in it to something outside of it, ignores its direction and has the one around
+--- it. A link to or from the scope itself does not cross its frame.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then

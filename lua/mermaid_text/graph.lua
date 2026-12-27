@@ -282,25 +282,35 @@ end
 
 ---Nest `subgraph`, which is at the top, in `parent`, with the subgraphs in it: a parser that
 ---learns only after both were added that one is in the other. `parent` must not be in `subgraph`.
+---The list of subgraphs keeps its order: call `order_subgraphs()` once all of them are nested.
 ---@param subgraph mermaid_text.Subgraph
 ---@param parent mermaid_text.Subgraph
 function Graph:nest(subgraph, parent)
   subgraph.parent = parent
   parent.children[#parent.children + 1] = subgraph
-  -- Keep each subgraph after the one it is in: the subgraphs at the top in their order, each
-  -- followed by the ones in it.
-  local ordered = {}
-  ---@param list mermaid_text.Subgraph[]
-  local function add(list)
-    for _, each in ipairs(list) do
-      ordered[#ordered + 1] = each
-      add(each.children)
+end
+
+---Put each subgraph after the one it is in again, once `nest()` has nested some: the subgraphs at
+---the top in their order, each followed by the ones in it.
+function Graph:order_subgraphs()
+  -- Not recursive, as thousands may be nested. The next one is the last of `waiting`.
+  ---@type mermaid_text.Subgraph[]
+  local waiting = {}
+  for index = #self.subgraphs, 1, -1 do
+    local subgraph = self.subgraphs[index]
+    if not subgraph.parent then
+      waiting[#waiting + 1] = subgraph
     end
   end
-  local top = util.filter(self.subgraphs, function(each)
-    return each.parent == nil
-  end)
-  add(top)
+  ---@type mermaid_text.Subgraph[]
+  local ordered = {}
+  while #waiting > 0 do
+    local subgraph = table.remove(waiting)
+    ordered[#ordered + 1] = subgraph
+    for index = #subgraph.children, 1, -1 do
+      waiting[#waiting + 1] = subgraph.children[index]
+    end
+  end
   self.subgraphs = ordered
 end
 

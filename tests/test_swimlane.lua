@@ -421,4 +421,22 @@ T["render()"]["draws the largest diagrams it accepts without a long pause"] = fu
   end
 end
 
+T["lanes"]["keep a line straight for two columns"] = function()
+  local source = "swimlane TD\nsubgraph L\nN2 --> N4\nN3 --> N4\nN3 --> N1\nend\nsubgraph M\nX --> Y\nend"
+  eq(assert(render(source)).lines, {
+    "┌─ L ────────────────────┐   ┌─ M ───┐",
+    "│                        │   │       │",
+    "│ ┌────┐   ┌────┐        │   │ ┌───┐ │",
+    "│ │ N2 │   │ N3 │        │   │ │ X │ │",
+    "│ └─┬──┘   └─┬──┘        │   │ └─┬─┘ │",
+    "│   │ ┌──────┴──────┐    │   │   │   │",
+    "│   ▼ ▼             ▼    │   │   ▼   │",
+    "│ ┌────┐          ┌────┐ │   │ ┌───┐ │",
+    "│ │ N4 │          │ N1 │ │   │ │ Y │ │",
+    "│ └────┘          └────┘ │   │ └───┘ │",
+    "│                        │   │       │",
+    "└────────────────────────┘   └───────┘",
+  })
+end
+
 return T

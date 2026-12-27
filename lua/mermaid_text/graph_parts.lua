@@ -1,6 +1,7 @@
 ---@brief Takes the subgraphs with a direction of their own out of a mermaid_text.Graph, for the layout: each
 --- becomes a graph of its own, and a node of the graph around it. No edge crosses the frame of such a subgraph, so
---- every edge is in one of these graphs: the ones to or from the subgraph itself end at that node.
+--- every edge is in one of these graphs: the ones to or from the subgraph itself end at that node. A region stays a
+--- region of the graph around it, with that node as all that is in it.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -63,6 +64,10 @@ function M.split(graph)
       copy.region = subgraph.region
       copy.direction = subgraph.direction
       copies[subgraph] = copy
+    elseif subgraph.region then
+      -- The node has the id of the region, so its place needs another one. No id of a parser has a "\0".
+      local place = around:add_region("\0" .. subgraph.id, copies[subgraph.parent]) --[[@as mermaid_text.Subgraph]]
+      copies[subgraph] = place
     end
   end
   ---@param into mermaid_text.Graph
@@ -79,11 +84,13 @@ function M.split(graph)
     local part = subgraph and part_of[subgraph]
     if part then
       around:add_node(part.subgraph.id)
-      add_member(around, part.subgraph.id, part.subgraph.parent)
+      add_member(around, part.subgraph.id, part.subgraph.region and part.subgraph or part.subgraph.parent)
     end
     local into = part and part.graph or around
     copy_node(into, node)
-    add_member(into, node.id, subgraph)
+    if not part or subgraph ~= part.subgraph then
+      add_member(into, node.id, subgraph)
+    end
   end
   for _, edge in ipairs(graph.edges) do
     -- Both ends are in one part, or neither is: an end that is the subgraph of a part is a node around it.

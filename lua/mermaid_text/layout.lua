@@ -70,8 +70,9 @@
 ---
 --- A subgraph with a direction of its own is laid out by itself, with all that is in it, and drawn on a canvas of its
 --- own. The layout around it places it as a box, with a frame and a title around that drawing (a picture). No edge
---- crosses its frame, so the edges around it end at the frame as at any other box. The rest of this module knows one
---- direction only: M.draw() takes the graph apart and puts the drawings together.
+--- crosses its frame, so the edges around it end at the frame as at any other box. The picture of a region has no frame
+--- and no title, and is all that is in the region. The rest of this module knows one direction only: M.draw() takes the
+--- graph apart and puts the drawings together.
 
 -- On macOS arm64, run this module in LuaJIT's interpreter, not compiled. The layout branches so
 -- much that LuaJIT compiles, drops and recompiles its code without end, and there that code is now
@@ -126,8 +127,8 @@ local M = {}
 
 ---A subgraph with a direction of its own, drawn by itself.
 ---@class mermaid_text.layout.Picture
----@field title string its title on one line
----@field title_width integer
+---@field title? string its title on one line; nil for a region, which has no frame either
+---@field title_width integer 0 without a title
 ---@field canvas mermaid_text.Canvas what is in its frame
 ---@field width integer the cells across of that canvas, and of the boxes on it
 ---@field height integer
@@ -308,6 +309,9 @@ local M = {}
 -- How many times the ranks are ordered and placed again, down and up.
 local ORDER_ROUNDS = 6
 local PLACE_ROUNDS = 8
+-- The columns that boxes in line, and so straight lines, are worth, top-down and bottom-up: an earlier round of placing
+-- the ranks is kept only when it saves more. From 4 on, a graph whose boxes drift could get wider with more rounds.
+local STRAIGHT_WORTH = 2
 -- How many times the border items of the frames may be put in line before the layout gives up:
 -- far more than any diagram needs, so a layout that would not settle fails instead of hanging. Frames
 -- side by side can take a round each, so many of them are given more rounds.
@@ -1830,7 +1834,7 @@ local function size_actor(vertex, metrics, measure, direction)
   end
 end
 
----Give the box of `vertex` the size of the frame around its picture, if it has one.
+---Give the box of `vertex` the size of its picture, if it has one, with the frame around it.
 ---@param vertex mermaid_text.layout.Vertex
 ---@param metrics mermaid_text.layout.Metrics
 local function size_picture(vertex, metrics)
@@ -1838,9 +1842,12 @@ local function size_picture(vertex, metrics)
   if not picture then
     return
   end
-  -- The border, and the blank cells inside it.
-  local around = 2 * (1 + FRAME_PAD)
-  local width, height = math.max(picture.width + around, picture.title_width + 6), picture.height + around
+  local width, height = picture.width, picture.height
+  if picture.title then
+    -- The border, and the blank cells inside it.
+    local around = 2 * (1 + FRAME_PAD)
+    width, height = math.max(width + around, picture.title_width + 6), height + around
+  end
   vertex.csize = metrics.horizontal and height or width
   vertex.msize = metrics.horizontal and width or height
 end
@@ -1854,7 +1861,8 @@ end
 ---@return integer[]
 local function box_places(vertex, side, metrics, direction)
   local places = port_places(vertex.csize, vertex[side], side, metrics)
-  if #places > 0 and vertex.picture and not metrics.horizontal and (side == "up") == (direction == "TB") then
+  local titled = vertex.picture and vertex.picture.title
+  if #places > 0 and titled and not metrics.horizontal and (side == "up") == (direction == "TB") then
     -- The corner, a piece of the border on either side of the title, and the spaces around it.
     local shift = math.max(vertex.picture.title_width + 5 - places[1], 0)
     for index in ipairs(places) do
@@ -2313,8 +2321,8 @@ end
 
 ---Place the vertices along the cross axis: packed at first, then pulled towards their neighbours
 ---in the ranks before and after, in turns. In some graphs these never settle, and each round moves
----some vertices a step further, so the places after each round are returned: keep_narrowest()
----takes the best ones.
+---some vertices a step further, so the places after each round are returned: keep_round() takes
+---the best ones.
 ---@param ranks mermaid_text.layout.Vertex[][]
 ---@param metrics mermaid_text.layout.Metrics
 ---@param count integer how many rounds
@@ -2345,31 +2353,38 @@ local function place_cross(ranks, metrics, count, centered)
   return rounds
 end
 
----Give the vertices the places of the round that makes the narrowest drawing, once `finish` has put
----the frames around them. Of rounds that are equally narrow the last one is taken, as its vertices
----are best in line.
+---Give the vertices the places of the best round, once `finish` has put the frames around them: the
+---last one, whose vertices are best in line, unless the narrowest drawing saves more than `spare`
+---cells. Of rounds that are equally narrow the later one is taken.
 ---@param rounds mermaid_text.layout.Places[]
 ---@param ranks mermaid_text.layout.Vertex[][] all the vertices that `finish` moves
+---@param spare integer how much larger than the narrowest drawing that of the last round may be
 ---@param finish fun(): integer|nil, mermaid_text.Error|nil moves the vertices from where a round left them to where they are drawn, and returns the size of the drawing along the cross axis, or nil when the frames do not settle
 ---@return boolean|nil ok nil when the frames do not settle in any round
 ---@return mermaid_text.Error|nil err
-local function keep_narrowest(rounds, ranks, finish)
+local function keep_round(rounds, ranks, spare, finish)
   ---@type mermaid_text.layout.Places|nil, integer, mermaid_text.Error|nil
   local best, narrowest, err = nil, math.huge, nil
+  -- Of the rounds whose frames settle.
+  ---@type mermaid_text.layout.Places|nil, integer
+  local last, last_size = nil, math.huge
   for _, places in ipairs(rounds) do
     for vertex, c in pairs(places) do
       vertex.c = c
     end
     local size, finish_err = finish()
-    if size and size <= narrowest then
-      best, narrowest = places_of(ranks), size
+    if size then
+      last, last_size = places_of(ranks), size
+      if size <= narrowest then
+        best, narrowest = last, size
+      end
     end
     err = finish_err or err
   end
-  if not best then
+  if not best or not last then
     return nil, err
   end
-  for vertex, c in pairs(best) do
+  for vertex, c in pairs(last_size - narrowest <= spare and last or best) do
     vertex.c = c
   end
   return true
@@ -2639,17 +2654,18 @@ end
 
 ---Place the vertices of a graph with lanes along the cross axis: those of each slot on their own, with the
 ---frames in it, by the nets inside the slot, and the slots side by side, as close as the room between their
----vertices allows in every rank. The round to keep is the one of the narrowest drawing, the same for all
----slots, as a line between two of them can keep room in both. The lanes get their border items here.
+---vertices allows in every rank. The round to keep, see keep_round(), is the same for all slots, as a line
+---between two of them can keep room in both. The lanes get their border items here.
 ---@param vertices mermaid_text.layout.Vertex[] the new vertices are added to it
 ---@param ranks mermaid_text.layout.Vertex[][]
 ---@param nets mermaid_text.layout.Net[][]
 ---@param clusters mermaid_text.layout.Cluster[]
 ---@param metrics mermaid_text.layout.Metrics
 ---@param count integer how many rounds
+---@param spare integer see keep_round()
 ---@return boolean|nil ok nil when the frames do not settle in any round
 ---@return mermaid_text.Error|nil err
-local function place_slots(vertices, ranks, nets, clusters, metrics, count)
+local function place_slots(vertices, ranks, nets, clusters, metrics, count, spare)
   add_borders(vertices, clusters, true)
   for _, gap in ipairs(nets) do
     for _, net in ipairs(gap) do
@@ -2723,7 +2739,7 @@ local function place_slots(vertices, ranks, nets, clusters, metrics, count)
       end
     end
   end
-  local ok, err = keep_narrowest(rounds, ranks, function()
+  local ok, err = keep_round(rounds, ranks, spare, function()
     -- The last vertex of each rank in the slots placed so far.
     ---@type table<integer, mermaid_text.layout.Vertex>
     local ends = {}
@@ -3523,14 +3539,16 @@ function Pen:actor(vertex, x, y, width, height)
   self:actor_notes(vertex, rows)
 end
 
----Draw the picture of `vertex` in its frame, in the middle of it.
+---Draw the picture of a vertex in the middle of its box, with its frame if it has one.
 ---@param picture mermaid_text.layout.Picture
 ---@param x integer
 ---@param y integer
 ---@param width integer
 ---@param height integer
 function Pen:picture(picture, x, y, width, height)
-  self.canvas:frame(x, y, width, height, picture.title)
+  if picture.title then
+    self.canvas:frame(x, y, width, height, picture.title)
+  end
   picture.x = x + math.floor((width - picture.width) / 2)
   picture.y = y + math.floor((height - picture.height) / 2)
   self.canvas:put(picture.x, picture.y, picture.canvas)
@@ -3901,11 +3919,12 @@ end
 ---@param pictures table<string, mermaid_text.layout.Picture> the nodes that are drawn as a frame around a picture, by id
 ---@param measure mermaid_text.Measure
 ---@param rounds? integer see M.draw()
+---@param inner? boolean see M.draw()
 ---@return mermaid_text.Canvas|nil canvas nil when the graph cannot be laid out
 ---@return mermaid_text.layout.Box[]|mermaid_text.Error boxes the boxes drawn, in the order of the graph's nodes; the reason when there is no canvas
 ---@return mermaid_text.layout.Frame[]|nil frames the frames of the subgraphs, in the order of the graph's subgraphs, without the regions
 ---@return mermaid_text.layout.NoteBox[]|nil notes the notes drawn, in the order of the graph's nodes
-local function draw_part(graph, pictures, measure, rounds)
+local function draw_part(graph, pictures, measure, rounds, inner)
   local metrics = (graph.direction == "LR" or graph.direction == "RL") and HORIZONTAL or VERTICAL
   local clusters, by_subgraph = make_clusters(graph, measure)
   local vertices, edges = orient(graph, by_subgraph, pictures)
@@ -3932,11 +3951,12 @@ local function draw_part(graph, pictures, measure, rounds)
   local nets = build_nets(ranks, segments, measure)
   size_vertices(vertices, metrics, measure, graph.direction)
   find_crossers(ranks, clusters, graph.direction)
+  local spare = (metrics.horizontal or inner) and 0 or STRAIGHT_WORTH
   local ok, place_err
   if lanes then
-    ok, place_err = place_slots(vertices, ranks, nets, clusters, metrics, rounds or PLACE_ROUNDS)
+    ok, place_err = place_slots(vertices, ranks, nets, clusters, metrics, rounds or PLACE_ROUNDS, spare)
   else
-    ok, place_err = keep_narrowest(place_cross(ranks, metrics, rounds or PLACE_ROUNDS), ranks, function()
+    ok, place_err = keep_round(place_cross(ranks, metrics, rounds or PLACE_ROUNDS), ranks, spare, function()
       fit_frames(ranks, clusters, metrics)
       local settled, frames_err = align_frames(ranks, clusters, metrics)
       if settled then
@@ -4063,16 +4083,17 @@ end
 ---@param graph mermaid_text.Graph with at least one node
 ---@param measure mermaid_text.Measure
 ---@param rounds? integer how many times the ranks are placed, for the specs; PLACE_ROUNDS by default
+---@param inner? boolean the drawing goes into another one: it is kept as narrow as it can be, as the columns of several would add up
 ---@return mermaid_text.Canvas|nil canvas nil when the graph cannot be laid out
 ---@return mermaid_text.layout.Box[]|mermaid_text.Error boxes the boxes drawn, in the order of the graph's nodes; the reason when there is no canvas
 ---@return mermaid_text.layout.Frame[]|nil frames the frames of the subgraphs, in the order of the graph's subgraphs, without the regions
 ---@return mermaid_text.layout.NoteBox[]|nil notes the notes drawn, in the order of the graph's nodes
-function M.draw(graph, measure, rounds)
+function M.draw(graph, measure, rounds, inner)
   local around, parts = Parts.split(graph)
   ---@type table<string, mermaid_text.layout.Picture>
   local pictures = {}
   for _, part in ipairs(parts) do
-    local canvas, boxes, frames, notes = M.draw(part.graph, measure, rounds)
+    local canvas, boxes, frames, notes = M.draw(part.graph, measure, rounds, true)
     if not canvas then
       return nil, boxes
     end
@@ -4082,10 +4103,10 @@ function M.draw(graph, measure, rounds)
       -- The sides of an actor may be blank.
       width, height = math.max(width, box.x + box.width), math.max(height, box.y + box.height)
     end
-    local title = table.concat(part.subgraph.title, " ")
+    local title = not part.subgraph.region and table.concat(part.subgraph.title, " ") or nil
     pictures[part.subgraph.id] = {
       title = title,
-      title_width = measure.width(title),
+      title_width = title and measure.width(title) or 0,
       canvas = canvas,
       width = width,
       height = height,
@@ -4096,7 +4117,7 @@ function M.draw(graph, measure, rounds)
       y = 0,
     }
   end
-  local canvas, drawn, frames, notes = draw_part(around, pictures, measure, rounds)
+  local canvas, drawn, frames, notes = draw_part(around, pictures, measure, rounds, inner)
   if not canvas or #parts == 0 then
     return canvas, drawn, frames, notes
   end
@@ -4109,7 +4130,9 @@ function M.draw(graph, measure, rounds)
   do
     local picture = pictures[box.id]
     if picture then
-      frames[#frames + 1] = box --[[@as mermaid_text.layout.Frame]]
+      if picture.title then
+        frames[#frames + 1] = box --[[@as mermaid_text.layout.Frame]]
+      end
       add_moved(boxes, picture.boxes, picture)
       add_moved(frames, picture.frames, picture)
       add_moved(notes, picture.notes, picture)
