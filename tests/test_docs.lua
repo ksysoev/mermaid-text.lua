@@ -8,6 +8,7 @@ local MiniTest = require("mini.test")
 
 local agentflow = require("mermaid_text.agentflow")
 local c4 = require("mermaid_text.c4")
+local architecture_check = require("tests.architecture_check")
 local check = require("tests.check")
 local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
@@ -37,6 +38,9 @@ local CHECKS = {
   c4 = function(source)
     local graph = assert(c4.parse(assert(read(source, neovim)).lines, neovim))
     eq(check.problem(graph), nil)
+  end,
+  architecture = function(source)
+    eq(architecture_check.problem(source), nil)
   end,
   -- The invariants of tests/check.lua.
   flowchart = function(source)

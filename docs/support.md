@@ -60,7 +60,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | yes | Stick figures for actors and boxes with round sides for use cases; systems are frames. [Not drawn](#use-case-diagrams): JSON tables, markdown strings |
 | [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | yes | Boxes [shaped by the kind of step](#agentflow); flows are frames; [some syntax](#agentflow) is not drawn |
-| [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | no | Services as boxes, placed by the sides their lines leave from; groups are frames |
+| [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | yes | Services as boxes, placed by the sides their lines leave from, not as in Mermaid; groups are frames; [some syntax](#architecture) is not drawn |
 | [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | yes | Boxes on the grid of columns the source gives, with lines around them; [some syntax](#block-diagrams) is not drawn |
 
 Not drawn in an ER diagram, with an error of the kind `unsupported`: subgraphs, markdown strings (``"`**text**`"``),
@@ -253,6 +253,30 @@ Mermaid takes only on a line of its own.
 
 An actor with more lines on a side than fit at its figure and label, or with a relation to itself, has a border on that
 side, which the lines join.
+
+### Architecture
+
+Mermaid places these diagrams with a force-directed layout. Here they are placed on a grid, so a drawing has the same
+sides and lines but other places: `a:R -- L:b` puts `a` and `b` on a row, `a:B -- T:b` in a column, and `a:T -- L:b` puts
+`b` above `a` and to the right of it. `align row` and `align column` count first. Where these contradict each other, the
+earlier one holds, and the line of the other goes around. The search for places has a bound, so in a large diagram with
+many groups a line may go around although places that keep all of these exist.
+
+A service is a box with its title, or its id without one. Below it is the name of a built-in icon, such as `(server)`,
+or its text icon; a `database` is a cylinder. A junction has no box: its lines meet there (`┼`), and any other two lines
+that cross pass over each other. An edge with `{group}` ends at the frame of the group.
+
+Read and left out: icons of icon packs, icons of groups, styles, classes, click actions, a `title` in the diagram, which
+Mermaid does not draw either, and the `config` of the front matter (`seed`, `randomize`, ...).
+
+Not drawn, each an error of the kind `unsupported`:
+
+- markdown strings (``"`**text**`"``) and quoted texts of several lines;
+- an edge from the frame of a group to something in that group;
+- an edge from a side of a service to the same side of the same service.
+
+As in Mermaid, an id is ASCII and starts neither with a capital `L`, `R`, `T` or `B` nor with `title`. Two edges between
+the same sides of a junction and of a service are one line.
 
 ### Block diagrams
 

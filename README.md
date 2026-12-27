@@ -14,9 +14,9 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case, block
-and treeView diagrams and mindmaps are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of
-Mermaid and what is planned for each.
+Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
+architecture, block and treeView diagrams and mindmaps are drawn today. The [support matrix](docs/support.md) lists all
+34 diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -202,6 +202,11 @@ nil	too_large: too large to draw (more than 100 edges)
 | `c4` | `edges` | 100 | relations; one written twice alike is drawn once |
 | `c4` | `subgraphs` | 50 | boundaries and deployment nodes that hold something |
 | `c4` | `node_rows` | 100 | rows of one box: its name, type and description, once wrapped |
+| `architecture` | `nodes` | 100 | services and junctions |
+| `architecture` | `edges` | 100 | edges |
+| `architecture` | `groups` | 50 | groups |
+| `architecture` | `aligned` | 200 | members of all `align` statements together |
+| `architecture` | `node_rows` | 100 | lines in the box of one service, its icon's included |
 | `usecase` | `nodes` | 100 | actors and use cases, and the boundaries that hold nothing; also the extra ranks of all relations together: one for each extra dash, at least one for a relation with a text, `include` and `extend` ones with them |
 | `usecase` | `edges` | 100 | relations; one written twice alike is drawn once |
 | `usecase` | `subgraphs` | 50 | boundaries that hold something |

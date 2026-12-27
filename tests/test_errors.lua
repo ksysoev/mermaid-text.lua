@@ -4,6 +4,8 @@
 local MiniTest = require("mini.test")
 
 local agentflow = require("mermaid_text.agentflow")
+local architecture = require("mermaid_text.architecture")
+local architecture_layout = require("mermaid_text.architecture_layout")
 local block = require("mermaid_text.block")
 local block_layout = require("mermaid_text.block_layout")
 local c4 = require("mermaid_text.c4")
@@ -163,6 +165,11 @@ local KINDS = {
   { "a mindmap without nodes", "mindmap", "syntax" },
   { "a mindmap of too many rows", "mindmap\na" .. ("\n b"):rep(999) .. "\n c<br>d", "too_large" },
   { "an entity of too many attributes", "erDiagram\na {\n" .. ("int x\n"):rep(101) .. "}", "too_large" },
+  { "an architecture diagram with a markdown title", 'architecture\nservice a["`b`"]', "unsupported" },
+  { "an architecture diagram that does not parse", "architecture\nservice a b", "syntax" },
+  { "an edge to a service that is not declared", "architecture\nservice a\na:R -- L:b", "syntax" },
+  { "an architecture diagram without services", "architecture", "syntax" },
+  { "a service of too many rows", "architecture\nservice a[" .. ("x<br>"):rep(100) .. "x]", "too_large" },
 }
 
 T["kind"] = MiniTest.new_set()
@@ -200,6 +207,8 @@ local THROWS = {
   { "the use case parser", usecase, "parse", "usecase\nactor A" },
   { "the treeView parser", treeview, "parse", "treeView\na" },
   { "the ER parser", er, "parse", "erDiagram\na" },
+  { "the architecture parser", architecture, "parse", "architecture\nservice a" },
+  { "the architecture layout", architecture_layout, "draw", "architecture\nservice a" },
   { "the block parser", block, "parse", "block\na" },
   { "the block layout", block_layout, "draw", "block\na" },
   { "the mindmap parser", mindmap, "parse", "mindmap\na" },
@@ -276,7 +285,7 @@ local UNTYPED = {
 
 for _, case in ipairs(UNTYPED) do
   T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
-    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow, block, mindmap }) do
+    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow, architecture, block, mindmap }) do
       replace(parser, "parse", function()
         error("called")
       end)

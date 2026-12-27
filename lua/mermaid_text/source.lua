@@ -16,6 +16,7 @@
 --- all text, only at the start of a line. In ER and class diagrams only quotes hold text:
 --- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
 --- In a C4 diagram the brackets of a macro hold text too, but not the braces of a boundary.
+--- In an architecture diagram quotes, `'` too, and brackets hold text, but not its lines (`a:R -- L:b`).
 --- In a use case diagram only comments on a line of their own are taken out: its parser, which knows where a
 --- statement ends and what is a label, a stereotype or metadata, skips those after a statement.
 --- In a treeView diagram single quotes hold text too, where a word may start.
@@ -60,16 +61,17 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of an ER diagram, among those of a C4 diagram, among those of a use case diagram, among
----the names of a treeView diagram, among those of a class diagram, on a line that starts in the braces of a class, among
----those of a state diagram, or in a note of several lines of one.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"usecases"|"names"|"classes"|"members"|"states"|"note"
+---of an ER diagram, among those of a C4 diagram, among those of a use case diagram, among those of an architecture
+---diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in the braces of
+---a class, among those of a state diagram, or in a note of several lines of one.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
 local PLACE_WORDS = {
   quotes = { "erDiagram" },
   macros = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment" },
+  services = { "architecture" },
   usecases = { "usecase" },
   names = { "treeView" },
   classes = { "classDiagram", "classDiagram-v2" },
@@ -80,7 +82,12 @@ local PLACE_WORDS = {
 local STOPS = '["%%;#|%[%({%-=]'
 -- The ones of a place that has its own.
 ---@type table<mermaid_text.source.Place, string>
-local PLACE_STOPS = { classes = '["`%%;#{]', macros = '["%%;#%(]', names = "[\"'%%;#|%[%({%-=]" }
+local PLACE_STOPS = {
+  classes = '["`%%;#{]',
+  macros = '["%%;#%(]',
+  services = "[\"'%%;#%[%({]",
+  names = "[\"'%%;#|%[%({%-=]",
+}
 -- Those before the text of a statement in a state diagram.
 local STATE_STOPS = '["%%;#:]'
 
@@ -149,6 +156,96 @@ local function after_closed(line, pos, opener)
       found = line:find(closer, from, true)
     end
   end
+end
+
+---The position after the text at `pos` in an architecture diagram, or nil when none that is closed starts there:
+---`'text'` and `"text"`, in which `\` escapes a quote, and which may be all there is between brackets.
+---@param line string
+---@param pos integer
+---@return integer|nil
+local function after_label(line, pos)
+  local bracket = line:sub(pos, pos) == "["
+  local first = bracket and pos + 1 or pos
+  local quote = line:match("^[\"']", first)
+  local found = quote and line:find("[" .. quote .. "\\]", first + 1)
+  while found and line:sub(found, found) == "\\" do
+    found = line:find("[" .. quote .. "\\]", found + 2)
+  end
+  if found and (not bracket or line:sub(found + 1, found + 1) == "]") then
+    return found + (bracket and 2 or 1)
+  end
+  -- Without a quote right before its end, the text in brackets ends at the first one.
+  return bracket and line:match("^%[[^%[%]]*%]()", pos) or nil
+end
+
+---The position after the text that `opener` at `pos` opens, or nil when nothing closes it.
+---@param line string
+---@param pos integer
+---@param opener string
+---@param place mermaid_text.source.Place
+---@return integer|nil
+local function after_text(line, pos, opener, place)
+  if place == "services" and opener:find("^[%[\"']$") then
+    return after_label(line, pos)
+  end
+  return after_closed(line, pos, opener)
+end
+
+---Where a line is that starts at `start`: in an architecture diagram a statement may be on the line of the first word.
+---@param line string
+---@param start integer
+---@param place mermaid_text.source.Place
+---@return mermaid_text.source.Place
+local function place_on_line(line, start, place)
+  if place == "header" and M.is_keyword(line:match("^[^%s;]*", start), PLACE_WORDS.services) then
+    return "services"
+  end
+  return place
+end
+
+---Whether the `'` at `pos` is an apostrophe: not at the start of a line or a word, nor after a connector (`├──`).
+---@param line string
+---@param pos integer
+---@param start integer where the text of the line starts
+---@return boolean
+local function is_apostrophe(line, pos, start)
+  return pos > start and not line:find("^[%s;]", pos - 1) and not line:find("^\226\148[\128-\191]", pos - 3)
+end
+
+---Whether `char` at `pos` opens no text though it is one that may: a bracket, bar or dash of a relation in an ER
+---diagram, or an apostrophe in a treeView or an architecture diagram.
+---@param line string
+---@param char string
+---@param pos integer
+---@param start integer where the text of the line starts
+---@param place mermaid_text.source.Place
+---@param icon? integer see icon_place()
+---@return boolean
+local function opens_nothing(line, char, pos, start, place, icon)
+  if char ~= "'" then
+    return place == "quotes" and char ~= '"'
+  elseif place == "names" then
+    return is_apostrophe(line, pos, start)
+  end
+  return pos ~= icon
+end
+
+---Where the text in place of an icon may start in a statement of an architecture diagram: `service a 'text'`. Only
+---there and after a `[` does a `'` quote, as an apostrophe may be in any other text.
+---@param line string
+---@param start integer where the statement starts, or the word of the diagram before it
+---@param place mermaid_text.source.Place
+---@return integer|nil
+local function icon_place(line, start, place)
+  if place ~= "services" then
+    return nil
+  end
+  if line:find(Text.NBSP, 1, true) then
+    -- As long as the line, so that the positions are the same.
+    line = line:gsub(Text.NBSP, "  ")
+  end
+  local after = line:match("^%s*service%s+[%w_][%w_%-]*()", line:match("^architecture%S*()", start) or start)
+  return after and skip_spaces(line, line:match("^%s*:::%s*[%w_%-,]+()", after) or after)
 end
 
 ---Whether the `;` at `pos` ends an entity code (`#59;`), not a statement. Three or six hex digits after a
@@ -299,15 +396,6 @@ local function after_statement(line, pos, place)
   return line:find("^[%s;]", pos - 1) ~= nil or line:sub(pos - #Text.NBSP, pos - 1) == Text.NBSP
 end
 
----Whether the `'` at `pos` is an apostrophe: not at the start of a line or a word, nor after a connector (`├──`).
----@param line string
----@param pos integer
----@param start integer where the text of the line starts
----@return boolean
-local function is_apostrophe(line, pos, start)
-  return pos > start and not line:find("^[%s;]", pos - 1) and not line:find("^\226\148[\128-\191]", pos - 3)
-end
-
 ---The first thing in `line` that draws nothing in any type.
 ---@param line string
 ---@param place mermaid_text.source.Place a text for screen readers comes after the first word
@@ -332,6 +420,8 @@ local function find_skipped(line, place)
       return what, start, after
     end
   end
+  place = place_on_line(line, start, place)
+  local icon = icon_place(line, start, place)
   -- The characters that nothing closes from here on: not looked for again, so that a long line of them
   -- does not take quadratic time.
   ---@type table<string, boolean>
@@ -386,11 +476,11 @@ local function find_skipped(line, place)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
-      if (char == "'" and is_apostrophe(line, pos, start)) or (place == "quotes" and char ~= '"') then
+      if opens_nothing(line, char, pos, start, place, icon) then
         opener = nil
       end
       if opener and not unclosed[opener] then
-        local after = after_closed(line, pos, opener)
+        local after = after_text(line, pos, opener, place)
         unclosed[opener] = not after
         next_pos = after or next_pos
       end

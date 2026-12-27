@@ -12,6 +12,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   generics, every relation with its UML ends, multiplicities and label, lollipop interfaces, namespaces and notes, whose
   text wraps at 40 cells. The [support matrix](docs/support.md#class-diagrams) says what is not drawn. Their size limits
   are in `opts.limits.class`.
+- Draws architecture diagrams (`architecture`): services are placed by the sides their edges leave from, groups are
+  frames and junctions are where lines cross. The limits in `opts.limits.architecture` are `nodes`, `edges`, `groups`,
+  `aligned` and `node_rows`. The [support matrix](docs/support.md#architecture) says what is not drawn.
 - Draws entity relationship diagrams (`erDiagram`), with the limits `nodes`, `edges` and `node_rows` in
   `opts.limits.er`.
 - Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in
