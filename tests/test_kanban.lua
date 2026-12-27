@@ -158,6 +158,17 @@ local TEXTS = {
     { { "<b c='d'>e</b>", "<b c='d'>g</b>" } },
   },
   {
+    "tags over lines in metadata",
+    'a\n b@{\n  label: \'x <b\n   class="k">y</b>\'\n }\n c@{ label: "<b\n d="e">" }',
+    { { "a", "x <b class='k'>y</b>", "<b|d='e'>" } },
+  },
+  {
+    "styling after items over lines that read like styling",
+    'a\n click the "Save" button@{\n  ticket: 1\n }\n click the "Save" [b\n accDescr {\n x\n y]\n b\n'
+      .. "classDef c fill:#f00\nclass b c\nstyle b fill:#f00",
+    { { "a", 'click the "Save" button|#1', "b|accDescr {|x|y", "b" } },
+  },
+  {
     "texts for screen readers between items",
     "accTitle: x\na\naccDescr: y\n b\naccDescr {\n c\n %% d } %% e\n f",
     { { "a", "b", "f" } },

@@ -82,18 +82,25 @@ local function after_any(text, pos, patterns)
   end
 end
 
----`line`, one of metadata, with the attributes of its HTML tags in two single quotes each where a text in single quotes
----is around the tag: one would end that text.
----@param line string with the attributes in single quotes
----@param plain string the same as it is written, as long as `line`
+---`text`, metadata, with the attributes of its HTML tags in two single quotes each where a text in single quotes that
+---starts on the line of the tag is around it: one would end that text.
+---@param text string with the attributes in single quotes
+---@param plain string the same as it is written, as long as `text`
 ---@return string
-local function double_quotes(line, plain)
+local function double_quotes(text, plain)
+  -- Where the line of the tag starts, and the next one.
+  local start, next_start = 1, 1
   return (
-    line:gsub("()(<%w[^<>]*>)", function(pos, tag)
-      if not plain:sub(1, pos - 1):find(":%s*'[^']*$") then
+    text:gsub("()(<%w[^<>]*>?)", function(pos, tag)
+      while next_start and next_start <= pos do
+        start = next_start
+        next_start = plain:match("^[^\n]*\n()", start)
+      end
+      local written = plain:sub(pos, pos + #tag - 1)
+      if written == tag or not plain:sub(start, pos - 1):find(":%s*'[^']*$") then
         return tag
       end
-      return (plain:sub(pos, pos + #tag - 1):gsub('="([^"]*)"', "=''%1''"))
+      return (written:gsub('="([^"]*)"', "=''%1''"))
     end)
   )
 end
@@ -343,7 +350,8 @@ end
 ---@return table<string, boolean>|nil ids
 ---@return mermaid_text.Error|nil err
 local function find_names(scanner)
-  local maybe = Styling.classes(scanner.lines)
+  -- All that may be a class or an id: what is no styling with these is an item.
+  local maybe_classes, maybe_ids = Styling.classes(scanner.lines), find_ids(scanner.lines)
   ---@type string[]
   local starts = {}
   while true do
@@ -354,9 +362,13 @@ local function find_names(scanner)
       break
     end
     starts[#starts + 1] = scanner.text
-    -- An item that cannot be read is an error when the board is read.
-    if not Styling.is_statement(scanner.text:gsub(COMMENT, ""), maybe) and not read_item(scanner) then
-      break
+    local text, lnum = scanner.text:gsub(COMMENT, ""), scanner.lnum
+    if not Styling.applies(text, maybe_classes, maybe_ids) and not read_item(scanner) then
+      -- An error when the board is read, if it is no styling after all.
+      if not Styling.is_statement(text, maybe_classes) then
+        break
+      end
+      scanner.lnum = lnum
     end
     scanner.lnum = scanner.lnum + 1
   end
@@ -388,10 +400,9 @@ function M.parse(source, measure)
     comments[index] = lines[index]:find("^%s*%%%%") ~= nil
   end
   -- A tag may be on several lines.
-  local quoted, metadata = util.split(Text.quote_attributes(table.concat(lines, "\n")), "\n"), {}
-  for index, line in ipairs(quoted) do
-    metadata[index] = double_quotes(line, lines[index])
-  end
+  local plain = table.concat(lines, "\n")
+  local text = Text.quote_attributes(plain)
+  local quoted = util.split(text, "\n")
   ---@type mermaid_text.kanban.Scanner
   local scanner = {
     text = "",
@@ -400,7 +411,7 @@ function M.parse(source, measure)
     measure = measure,
     lines = quoted,
     plain = lines,
-    metadata = metadata,
+    metadata = util.split(double_quotes(text, plain), "\n"),
     comments = comments,
   }
 
