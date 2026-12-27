@@ -233,6 +233,11 @@ local METADATA = {
   { "a text that keeps its lines", "@{\n  label: |-\n    A\n    B\n  shape: tool\n}", "subroutine A|B" },
   { "a text that joins its lines", "@{\n  label: >\n    A\n    B\n}", "round A B" },
   { "a plain text over two lines", "@{\n  label: A\n    B\n}", "round A B" },
+  { "a comment indented less", "@{\n# note\n  shape: tool\n  label: X\n}", "subroutine X" },
+  { "a list closed below its key", "@{\n  tags: [\n    x\n]\n  shape: tool\n}", "subroutine a" },
+  { "a text below the first key", "@{ label: |\n    A\n    B\n  shape: tool\n}", "subroutine A|B" },
+  { "a mapping below the first key", "@{ config:\n    shape: decision\n}", "round a" },
+  { "escapes", [[@{ label: "\u0041\x42 \ud83d\ude00 \u0007\/" }]], "round AB 😀 \\u0007/" },
   { "no value", "@{ label: null, shape: }", "round a" },
   { "two blocks", "@{ shape: tool }@{ label: A }", "subroutine A" },
   { "a pictogram", '@{ icon: "fa:star", img: "https://example.com/a.png", w: 60, view: collapsed }', "round a" },
@@ -278,6 +283,11 @@ end
 
 T["containers"]["may have a name of several words, or in quotes"] = function()
   eq(frames(parse('flow Content Team\na\nend\nflow "My team"[X]\nb\nend')), { "Content Team: a", "X: b" })
+end
+
+T["containers"]["may have entity codes and line breaks in a quoted name"] = function()
+  eq(frames(parse('flow "A #amp; B<br>C"\na\nend')), { "A & B C: a" })
+  eq(nodes(parse('connector "A #amp; B"')), { "A #amp; B round A & B" })
 end
 
 T["containers"]["have the nodes that they name first"] = function()

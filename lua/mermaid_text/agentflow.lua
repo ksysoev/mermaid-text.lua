@@ -204,25 +204,42 @@ end
 ---@param rows string[]
 ---@return string[]
 local function top_rows(rows)
-  -- The first row starts after the `@{`: its indentation says nothing.
-  local least = math.huge
-  for index = 2, #rows do
-    if rows[index]:find("%S") then
-      least = math.min(least, #rows[index]:match("^%s*"))
-    end
-  end
   -- The lines of each entry.
   ---@type string[][]
   local entries = { { rows[1] } }
-  for index = 2, #rows do
-    local row = rows[index]
-    if row:find("%S") then
-      if #row:match("^%s*") == least then
-        entries[#entries + 1] = { row }
-      else
-        local entry = entries[#entries]
-        entry[#entry + 1] = util.trim(row)
+  local from = 2
+  -- The first row starts after the `@{`: its indentation says nothing, unless its value is below it.
+  if rows[1]:find(":%s*$") or rows[1]:find(":%s+[|>][%d%+%-]*%s*$") then
+    local above = #rows[1]:match("^%s*")
+    local base = math.huge
+    while rows[from] do
+      local indent = #rows[from]:match("^%s*")
+      if rows[from]:find("%S") then
+        if indent <= above or (base < math.huge and indent < base) then
+          break
+        end
+        base = math.min(base, indent)
+        table.insert(entries[1], util.trim(rows[from]))
       end
+      from = from + 1
+    end
+  end
+  -- A comment, or the end of a list or a mapping, may be indented less than the keys.
+  local no_key = "^%s*[#%]}]"
+  local least = math.huge
+  for index = from, #rows do
+    if rows[index]:find("%S") and not rows[index]:find(no_key) then
+      least = math.min(least, #rows[index]:match("^%s*"))
+    end
+  end
+  for index = from, #rows do
+    local row = rows[index]
+    local indent = #row:match("^%s*")
+    if row:find("%S") and indent > least then
+      local entry = entries[#entries]
+      entry[#entry + 1] = util.trim(row)
+    elseif indent == least and not row:find(no_key) then
+      entries[#entries + 1] = { row }
     end
   end
   local texts = {}
@@ -232,6 +249,26 @@ local function top_rows(rows)
   return texts
 end
 
+---The character of an escape, by the hex digits of its code; nil for a control character.
+---@param digits string
+---@return string|nil
+local function escaped(digits)
+  return Text.entity(tostring(tonumber(digits, 16)))
+end
+
+---A text in double quotes with the characters its escapes stand for. An unknown escape stays.
+---@param text string with "\1" for `\\` and "\2" for `\"`
+---@return string
+local function unescape(text)
+  -- A character over U+FFFF may be written as two halves, as in JSON.
+  text = text:gsub("\\u([dD][89abAB]%x%x)\\u([dD][c-fC-F]%x%x)", function(high, low)
+    return util.utf8_char(0x10000 + (tonumber(high, 16) - 0xD800) * 0x400 + tonumber(low, 16) - 0xDC00)
+  end)
+  text = text:gsub("\\u(%x%x%x%x)", escaped):gsub("\\x(%x%x)", escaped)
+  text = text:gsub("\\n", "<br>"):gsub("\\t", " "):gsub("\\/", "/"):gsub("\1", "\\"):gsub("\2", '"')
+  return text
+end
+
 ---The text of the YAML scalar `value`, or false for none.
 ---@param value string what follows the key, with "\1" for `\\` and "\2" for `\"`
 ---@return string|false
@@ -239,7 +276,7 @@ local function read_scalar(value)
   value = util.trim(value)
   local quoted = value:match('^"([^"]*)"')
   if quoted then
-    quoted = quoted:gsub("\\n", "<br>"):gsub("\\t", " "):gsub("\1", "\\"):gsub("\2", '"')
+    quoted = unescape(quoted)
     return quoted ~= "" and quoted
   end
   value = value:gsub("\1", "\\\\"):gsub("\2", '\\"')
@@ -617,7 +654,7 @@ local function read_connector(scanner, state)
   local id = declared.id
   if not state.connectors[id] then
     state.connectors[id] = true
-    state.graph:add_node(id, { id }, TASK)
+    state.graph:add_node(id, label_lines(id), TASK)
   end
   state.graph:add_node(id, declared.title)
   mention(state, id)
@@ -644,7 +681,7 @@ local function close_block(scanner, state)
   local id = declared.id
   local container = state.by_id[id]
   if not container then
-    container = { id = id, title = { id }, lnum = open.lnum, collapsed = false, members = {} }
+    container = { id = id, title = label_lines(id) or { id }, lnum = open.lnum, collapsed = false, members = {} }
     state.by_id[id] = container
     state.containers[#state.containers + 1] = container
     if state.max_containers and #state.containers > state.max_containers then
