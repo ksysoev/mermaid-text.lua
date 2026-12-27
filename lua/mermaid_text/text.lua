@@ -62,6 +62,21 @@ local UNSPACED = {
   { 0x20000, 0x3FFFF },
 }
 
+---The code points of `marks`, as a set.
+---@param marks string in UTF-8, with spaces between them
+---@return table<integer, boolean>
+local function code_points(marks)
+  local set = {}
+  for mark in marks:gmatch("%S+") do
+    set[decode(mark, 1)] = true
+  end
+  return set
+end
+
+-- The marks a line does not start with, and those it does not end with, beside a script without spaces.
+local CLOSING = code_points(", . ; : ! ? ) ] } 、 。 ， ． ！ ？ ： ； ） ］ ｝ 」 』 】 〕 〉 》")
+local OPENING = code_points("( [ { （ ［ ｛ 「 『 【 〔 〈 《")
+
 -- The pattern of a no-break space at the position a search starts from.
 local NBSP_HERE = "^" .. M.NBSP
 
@@ -495,6 +510,17 @@ local function may_break(before, after)
   return before ~= M.NBSP and after ~= M.NBSP and (is_unspaced(before) or is_unspaced(after))
 end
 
+---Whether a break between two characters, or at the spaces between them, takes a mark from the text it belongs to: a
+---closing one would start the next line, or an opening one end this one. Only beside a character of a script without
+---spaces: other text breaks at any space.
+---@param before string
+---@param after string
+---@return boolean
+local function strands_mark(before, after)
+  return (CLOSING[decode(after, 1)] or OPENING[decode(before, 1)] or false)
+    and (is_unspaced(before) or is_unspaced(after))
+end
+
 ---Add `line`, broken into lines of at most `width` cells, to `wrapped`.
 ---@param wrapped string[] changed in place
 ---@param line string
@@ -509,6 +535,10 @@ local function wrap_line(wrapped, line, width, measure)
   -- The last place to break it: the character it would end with, and the one the next line would start with.
   ---@type integer|nil, integer|nil
   local stop, next_first
+  -- The same for the last place that strands a mark, for a line with no other. The line after a break at `stop` has no
+  -- other place up to where this one was full, so it gets at least that far: no text is read again and again.
+  ---@type integer|nil, integer|nil
+  local poor_stop, poor_next
   local at = 1
   while at <= #chars do
     local char = chars[at]
@@ -522,14 +552,21 @@ local function wrap_line(wrapped, line, width, measure)
       at = at + 1
     else
       if last and (last < at - 1 or may_break(chars[last], char)) then
-        stop, next_first = last, at
+        if strands_mark(chars[last], char) then
+          poor_stop, poor_next = last, at
+        else
+          stop, next_first = last, at
+        end
       end
       if last and after > width then
+        if not stop then
+          stop, next_first = poor_stop, poor_next
+        end
         -- With no place to break, the word is longer than the width: it breaks here.
         wrapped[#wrapped + 1] = table.concat(chars, "", first, stop or last)
         first = next_first or at
         at, cells = first, 0
-        last, stop, next_first = nil, nil, nil
+        last, stop, next_first, poor_stop, poor_next = nil, nil, nil, nil, nil
       else
         cells, last = after, at
         at = at + 1
@@ -543,6 +580,10 @@ end
 ---and beside a character of a script without spaces (Chinese, Japanese), but not at a no-break space. A word that
 ---is wider than `width` alone starts a line and breaks between its characters. The lines given stay apart, and one
 ---that fits stays as it is.
+---
+---Beside a character of a script without spaces, a line does not start with closing punctuation or a closing bracket
+---(`,`, `。`, `」`) or end with an opening bracket (`(`, `「`): it breaks at the nearest other place before, and the
+---character next to the mark goes along to the next line. Only a line with no such place breaks there.
 ---
 ---No line of the result is wider than `width`, unless a single character is: that one has a line of its own.
 ---@param lines string[] as `label_lines()` gives them

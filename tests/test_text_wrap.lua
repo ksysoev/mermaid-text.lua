@@ -42,6 +42,22 @@ local CASES = {
   { "a line that fits, its spaces too", { " a  b " }, 6, { " a  b " } },
   { "a no-break space", { "a b\194\160c" }, 4, { "a", "b\194\160c" } },
   { "a no-break space next to Japanese", { "価格は\194\160km" }, 7, { "価格", "は\194\160km" } },
+  { "Japanese before a comma", { "山田太郎, 佐藤花子" }, 8, { "山田太", "郎, 佐藤", "花子" } },
+  { "Japanese before a full-width mark", { "日本語。テキスト" }, 6, { "日本", "語。テ", "キスト" } },
+  { "Japanese before several marks", { "日本語」。テ" }, 8, { "日本", "語」。テ" } },
+  { "Japanese in brackets", { "東京(日本)です" }, 5, { "東京", "(日", "本)で", "す" } },
+  { "Japanese in full-width brackets", { "東京「日本」です" }, 6, { "東京", "「日", "本」で", "す" } },
+  { "nested brackets", { "東京『「日本" }, 7, { "東京", "『「日", "本" } },
+  { "a word before a full-width mark", { "see word、日本" }, 8, { "see", "word、日", "本" } },
+  { "a mark after a space next to Japanese", { "東京 日本 , a" }, 9, { "東京 日", "本 , a" } },
+  { "an opening bracket before a space and Japanese", { "a b ( 日本" }, 5, { "a b", "( 日", "本" } },
+  { "marks between words with spaces", { "ab , cd ( ef" }, 4, { "ab ,", "cd (", "ef" } },
+  { "a mark with a variation selector", { "日本語。\239\184\128" }, 6, { "日本", "語。\239\184\128" } },
+  { "marks only", { "、。、。、" }, 4, { "、。", "、。", "、" } },
+  { "marks with no other place to break", { "日、、、、" }, 4, { "日、", "、、", "、" } },
+  { "opening brackets only", { "「「「日" }, 4, { "「「", "「日" } },
+  { "marks at a width of 1", { "日、(本)" }, 1, { "日", "、", "(", "本", ")" } },
+  { "marks at a width of 2", { "日、「本」" }, 2, { "日", "、", "「", "本", "」" } },
   { "bytes that are no UTF-8", { "\255\128a" }, 2, { "\255\128", "a" } },
 }
 
@@ -83,12 +99,55 @@ T["wrap() gives no line wider than the width, and loses only spaces"] = function
   end
 end
 
+T["wrap() strands a mark only when a line has no other place to break"] = function()
+  local closing = ", . ; : ! ? ) ] } 、 。 ， ． ！ ？ ： ； ） ］ ｝ 」 』 】 〕 〉 》"
+  local opening = "( [ { （ ［ ｛ 「 『 【 〔 〈 《"
+  local closes, opens, text = {}, {}, ""
+  for mark in closing:gmatch("%S+") do
+    closes[mark] = true
+    text = text .. "日本" .. mark .. "語"
+  end
+  for mark in opening:gmatch("%S+") do
+    opens[mark] = true
+    text = text .. "日" .. mark .. "本語" .. mark .. mark .. "日"
+  end
+  local function strands(before, after)
+    return closes[after] or opens[before] or false
+  end
+  for width = 1, 40 do
+    local lines = Text.wrap({ text }, width, measure)
+    eq(table.concat(lines), text)
+    for index = 2, #lines do
+      local before = measure.chars(lines[index - 1])
+      if strands(before[#before], measure.chars(lines[index])[1]) then
+        for at = 2, #before do
+          eq({ width, lines[index - 1], strands(before[at - 1], before[at]) }, { width, lines[index - 1], true })
+        end
+      end
+      -- Every line from 8 cells on has another place in this text.
+      eq({ width, width >= 8 and strands(before[#before], measure.chars(lines[index])[1]) }, { width, false })
+    end
+  end
+end
+
 T["wrap() takes a long text in one pass"] = function()
   local start = vim.uv.hrtime()
   for _, piece in ipairs({ "a", "a ", " ", "日", "a日", "\226\128\139" }) do
     Text.wrap({ piece:rep(50000) .. "end" }, 40, measure)
   end
   -- Well under a second; reading the text again for each line needs much longer.
+  eq((vim.uv.hrtime() - start) / 1e6 < 5000, true)
+end
+
+T["wrap() takes a long run of marks in one pass"] = function()
+  local start = vim.uv.hrtime()
+  for _, piece in ipairs({ "、", "日," }) do
+    -- Short lines, and long ones where the only place that strands no mark is at the start of the text.
+    for _, width in ipairs({ 40, 20000 }) do
+      Text.wrap({ "日日" .. piece:rep(20000) }, width, measure)
+    end
+  end
+  -- About half a second; going back to the start of the run for each line needs much longer.
   eq((vim.uv.hrtime() - start) / 1e6 < 5000, true)
 end
 
