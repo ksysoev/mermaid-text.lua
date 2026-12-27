@@ -233,6 +233,11 @@ local TEXTS = {
     { { "<b|c='}'>d|e g", "h" } },
   },
   {
+    "a directive before the rest of a tag in metadata",
+    'a@{ label: "<b\n %%{a}%% c="}">d\n e %%{f\n}%% g" }\n h',
+    { { "<b|c='}'>d|e g", "h" } },
+  },
+  {
     "tags over lines in quoted texts",
     [[a["<b
  class="k" id=""
@@ -283,6 +288,7 @@ T["reads"]["many lines in linear time"] = function()
   for _, line in ipairs({ ' click x "s" @{', ' click x "s" [y', ' b["<i c="d"', ' b@{ label: "<i c="d"' }) do
     eq(kanban.parse(vim.split("kanban\na\n" .. (line .. "\n"):rep(20000), "\n"), neovim), nil)
   end
+  assert(read('kanban\na@{ label: "' .. ("%%{a}%% <i\n"):rep(20000) .. '" }', neovim))
   eq((vim.uv.hrtime() - start) / 1e9 < 10, true)
 end
 

@@ -295,7 +295,7 @@ M.ATTRIBUTE_QUOTE = "\3"
 ---@param pos integer where a `<` is
 ---@param lines string[]
 ---@param lnum integer
----@param comments? boolean whether lines that start with `%%` are left out
+---@param comments? boolean whether comments, lines that start with `%%` but not with a whole directive, are left out
 ---@return string|nil tag with its line breaks; nil when there is none
 ---@return integer lnum the line it ends on
 ---@return integer after the position after it there
@@ -317,7 +317,8 @@ function M.open_tag(line, pos, lines, lnum, comments)
     repeat
       lnum = lnum + 1
       line = lines[lnum]
-    until not (comments and line and line:find("^%s*%%%%"))
+      local comment = comments and line and line:find("^%s*%%%%") and not line:find("^%s*%%%%{.-}%%%%")
+    until not comment
     from = 1
   end
   return nil, lnum, pos
