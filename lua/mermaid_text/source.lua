@@ -558,10 +558,12 @@ end
 ---@param place mermaid_text.source.Place
 ---@return integer
 local function after_header(text, place)
-  local start = skip_spaces(text, 1)
   if place == "fields" then
-    return text:match("^packet[%w%-]*%s*;?%s*()", start) or start
+    local first = Text.skip_blanks(text, 1)
+    local after = text:match("^packet[%w%-]*%s*;()", first) or text:match("^packet[%w%-]*()", first)
+    return (Text.skip_blanks(text, after or first))
   end
+  local start = skip_spaces(text, 1)
   start = text:match("^gitGraph[%w%-]*%s*:?%s*()", start) or start
   return text:match("^[LTB][RBT]%s*:%s*()", start) or start
 end

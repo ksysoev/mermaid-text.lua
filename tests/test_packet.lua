@@ -48,6 +48,13 @@ local READS = {
   },
   { "line breaks and entity codes", '0: "a<br><br/>b #35;1 #amp; 2"', { "0-0 a b #1 & 2" } },
   { "a markdown string", '0: "`**a** _b_`"\n1: "**a**"', { "0-0 a b", "1-1 **a**" } },
+  { "a tag with an attribute in quotes", '0: "<b class="c">d</b>"', { "0-0 <b class='c'>d</b>" } },
+  {
+    "no-break and wide spaces",
+    '\227\128\1280\194\160-\194\1601\194\160:\194\160"50 %% a"\194\160%% b\n+\194\1601:\227\128\128"c"\ntitle\194\160d',
+    { "0-1 50 %% a", "2-2 c" },
+    "d",
+  },
   { "an empty label", '0: ""\n1: " "', { "0-0 ", "1-1 " } },
   { "a title", 'title It\'s "a" %% x\n0: "b"', { "0-0 b" }, 'It\'s "a"' },
   { "the last title", 'title a\n0: "b"\n\ttitle\tc<br>d', { "0-0 b" }, "c d" },
@@ -73,6 +80,7 @@ T["reads"]["a statement on the line of the keyword"] = function()
   for _, header in ipairs({ "packet", "packet-beta", "\n  packet;", "%%{init: {}}%% packet", "packet %%{init: {}}%%" }) do
     eq(outline(header .. " 0-1: 'a %% b' %% c\n+1: \"d\""), { "0-1 a %% b", "2-2 d" })
   end
+  eq(outline('packet\194\160\n0: "b"'), { "0-0 b" })
   eq(outline('packet accTitle: a\n0: "b"'), { "0-0 b" })
   eq(select(2, outline('packet title a\n0: "b"')), "a")
 end
@@ -112,6 +120,8 @@ local REFUSES = {
   { "a label without quotes", "0-15: a", 'line 2: cannot parse "0-15: a"' },
   { "a label that is not closed", '0: "a\n1: b', 'line 2: cannot parse "0: "a"' },
   { "a field without a colon", '0 "a"', 'line 2: cannot parse "0 "a""' },
+  { "a class before a field", ':::x 0: "a"', 'line 2: cannot parse ":::x 0: "a""' },
+  { "a range without its end", '0-: "a"', 'line 2: cannot parse "0-: "a""' },
   { "leading zeros", '00: "a"', 'line 2: cannot parse "00: "a""' },
   { "two fields on a line", '0: "a" 1: "b"', 'line 2: cannot parse "0: "a" 1: "b""' },
   { "a `;` after a field", '0: "a";', 'line 2: cannot parse "0: "a";"' },
@@ -231,6 +241,19 @@ T["draws"]["labels cut to their fields"] = function()
   local lines =
     assert(draw('packet\n+4: "abcd"\n+4: "abc"\n+4: "ab c"\n+4: "長さ"\n+3: "長さ"\n+2: "ab"\n+1: "a"', 33))
   eq(lines[3], "│ab…│abc│ab…│長…│… │…││")
+end
+
+T["draws"]["a long label on many rows without cutting it for each"] = function()
+  local calls = 0
+  local measure = {
+    width = neovim.width,
+    chars = function(text)
+      calls = calls + (#text > 1000 and 1 or 0)
+      return neovim.chars(text)
+    end,
+  }
+  assert(mermaid.render('packet\n0-3199: "' .. ("word "):rep(1000) .. '"', { measure = measure }))
+  eq(calls, 1)
 end
 
 T["draws"]["the numbers that do not touch another"] = function()

@@ -124,7 +124,8 @@ end
 ---@param y integer of its top border
 ---@param bit_width integer in cells
 ---@param measure mermaid_text.Measure
-local function draw_piece(canvas, piece, y, bit_width, measure)
+---@param labels table<integer, string> the label of the field as it is cut to a number of cells, filled here
+local function draw_piece(canvas, piece, y, bit_width, measure, labels)
   local left = (piece.first % ROW_BITS) * bit_width
   local right = (piece.last % ROW_BITS + 1) * bit_width
   canvas:line(left, y, right, y, "node")
@@ -136,7 +137,8 @@ local function draw_piece(canvas, piece, y, bit_width, measure)
     canvas:line(right, y, right, y + 2, "node")
   end
   local room = right - left - 1
-  local label = cut(piece.field.label, room, measure)
+  local label = labels[room] or cut(piece.field.label, room, measure)
+  labels[room] = label
   canvas:text(left + 1 + math.floor((room - measure.width(label)) / 2), y + 1, label, "text")
 end
 
@@ -181,6 +183,12 @@ function M.draw(packet, measure, width, limits, title)
   end
 
   local canvas = require("mermaid_text.canvas").new(measure)
+  -- The labels as they are cut: a field may have many rows, and a long label takes time to cut.
+  ---@type table<mermaid_text.packet.Field, table<integer, string>>
+  local labels = {}
+  for _, field in ipairs(packet.fields) do
+    labels[field] = {}
+  end
   -- The last line of the row above.
   local bottom = -1
   for _, pieces in ipairs(split_rows(packet.fields)) do
@@ -190,7 +198,7 @@ function M.draw(packet, measure, width, limits, title)
     end
     local top = #numbers > 0 and bottom + 2 or bottom
     for _, piece in ipairs(pieces) do
-      draw_piece(canvas, piece, top, bit_width, measure)
+      draw_piece(canvas, piece, top, bit_width, measure, labels[piece.field])
     end
     bottom = top + 2
   end

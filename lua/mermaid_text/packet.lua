@@ -69,6 +69,18 @@ local function skip_decorations(line, pos)
   end
 end
 
+---Read `pattern` after the white space at `pos` of `line`.
+---@param line string
+---@param pos integer
+---@param pattern string anchored
+---@return string|nil token
+---@return integer after the position after it; `pos` without one
+local function take(line, pos, pattern)
+  local start = Text.skip_blanks(line, pos)
+  local token = line:match(pattern, start)
+  return token, token and start + #token or pos
+end
+
 ---Read the bits of a field and the colon after them.
 ---@param line string
 ---@param pos integer
@@ -77,15 +89,19 @@ end
 local function read_bits(line, pos)
   ---@type mermaid_text.packet.Bits
   local bits = {}
-  local after
-  bits.first, bits.last, after = line:match("^(%d+)%s*%-%s*(%d+)%s*:%s*()", pos)
-  if not after then
-    bits.first, after = line:match("^(%d+)%s*:%s*()", pos)
+  local plus, dash, colon
+  plus, pos = take(line, pos, "^%+")
+  if plus then
+    bits.count, pos = take(line, pos, "^%d+")
+  else
+    bits.first, pos = take(line, pos, "^%d+")
+    dash, pos = take(line, pos, "^%-")
+    if dash then
+      bits.last, pos = take(line, pos, "^%d+")
+    end
   end
-  if not after then
-    bits.count, after = line:match("^%+%s*(%d+)%s*:%s*()", pos)
-  end
-  if not after then
+  colon, pos = take(line, pos, "^:")
+  if not colon or not (bits.count or bits.first) or (dash and not bits.last) then
     return nil, pos
   end
   for _, digits in pairs(bits) do
@@ -93,7 +109,7 @@ local function read_bits(line, pos)
       return nil, pos
     end
   end
-  return bits, after
+  return bits, (Text.skip_blanks(line, pos))
 end
 
 ---The first and the last bit of a field.
@@ -137,12 +153,12 @@ local function read_header(text, measure)
   if start > #text then
     return nil, errors.syntax("the diagram is empty")
   end
-  local word, after = text:match("^([^%s;]*);?()", start)
+  local word, after = text:match("^([%w%-]*)()", start)
   if not Source.is_keyword(word, { "packet" }) then
     local _, breaks = text:sub(1, start):gsub("\n", "")
     return nil, errors.cannot_parse(Text.strip(text:match("^[^\n]*", start)), measure, breaks + 1)
   end
-  return after
+  return text:match("^[ \t\r]*;()", after) or after
 end
 
 ---Read the source of a packet diagram.
@@ -152,7 +168,10 @@ end
 ---@return mermaid_text.Error|nil err
 function M.parse(lines, measure)
   -- In one text, as a label may be on several lines.
-  local text = table.concat(lines, "\n")
+  local text = table.concat(lines, "\n"):gsub("<%w[^<>]*>", function(tag)
+    -- As in Mermaid, the attributes of an HTML tag have single quotes: double ones would end the label the tag is in.
+    return (tag:gsub('="([^"]*)"', "='%1'"))
+  end)
   local pos, err = read_header(text, measure)
   if not pos then
     return nil, err
@@ -167,13 +186,16 @@ function M.parse(lines, measure)
   local start = 0
   while pos <= #text do
     local line = text:match("^[^\n]*", pos)
-    local from = skip_decorations(line, 1)
-    local word = (line .. " "):match("^(%a+)%s", from)
+    local from = Text.skip_blanks(line, 1)
+    local word, word_end = line:match("^(%a+)()", from)
+    if word and word_end <= #line and Text.skip_blanks(line, word_end) == word_end then
+      word = nil
+    end
     local after = pos + #line
     if word == "title" then
-      local value = Text.strip(line:sub(from + #word))
+      local value = Text.strip(line:sub(word_end))
       title = shown(value:match('^"(`.*`)"$') or value)
-    elseif from <= #line and not STYLING[word] then
+    elseif skip_decorations(line, from) <= #line and not STYLING[word] then
       local bits, label_pos = read_bits(line, from)
       ---@type string|nil
       local label
