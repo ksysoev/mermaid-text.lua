@@ -156,10 +156,11 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - A comment or an `accTitle` below a label of a packet diagram is skipped also when the label has an HTML tag over several
   lines with an apostrophe in an attribute. In packet, cynefin and quadrant diagrams, pie charts and treemaps, such a
   label may start on the line of the keyword.
-- A `direction` in a subgraph that changes nothing is accepted in flowcharts, swimlane and agentflow diagrams: one that is
-  the same as the direction around the subgraph. In flowcharts, agentflow and state diagrams so is one in a subgraph with a
-  link from something in it to something outside, where it is ignored, as in Mermaid. Any other one is still
-  `unsupported`.
+- A subgraph of a flowchart is drawn in its own `direction`, such as a top-down frame in a left-to-right diagram. One with
+  a link from something in it to something outside takes the direction around it, as in Mermaid.
+- A `direction` in a subgraph that changes nothing is accepted in swimlane and agentflow diagrams: one that is the same as
+  the direction around the subgraph. In agentflow and state diagrams so is one in a subgraph with a link from something in
+  it to something outside, where it is ignored, as in Mermaid. Any other one is still `unsupported` in these types.
 - A value of a chart that is far smaller than the smallest number shown, such as one with 152 zeros after its point, is
   drawn as `<0.01` on Neovim 0.12 too. A bug in its LuaJIT made it a huge number, or an error about the width.
 
