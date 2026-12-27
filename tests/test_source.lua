@@ -66,6 +66,25 @@ T["read()"]["knows the quotes of a pie chart, and that a title has none"] = func
   eq(assert(read("%%{init: {}}%% pie %%{init: {}}%% showData '%% a': 1")).lines, { " pie  showData '%% a': 1" })
 end
 
+T["read()"]["knows the quotes of a treemap, which have no escapes, and that a title has none"] = function()
+  -- { line, what is left of it }
+  for _, case in ipairs({
+    { "'a %% b': 1 %% c", "'a %% b': 1" },
+    { [["a \" %% b]], [["a \"]] },
+    { '"a": 1%% "b"', '"a": 1' },
+    { "title It's 50 %% it's", "title It's 50" },
+    { "accTitle: a", "" },
+  }) do
+    eq(assert(read("treemap\n" .. case[1])).lines, { "treemap", case[2] })
+    eq(assert(read("treemap " .. case[1])).lines, { case[2] == "" and "treemap" or "treemap " .. case[2] })
+  end
+  -- A name goes on over the lines below.
+  local body = '"a %% b\n%% c\naccTitle: d": 1 %% e'
+  eq(assert(read("treemap\n" .. body)).lines, { "treemap", '"a %% b', "%% c", 'accTitle: d": 1' })
+  eq(assert(read('treemap"a": 1')).word, "treemap")
+  eq(assert(read("treemap%% a")).lines, { "treemap" })
+end
+
 T["read()"]["knows the quotes of a cynefin diagram, and that a title has none"] = function()
   -- { line, what is left of it }
   for _, case in ipairs({

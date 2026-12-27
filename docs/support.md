@@ -930,7 +930,7 @@ faithful shape in text, so a substitute shows their data, or will: pie, radar, v
 | [Gantt](https://mermaid.js.org/syntax/gantt.html) | `gantt` | yes | A row for each task, with a bar on an axis of dates, as wide as [`opts.width`](../README.md#width). [Not drawn](#gantt): `vert` markers, compact mode, the line of today, other tokens of `dateFormat` than those of numeric dates and times |
 | [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart`, `xychart-beta` | yes | Bars and lines between two axes, as wide as [`opts.width`](../README.md#width). [Not drawn](#xy-chart): labels of points, values on the bars, the colors |
 | [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | yes | A frame split in four, with the points at their places, as wide as [`opts.width`](../README.md#width). [Not drawn](#quadrant): the styles of points, the colors, the places of the axes |
-| [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap`, `treemap-beta` | no | Nested boxes with areas proportional to their values |
+| [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap`, `treemap-beta` | yes | Nested boxes with areas proportional to their values, as wide as [`opts.width`](../README.md#width). [Not drawn](#treemap): the colors, the format of the values, the other settings of the `config` |
 | [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | yes | Components at their places in a frame: visibility up, evolution to the right, as wide as [`opts.width`](../README.md#width). [Not drawn](#wardley): accelerators and deaccelerators, the size of the canvas, the offsets of labels, the colors |
 | [Pie](https://mermaid.js.org/syntax/pie.html) | `pie`, `pie-beta` | yes | Substitute: a bar for each slice, with its percentage, as wide as [`opts.width`](../README.md#width). [Not drawn](#pie): the circle and its hole, the colors, a highlighted slice |
 | [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | yes | Substitute: a group of bars for each axis, one bar with its value for each curve, as wide as [`opts.width`](../README.md#width). [Not drawn](#radar): the axes around a point, the graticule and its ticks, the colors |
@@ -1062,6 +1062,74 @@ the axes (`xAxisPosition`, `yAxisPosition`). Mermaid has no other styling in qua
 `class`, `style`, `linkStyle`, `click`, `link` or `links` is ignored unless it is a point (`style guide: [0.1, 0.2]`), and
 so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a statement. No syntax of Mermaid's quadrant charts is
 an error of the kind `unsupported`.
+
+### Treemap
+
+```text
+                         Budget
+┌─ Operations ──────────────────────┐┌─ Marketing ─────┐
+│┌─────────────────────────────────┐││┌───────────────┐│
+││                                 ││││               ││
+││                                 ││││               ││
+││                                 ││││               ││
+││                                 ││││               ││
+││                                 ││││               ││
+││                                 ││││               ││
+││                                 ││││               ││
+││            Salaries             ││││               ││
+││             700000              ││││  Advertising  ││
+││                                 ││││    400000     ││
+││                                 ││││               ││
+││                                 ││││               ││
+││                                 ││││               ││
+││                                 ││││               ││
+││                                 ││││               ││
+││                                 ││││               ││
+│└─────────────────────────────────┘│││               ││
+│┌─────────────────────┐┌──────────┐│││               ││
+││                     ││          ││││               ││
+││                     ││          │││└───────────────┘│
+││      Equipment      ││ Supplies │││┌────────────┐┌─┐│
+││       200000        ││  100000  ││││   Events   ││ ││
+││                     ││          ││││   100000   ││1││
+││                     ││          ││││            ││ ││
+│└─────────────────────┘└──────────┘││└────────────┘└─┘│
+└───────────────────────────────────┘└─────────────────┘
+
+1  Gifts: 5000
+```
+
+The map takes the whole [`opts.width`](../README.md#width), and is half as high as it is wide in cells, so that it looks
+square in a terminal. With many boxes it is higher: at least
+one and a half times as high as the smallest boxes need, so that those of large values can be larger. A section is a frame with its name on it, and
+its sections and leaves fill it. A leaf is a box with its name and, below it or after it, its value. As in Mermaid, a
+map may have several sections or leaves at the top level.
+
+The cells of a leaf, those of its border included, are in proportion to its value among all leaves of the map. As sizes are
+whole cells and the frames take some, this is not exact: in Mermaid's own examples it is within 15% in 80 columns, and small
+boxes are further off. No box is smaller than one line of text needs, so the leaves with the smallest values may be larger
+than their part. The boxes are kept near to squares, and are in the order of their values: the largest one at the top left.
+
+A name wraps at its spaces, and is cut with `…` when it still does not fit. A leaf without room for its value and three
+cells of its name, or for all of a shorter one, has a number instead, and its name and value are in a list below the map. So
+does a section, with its name.
+
+Values are shown as they are written, `1,000` with its comma. A leaf with the value 0 is left out, and so is a section
+without any other value in it. A map with nothing left, which is empty in Mermaid, is an error of the kind `syntax`. So is a
+negative value, and one that Mermaid cuts short without an error: `1_000`, which it reads as 1, and `1.2.3`. A value too
+large for a number (from about 1.8 * 10^308 on) is an error of the kind `too_large`.
+
+As in Mermaid, a row is in the nearest section above it that is indented less, and one that is indented under a leaf is beside
+that leaf. A tab counts as one space. Several rows may be on one line. White space at the end of a line does not indent the
+row below, unlike in Mermaid.
+
+The last `title` of the diagram is drawn above it, rather than the one of the front matter. In a markdown string
+(``"`**text**`"``) the marks of bold and italic text are left out; in other texts they are drawn as written.
+
+Not drawn: the colors, and the styles of a `classDef`. The `treemap` part of the `config` is ignored: `valueFormat`,
+`showValues`, the sizes and the paddings. Mermaid has no styling but `classDef` and `:::name` in treemaps. Here lines that
+start with `class`, `style`, `linkStyle`, `click`, `link` or `links` are ignored too, and so are icons (`::icon(...)`) at the
+end of a row. No syntax of Mermaid's treemaps is an error of the kind `unsupported`.
 
 ### XY chart
 

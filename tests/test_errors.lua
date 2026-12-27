@@ -46,6 +46,8 @@ local radar = require("mermaid_text.radar")
 local radar_layout = require("mermaid_text.radar_layout")
 local wardley = require("mermaid_text.wardley")
 local wardley_layout = require("mermaid_text.wardley_layout")
+local treemap = require("mermaid_text.treemap")
+local treemap_layout = require("mermaid_text.treemap_layout")
 local railroad = require("mermaid_text.railroad")
 local railroad_abnf = require("mermaid_text.railroad_abnf")
 local railroad_ebnf = require("mermaid_text.railroad_ebnf")
@@ -303,6 +305,10 @@ local KINDS = {
     "too_large",
   },
   { "a wardley map of too many rows", "wardley\ntitle " .. ("a "):rep(40000), "too_large" },
+  { "a treemap that does not parse", "treemap\na", "syntax" },
+  { "a treemap with a negative value", 'treemap\n"a": -1', "syntax" },
+  { "a treemap of too many nodes", "treemap" .. ('\n"a": 1'):rep(501), "too_large" },
+  { "a treemap of too many rows", 'treemap\n"a": 1\ntitle ' .. ("a "):rep(40000), "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
@@ -401,6 +407,8 @@ local THROWS = {
   { "the radar layout", radar_layout, "draw", "radar\naxis a\ncurve b{1}" },
   { "the wardley parser", wardley, "parse", "wardley" },
   { "the wardley layout", wardley_layout, "draw", "wardley" },
+  { "the treemap parser", treemap, "parse", "treemap" },
+  { "the treemap layout", treemap_layout, "draw", 'treemap\n"a": 1' },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
@@ -502,6 +510,7 @@ for _, case in ipairs(UNTYPED) do
       xychart,
       radar,
       wardley,
+      treemap,
       journey,
       eventmodeling,
       railroad,
