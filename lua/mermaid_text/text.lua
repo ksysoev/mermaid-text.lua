@@ -2,7 +2,7 @@
 --- (`<br>` starts a new one, entity codes such as `#quot;` and `#9829;` become their characters),
 --- a line without the white space around it, no-break spaces included, the type parameters of a
 --- line (`List~T~`), a quoted text with escapes, a markdown string without its marks, the styling after a statement,
---- lines wrapped to a width, and a piece of the source cut short for an error message. The parsers of the diagram types
+--- lines wrapped or cut to a width, and a piece of the source cut short for an error message. The parsers of the diagram types
 --- (lua/mermaid_text/flowchart.lua, lua/mermaid_text/sequence.lua) share it, so a label
 --- reads the same in each of them.
 
@@ -26,6 +26,9 @@ local ESCAPES = { b = "", f = "", v = "", ["0"] = "", n = "\n", r = "\n", t = "\
 
 -- The longest piece of source quoted in an error, in characters.
 local QUOTE_LENGTH = 20
+
+-- What stands for the end of a text that is cut.
+local ELLIPSIS = "…"
 
 ---A no-break space (U+00A0) in UTF-8: white space to Mermaid, but not to Lua's `%s`.
 M.NBSP = "\194\160"
@@ -134,7 +137,7 @@ function M.strip(text)
 end
 
 ---The text in double or single quotes at `pos`, which may be on several lines, in the types where `\` escapes a
----character in it: git graphs, packet, cynefin and railroad diagrams.
+---character in it: git graphs, packet, cynefin and railroad diagrams and pie charts.
 ---@param text string
 ---@param pos integer
 ---@param escapes? table<string, string> what escaped characters stand for, when not for themselves; default ESCAPES
@@ -183,7 +186,31 @@ function M.clip(text, measure)
   if #chars <= QUOTE_LENGTH then
     return text
   end
-  return table.concat(chars, "", 1, QUOTE_LENGTH) .. "…"
+  return table.concat(chars, "", 1, QUOTE_LENGTH) .. ELLIPSIS
+end
+
+---`text`, cut with an ellipsis when it is wider than `room`; empty when not even that fits.
+---@param text string one line
+---@param room integer in cells
+---@param measure mermaid_text.Measure
+---@return string
+function M.cut(text, room, measure)
+  if measure.width(text) <= room then
+    return text
+  end
+  local left = room - measure.width(ELLIPSIS)
+  if left < 0 then
+    return ""
+  end
+  local kept = {}
+  for _, char in ipairs(measure.chars(text)) do
+    left = left - measure.width(char)
+    if left < 0 then
+      break
+    end
+    kept[#kept + 1] = char
+  end
+  return M.trim(table.concat(kept)) .. ELLIPSIS
 end
 
 ---The character of the entity code `#name;`, or nil for a name Mermaid does not know or a number
