@@ -11049,6 +11049,101 @@ style people fill:#f96
 ]],
   },
   {
+    name = "yaml example 2",
+    docs = { type = "yaml", example = 2 },
+    source = [[
+yaml
+direction LR
+
+name: deploy-docs
+on:
+  push:
+    branches:
+      - develop
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pnpm build
+]],
+    drawing = [[
+├── "name": "deploy-docs"
+├── "on"
+│   └── "push"
+│       └── "branches"
+│           └── [0]: "develop"
+└── "jobs"
+    └── "build"
+        ├── "runs-on": "ubuntu-latest"
+        └── "steps"
+            ├── [0]
+            │   └── "uses": "actions/checkout@v4"
+            └── [1]
+                └── "run": "pnpm build"
+]],
+  },
+  {
+    name = "yaml with anchors and block scalars",
+    source = [[
+---
+title: Services
+---
+yaml
+%% our own
+classDef hot fill:#f96
+class services.db hot
+services.cache@{ view: collapsed }
+---
+# The defaults
+defaults: &defaults {restart: always, ports: [80, 443]}
+services:
+  db: &db
+    <<: *defaults
+    image: "postgres:16 \u65e5\u672c" # quoted
+    healthy: ~
+  replica: *db
+  cache:
+    size: 0x1F
+    on: True
+script: |
+  make
+  make test
+note: >-
+  one
+  line
+...
+]],
+    drawing = [[
+               Services
+├── "defaults"
+│   ├── "restart": "always"
+│   └── "ports"
+│       ├── [0]: 80
+│       └── [1]: 443
+├── "services"
+│   ├── "db"
+│   │   ├── "<<"
+│   │   │   ├── "restart": "always"
+│   │   │   └── "ports"
+│   │   │       ├── [0]: 80
+│   │   │       └── [1]: 443
+│   │   ├── "image": "postgres:16 日本"
+│   │   └── "healthy": null
+│   ├── "replica"
+│   │   ├── "<<"
+│   │   │   ├── "restart": "always"
+│   │   │   └── "ports"
+│   │   │       ├── [0]: 80
+│   │   │       └── [1]: 443
+│   │   ├── "image": "postgres:16 日本"
+│   │   └── "healthy": null
+│   └── "cache": {…} 2 keys
+├── "script": "make make test "
+└── "note": "one line"
+]],
+  },
+  {
     name = "eventmodeling example 1",
     docs = { type = "eventmodeling", example = 1 },
     source = [[

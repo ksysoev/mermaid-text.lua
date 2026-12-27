@@ -43,6 +43,7 @@ local DEFAULTS = {
   timeline = { periods = 200, events = 500, rows = 1000, columns = 700 },
   journey = { tasks = 500, rows = 1000, columns = 700 },
   json = { depth = 20, nodes = 500, text = 80, columns = 700 },
+  yaml = { depth = 20, nodes = 500, text = 80, columns = 700 },
   eventmodeling = { frames = 200, links = 400, rows = 1000, columns = 700 },
 }
 
@@ -250,6 +251,8 @@ local CASES = {
   { "journey", "columns", "journey\ntitle abcdefghijklmnopqrst\na: 1", 21, "21 columns" },
   { "json", "nodes", "json\n[1, [2]]", 3, "3 nodes" },
   { "json", "columns", 'json\n{"a": 12}', 7, "7 columns" },
+  { "yaml", "nodes", "yaml\n- 1\n- [2]", 3, "3 nodes" },
+  { "yaml", "columns", "yaml\na: 12", 7, "7 columns" },
   { "eventmodeling", "frames", "eventmodeling tf 1 ui A tf 2 ui B", 2, "2 frames" },
   { "eventmodeling", "links", "eventmodeling tf 1 ui A tf 2 cmd B tf 3 evt C ->> 1 ->> 2", 3, "3 links" },
   { "eventmodeling", "rows", "eventmodeling title T\ntf 1 ui A { b }", 7, "7 rows" },
