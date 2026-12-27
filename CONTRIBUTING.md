@@ -56,7 +56,7 @@ returns a table (`mermaid_text.Type`):
 diagram, the one with the keyword included, and an index in it is the line number of an error. Front matter,
 `%%{...}%%` directives, `%%` comments, `accTitle` and `accDescr` are blank there: a parser has no code for them.
 `source.title` is the title of the front matter, or nil. A type that shows it calls `canvas:title(source.title)` last,
-which puts it above the drawing.
+which puts it above the drawing. The title counts in a limit on rows or columns.
 
 **The parser** starts with the keyword's line, and compares the word with `Source.is_keyword()`, so that the `-beta`
 form passes. It returns errors, made by `lua/mermaid_text/errors.lua`, and never throws one:

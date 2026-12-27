@@ -10,7 +10,8 @@
 --- a diagram starts with, which tells its type.
 ---
 --- `%%` may be text too. It starts a comment only at the start of a statement or after white space, and
---- not in quotes, brackets or bars that are closed after it: `100%%` and `A[50 %% off]` stay whole.
+--- not in quotes, brackets, bars or the text of a link (`A -- 50 %% off --> B`) that are closed after it:
+--- `100%%` and `A[50 %% off]` stay whole.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -34,9 +35,21 @@ local M = {}
 ---line, or the start of an `accDescr` block.
 ---@alias mermaid_text.source.Skipped "directive"|"line"|"block"
 
----What closes the text that a character opens.
+---What closes the text that a character, or the first part of a link and a space, opens.
 ---@type table<string, string>
-local CLOSERS = { ['"'] = '"', ["|"] = "|", ["["] = "]", ["("] = ")", ["{"] = "}" }
+local CLOSERS = {
+  ['"'] = '"',
+  ["|"] = "|",
+  ["["] = "]",
+  ["("] = ")",
+  ["{"] = "}",
+  ["--"] = "--",
+  ["-."] = ".-",
+  ["=="] = "==",
+}
+
+-- The characters `find_skipped()` stops at.
+local STOPS = '["%%;#|%[%({%-=]'
 
 ---YAML's ways to write no value: no title.
 ---@type table<string, boolean>
@@ -66,24 +79,36 @@ local function skip_spaces(line, pos)
   end
 end
 
----The position after the text that the character at `pos` opens, or nil when nothing closes it. In
----brackets, what is quoted closes nothing.
+---`text` without the white space at its end, no-break spaces included. The white space at its start stays:
+---it is the structure of some types.
+---@param text string
+---@return string
+local function trim_end(text)
+  local kept = Text.trim(text)
+  if kept == "" then
+    return ""
+  end
+  return text:sub(1, skip_spaces(text, 1) - 1) .. kept
+end
+
+---The position after the text that `opener` at `pos` opens, or nil when nothing closes it. In
+---brackets and links, what is quoted closes nothing.
 ---@param line string
 ---@param pos integer
+---@param opener string a key of CLOSERS
 ---@return integer|nil
-local function after_closed(line, pos)
-  local char = line:sub(pos, pos)
-  local closer = CLOSERS[char]
-  local found = line:find(closer, pos + 1, true)
-  if char == '"' or char == "|" then
+local function after_closed(line, pos, opener)
+  local closer = CLOSERS[opener]
+  local from = pos + #opener
+  local found = line:find(closer, from, true)
+  if opener == '"' or opener == "|" then
     return found and found + 1
   end
-  local from = pos + 1
   while found do
     local quote = line:find('"', from, true)
     local close = quote and quote < found and line:find('"', quote + 1, true)
     if not close then
-      return found + 1
+      return found + #closer
     end
     from = close + 1
     if found < from then
@@ -92,7 +117,8 @@ local function after_closed(line, pos)
   end
 end
 
----Whether the `;` at `pos` ends an entity code (`#59;`), not a statement.
+---Whether the `;` at `pos` ends an entity code (`#59;`), not a statement. After a `:` it is a color
+---(`fill:#bbf;`).
 ---@param line string
 ---@param pos integer
 ---@return boolean
@@ -101,7 +127,7 @@ local function ends_entity(line, pos)
   while line:find("^%w", start) and start > 0 do
     start = start - 1
   end
-  return start > 0 and start < pos - 1 and line:sub(start, start) == "#"
+  return start > 0 and start < pos - 1 and line:sub(start, start) == "#" and line:sub(start - 1, start - 1) ~= ":"
 end
 
 ---The text for screen readers that starts at `pos`, if there is one. Its word is read in any case, as in
@@ -138,7 +164,10 @@ local function find_skipped(line, in_body)
   -- does not take quadratic time.
   ---@type table<string, boolean>
   local unclosed = {}
-  local pos = line:find('["%%;|%[%({]', start)
+  -- Whether a `#` that starts no entity code and no color was seen: in sequence diagrams it starts a comment,
+  -- in which no statement does.
+  local hashed = false
+  local pos = line:find(STOPS, start)
   while pos do
     local char = line:sub(pos, pos)
     local next_pos = pos + 1
@@ -153,18 +182,30 @@ local function find_skipped(line, in_body)
         end
         next_pos = pos + 2
       end
+    elseif char == "#" then
+      hashed = hashed or not (line:find("^#%w+;", pos) or line:find("^#%x+[,%s]", pos) or line:find("^#%x+$", pos))
     elseif char == ";" then
       local statement = skip_spaces(line, pos + 1)
       local what, after = accessibility(line, statement)
-      if what and not ends_entity(line, pos) then
+      if what and not hashed and not ends_entity(line, pos) then
         return what, statement, after
       end
-    elseif not unclosed[char] then
-      local after = after_closed(line, pos)
-      unclosed[char] = not after
-      next_pos = after or next_pos
+    else
+      ---@type string|nil
+      local opener = char
+      if char == "-" or char == "=" then
+        -- The dashes or equals signs of a line are read together: `---` opens nothing.
+        local run = line:match("^%" .. char .. "+%.?", pos)
+        next_pos = pos + #run
+        opener = CLOSERS[run] and line:find("^%s", next_pos) and run or nil
+      end
+      if opener and not unclosed[opener] then
+        local after = after_closed(line, pos, opener)
+        unclosed[opener] = not after
+        next_pos = after or next_pos
+      end
     end
-    pos = line:find('["%%;|%[%({]', next_pos)
+    pos = line:find(STOPS, next_pos)
   end
 end
 
@@ -261,10 +302,11 @@ local function read_line(raw, lines, lnum, in_body)
   while true do
     local what, first, after = find_skipped(rest, in_body)
     if not what then
-      lines[lnum] = kept .. rest
+      lines[lnum] = kept .. (rest == raw[lnum] and rest or trim_end(rest))
       return lnum
     end
-    kept = kept .. rest:sub(1, first - 1)
+    -- No-break spaces are part of a name to a parser that does not know them: none stay before a cut.
+    kept = trim_end(kept .. rest:sub(1, first - 1))
     ---@type integer|nil, integer|nil
     local closer, next_pos
     if what ~= "line" then
@@ -293,6 +335,9 @@ local function read_line(raw, lines, lnum, in_body)
     end
     ---@cast next_pos integer
     rest = raw[closer]:sub(next_pos)
+    if kept ~= "" and Text.trim(rest) ~= "" then
+      kept = kept .. " "
+    end
   end
 end
 

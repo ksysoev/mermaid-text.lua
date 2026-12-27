@@ -93,9 +93,13 @@ local function draw(source, measure, limits)
   if counts.activations > limits.activations then
     return nil, errors.too_large(("too large to draw (%d activations)"):format(counts.activations))
   end
-  local rows = sequence_rows(sequence)
+  local rows = sequence_rows(sequence) + (source.title and 1 or 0)
   if rows > limits.rows then
     return nil, errors.too_large(("too large to draw (%d rows)"):format(rows))
+  end
+  local title_width = source.title and measure.width(source.title) or 0
+  if title_width > limits.columns then
+    return nil, errors.too_large(("too large to draw (%d columns)"):format(title_width))
   end
   local canvas, draw_err = require("mermaid_text.sequence_layout").draw(sequence, measure, limits.columns)
   if canvas and source.title then

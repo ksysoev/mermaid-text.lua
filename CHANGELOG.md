@@ -7,8 +7,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
-  `{ ... }` block, are skipped in every diagram type. In the text of a sequence diagram's message, ` %%` now starts a
-  comment, unless it is in quotes, brackets or bars.
+  `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a
+  sequence diagram's message or a subgraph's title, now ends at ` %%`; text in quotes, brackets or bars does not.
 - A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
 
 ## 0.1.0

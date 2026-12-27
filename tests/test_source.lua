@@ -38,7 +38,7 @@ end
 T["read()"]["keeps the number of every line"] = function()
   local source = "%% a\n---\ntitle: T\n---\n%%{init: {\n}}%%\ngraph TD %% b\naccDescr {\na\n}\nA"
   eq(read(source), {
-    lines = { "", "", "", "", "", "", "graph TD ", "", "", "", "A" },
+    lines = { "", "", "", "", "", "", "graph TD", "", "", "", "A" },
     title = "T",
     word = "graph",
     lnum = 7,
@@ -49,23 +49,30 @@ T["read()"]["cuts comments off, but no text"] = function()
   local cases = {
     { "%% a", "" },
     { "%%", "" },
-    { "  %% a", "  " },
-    { "\194\160%% a", "\194\160" },
-    { "A %% b %% c", "A " },
-    { "A\194\160%% b", "A\194\160" },
+    { "  %% a", "" },
+    { "\194\160%% a", "" },
+    { "  A %% b %% c", "  A" },
+    { "A\194\160%% b", "A" },
     { "A;%% b", "A;" },
-    { "A[a] %% see [b]", "A[a] " },
-    { "A: :( %% sad", "A: :( " },
-    { 'A: 5" %% b', 'A: 5" ' },
+    { "A[a] %% see [b]", "A[a]" },
+    { "A -- a --> B %% C -- b --> D", "A -- a --> B" },
+    { "A --- B %% C -- D", "A --- B" },
+    { "A -- b %% c", "A -- b" },
+    { "A: :( %% sad", "A: :(" },
+    { 'A: 5" %% b', 'A: 5"' },
     -- Text.
     { "A: 100%%", "A: 100%%" },
     { "A: a%%b", "A: a%%b" },
     { "A: 1% %b", "A: 1% %b" },
     { "A[a %% b]", "A[a %% b]" },
-    { 'A["] %% b"] %% c', 'A["] %% b"] ' },
-    { "A(a %% b) %% c", "A(a %% b) " },
+    { 'A["] %% b"] %% c', 'A["] %% b"]' },
+    { "A(a %% b) %% c", "A(a %% b)" },
     { "A{a %% b}", "A{a %% b}" },
     { "A -->|a %% b| B", "A -->|a %% b| B" },
+    { "A -- a %% b --> B", "A -- a %% b --> B" },
+    { "A -. a %% b .-> B", "A -. a %% b .-> B" },
+    { "A == a %% b ==> B", "A == a %% b ==> B" },
+    { 'A -- "a -- %% b" --> B', 'A -- "a -- %% b" --> B' },
   }
   for _, case in ipairs(cases) do
     eq({ case[1], lines_of(case[1]) }, { case[1], { case[2] } })
@@ -74,8 +81,9 @@ end
 
 T["read()"]["leaves out directives"] = function()
   eq(lines_of("%%{init: {}}%%\nA"), { "", "A" })
-  eq(lines_of("%%{wrap}%% A %%{wrap}%% B"), { " A  B" })
-  eq(lines_of("A %%{init: {\n'a': 1\n}}%% B\nC"), { "A ", "", " B", "C" })
+  eq(lines_of(" %%{wrap}%%\194\160"), { "" })
+  eq(lines_of("%%{wrap}%% A %%{wrap}%% B"), { "A B" })
+  eq(lines_of("A %%{init: {\n'a': 1\n}}%% B\nC"), { "A", "", " B", "C" })
   -- One that nothing closes is a comment, also with another one after it.
   eq(lines_of("%%{ a\nA"), { "", "A" })
   eq(lines_of("%%{ a\nA\n%%{init: {}}%%\nB"), { "", "A", "", "B" })
@@ -83,12 +91,20 @@ end
 
 T["read()"]["leaves out the texts for screen readers"] = function()
   eq(lines_of("accTitle: a; b\naccDescr : c\nA"), { "", "", "A" })
-  eq(lines_of("  ACCTITLE: a"), { "  " })
-  eq(lines_of("A; accTitle: a"), { "A; " })
+  eq(lines_of("  ACCTITLE: a"), { "" })
+  eq(lines_of("A; accTitle: a"), { "A;" })
+  eq(lines_of("style A fill:#bbf; accTitle: a"), { "style A fill:#bbf;" })
+  eq(lines_of("style A fill:#bbf,color:#fff; accTitle: a"), { "style A fill:#bbf,color:#fff;" })
   eq(lines_of("accDescr { a } A"), { " A" })
   eq(lines_of("accDescr{\n  a %% b\n  } A\nB"), { "", "", " A", "B" })
   -- Text, or a name.
-  for _, line in ipairs({ "accTitle->>A: x", "accTitle --> B", "A: x#59; accTitle: a", 'A["; accTitle: a"]' }) do
+  for _, line in ipairs({
+    "accTitle->>A: x",
+    "accTitle --> B",
+    "A: x#59; accTitle: a",
+    "A: x # b; accDescr {",
+    'A["; accTitle: a"]',
+  }) do
     eq(lines_of(line), { line })
   end
 end
@@ -145,7 +161,24 @@ end
 
 T["read()"]["takes a long hostile source at once"] = function()
   local started = vim.uv.hrtime()
-  for _, piece in ipairs({ "[", '["', '"', "|", "a%%", " %", "; ", "#59;accTitle:", "%%{", "{ (" }) do
+  for _, piece in ipairs({
+    "- ",
+    "-- ",
+    "-. ",
+    "==",
+    "#",
+    "#a",
+    "[",
+    '["',
+    '"',
+    "|",
+    "a%%",
+    " %",
+    "; ",
+    "#59;accTitle:",
+    "%%{",
+    "{ (",
+  }) do
     read("x\n" .. piece:rep(50000))
     read("x\nA " .. (piece .. "\n"):rep(20000))
   end
@@ -190,6 +223,23 @@ for keyword, plain in pairs(PLAIN) do
       { lines = expected.lines, chunks = expected.chunks, width = expected.width, height = expected.height + 1 }
     )
   end
+end
+
+T["render()"]["counts the title in the limits of a sequence diagram"] = function()
+  local source = "---\ntitle: A title of 25 columns ...\n---\nsequenceDiagram\n A->>B: Hi"
+  local function render(limits)
+    local _, err = mermaid.render(source, { limits = { sequence = limits } })
+    return err
+  end
+  eq(render({ columns = 25 }), nil)
+  eq(render({ columns = 24 }), { kind = "too_large", message = "too large to draw (25 columns)" })
+  eq(render({ rows = 8 }), nil)
+  eq(render({ rows = 7 }), { kind = "too_large", message = "too large to draw (8 rows)" })
+end
+
+T["render()"]["reads the node before a no-break space and a comment as the same node"] = function()
+  local plain = mermaid.render("graph TD\nA --> B\nB --> C")
+  eq(mermaid.render("graph TD\n\194\160%% a\nA --> B\194\160%% b\nB --> C"), plain)
 end
 
 T["Canvas:title()"] = MiniTest.new_set()
