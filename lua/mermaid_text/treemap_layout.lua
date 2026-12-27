@@ -2,8 +2,8 @@
 --- in cells, as a cell is about twice as high as it is wide. A leaf is a box, and a section a frame with its children in
 --- it. The cells of a leaf, its border included, are in proportion to its value.
 ---
---- The boxes are placed as in a squarified treemap: the largest first, in strips along the shorter side of what is left,
---- each with as many boxes as makes them the closest to a square. All sizes are whole cells, and no box is smaller than
+--- The boxes are placed as in a squarified treemap: the largest first, in strips at the left or at the top of what is left,
+--- each with as many boxes as makes them the closest to squares and to their parts of the area. All sizes are whole cells, and no box is smaller than
 --- the least one that holds a number. So that this never ends in a corner without room, `heights_of()` knows a height
 --- that is enough for the boxes that are left, and a strip that leaves less is not taken.
 ---
@@ -38,6 +38,10 @@ local MIN_NAME = 3
 local LIST_GAP = 2
 -- How many boxes beside each other `heights_of()` tries.
 local MOST_BESIDE = 8
+-- How high a map is at least, as a multiple of the least height that its boxes have room in.
+local SPARE = 1.5
+-- How many times longer than the other side a side is at the most for a strip along it.
+local MOST_LONG = 4
 -- How often the boxes are placed.
 local PASSES = 8
 -- The least weight of a leaf, as a part of the largest one: a smaller value makes no difference.
@@ -69,7 +73,8 @@ local MIN_WEIGHT = 1e-9
 ---@field count integer
 ---@field thickness integer across the strip
 ---@field sizes integer[] of the boxes along the strip
----@field worst number how far the one that is the least like a square is from it: 1 for a square
+---@field score number how good it is, 1 for the best: how far its box that is the least like a square is from one, times how
+--- far a box of it, or what it leaves for the others, is from its part of the area
 
 ---The tiles of `nodes`, without those that have no value.
 ---@param nodes mermaid_text.treemap.Node[]
@@ -335,15 +340,24 @@ local function strip_of(group, first, count, width, height, down, part)
     return nil
   end
   local sizes = share_length(tiles, first, along, least)
-  local worst = 1
-  for _, size in ipairs(sizes) do
-    local ratio = down and thickness / (2 * size) or size / (2 * thickness)
-    worst = math.max(worst, ratio, 1 / ratio)
+  local shape, area = 1, 1
+  if first + count <= #tiles then
+    local left = (across - thickness) / across / (1 - part)
+    area = math.max(left, 1 / left)
   end
-  return { count = count, thickness = thickness, sizes = sizes, worst = worst }
+  local weight = 0
+  for index = 1, count do
+    weight = weight + tiles[first + index - 1].weight
+  end
+  for index, size in ipairs(sizes) do
+    local ratio = down and thickness / (2 * size) or size / (2 * thickness)
+    local cells = thickness * size / (width * height) / (part * tiles[first + index - 1].weight / weight)
+    shape, area = math.max(shape, ratio, 1 / ratio), math.max(area, cells, 1 / cells)
+  end
+  return { count = count, thickness = thickness, sizes = sizes, score = shape * area }
 end
 
----The strip that the tiles from `first` on start with: with as many tiles as makes them the closest to squares.
+---The strip that the tiles from `first` on start with: with as many tiles as gives it the best score.
 ---@param group mermaid_text.treemap.Group
 ---@param first integer
 ---@param width integer
@@ -366,7 +380,7 @@ local function best_strip(group, first, width, height, down)
       break
     end
     local strip = strip_of(group, first, count, width, height, down, sum / all)
-    if best and (not strip or strip.worst >= best.worst) then
+    if best and (not strip or strip.score >= best.score) then
       break
     end
     best = strip
@@ -385,11 +399,17 @@ local function place(group, x, y, width, height)
   while first <= #group.tiles do
     local down = width >= 2 * height
     local strip = best_strip(group, first, width, height, down)
-    if not strip then
-      down = not down
-      -- There is always one at the top: the first row of heights_of().
-      strip = assert(best_strip(group, first, width, height, down), "the tiles have room")
+    -- Along the longer side only where that is not much longer: elsewhere such a strip is seldom better, and takes long.
+    local ratio = width / (2 * height)
+    if not strip or math.max(ratio, 1 / ratio) < MOST_LONG then
+      local other = best_strip(group, first, width, height, not down)
+      if not strip or (other and other.score < strip.score) then
+        down = not down
+        strip = other
+      end
     end
+    -- There is always one at the top: the first row of heights_of().
+    strip = assert(strip, "the tiles have room")
     local at = 0
     for index = 1, strip.count do
       local tile, size = group.tiles[first + index - 1], strip.sizes[index]
@@ -443,16 +463,14 @@ local function place_all(group, all, width, height)
     ---@type table<mermaid_text.treemap.Tile, integer>
     local cells = {}
     local scale = count_cells(group, cells) / value
-    -- How far the leaf is from its share that is the farthest, but for those that are too large and cannot be smaller.
+    -- How far the leaves are from their parts of the cells, all together.
     local off = 0
     for _, tile in ipairs(all) do
       if tile.group then
         tile.weight = tile.value + (tile.width * tile.height - cells[tile]) / scale
       else
         local ratio = cells[tile] / (tile.value * scale)
-        if ratio < 1 or (tile.width > tile.min_width and tile.height > MIN_HEIGHT) then
-          off = math.max(off, math.abs(ratio - 1))
-        end
+        off = off + math.max(ratio, 1 / ratio) - 1
       end
     end
     if off < least then
@@ -617,10 +635,12 @@ function M.draw(map, measure, width, limits, title)
     return nil, errors.too_large(("too large to draw (%d columns)"):format(width))
   end
   local above = title and Text.wrap({ title }, width, measure) or {}
-  local height = math.max(math.floor(width / 2 + 0.5), heights_of(group, width)[1])
-  if #above + height > limits.rows then
-    return nil, errors.too_large(("too large to draw (%d rows)"):format(#above + height))
+  local half, least = math.floor(width / 2 + 0.5), heights_of(group, width)[1]
+  if #above + math.max(half, least) > limits.rows then
+    return nil, errors.too_large(("too large to draw (%d rows)"):format(#above + math.max(half, least)))
   end
+  -- In the least height all boxes would be the smallest ones, those of large values too.
+  local height = math.max(half, least, math.min(math.floor(least * SPARE), limits.rows - #above))
   place_all(group, all, width, height)
 
   local canvas = require("mermaid_text.canvas").new(measure)

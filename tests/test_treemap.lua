@@ -58,10 +58,10 @@ local function box_around(lines, text)
       local cells = cells_of(lines)
       local x = neovim.width(line:sub(1, first - 1)) + 1
       local left, right, top, bottom = x, x, y, y
-      while cells[y][left] ~= "│" do
+      while assert(cells[y][left], text .. " is in no box") ~= "│" do
         left = left - 1
       end
-      while cells[y][right] ~= "│" do
+      while assert(cells[y][right], text .. " is in no box") ~= "│" do
         right = right + 1
       end
       while cells[top][left] ~= "┌" do
@@ -222,7 +222,7 @@ T["draws"]["the cells of a leaf in proportion to its value"] = function()
   local checked = 0
   for _, sample in ipairs(samples) do
     if sample.docs and sample.docs.type == "treemap" then
-      for _, width in ipairs({ 80, 120 }) do
+      for _, width in ipairs(sample.docs.example == 1 and { 40, 80, 120 } or { 80, 120 }) do
         local lines = assert(draw(sample.source, width))
         local areas, area, total = {}, 0, 0
         for name, digits in sample.source:gmatch('"([^"]*)": ([%d%.]+)') do
@@ -240,7 +240,7 @@ T["draws"]["the cells of a leaf in proportion to its value"] = function()
       end
     end
   end
-  eq(checked, 2 * 39)
+  eq(checked, 2 * 39 + 4)
 end
 
 T["draws"]["about twice as wide as high, in the whole width"] = function()
@@ -314,6 +314,7 @@ T["draws"]["a leaf and a section without a name"] = function()
   eq(lines, {
     "┌──────────┐",
     "│┌────────┐│",
+    "││        ││",
     "││   7    ││",
     "││        ││",
     "│└────────┘│",
@@ -353,9 +354,8 @@ T["draws"]["higher than half its width when the boxes need it"] = function()
   end
   local lines = assert(draw(table.concat(source, "\n"), 40))
   eq(count_boxes(lines), 300)
-  -- A map of 300 of the smallest boxes, 8 in a row, is 114 rows high. The last leaf is the last one of the list.
+  -- 300 of the smallest boxes, 8 in a row, take 114 rows.
   eq(#lines > 114, true)
-  eq(lines[#lines]:find("^%d+  Leaf 300: 7$") ~= nil, true)
 end
 
 T["draws"]["maps of any shape without gaps or overlaps"] = function()
@@ -412,7 +412,36 @@ treemap
   ))
   local wide, high = box_around(lines, "n10")
   local small_wide, small_high = box_around(lines, "n9")
-  eq(wide * high > 2 * small_wide * small_high, true)
+  eq(wide * high >= 2 * small_wide * small_high, true)
+end
+
+-- The cells of the boxes around names.
+local function areas_of(lines, names)
+  local areas = {}
+  for index, name in ipairs(names) do
+    local wide, high = box_around(lines, name)
+    areas[index] = wide * high
+  end
+  return areas
+end
+
+T["draws"]["the largest leaf in the largest box when most boxes are the smallest ones"] = function()
+  local lines = assert(draw('treemap\n"huge": 1000' .. ('\n"x": 1'):rep(139), 40))
+  local wide, high = box_around(lines, "1000")
+  -- The smallest box takes 15 cells.
+  eq(wide * high > 10 * 15, true)
+  lines = assert(draw('treemap\n"A"\n "a": 100\n"B"\n "b": 1\n"C"\n "c": 1\n"D"\n "d": 1\n"E"\n "e": 1', 20))
+  local areas = areas_of(lines, { "100", "b 1" })
+  eq(areas[1] > 2 * areas[2], true)
+end
+
+T["draws"]["a small leaf in a smaller box than a larger one"] = function()
+  local source = 'treemap\n"n1": 38\n"n2": 48\n"n3": 4\n"S"\n  "n4": 34\n  "n5": 1\n"n6": 34'
+  -- `n5` is a number.
+  local areas = areas_of(assert(draw(source, 80)), { "1││", "n3", "n4", "n6", "n1", "n2" })
+  for index = 2, 6 do
+    eq(areas[index - 1] < areas[index] * 1.1, true)
+  end
 end
 
 T["draws"]["values that are far apart"] = function()

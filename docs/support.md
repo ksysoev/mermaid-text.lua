@@ -1032,7 +1032,8 @@ an error of the kind `unsupported`.
 ```
 
 The map takes the whole [`opts.width`](../README.md#width), and is half as high as it is wide in cells, so that it looks
-square in a terminal. It is higher when its boxes have no room otherwise. A section is a frame with its name on it, and
+square in a terminal. With many boxes it is higher: at least
+one and a half times as high as the smallest boxes need, so that those of large values can be larger. A section is a frame with its name on it, and
 its sections and leaves fill it. A leaf is a box with its name and, below it or after it, its value. As in Mermaid, a
 map may have several sections or leaves at the top level.
 
