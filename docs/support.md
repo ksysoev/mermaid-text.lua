@@ -60,7 +60,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | yes | Stick figures for actors and boxes with round sides for use cases; systems are frames. [Not drawn](#use-case-diagrams): JSON tables, markdown strings |
 | [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | yes | Boxes [shaped by the kind of step](#agentflow); flows are frames; [some syntax](#agentflow) is not drawn |
-| [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | no | Services as boxes, placed by the sides their lines leave from; groups are frames |
+| [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | yes | Services as boxes, placed by the sides their lines leave from, not as in Mermaid; groups are frames; [some syntax](#architecture) is not drawn |
 | [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | yes | Boxes on the grid of columns the source gives, with lines around them; [some syntax](#block-diagrams) is not drawn |
 
 Not drawn in an ER diagram, with an error of the kind `unsupported`: subgraphs, markdown strings (``"`**text**`"``),
@@ -254,6 +254,30 @@ Mermaid takes only on a line of its own.
 An actor with more lines on a side than fit at its figure and label, or with a relation to itself, has a border on that
 side, which the lines join.
 
+### Architecture
+
+Mermaid places these diagrams with a force-directed layout. Here they are placed on a grid, so a drawing has the same
+sides and lines but other places: `a:R -- L:b` puts `a` and `b` on a row, `a:B -- T:b` in a column, and `a:T -- L:b` puts
+`b` above `a` and to the right of it. `align row` and `align column` count first. Where these contradict each other, the
+earlier one holds, and the line of the other goes around. The search for places has a bound, so in a large diagram with
+many groups a line may go around although places that keep all of these exist.
+
+A service is a box with its title, or its id without one. Below it is the name of a built-in icon, such as `(server)`,
+or its text icon; a `database` is a cylinder. A junction has no box: its lines meet there (`┼`), and any other two lines
+that cross pass over each other. An edge with `{group}` ends at the frame of the group.
+
+Read and left out: icons of icon packs, icons of groups, styles, classes, click actions, a `title` in the diagram, which
+Mermaid does not draw either, and the `config` of the front matter (`seed`, `randomize`, ...).
+
+Not drawn, each an error of the kind `unsupported`:
+
+- markdown strings (``"`**text**`"``) and quoted texts of several lines;
+- an edge from the frame of a group to something in that group;
+- an edge from a side of a service to the same side of the same service.
+
+As in Mermaid, an id is ASCII and starts neither with a capital `L`, `R`, `T` or `B` nor with `title`. Two edges between
+the same sides of a junction and of a service are one line.
+
 ### Block diagrams
 
 The columns of a grid all have the width that its widest block needs, and the blocks of a row have one height. A grid in
@@ -286,7 +310,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
-| [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | no | A tree that grows to the right from its root |
+| [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | yes | A tree that grows to the right from its root, not around it as in Mermaid; [colors and icons](#mindmaps) are not drawn |
 | [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | yes | A tree of lines downwards, like a listing of folders, with the descriptions in a column. [Not drawn](#treeview): icons, highlights, markdown strings, quoted texts of several lines |
 | [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | yes | Columns side by side, with a box for each task; they share [`opts.width`](../README.md#width). [Not drawn](#kanban): markdown strings, texts of several lines, links of tickets, icons |
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | no | A list down a vertical line, a point for each period |
@@ -299,6 +323,39 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
+
+### Mindmaps
+
+```text
+ ╭───────╮  ┌─ Origins
+( mindmap )─┼─ Research ─┬─ On effectiveness
+ ╰───────╯  └─ Tools     └─ On automatic creation
+```
+
+The root is on the left, and the nodes of one depth start in one column. Children are below each other in the order of
+the source. A branch meets a node at its middle row, the upper one of two. A bang and a cloud are rounded boxes, like
+`(text)`.
+
+As in Mermaid, the parent of a node is the nearest one above it that is indented less, whatever the number of spaces; a
+tab counts as one. A second node without a parent is an error of the kind `syntax`.
+
+A label breaks at `<br>` and where the source breaks it. In a markdown string (``"`**text**`"``) the marks of bold and
+italic text are left out, and it wraps at 40 cells. In other labels, where Mermaid 13 reads markdown too, the marks are
+drawn as written.
+
+Icons (`::icon(...)`) and classes (`:::name`) are ignored, and so are the colors and the layout that the `config` of the
+front matter chooses. Mermaid has no other styling in mindmaps and takes a line such as `classDef a fill:#f96` for a
+node. Here these are ignored: `classDef`, `style` and `linkStyle` with a common property (`classDef a fill:#f96`), and
+`click` with a link or a `call` (`click a "https://example.com"`). `class a b` and any other `click` may be text, and
+are ignored only when they are not indented more than the root. Any other line that starts with one of these words, such
+as `style guide`, is a node.
+
+As in Mermaid, an icon or a class has a line of its own: `Status:::done` is text, and `Status ::icon(done)` is a node
+`done` with a rounded border. After a shape (`id[text]:::done`) they are ignored. Unlike in Mermaid, a `%%` after a space
+starts a comment also in a text without a shape: write `["50 %% more"]` for the text.
+
+All shapes and texts of nodes are drawn: none is an error of the kind `unsupported`. The keyword needs a space or a line
+break after it, so `mindmap((root))` is not read as a mindmap.
 
 ### TreeView
 

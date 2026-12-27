@@ -17,6 +17,8 @@ local M = {}
 local SIDE = 3
 -- The least cells for the texts: two of the widest characters.
 local MIN_TEXT = 4
+-- A width over any limit, and still one that every Lua counts with exactly: with a larger one the sums may overflow.
+local MAX_WIDTH = 2 ^ 31
 -- The cells between two columns.
 local GAP = 1
 
@@ -34,6 +36,7 @@ local GAP = 1
 ---@return mermaid_text.Canvas|nil
 ---@return mermaid_text.Error|nil err
 function M.draw(board, measure, width, limits, title)
+  width = math.min(width, MAX_WIDTH)
   local count = #board.columns
   local needed = count * (2 * SIDE + MIN_TEXT + GAP) - GAP
   if needed > width then

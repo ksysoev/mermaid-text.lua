@@ -66,9 +66,18 @@ local READS = {
   { "colons that give no class", "a\n fix a:::b scoping\n b:::", { { "a", "fix a:::b scoping", "b:::" } } },
   {
     "percent signs in quoted metadata",
-    "a\n b@{\n  label: '50 %% off'\n  assigned: \"c %% d\" %% e\n }\n it's f %% g",
-    { { "a", "50 %% off|@c %% d", "it's f" } },
+    'a\n b@{\n  label: \'50 %% off\'\n  assigned: "c %% d" %% e\n }\n it\'s f %% g\n h@{ label: "50 %% i\n 60 %% j" }',
+    { { "a", "50 %% off|@c %% d", "it's f", "50 %% i|60 %% j" } },
   },
+  {
+    "comments after an item",
+    'a %% [x]\n b(c)%%d\n e@{ ticket: 1 }%% f\n g)h( %% (i)\n j[5" k] %% 6"\n l:::x %% [m]\n n[o]:::x %% [p]',
+    { { "a", "c", "e|#1", "h", '5" k', "l", "o" } },
+  },
+  { "brackets that open nothing", "a\n b[c {d [e]\n f]g", { { "a", "c {d [e", "f]g" } } },
+  { "a tag with an attribute in quotes", 'a["<b class="c">d</b>"]', { { "<b class='c'>d</b>" } } },
+  { "ideographic spaces", "a\n\227\128\128b\n \227\128\128\194\160c", { { "a", "b", "c" } } },
+  { "entity codes in metadata", "a@{ label: b #amp; c }\n d@{ ticket: T#35;1 #x }", { { "b & c", "d|#T#1" } } },
   {
     "styling statements",
     'classDef x fill:#f00\na\n b\nstyle b fill:#f00\nclass b x\nclick b "https://x.y"\nclick b href "z"',
@@ -78,6 +87,11 @@ local READS = {
     "names that start like styling",
     "class notes\n style guide\n click here",
     { { "class notes", "style guide", "click here" } },
+  },
+  {
+    "tasks that read like styling",
+    'a\n click the "Save" button\n style the header: bold',
+    { { "a", 'click the "Save" button', "style the header: bold" } },
   },
 }
 
@@ -188,6 +202,14 @@ end
 T["opts.width"]["over the limit of columns is refused at once"] = function()
   local message = "too large to draw (1000000000 columns)"
   eq({ mermaid.render("kanban\na", { width = 1e9 }) }, { nil, { kind = "too_large", message = message } })
+end
+
+T["opts.width"]["may be any number that Lua has"] = function()
+  local source = "kanban\na\nb\nc"
+  for _, width in ipairs({ 2 ^ 31, 2 ^ 53, 2 ^ 63, 1e300 }) do
+    local _, err = mermaid.render(source, { width = width })
+    eq(err and err.kind, "too_large")
+  end
 end
 
 T["opts.width"]["changes no diagram of another type"] = function()

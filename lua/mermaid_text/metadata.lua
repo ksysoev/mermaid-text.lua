@@ -133,6 +133,22 @@ local function unescape(text)
   return text
 end
 
+---`value` without the YAML comment at its end. An entity code (`#amp;`) starts none.
+---@param value string
+---@return string
+local function without_comment(value)
+  local from = 1
+  while true do
+    local pos = value:find("#", from, true)
+    if not pos then
+      return value
+    elseif (pos == 1 or value:find("^%s", pos - 1)) and not value:find("^#%w+;", pos) then
+      return value:sub(1, pos - 1)
+    end
+    from = pos + 1
+  end
+end
+
 ---The text of the YAML scalar `value`, or false for none.
 ---@param value string what follows the key, with "\1" for `\\` and "\2" for `\"`
 ---@return string|false
@@ -158,7 +174,7 @@ local function read_scalar(value)
   end
   -- Without the comment after it, and the comma that Mermaid forgives at the end of a line.
   value = value:gsub("\n", " ")
-  value = util.trim((" " .. value):match("^(.-)%s#") or value):gsub(",$", "")
+  value = util.trim(without_comment(value)):gsub(",$", "")
   return not NO_VALUE[value] and value
 end
 

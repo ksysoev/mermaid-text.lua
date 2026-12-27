@@ -42,7 +42,9 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
                                      c4           graph    layout
                                      usecase      graph    layout
                                      block                 block_layout
+                                     mindmap               mindmap_layout
                                      sequence              sequence_layout
+                                     architecture          architecture_layout
                                      treeview              tree
                                      kanban                kanban_layout
 ```
@@ -50,7 +52,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/block.lua`, `types/treeview.lua`, `types/kanban.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `state.lua` | new | Parser of state diagrams, to the model of a flowchart |
@@ -60,17 +62,21 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `c4.lua` | new | Parser of C4 diagrams, to the model of a flowchart |
 | `usecase.lua` | new | Parser of use case diagrams, to the model of a flowchart |
 | `flow_scanner.lua` | `flowchart.lua`, in part | What the parsers of flowcharts, agentflow diagrams and block diagrams share: header, texts in brackets, chains of links, styling |
+| `architecture.lua` | new | Parser of architecture diagrams, to a model of its own: groups, nodes, and edges between sides of nodes |
 | `block.lua` | new | Parser of block diagrams, to a model of its own: a tree of blocks, and links |
 | `treeview.lua` | new | Parser of treeView diagrams, to the entries of a tree |
+| `mindmap.lua` | new | Parser of mindmaps, to a model of its own: a tree of nodes |
 | `kanban.lua` | new | Parser of kanban boards, to a model of its own: columns with their tasks |
 | `metadata.lua` | new | Reads the metadata of a node (`@{ ... }`), for the parsers of agentflow diagrams and kanban boards |
 | `styling.lua` | new | Tells styling statements from names, for the parsers of treeView diagrams and kanban boards |
 | `graph.lua` | same | Model of a flowchart, a state diagram, a class diagram, a requirement diagram, an ER diagram, an agentflow diagram, a C4 diagram and a use case diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
+| `architecture_grid.lua`, `architecture_routes.lua`, `architecture_layout.lua` | new | Layout of architecture diagrams: the cells of the nodes on a grid, the ways of the edges between them, and the canvas |
 | `block_layout.lua` | new | Layout of block diagrams: a grid in each block, with more room as the links need it |
 | `block_router.lua` | new | Paths of the links of a block diagram around its blocks: a search over the cells, with a limit on its steps |
 | `tree.lua` | new | Layout of a tree as rows with connectors, from a list of entries with their depth; it knows no diagram type, so other trees can use it |
+| `mindmap_layout.lua` | new | Layout of mindmaps: a tree to the right, a column for each depth |
 | `kanban_layout.lua` | new | Layout of a kanban board: columns that share `opts.width`, with the texts wrapped to them |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
 | `errors.lua` | new | Why a diagram is not drawn: the kinds and their messages |
@@ -82,6 +88,12 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 A diagram type is keywords, limits, a parser and a layout, declared by its module in `types/`. Adding one adds modules
 and a line in the table of types; the rest of `init.lua`, the source's reader and the canvas know no type.
 [CONTRIBUTING](https://github.com/ksysoev/mermaid-text.lua/blob/main/CONTRIBUTING.md#adding-a-diagram-type) has the steps.
+
+**Architecture diagrams have a layout of their own.** `layout.lua` has one direction for all edges, and so two sides of a
+box that edges use. An edge of an architecture diagram names the sides it is at, any of four, so `a:R -- L:b` and
+`a:B -- T:c` in one diagram ask for a row and a column at once. Its layout takes the sides as constraints on a grid, drops
+those that contradict earlier ones, takes what edges across a frame say of the nodes in it into that group, and finds
+each edge the shortest way through the lanes and channels of the grid.
 
 ## API
 
@@ -200,8 +212,8 @@ they cannot wait.
 After 0.1.0 the package learns the other diagram types of Mermaid, in this order:
 
 1. State, class and ER diagrams (drawn).
-2. The rest of the graph family: requirement (drawn), C4 (drawn), use case (drawn), swimlanes (drawn), agentflow (drawn), architecture, block (drawn).
-3. Trees, lists and lanes, from mindmaps to ZenUML: treeView (drawn), kanban (drawn), the others.
+2. The rest of the graph family: requirement (drawn), C4 (drawn), use case (drawn), swimlanes (drawn), agentflow (drawn), architecture (drawn), block (drawn).
+3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), the others.
 4. Charts. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such as percent bars.
 
 The [support matrix](support.md) has every type, whether it is drawn, and the planned shape of its drawing.
@@ -224,7 +236,7 @@ Made on 2026-12-26.
 8. **Comments:** `%%` ends a line after white space, except in quotes, brackets, bars or the text of a link,
    where it may be text. In ER and class diagrams, whose relations are written with brackets, bars and dashes that
    nothing closes, only quotes count, and in a class diagram backticks and the braces of a class: on the lines between
-   those, only one that starts with `%%` is a comment.
+   those, only one that starts with `%%` is a comment. In an architecture diagram `'` quotes a title or a text icon too.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).
 10. **Width:** `opts.width` binds the scaled types only, those whose drawing has no size of its own: kanban boards, and the

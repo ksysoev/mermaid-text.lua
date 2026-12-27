@@ -5,7 +5,8 @@
 ---
 --- As in Mermaid, all brackets mean the same, any closing one ends a text, and a column whose id was used before is that
 --- column again: its tasks are added there, and a new title replaces the old one. Classes, icons and styling statements
---- are read and left out. Errors are returned, not thrown.
+--- are read and left out. A comment after an item is skipped here, as only the parser knows where the item ends. Errors
+--- are returned, not thrown.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -48,12 +49,17 @@ local OPENERS = { "^%-%)()", "^%(%-()", "^%(%(()", "^%)%)()", "^{{()", "^%(()", 
 ---@type string[]
 local CLOSERS = { "^%(%-()", "^%(%(()", "^%)%)()", "^}}()", "^%(()", "^%)()", "^%]()" }
 
+-- U+3000, the space of Chinese and Japanese input methods, in UTF-8.
+local IDEOGRAPHIC_SPACE = "\227\128\128"
+
 -- An id ends at a bracket or an `@`.
-local ID = "^[^%[%](){}@]*"
+local ID = "^[^%[(){}@]*"
 -- What an unquoted text in brackets may not have.
-local TEXT = "^[^%](){}]*"
+local TEXT = "^[^%]()}]*"
 -- Classes after the brackets or the metadata of an item.
-local CLASSES = "^%s*:::[^%[%](){}@:]*()"
+local CLASSES = "^%s*:::[^%[%](){}@:%%]*()"
+-- The white space before a comment that ends a line, and all after it.
+local COMMENT = "%s%%%%.*$"
 
 ---The position after the first of `patterns` that `text` has at `pos`.
 ---@param text string
@@ -88,7 +94,7 @@ end
 ---@return boolean
 local function goes_on(scanner)
   for lnum = scanner.lnum + 1, #scanner.lines do
-    local bracket = scanner.lines[lnum]:match("[%[%](){}]")
+    local bracket = scanner.lines[lnum]:match("[%[%]()}]")
     if bracket then
       return bracket == "]" or bracket == ")" or bracket == "}"
     end
@@ -152,7 +158,12 @@ local function read_item(scanner)
   local lnum = scanner.lnum
   local id = ""
   if not scanner.text:find("^%-%)", scanner.pos) then
-    id = scanner.text:match(ID, scanner.pos)
+    -- A comment ends an id, whatever brackets are in it.
+    id = scanner.text:match(ID)
+    local comment = id:find(COMMENT)
+    if comment then
+      id, scanner.text = id:sub(1, comment - 1), id:sub(1, comment - 1)
+    end
     scanner.pos = scanner.pos + #id
     -- To Mermaid the class is a part of the id. A `:::` with more than a name after it is text.
     id = Text.trim(id)
@@ -184,8 +195,8 @@ local function read_item(scanner)
     return nil, err
   end
   scanner.pos = scanner.text:match(CLASSES, scanner.pos) or scanner.pos
-  local rest = Text.trim(scanner.text:sub(scanner.pos))
-  if rest ~= "" and not rest:find("^::icon%([^)]*%)$") then
+  scanner.pos = scanner.text:match("^%s*::icon%([^)]*%)()", scanner.pos) or scanner.pos
+  if not scanner.text:find("^%s*$", scanner.pos) and not scanner.text:find("^%s*%%%%", scanner.pos) then
     return cannot_parse(scanner)
   end
 
@@ -230,11 +241,43 @@ local function details(data)
   return #parts > 0 and table.concat(parts, "  ") or nil
 end
 
----How far `line` is indented: a tab and a no-break space count as one, as in Mermaid.
+---`line` with a plain space for each no-break or ideographic space it is indented with: they are white space to Mermaid.
 ---@param line string
----@return integer
-local function indentation(line)
-  return #line:gsub(Text.NBSP, " "):match("^%s*")
+---@return string
+local function with_plain_indent(line)
+  local indent, pos = 0, 1
+  while true do
+    local after = line:match("^%s()", pos) or line:match("^" .. Text.NBSP .. "()", pos)
+    after = after or line:match("^" .. IDEOGRAPHIC_SPACE .. "()", pos)
+    if not after then
+      return (" "):rep(indent) .. line:sub(pos)
+    end
+    indent, pos = indent + 1, after
+  end
+end
+
+---The ids of the items that the lines may have.
+---@param lines string[]
+---@return table<string, boolean>
+local function find_ids(lines)
+  local ids = {}
+  for _, line in ipairs(lines) do
+    local id = line:gsub(COMMENT, ""):match("^[^%[(){}@:]*")
+    ids[Text.trim(id)] = true
+  end
+  return ids
+end
+
+---Whether `text`, a line, is a styling statement. One that styles something that is no item is a task to Mermaid, and
+---may well be one: `click the "Save" button`.
+---@param text string without white space around it
+---@param classes table<string, boolean> the classes that are defined
+---@param ids table<string, boolean> of the items
+---@return boolean
+local function is_styling(text, classes, ids)
+  text = text:gsub(COMMENT, "")
+  local target = text:match("^style%s+([^%s,]+)") or text:match("^click%s+(%S+)")
+  return Styling.is_statement(text, classes) and (not target or ids[target] == true)
 end
 
 ---Read a kanban board.
@@ -255,8 +298,14 @@ function M.parse(source, measure)
   end
   -- The first column may be on the line of the keyword.
   lines[lnum] = header:sub(#word + 1)
+  for index = lnum, #lines do
+    -- As in Mermaid, the attributes of an HTML tag have single quotes: double ones would end the text the tag is in.
+    lines[index] = with_plain_indent(lines[index]):gsub("<%w[^<>]*>", function(tag)
+      return (tag:gsub('="([^"]*)"', "='%1'"))
+    end)
+  end
 
-  local classes = Styling.classes(lines)
+  local classes, ids = Styling.classes(lines), find_ids(lines)
   ---@type mermaid_text.kanban.Column[]
   local columns = {}
   ---@type table<string, mermaid_text.kanban.Column>
@@ -268,8 +317,8 @@ function M.parse(source, measure)
   while lnum <= #lines do
     local text = Text.trim(lines[lnum])
     local decorates = text:find("^:::") or text:find("^::icon%(")
-    if text ~= "" and not decorates and not Styling.is_statement(text, classes) then
-      local indent = indentation(lines[lnum])
+    if text ~= "" and not decorates and not is_styling(text, classes, ids) then
+      local indent = #lines[lnum]:match("^%s*")
       level = level or indent
       ---@type mermaid_text.metadata.Scanner
       local scanner = { text = text, pos = 1, lnum = lnum, measure = measure, lines = lines }

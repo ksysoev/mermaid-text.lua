@@ -12,6 +12,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   generics, every relation with its UML ends, multiplicities and label, lollipop interfaces, namespaces and notes, whose
   text wraps at 40 cells. The [support matrix](docs/support.md#class-diagrams) says what is not drawn. Their size limits
   are in `opts.limits.class`.
+- Draws architecture diagrams (`architecture`): services are placed by the sides their edges leave from, groups are
+  frames and junctions are where lines cross. The limits in `opts.limits.architecture` are `nodes`, `edges`, `groups`,
+  `aligned` and `node_rows`. The [support matrix](docs/support.md#architecture) says what is not drawn.
 - Draws entity relationship diagrams (`erDiagram`), with the limits `nodes`, `edges` and `node_rows` in
   `opts.limits.er`.
 - Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in
@@ -35,6 +38,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws treeView diagrams (`treeView`): a tree of lines like a listing of folders, given by indentation or by box-drawing
   connectors, with the descriptions in a column. The [support matrix](docs/support.md#treeview) says what is not drawn.
   The limits are `nodes` and `columns` in `opts.limits.treeview`.
+- Draws mindmaps (`mindmap`): a tree that grows to the right from its root, with every shape of node. The limits are
+  `nodes`, `rows` and `columns` in `opts.limits.mindmap`. The [support matrix](docs/support.md#mindmaps) says what is
+  ignored.
 - Draws kanban boards (`kanban`): columns of equal width side by side, with a box for each task and its ticket, assignee
   and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.

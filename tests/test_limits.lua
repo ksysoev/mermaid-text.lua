@@ -1,6 +1,7 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
--- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua and tests/test_block.lua.
+-- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua and
+-- tests/test_mindmap.lua.
 
 local MiniTest = require("mini.test")
 
@@ -29,9 +30,11 @@ local DEFAULTS = {
   er = { nodes = 100, edges = 100, node_rows = 100 },
   agentflow = { nodes = 100, edges = 100, subgraphs = 50 },
   c4 = { nodes = 100, edges = 100, subgraphs = 50, node_rows = 100 },
+  architecture = { nodes = 100, edges = 100, groups = 50, aligned = 200, node_rows = 100 },
   usecase = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
   block = { blocks = 100, edges = 100, block_depth = 8, rows = 1000, columns = 700 },
   treeview = { nodes = 500, columns = 700 },
+  mindmap = { nodes = 1000, rows = 1000, columns = 700 },
   kanban = { tasks = 200, rows = 1000, columns = 700 },
 }
 
@@ -158,6 +161,23 @@ local CASES = {
   { "er", "nodes", "erDiagram\na\nb\nc", 3, "3 nodes, 0 edges" },
   { "er", "nodes", ER_PAIR, 3, "links 3 ranks longer than the shortest" },
   { "er", "edges", ER_PAIR, 3, "more than 2 edges" },
+  { "architecture", "nodes", "architecture\nservice a\nservice b\njunction c", 3, "3 nodes, 0 edges" },
+  {
+    "architecture",
+    "edges",
+    "architecture\nservice a\nservice b\na:R -- L:b\na:T -- T:b\na:B -- B:b",
+    3,
+    "2 nodes, 3 edges",
+  },
+  { "architecture", "groups", "architecture\ngroup a\ngroup b in a", 2, "2 groups" },
+  {
+    "architecture",
+    "aligned",
+    "architecture\nservice a\nservice b\nservice c\nalign row a b\nalign column b c",
+    4,
+    "4 aligned nodes",
+  },
+  { "architecture", "node_rows", "architecture\nservice a(server)[1<br>2]", 3, "3 rows in a node" },
   { "er", "node_rows", 'erDiagram\na {\nint x\nint y "1<br>2"\n}', 3, "3 rows in a node" },
   -- The nodes in a collapsed container do not count, its links and the containers in it do.
   { "agentflow", "nodes", "agentflow\nflow f@{ view: collapsed }\na\nb\nend\nc", 2, "2 nodes, 0 edges" },
@@ -195,6 +215,9 @@ local CASES = {
   { "block", "columns", "block\na b", 12, "12 columns" },
   { "treeview", "nodes", "treeView\na\n b\n c", 3, "3 nodes" },
   { "treeview", "columns", "treeView\na\n b ## x", 8, "8 columns" },
+  { "mindmap", "nodes", "mindmap\na\n b\n c", 3, "3 nodes" },
+  { "mindmap", "rows", "mindmap\na\n b\n [c]", 4, "4 rows" },
+  { "mindmap", "columns", "mindmap\na\n b", 7, "7 columns" },
   { "kanban", "tasks", "kanban\na\n b\n c\nd\n e", 3, "3 tasks" },
   { "kanban", "rows", "kanban\na\n b\n c", 8, "8 rows" },
   { "kanban", "rows", "---\ntitle: T\n---\nkanban\na\n b", 6, "6 rows" },
