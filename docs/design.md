@@ -252,6 +252,7 @@ Made on 2026-12-26.
    where it may be text. In ER and class diagrams, whose relations are written with brackets, bars and dashes that
    nothing closes, only quotes count, and in a class diagram backticks and the braces of a class: on the lines between
    those, only one that starts with `%%` is a comment. In an architecture diagram `'` quotes a title or a text icon too.
+   In an event modeling diagram, `%%` in the data is text.
    In an Ishikawa diagram, whose lines are all text, only a line that starts with `%%` is a comment.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).

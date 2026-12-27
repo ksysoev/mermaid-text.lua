@@ -146,6 +146,23 @@ for _, case in ipairs(READS) do
   end
 end
 
+T["reads"]["`%%` in inline data and in a comment as text"] = function()
+  eq(outline("eventmodeling\n/* 5 %% a */ tf 1 ui A 'x %% y' %% b\ntf 2 ui B {x %% y}\n %% c\naccDescr {\n d\n}"), {
+    "1 ui " .. UI .. "/A: x %% y",
+    "2 ui " .. UI .. "/B: x %% y",
+  })
+end
+
+T["reads"]["long lines of data in linear time"] = function()
+  local count = 100000
+  for _, text in ipairs({ ("a"):rep(count), "x" .. (" "):rep(count) .. "y", ("\t"):rep(count) .. "y" }) do
+    local start = os.clock()
+    parse("eventmodeling\ntf 1 ui A [[D]] \ndata D {\n" .. text .. "\n}")
+    -- It took a minute.
+    eq(os.clock() - start < 5, true)
+  end
+end
+
 T["reads"]["a title after something else on its line"] = function()
   eq(parse("eventmodeling title My #35;1 %% c\ntf 1 ui A").title, "My #1")
   eq(parse("eventmodeling title a\ntf 1 ui A title b").title, "b")
@@ -211,6 +228,26 @@ T["draws"]["links past other boxes of the lane, which pass over other links"] = 
     "Model         │                │ B       │  │ C       │",
     "              │                └─────────┘  └─────────┘",
   })
+end
+
+T["draws"]["the numbers of frames in another band whole"] = function()
+  local found = {}
+  local source = "eventmodeling tf 001 ui A tf 002 cmd B ->> 001 tf 003 cmd C ->> 001 tf 004 cmd D ->> 001"
+  for _, line in ipairs(lines(source, { width = 30 })) do
+    found[#found + 1] = line:match("► (.*)$")
+  end
+  eq(found, { "002", "003", "004" })
+end
+
+T["draws"]["a data block that many frames share only up to the limit"] = function()
+  local source = { "eventmodeling\ndata D {\n" .. ("some data\n"):rep(3000) .. "}" }
+  for index = 1, 200 do
+    source[index + 1] = ("tf %d evt A [[D]]"):format(index)
+  end
+  local start = os.clock()
+  local message = "too large to draw (3005 rows)"
+  eq({ mermaid.render(table.concat(source, "\n")) }, { nil, { kind = "too_large", message = message } })
+  eq(os.clock() - start < 3, true)
 end
 
 T["draws"]["the title of the diagram, or that of the front matter"] = function()
@@ -326,7 +363,7 @@ local function links_drawn(rows)
       table.insert(digits, step < 0 and 1 or #digits + 1, at(x, y))
       x = x + step
     end
-    return table.concat(digits)
+    return vim.trim(table.concat(digits))
   end
   local found = {}
   local function trace(x, y, way, to, seen)
@@ -390,11 +427,12 @@ T["opts.width"]["is never exceeded, and every link joins its two frames"] = func
   for run = 1, 300 do
     local source = { "eventmodeling" }
     local count = random(run % 10 == 0 and 40 or 9)
+    local base = run % 2 == 0 and 100 or 0
     for index = 1, count do
       local text = {
         ("%s %d %s %s%s"):format(
           random(6) == 1 and "rf" or "tf",
-          index,
+          base + index,
           kinds[random(#kinds)],
           spaces[random(#spaces)],
           ("Name"):rep(random(4))
@@ -402,7 +440,7 @@ T["opts.width"]["is never exceeded, and every link joins its two frames"] = func
       }
       if index > 1 and random(3) == 1 then
         for _ = 1, random(4) do
-          text[#text + 1] = (" ->> %d"):format(random(index - 1))
+          text[#text + 1] = (" ->> %d"):format(base + random(index - 1))
         end
       end
       source[index + 1] = table.concat(text) .. data[random(#data)]

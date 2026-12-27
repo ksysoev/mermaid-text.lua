@@ -71,7 +71,8 @@ local LANE_LINE, RULE_LINE = 1, 2
 ---@class mermaid_text.eventmodeling.Exit
 ---@field from mermaid_text.eventmodeling.Box
 ---@field port mermaid_text.eventmodeling.Port
----@field ends { text: string, track: integer }[] the numbers of the frames they go to
+---@field ids string[] the numbers of the frames they go to
+---@field ends { text: string, track: integer }[] these numbers in lines
 
 ---The rows of a lane in a band, from the top: a channel, the boxes and another channel.
 ---@class mermaid_text.eventmodeling.Row
@@ -148,8 +149,10 @@ end
 ---@param model mermaid_text.EventModel
 ---@param room integer the cells for the columns
 ---@param measure mermaid_text.Measure
----@return mermaid_text.eventmodeling.Band[]
-local function place_boxes(model, room, measure)
+---@param most_rows integer the rows the drawing may have
+---@return mermaid_text.eventmodeling.Band[]|nil
+---@return integer|nil rows of a box that is higher than the drawing may be
+local function place_boxes(model, room, measure, most_rows)
   ---@type mermaid_text.eventmodeling.Band[]
   local bands = {}
   -- The place for the next box in the last band, and the last box of each lane there.
@@ -160,9 +163,17 @@ local function place_boxes(model, room, measure)
   -- No box has more links to the boxes of its band than there are other columns.
   local most_ports = math.floor((room + GAP) / (MIN_BOX + GAP)) + 1
   local ports = count_ports(model)
+  -- The wrapped lines of a data block, which many frames may share.
+  ---@type table<string[], string[]>
+  local wrapped = {}
   for index, frame in ipairs(model.frames) do
     local head = Text.wrap({ frame.id .. " " .. frame.kind, frame.name }, text_room, measure)
-    local data = wrap_data(frame.data, text_room, measure)
+    local data = wrapped[frame.data] or wrap_data(frame.data, text_room, measure)
+    wrapped[frame.data] = data
+    local height = #head + 2 + (#data > 0 and #data + 1 or 0)
+    if height > most_rows then
+      return nil, height
+    end
     local text = math.max(widest(head, measure), widest(data, measure))
     local width = math.max(MIN_BOX, text + BORDER, 2 * math.min(ports[index], most_ports) + 5)
     if #bands == 0 or x + width > room then
@@ -176,7 +187,7 @@ local function place_boxes(model, room, measure)
       head = head,
       data = data,
       width = width,
-      height = #head + 2 + (#data > 0 and #data + 1 or 0),
+      height = height,
       x = x,
       before = last[frame.lane],
       above = {},
@@ -257,7 +268,7 @@ local function connect_boxes(model, bands)
     if ids then
       local port = add_port(from, "below", 2 * lanes + 3)
       local exits = bands[band_of[index]].exits
-      exits[#exits + 1] = { from = from, port = port, ends = { { text = table.concat(ids, ", "), track = 0 } } }
+      exits[#exits + 1] = { from = from, port = port, ids = ids, ends = {} }
     end
   end
 end
@@ -317,6 +328,23 @@ local function place_pieces(pieces)
   return #ends
 end
 
+---The numbers of frames in lines, with a comma between two on one line.
+---@param ids string[]
+---@param room integer the cells of a line, enough for one number
+---@return string[]
+local function join_ids(ids, room)
+  local lines = {}
+  for _, id in ipairs(ids) do
+    local line = lines[#lines]
+    if line and #line + 2 + #id <= room then
+      lines[#lines] = line .. ", " .. id
+    else
+      lines[#lines + 1] = id
+    end
+  end
+  return lines
+end
+
 ---Place the links of a band: their ports, and their tracks in the channels between the lanes.
 ---@param band mermaid_text.eventmodeling.Band changed in place
 ---@param measure mermaid_text.Measure
@@ -371,9 +399,7 @@ local function route(band, measure)
   end
   for _, exit in ipairs(band.exits) do
     local box, x = exit.from, exit.port.x
-    local lines = Text.wrap({ exit.ends[1].text }, box.x + box.width - 1 - (x + 2), measure)
-    exit.ends = {}
-    for index, line in ipairs(lines) do
+    for index, line in ipairs(join_ids(exit.ids, box.x + box.width - 1 - (x + 2))) do
       local stub = { text = line, track = 0 }
       exit.ends[index] = stub
       table.insert(below[box.lane], {
@@ -555,7 +581,10 @@ function M.draw(model, measure, width, limits, title)
     return nil, errors.too_large(message:format(left + MIN_BOX))
   end
 
-  local bands = place_boxes(model, width - left, measure)
+  local bands, too_high = place_boxes(model, width - left, measure, limits.rows)
+  if not bands then
+    return nil, errors.too_large(("too large to draw (%d rows)"):format(too_high))
+  end
   connect_boxes(model, bands)
   title = model.title or title
   local above = title and Text.wrap({ title }, width, measure) or {}

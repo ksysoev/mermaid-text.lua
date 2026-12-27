@@ -242,15 +242,17 @@ local function data_lines(written)
   local lines = {}
   local indent = math.huge
   for _, line in ipairs(written) do
-    -- `at` is where the piece before a tab ends, in characters.
+    local pieces = util.split(line, "\t")
+    -- The characters before the tab, which are the columns of the text.
     local at = 0
-    line = line:gsub("([^\t]*)\t", function(piece)
-      at = at + #piece
+    for index = 1, #pieces - 1 do
+      at = at + #pieces[index]
       local blanks = TAB - at % TAB
-      at = at + blanks
-      return piece .. (" "):rep(blanks)
-    end)
-    line = line:sub(1, #line - #line:match("%s*$"))
+      at, pieces[index] = at + blanks, pieces[index] .. (" "):rep(blanks)
+    end
+    line = table.concat(pieces)
+    -- Not with `%s*$`, which takes quadratic time on many blanks.
+    line = line:match("^.*%S") or ""
     if line ~= "" or #lines > 0 then
       lines[#lines + 1] = line
       indent = line ~= "" and math.min(indent, #line:match("^%s*")) or indent
