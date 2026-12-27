@@ -105,7 +105,8 @@ many cells each character takes.
 
   Where it differs from Neovim, and why, is in `tests/measure_samples.lua`.
 - **Box characters must be one cell wide.** `render()` checks them with the given `width` and returns `glyph_width`
-  when they are not, as with `'ambiwidth'` set to `double`.
+  when they are not, as with `'ambiwidth'` set to `double`. The heads of UML and ER lines count only in a drawing that
+  has them.
 
 ## Portability
 

@@ -90,6 +90,12 @@ local function remembering(measure)
   }
 end
 
+---The error of a drawing whose glyphs would not take one screen cell each.
+---@return mermaid_text.Error
+local function wide_glyphs()
+  return errors.glyph_width("needs single-width box characters")
+end
+
 ---Draw the diagram `text`. An error in a parser or a layout is thrown.
 ---@param text string
 ---@param measure mermaid_text.Measure
@@ -107,6 +113,9 @@ local function build(text, measure, limits)
     return nil, err or errors.internal("cannot draw the diagram", kind.name .. ": no drawing and no error")
   end
   local chunks = canvas:chunks()
+  if not canvas:fits() then
+    return nil, wide_glyphs()
+  end
   return { lines = canvas:lines(chunks), chunks = chunks, width = canvas:width(), height = canvas:height() }
 end
 
@@ -137,7 +146,7 @@ local function unfit(measure)
   if require("mermaid_text.canvas").single_width(measure) then
     return nil
   end
-  return errors.glyph_width("needs single-width box characters")
+  return wide_glyphs()
 end
 
 ---The measure `opts` asks for. One that is not complete is a mistake in the host's code, not in a

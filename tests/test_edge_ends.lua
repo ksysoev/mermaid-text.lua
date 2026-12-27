@@ -9,6 +9,7 @@ local Graph = require("mermaid_text.graph")
 local check = require("tests.check")
 local default_measure = require("mermaid_text.measure")
 local layout = require("mermaid_text.layout")
+local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
 
 local eq = MiniTest.expect.equality
@@ -129,9 +130,9 @@ T["heads"]["are one cell wide in each of their cells"] = function()
   end
 end
 
-T["heads"]["need every glyph to be one cell wide"] = function()
+T["heads"]["need every glyph drawn to be one cell wide"] = function()
   for _, name in ipairs(NAMES) do
-    for _, cells in ipairs(HEADS[name]) do
+    for way, cells in ipairs(HEADS[name]) do
       for _, glyph in ipairs(vim.fn.split(cells, "\\zs")) do
         local wide = {
           chars = neovim.chars,
@@ -139,10 +140,41 @@ T["heads"]["need every glyph to be one cell wide"] = function()
             return text == glyph and 2 or neovim.width(text)
           end,
         }
-        eq({ glyph, Canvas.single_width(wide) }, { glyph, false })
+        local canvas = Canvas.new(wide)
+        canvas:line(0, 0, 4, 0, "edge")
+        eq(canvas:fits(), true)
+        canvas:arrow(2, 2, WAYS[way], name)
+        eq({ glyph, canvas:fits() }, { glyph, false })
       end
     end
   end
+end
+
+T["heads"]["that are not one cell wide refuse only the diagrams that have them"] = function()
+  local wide = {
+    chars = neovim.chars,
+    width = function(text)
+      return vim.tbl_contains({ "△", "◆", "◇", "┿", "╂" }, text) and 2 or neovim.width(text)
+    end,
+  }
+  for _, source in ipairs({ "graph TD\nA o--> B", "sequenceDiagram\nA->>B: x" }) do
+    eq(mermaid.render(source, { measure = wide }), mermaid.render(source, { measure = neovim }))
+  end
+  -- No parser makes such a head yet: the layout is given a graph that has one.
+  local layout_draw = layout.draw
+  MiniTest.finally(function()
+    rawset(layout, "draw", layout_draw)
+  end)
+  rawset(layout, "draw", function(_, measure)
+    local graph = Graph.new()
+    graph:add_edge("A", "B", { head = "diamond" })
+    return layout_draw(graph, measure)
+  end)
+  eq({ mermaid.render("graph TD\nA --> B", { measure = wide }) }, {
+    nil,
+    { kind = "glyph_width", message = "needs single-width box characters" },
+  })
+  eq(mermaid.render("graph TD\nA --> B", { measure = neovim }) ~= nil, true)
 end
 
 T["heads"]["of a net are one at the box its edges share"] = function()

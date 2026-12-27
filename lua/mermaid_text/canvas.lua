@@ -149,18 +149,15 @@ local SHAPE_GLYPHS = {
   fall = "╲",
 }
 
----Whether every glyph a canvas draws lines, corners and arrowheads with takes one screen cell.
+---Whether every glyph a canvas draws lines, corners and the heads of flowcharts and sequence diagrams
+---with takes one screen cell. The other heads count only where one is drawn (see Canvas:fits()).
 ---In Neovim they take two with 'ambiwidth' set to "double", and may with |setcellwidths()|: a
 ---drawing made of them would be torn apart.
 ---@param measure mermaid_text.Measure
 ---@return boolean
 function M.single_width(measure)
-  local sets = { LINE_GLYPHS, THICK_GLYPHS, DOTTED_GLYPHS, HEAD_GLYPHS, SHAPE_GLYPHS }
-  for _, group in ipairs({ POINTED_GLYPHS, FOOT_GLYPHS }) do
-    for _, glyphs in pairs(group) do
-      sets[#sets + 1] = glyphs
-    end
-  end
+  local heads = { HEAD_GLYPHS.circle, HEAD_GLYPHS.cross }
+  local sets = { LINE_GLYPHS, THICK_GLYPHS, DOTTED_GLYPHS, ARROW_GLYPHS, OPEN_GLYPHS, heads, SHAPE_GLYPHS }
   for _, glyphs in ipairs(sets) do
     for _, glyph in pairs(glyphs) do
       if measure.width(glyph) ~= 1 then
@@ -193,6 +190,7 @@ end
 ---@field private ends table<integer, integer> by y: the x of the row's last cell
 ---@field private last_row integer the y of the last row with a cell, -1 when there is none
 ---@field private measure mermaid_text.Measure
+---@field private torn boolean whether a head was drawn with a glyph that is not one cell wide
 local Canvas = {}
 Canvas.__index = Canvas
 
@@ -200,7 +198,7 @@ Canvas.__index = Canvas
 ---@param measure mermaid_text.Measure what splits the text written on it into cells
 ---@return mermaid_text.Canvas
 function M.new(measure)
-  return setmetatable({ rows = {}, ends = {}, last_row = -1, measure = measure }, Canvas)
+  return setmetatable({ rows = {}, ends = {}, last_row = -1, measure = measure, torn = false }, Canvas)
 end
 
 ---The cell at `x`, `y`, created when it is missing. A cell that exists keeps its kind: a line
@@ -415,6 +413,14 @@ end
 function Canvas:mark(x, y, glyph)
   local cell = self:cell(x, y, "edge")
   cell.kind, cell.glyph = "edge", glyph
+  self.torn = self.torn or self.measure.width(glyph) ~= 1
+end
+
+---Whether every head drawn takes one screen cell for each of its glyphs. The other glyphs are the ones
+---`single_width()` checks.
+---@return boolean
+function Canvas:fits()
+  return not self.torn
 end
 
 ---Draw a head over the line that ends at `x`, `y`. One of two cells has its second cell on the line,
