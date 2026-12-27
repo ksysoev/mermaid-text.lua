@@ -285,6 +285,8 @@ T["subgraph"]["may share its lines with other statements, but for its end"] = fu
   local graph = assert(er.parse({ "erDiagram subgraph s", "A end B subgraph t", "C {int x} end D" }, neovim))
   eq(groups(graph), { "s=s: A", "t=t: C" })
   eq(#graph.nodes, 4)
+  -- The first two names are words that start an action elsewhere.
+  eq(groups(parse("subgraph s\nlink A end\nclick B subgraph t\nC\nend")), { "s=s: link A", "t=t: C" })
 end
 
 T["subgraph"]["nests, and has the entities that it is the first to close after naming"] = function()

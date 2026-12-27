@@ -640,7 +640,8 @@ local function is_styling(scanner, keyword)
 end
 
 ---Whether the statement that starts with `name` makes something clickable or styles a link: `click A "url"`. Two entities
----on a line are none when the second one has a relationship, attributes, an alias or a class: `link B ||--o{ C : has`.
+---on a line are none when the second one has a relationship, attributes, an alias or a class: `link B ||--o{ C : has`. Nor are they before the
+---start or the end of a group.
 ---@param scanner mermaid_text.er.Scanner its position is after `name`, and stays there
 ---@param name mermaid_text.er.Token
 ---@return boolean
@@ -660,6 +661,9 @@ local function is_action(scanner, name)
   end
   local sign = following.kind == "sign" and following.text
   local of_entity = sign == "{" or sign == "[" or sign == ":::"
+  if following.kind == "keyword" and (following.text == "end" or following.text == "subgraph") then
+    return false
+  end
   return not of_entity and following.kind ~= "cardinality" and following.kind ~= "parent"
 end
 
