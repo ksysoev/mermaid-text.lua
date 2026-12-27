@@ -135,6 +135,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 - Some graphs, such as flowcharts with solid and dotted links between the same boxes or with a cycle, are drawn much
   narrower: their boxes no longer move apart for nothing. This goes for every type made of nodes and edges.
+- Boxes without any relation no longer stand in one long row: from top to bottom and bottom to top, those of a frame, and
+  those outside all frames, are put in rows of at most 120 columns. This goes for every type made of nodes and edges but
+  swimlanes. Boxes that fit in one such row are drawn as before.
 - The ids of a flowchart may have dashes, dots and some other signs in them, such as `my-node` and `a.b`, and a subgraph
   with a title may have an id of several words: `subgraph one two[Title]`.
 - Quoted texts of several lines in flowcharts and half arrows (`A-|\B: text`) in sequence diagrams are `unsupported`
