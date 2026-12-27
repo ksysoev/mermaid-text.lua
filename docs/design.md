@@ -52,12 +52,13 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
                                      kanban                kanban_layout
                                      timeline              timeline_layout
                                      journey               journey_layout
+                                     json      json_tree   tree
 ```
 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/packet.lua`, `types/timeline.lua`, `types/journey.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/packet.lua`, `types/timeline.lua`, `types/journey.lua`, `types/json.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `state.lua` | new | Parser of state diagrams, to the model of a flowchart |
@@ -79,6 +80,8 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `gitgraph.lua` | new | Parser of git graphs, to a model of its own: branches, and commits with those they come from |
 | `timeline.lua` | new | Parser of timelines, to a model of its own: sections with their periods and events |
 | `journey.lua` | new | Parser of user journeys, to a model of its own: sections with their tasks |
+| `json.lua` | new | Parser of JSON diagrams, with a strict JSON reader, to a model of its own: a document, and what of it is collapsed |
+| `json_tree.lua` | new | A document as the entries of a tree, with long strings and deep values cut short |
 | `graph.lua` | same | Model of a flowchart, a state diagram, a class diagram, a requirement diagram, an ER diagram, an agentflow diagram, a C4 diagram and a use case diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
@@ -228,7 +231,7 @@ After 0.1.0 the package learns the other diagram types of Mermaid, in this order
 
 1. State, class and ER diagrams (drawn).
 2. The rest of the graph family: requirement (drawn), C4 (drawn), use case (drawn), swimlanes (drawn), agentflow (drawn), architecture (drawn), block (drawn).
-3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), packet (drawn), timelines (drawn), user journeys (drawn), the others.
+3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), packet (drawn), timelines (drawn), user journeys (drawn), JSON (drawn), the others.
 4. Charts. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such as percent bars.
 
 The [support matrix](support.md) has every type, whether it is drawn, and the planned shape of its drawing.
@@ -254,6 +257,7 @@ Made on 2026-12-26.
    those, only one that starts with `%%` is a comment. In an architecture diagram `'` quotes a title or a text icon too.
    In an Ishikawa diagram, whose lines are all text, only a line that starts with `%%` is a comment.
    In git graphs and packet diagrams only quotes hold text, `'` too, and any other `%%` starts a comment.
+   In a JSON diagram comments are around the document only, as JSON has none.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).
 10. **Width:** `opts.width` binds the scaled types only, those whose drawing has no size of its own: kanban boards, packet

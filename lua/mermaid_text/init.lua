@@ -60,6 +60,7 @@ M.TYPES = {
   (require("mermaid_text.types.ishikawa")),
   (require("mermaid_text.types.timeline")),
   (require("mermaid_text.types.journey")),
+  (require("mermaid_text.types.json")),
 }
 
 ---The type of a diagram that starts with `word`.

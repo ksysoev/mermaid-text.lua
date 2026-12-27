@@ -14,6 +14,8 @@ local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
 local ishikawa = require("mermaid_text.ishikawa")
 local ishikawa_layout = require("mermaid_text.ishikawa_layout")
+local json = require("mermaid_text.json")
+local json_tree = require("mermaid_text.json_tree")
 local kanban = require("mermaid_text.kanban")
 local kanban_layout = require("mermaid_text.kanban_layout")
 local gitgraph = require("mermaid_text.gitgraph")
@@ -162,6 +164,11 @@ local KINDS = {
   { "a timeline that does not parse", "timeline\na :b", "syntax" },
   { "a timeline without periods", "timeline", "syntax" },
   { "a timeline of too many periods", "timeline" .. ("\na"):rep(201), "too_large" },
+  { "a JSON diagram that does not parse", "json\n[1,]", "syntax" },
+  { "a JSON diagram with a bad statement", "json\na@{ b: c }\n1", "syntax" },
+  { "a JSON diagram without a value", "json", "syntax" },
+  { "a JSON diagram of too many nodes", "json\n[1" .. (",1"):rep(500) .. "]", "too_large" },
+  { "a JSON diagram that is nested too deep", "json\n" .. ("["):rep(257), "too_large" },
   { "an ER diagram with a subgraph", "erDiagram\nsubgraph a\nb\nend", "unsupported" },
   { "an ER diagram that does not parse", "erDiagram\na ||-- b", "syntax" },
   { "an entity that is not closed", "erDiagram\na {", "syntax" },
@@ -251,6 +258,8 @@ local THROWS = {
   { "the kanban layout", kanban_layout, "draw", "kanban\na" },
   { "the timeline parser", timeline, "parse", "timeline\na" },
   { "the timeline layout", timeline_layout, "draw", "timeline\na" },
+  { "the JSON parser", json, "parse", "json\n1" },
+  { "the entries of a JSON diagram", json_tree, "entries", "json\n1" },
   { "the ER parser", er, "parse", "erDiagram\na" },
   { "the architecture parser", architecture, "parse", "architecture\nservice a" },
   { "the architecture layout", architecture_layout, "draw", "architecture\nservice a" },

@@ -61,6 +61,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws user journeys (`journey`): a table of the tasks by section, each with its score as a bar and its actors, never
   wider than `opts.width`. The limits are `tasks`, `rows` and `columns` in `opts.limits.journey`. The
   [support matrix](docs/support.md#user-journeys) says what is not drawn.
+- Draws JSON diagrams (`json`): a tree of keys and values, with `path@{ view: collapsed }`. The JSON must be strict; a
+  mistake in it is a `syntax` error with its line. The limits are `depth`, `nodes`, `text` and `columns` in
+  `opts.limits.json`; the first and the third shorten the drawing instead of giving an error. The
+  [support matrix](docs/support.md#json) says what is ignored.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
