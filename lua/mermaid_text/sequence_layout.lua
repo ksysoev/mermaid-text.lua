@@ -39,8 +39,6 @@ local errors = require("mermaid_text.errors")
 
 local M = {}
 
-local strwidth = vim.api.nvim_strwidth
-
 -- The canvas groups of the lines: lifelines pass under the lines of messages and frames.
 local LIFELINES = 1
 local MESSAGES = 2
@@ -135,14 +133,16 @@ local HEADS = { arrow = "arrow", cross = "cross", open = "open" }
 ---@field frames mermaid_text.sequence_layout.Frame[]
 ---@field arrows mermaid_text.sequence_layout.Arrow[]
 ---@field texts mermaid_text.sequence_layout.Text[]
+---@field measure mermaid_text.Measure
 
 ---The width of the widest of `lines`, in screen cells.
 ---@param lines string[]
+---@param measure mermaid_text.Measure
 ---@return integer
-local function text_width(lines)
+local function text_width(lines, measure)
   local width = 0
   for _, line in ipairs(lines) do
-    width = math.max(width, strwidth(line))
+    width = math.max(width, measure.width(line))
   end
   return width
 end
@@ -157,27 +157,30 @@ end
 
 ---The width of the box of a note, its border included.
 ---@param note mermaid_text.sequence.Note
+---@param measure mermaid_text.Measure
 ---@return integer
-local function note_width(note)
-  return text_width(note.text) + 4
+local function note_width(note, measure)
+  return text_width(note.text, measure) + 4
 end
 
 ---How far a message of a participant to itself reaches to the right of its lifeline: its loop,
 ---or its text, which starts two cells from the lifeline.
 ---@param message mermaid_text.sequence.Message
+---@param measure mermaid_text.Measure
 ---@return integer
-local function loop_reach(message)
-  return math.max(LOOP, text_width(message.text) + 1)
+local function loop_reach(message, measure)
+  return math.max(LOOP, text_width(message.text, measure) + 1)
 end
 
 ---The columns of the participants, without their places yet, and the index of each by its id.
 ---@param sequence mermaid_text.Sequence
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.sequence_layout.Column[]
 ---@return table<string, integer>
-local function new_columns(sequence)
+local function new_columns(sequence, measure)
   local cols, index = {}, {}
   for position, participant in ipairs(sequence.participants) do
-    local width = text_width(participant.label) + 4
+    local width = text_width(participant.label, measure) + 4
     local left = math.floor((width - 1) / 2)
     cols[position] = { x = 0, left = left, right = width - 1 - left, active = {}, thick = {}, cuts = {} }
     index[participant.id] = position
@@ -190,9 +193,10 @@ end
 ---@param note mermaid_text.sequence.Note
 ---@param index table<string, integer>
 ---@param distances mermaid_text.sequence_layout.Distance[]
-local function note_distances(note, index, distances)
+---@param measure mermaid_text.Measure
+local function note_distances(note, index, distances, measure)
   local first, second = index[note.actors[1]], index[note.actors[2] or note.actors[1]]
-  local width = note_width(note)
+  local width = note_width(note, measure)
   if note.place == "left" then
     distances[#distances + 1] = { from = first - 1, to = first, width = width + NOTE_GAP + 1 }
   elseif note.place == "right" then
@@ -212,19 +216,20 @@ end
 ---@param index table<string, integer>
 ---@param distances mermaid_text.sequence_layout.Distance[]
 ---@param spans mermaid_text.sequence_layout.Span[]
-local function message_distances(message, index, distances, spans)
+---@param measure mermaid_text.Measure
+local function message_distances(message, index, distances, spans, measure)
   local from, to = index[message.from], index[message.to]
   if from == to then
     -- A blank cell between the text or the loop and the next lifeline.
-    distances[#distances + 1] = { from = from, to = from + 1, width = loop_reach(message) + 2 }
+    distances[#distances + 1] = { from = from, to = from + 1, width = loop_reach(message, measure) + 2 }
     return
   end
   local lo, hi = math.min(from, to), math.max(from, to)
   -- The text between the two lifelines, with a blank cell on either side.
-  distances[#distances + 1] = { from = lo, to = hi, width = text_width(message.text) + 3 }
+  distances[#distances + 1] = { from = lo, to = hi, width = text_width(message.text, measure) + 3 }
   if hi > lo + 1 then
     for _, line in ipairs(message.text) do
-      spans[#spans + 1] = { from = lo, to = hi, width = strwidth(line), leftward = to < from }
+      spans[#spans + 1] = { from = lo, to = hi, width = measure.width(line), leftward = to < from }
     end
   end
 end
@@ -235,15 +240,16 @@ end
 ---@param index table<string, integer>
 ---@param distances mermaid_text.sequence_layout.Distance[]
 ---@param spans mermaid_text.sequence_layout.Span[]
-local function item_distances(items, index, distances, spans)
+---@param measure mermaid_text.Measure
+local function item_distances(items, index, distances, spans, measure)
   for _, item in ipairs(items) do
     if item.kind == "message" then
-      message_distances(item, index, distances, spans)
+      message_distances(item, index, distances, spans, measure)
     elseif item.kind == "note" then
-      note_distances(item, index, distances)
+      note_distances(item, index, distances, measure)
     elseif item.kind == "block" then
       for _, section in ipairs(item.sections) do
-        item_distances(section.items, index, distances, spans)
+        item_distances(section.items, index, distances, spans, measure)
       end
     end
   end
@@ -401,7 +407,7 @@ function PLACE.message(message, plan)
     air(plan)
   end
   for _, line in ipairs(message.text) do
-    table.insert(plan.texts, { x = text_start(plan, from, to, strwidth(line)), y = plan.y, text = line })
+    table.insert(plan.texts, { x = text_start(plan, from, to, plan.measure.width(line)), y = plan.y, text = line })
     plan.y = plan.y + 1
   end
   table.insert(plan.arrows, {
@@ -420,7 +426,7 @@ function PLACE.message(message, plan)
   if message.deactivate then
     deactivate(plan, from)
   end
-  return lo, from == to and lo + loop_reach(message) or hi
+  return lo, from == to and lo + loop_reach(message, plan.measure) or hi
 end
 
 ---@param item mermaid_text.sequence.Activation
@@ -442,7 +448,7 @@ end
 ---@return integer width
 local function note_box(note, plan)
   local first, second = plan.index[note.actors[1]], plan.index[note.actors[2] or note.actors[1]]
-  local width = note_width(note)
+  local width = note_width(note, plan.measure)
   local x = plan.cols[first].x
   if note.place == "left" then
     return x - NOTE_GAP - width + 1, width
@@ -501,9 +507,9 @@ end
 local function fit_frame(frame, plan, lo, hi)
   local cols = plan.cols
   local left = clear_of_lifelines(cols, (lo or cols[1].x) - FRAME_PAD, -1)
-  local width = strwidth(frame.title)
+  local width = plan.measure.width(frame.title)
   for _, divider in ipairs(frame.dividers) do
-    width = math.max(width, strwidth(divider.label))
+    width = math.max(width, plan.measure.width(divider.label))
   end
   -- A corner, a cell of border and a blank cell on either side of the text.
   local right = math.max((hi or cols[#cols].x) + FRAME_PAD, left + width + 5)
@@ -558,9 +564,10 @@ end
 ---@param spans mermaid_text.sequence_layout.Span[]
 ---@param origin integer
 ---@param top integer the first row below the boxes of the participants
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.sequence_layout.Plan
-local function place(sequence, distances, spans, origin, top)
-  local cols, index = new_columns(sequence)
+local function place(sequence, distances, spans, origin, top, measure)
+  local cols, index = new_columns(sequence, measure)
   place_columns(cols, distances, spans, origin)
   ---@type mermaid_text.sequence_layout.Plan
   local plan = {
@@ -575,6 +582,7 @@ local function place(sequence, distances, spans, origin, top)
     frames = {},
     arrows = {},
     texts = {},
+    measure = measure,
   }
   local _, hi = place_items(sequence.items, plan)
   plan.max_x = math.max(plan.max_x, hi or plan.max_x)
@@ -593,9 +601,10 @@ end
 ---@param y integer
 ---@param width integer the width of the box, its border included
 ---@param lines string[]
-local function draw_centered(canvas, x, y, width, lines)
+---@param measure mermaid_text.Measure
+local function draw_centered(canvas, x, y, width, lines, measure)
   for row, line in ipairs(lines) do
-    canvas:text(x + 1 + math.floor((width - 2 - strwidth(line)) / 2), y + row, line, "text")
+    canvas:text(x + 1 + math.floor((width - 2 - measure.width(line)) / 2), y + row, line, "text")
   end
 end
 
@@ -609,11 +618,11 @@ local function draw_boxes(canvas, sequence, plan, top)
     local col = plan.cols[position]
     local width = col.left + col.right + 1
     canvas:box(col.x - col.left, 0, width, top, participant.actor and "round" or "rect")
-    draw_centered(canvas, col.x - col.left, 0, width, participant.label)
+    draw_centered(canvas, col.x - col.left, 0, width, participant.label, plan.measure)
   end
   for _, note in ipairs(plan.notes) do
     canvas:box(note.x, note.y, note.width, note.height)
-    draw_centered(canvas, note.x, note.y, note.width, note.text)
+    draw_centered(canvas, note.x, note.y, note.width, note.text, plan.measure)
   end
 end
 
@@ -689,33 +698,34 @@ end
 
 ---Draw a sequence diagram.
 ---@param sequence mermaid_text.Sequence
+---@param measure mermaid_text.Measure
 ---@param max_width? integer the most columns of a drawing; default any number
 ---@return mermaid_text.Canvas|nil canvas
 ---@return mermaid_text.Error|nil err why there is no drawing
-function M.draw(sequence, max_width)
+function M.draw(sequence, measure, max_width)
   if #sequence.participants == 0 then
     return nil, errors.syntax("the diagram is empty")
   end
-  local _, index = new_columns(sequence)
+  local _, index = new_columns(sequence, measure)
   ---@type mermaid_text.sequence_layout.Distance[]
   local distances = {}
   ---@type mermaid_text.sequence_layout.Span[]
   local spans = {}
-  item_distances(sequence.items, index, distances, spans)
+  item_distances(sequence.items, index, distances, spans, measure)
   local top = 2
   for _, participant in ipairs(sequence.participants) do
     top = math.max(top, #participant.label + 2)
   end
   -- Placed twice: what the first time has left of column 0 (a box, a note, a frame) tells how
   -- far right the diagram must start.
-  local plan = place(sequence, distances, spans, 0, top)
+  local plan = place(sequence, distances, spans, 0, top, measure)
   -- Before anything is drawn: a canvas is filled cell by cell.
   local width = plan.max_x - plan.min_x + 1
   if max_width and width > max_width then
     return nil, errors.too_large(("too large to draw (%d columns)"):format(width))
   end
-  plan = place(sequence, distances, spans, -plan.min_x, top)
-  local canvas = Canvas.new()
+  plan = place(sequence, distances, spans, -plan.min_x, top, measure)
+  local canvas = Canvas.new(measure)
   draw_boxes(canvas, sequence, plan, top)
   -- The lifelines end a row below the last item.
   draw_lifelines(canvas, plan, top, plan.aired and plan.y - 1 or plan.y)

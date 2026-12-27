@@ -9,10 +9,16 @@ local MiniTest = require("mini.test")
 local check = require("tests.check")
 local flowchart = require("mermaid_text.flowchart")
 local mermaid = require("mermaid_text")
+local neovim = require("tests.neovim_measure")
 
 local eq = MiniTest.expect.equality
 
 local T = MiniTest.new_set({ hooks = { pre_case = mermaid.reset } })
+
+-- render() with Neovim's measure.
+local function render(source)
+  return mermaid.render(source, { measure = neovim })
+end
 
 -- { number on the page, lines }
 local EXAMPLES = {
@@ -381,10 +387,10 @@ local EXAMPLES = {
 for _, example in ipairs(EXAMPLES) do
   T["draws example " .. example[1]] = function()
     local source = table.concat(example[2], "\n")
-    local diagram, err = mermaid.render(source)
+    local diagram, err = render(source)
     eq(err, nil)
     eq(diagram ~= nil, true)
-    local graph = assert(flowchart.parse(example[2]))
+    local graph = assert(flowchart.parse(example[2], neovim))
     eq(check.problem(graph), nil)
   end
 end
@@ -431,7 +437,7 @@ local FALLBACKS = {
 
 for _, example in ipairs(FALLBACKS) do
   T["leaves example " .. example[1] .. " as its source"] = function()
-    local diagram, err = mermaid.render(table.concat(example[2], "\n"))
+    local diagram, err = render(table.concat(example[2], "\n"))
     eq({ diagram, err and err.message }, { nil, example[3] })
   end
 end

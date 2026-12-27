@@ -91,6 +91,7 @@ local BAR_TEXT = '^[^|"]*()'
 ---@field text string the line, trimmed
 ---@field pos integer byte index of the next character to read
 ---@field lnum integer the line's number in the diagram, from 1
+---@field measure mermaid_text.Measure what cuts the text an error quotes
 
 ---A subgraph whose `end` is not read yet.
 ---@class mermaid_text.flowchart.Open
@@ -148,7 +149,7 @@ end
 ---@return nil
 ---@return mermaid_text.Error
 local function names_both(scanner, id)
-  local err = errors.unsupported(('"%s" names a node and a subgraph'):format(clip(id)))
+  local err = errors.unsupported(('"%s" names a node and a subgraph'):format(clip(id, scanner.measure)))
   return nil, errors.at_line(err, scanner.lnum)
 end
 
@@ -158,7 +159,7 @@ end
 ---@return nil
 ---@return mermaid_text.Error
 local function cannot_parse(scanner, known)
-  local message = ('cannot parse "%s"'):format(clip(scanner.text:sub(scanner.pos)))
+  local message = ('cannot parse "%s"'):format(clip(scanner.text:sub(scanner.pos), scanner.measure))
   local err = known and errors.unsupported(message) or errors.syntax(message)
   return nil, errors.at_line(err, scanner.lnum)
 end
@@ -724,7 +725,7 @@ local function read_header(scanner)
     return unsupported(scanner, "front matter is")
   end
   if not util.contains(M.KEYWORDS, word) then
-    return nil, errors.unsupported(('"%s" is not supported'):format(clip(word)))
+    return nil, errors.unsupported(('"%s" is not supported'):format(clip(word, scanner.measure)))
   end
   scanner.pos = stop
   skip_spaces(scanner)
@@ -734,7 +735,7 @@ local function read_header(scanner)
     return "TB"
   end
   if not DIRECTIONS[direction] then
-    local message = ('unknown direction "%s"'):format(clip(direction))
+    local message = ('unknown direction "%s"'):format(clip(direction, scanner.measure))
     local err = OTHER_DIRECTIONS[direction] and errors.unsupported(message) or errors.syntax(message)
     return nil, errors.at_line(err, scanner.lnum)
   end
@@ -803,11 +804,12 @@ end
 
 ---Parse a flowchart.
 ---@param lines string[] the lines of the diagram, without the fences of its code block
+---@param measure mermaid_text.Measure
 ---@param max_edges? integer the most edges to read: the parse stops at one more, with the reason
 ---"too large to draw (more than … edges)"; nil for no limit
 ---@return mermaid_text.Graph|nil graph
 ---@return mermaid_text.Error|nil err a short reason, with the line it is about when there is one
-function M.parse(lines, max_edges)
+function M.parse(lines, measure, max_edges)
   ---@type mermaid_text.flowchart.State|nil
   local state
   for lnum, line in ipairs(lines) do
@@ -815,7 +817,7 @@ function M.parse(lines, max_edges)
     -- Only a whole line is a comment in Mermaid.
     if text ~= "" and not util.starts_with(text, "%%") then
       ---@type mermaid_text.flowchart.Scanner
-      local scanner = { text = text, pos = 1, lnum = lnum }
+      local scanner = { text = text, pos = 1, lnum = lnum, measure = measure }
       if not state then
         local direction, err = read_header(scanner)
         if not direction then
