@@ -727,6 +727,24 @@ T["subgraphs"]["nest a subgraph at the top in the first later one to end that na
     "two<one=two: b",
   })
   eq(parse("graph TD\nsubgraph x\n  subgraph y\n    x\n    a\n  end\nend").subgraphs, { "x=x: ", "y<x=y: a" })
+  -- With several nested, those at the top keep their order, each followed by the ones in it, with theirs.
+  local source = { "graph TD" }
+  for _, id in ipairs({ "one", "two", "three", "four" }) do
+    vim.list_extend(source, { "subgraph " .. id, "subgraph in_" .. id, id .. "1", "end", "end" })
+  end
+  vim.list_extend(source, { "subgraph five", "three", "one", "end", "subgraph six", "five", "end" })
+  eq(parse(table.concat(source, "\n")).subgraphs, {
+    "two=two: ",
+    "in_two<two=in_two: two1",
+    "four=four: ",
+    "in_four<four=in_four: four1",
+    "six=six: ",
+    "five<six=five: ",
+    "three<five=three: ",
+    "in_three<three=in_three: three1",
+    "one<five=one: ",
+    "in_one<one=in_one: one1",
+  })
   -- One nested this way is in the subgraph for the links to it.
   eq(
     err_of("graph TD\nsubgraph one\n  a\nend\nsubgraph two\n  one\nend\ntwo --> a"),

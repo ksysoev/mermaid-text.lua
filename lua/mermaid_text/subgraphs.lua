@@ -136,6 +136,8 @@ function Subgraphs:assign_members()
       end
     end
   end
+  -- Once, after all of them, as there may be thousands.
+  graph:order_subgraphs()
   return true
 end
 

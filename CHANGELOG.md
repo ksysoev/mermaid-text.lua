@@ -171,6 +171,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   longer `syntax` errors.
 - A value of a chart that is far smaller than the smallest number shown, such as one with 152 zeros after its point, is
   drawn as `<0.01` on Neovim 0.12 too. A bug in its LuaJIT made it a huge number, or an error about the width.
+- Flowcharts and swimlane diagrams with thousands of subgraphs named in the body of another one are refused quickly. With
+  20,000 nested ones, the error is `too_large` also when another subgraph names the outermost; it was `internal`.
 
 ## 0.1.0
 
