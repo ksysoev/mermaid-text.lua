@@ -684,10 +684,21 @@ local function texts_problem(drawn, labels, ends)
   return nil
 end
 
+-- The direction of what is directly in `subgraph`: its own, or the one around it; of the graph for nil.
+local function direction_in(graph, subgraph)
+  while subgraph do
+    if subgraph.direction then
+      return subgraph.direction
+    end
+    subgraph = subgraph.parent
+  end
+  return graph.direction
+end
+
 -- The names of the fields of a box along the axis its notes, and the regions around it, are on, and along the
--- other one.
-local function cross_axes(graph)
-  if graph.direction == "TB" or graph.direction == "BT" then
+-- other one, in a part of a drawing with the direction `direction`.
+local function cross_axes(direction)
+  if direction == "TB" or direction == "BT" then
     return "x", "width", "y", "height"
   end
   return "y", "height", "x", "width"
@@ -695,8 +706,8 @@ end
 
 -- The cells of the dotted line between `first` and `last`, a box and a note or two notes in the order they are in
 -- along the axis of the notes, and its place on the other axis; or nil when none joins them.
-local function note_join(graph, canvas, first, last)
-  local at, size, across, breadth = cross_axes(graph)
+local function note_join(direction, canvas, first, last)
+  local at, size, across, breadth = cross_axes(direction)
   local from, to = first[at] + first[size], last[at] - 1
   local low = math.max(first[across], last[across])
   local high = math.min(first[across] + first[breadth], last[across] + last[breadth]) - 1
@@ -738,7 +749,6 @@ local function without_notes(graph, canvas, boxes, frames, notes)
   for _, box in ipairs(boxes) do
     by_id[box.id] = box
   end
-  local at, size, across, breadth = cross_axes(graph)
   -- What is before the next note of a side of a node.
   local before, erased = {}, {}
   for index, note in ipairs(notes) do
@@ -746,6 +756,8 @@ local function without_notes(graph, canvas, boxes, frames, notes)
     if err then
       return nil, err
     end
+    local direction = direction_in(graph, graph:subgraph_of(note.id))
+    local at, size, across, breadth = cross_axes(direction)
     local key = note.id .. "\0" .. note.side
     local first, last = before[key] or by_id[note.id], note
     if note.side == "left" then
@@ -754,7 +766,7 @@ local function without_notes(graph, canvas, boxes, frames, notes)
     if first[at] + first[size] > last[at] then
       return nil, ("a note of %s is not on its %s side"):format(note.id, note.side)
     end
-    local joined, place = note_join(graph, canvas, first, last)
+    local joined, place = note_join(direction, canvas, first, last)
     if not joined then
       return nil, ("a note of %s is not joined to it"):format(note.id)
     end
@@ -786,7 +798,7 @@ end
 -- What is wrong with the regions of `subgraph`, whose frame is `frame`, or nil: the boxes in them are not side by
 -- side in the order of the regions, or have no dashed rule from one side of the frame to the other between them.
 local function regions_problem(graph, canvas, boxes, frame, subgraph)
-  local at, size, across, breadth = cross_axes(graph)
+  local at, size, across, breadth = cross_axes(direction_in(graph, subgraph))
   local reached = frame[at]
   for index, region in ipairs(subgraph.children) do
     local first, last = math.huge, -math.huge
@@ -1110,12 +1122,13 @@ end
 -- line that ends anywhere else in the box ends at nothing. Inside the box, lines run only along the way the ranks follow
 -- each other. The dotted line of a note is not one of them, and an actor has no other dotted line.
 local function with_actors(graph, canvas, boxes)
-  local horizontal = graph.direction == "LR" or graph.direction == "RL"
   local split, solid = {}, {}
   for _, box in ipairs(boxes) do
     if box.shape ~= "actor" then
       split[#split + 1] = box
     else
+      local direction = direction_in(graph, graph:subgraph_of(box.id))
+      local horizontal = direction == "LR" or direction == "RL"
       local function drawn(x, y)
         local glyph, kind = canvas:get(x, y)
         return box_at({ box }, x, y) and (kind == "node" or kind == "text" or glyph == "┄" or glyph == "┆")
@@ -1179,13 +1192,91 @@ local function box_problem(canvas, node, box)
   return nil
 end
 
+-- What is wrong with the way the edges of `graph` run, or nil: the two ends of each, boxes or frames, follow each other
+-- in the direction of the innermost subgraph around both. Those of an edge in a cycle may be either way round. A self-loop
+-- is not looked at.
+local function flow_problem(graph, boxes, frames)
+  local by_id = {}
+  for _, list in ipairs({ boxes, frames }) do
+    for _, item in ipairs(list) do
+      by_id[item.id] = item
+    end
+  end
+  -- The nodes an end stands for: itself, or those in the subgraph.
+  local function members(id)
+    local subgraph = graph:subgraph(id)
+    if not subgraph then
+      return { id }
+    end
+    local ids = {}
+    for _, node in ipairs(graph.nodes) do
+      if Graph.within(graph:subgraph_of(node.id), subgraph) then
+        ids[#ids + 1] = node.id
+      end
+    end
+    return ids
+  end
+  local leaving = {}
+  for _, edge in ipairs(graph.edges) do
+    for _, from in ipairs(members(edge.from)) do
+      leaving[from] = vim.list_extend(leaving[from] or {}, members(edge.to))
+    end
+  end
+  -- Whether a path leads from `from` to `to`. An edge at a subgraph is taken as one at each node in it.
+  local function reaches(from, to)
+    local stack, seen = members(from), {}
+    local targets = {}
+    for _, id in ipairs(members(to)) do
+      targets[id] = true
+    end
+    while #stack > 0 do
+      local id = table.remove(stack)
+      if targets[id] then
+        return true
+      end
+      if not seen[id] then
+        seen[id] = true
+        vim.list_extend(stack, leaving[id] or {})
+      end
+    end
+    return false
+  end
+  local function around(id)
+    local subgraph = graph:subgraph(id)
+    if subgraph then
+      return subgraph.parent
+    end
+    return graph:subgraph_of(id)
+  end
+  for _, edge in ipairs(graph.edges) do
+    if edge.from ~= edge.to then
+      local scope = around(edge.from)
+      while scope and not Graph.within(around(edge.to), scope) do
+        scope = scope.parent
+      end
+      local direction = direction_in(graph, scope)
+      local _, _, along, length = cross_axes(direction)
+      local first, last = by_id[edge.from], by_id[edge.to]
+      if direction == "BT" or direction == "RL" then
+        first, last = last, first
+      end
+      local after = first[along] + first[length] <= last[along]
+      local before = last[along] + last[length] <= first[along]
+      if not after and not (before and reaches(edge.to, edge.from)) then
+        return ("the edge from %s to %s does not run %s"):format(edge.from, edge.to, direction)
+      end
+    end
+  end
+  return nil
+end
+
 -- What is wrong with the drawing of `graph`, or nil: two boxes that overlap, a box whose border
 -- is broken, not of its shape, or that has a line through it, a label outside its box, a row
 -- wider than the width the canvas reports, text outside the boxes other than the labels of the
 -- edges and the texts of their ends (a label on a box or on another label), edges other than the graph's, with other heads,
 -- lines or labels, or two edges on one line, or a frame of a subgraph that is wrong (see frame_problem()). An edge to or
 -- from a subgraph must be read as one to or from its frame: read as one to or from a node in it,
--- it is another edge. All of it is read from the drawing as it is shown.
+-- it is another edge. In a subgraph with a direction of its own all of it is looked at in that direction. All of it is read from the drawing as it is shown.
 function M.problem(graph)
   local drawn, boxes, frames, notes = layout.draw(graph, neovim)
   if not drawn then
@@ -1244,6 +1335,10 @@ function M.problem(graph)
     or frame_problem(graph, canvas, boxes, frames, drawn_labels)
   if frame_err then
     return frame_err
+  end
+  local flow_err = flow_problem(graph, boxes, frames)
+  if flow_err then
+    return flow_err
   end
   local read_canvas, read_boxes = with_actors(graph, canvas, boxes)
   return edges_problem(read_canvas, read_boxes, frames, expected)

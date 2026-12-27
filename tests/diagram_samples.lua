@@ -682,6 +682,148 @@ flowchart TB
 ]],
   },
   {
+    name = "flowchart example 103",
+    docs = { type = "flowchart", example = 103 },
+    source = [[
+flowchart LR
+  subgraph TOP
+    direction TB
+    subgraph B1
+        direction RL
+        i1 -->f1
+    end
+    subgraph B2
+        direction BT
+        i2 -->f2
+    end
+  end
+  A --> TOP --> B
+  B1 --> B2
+]],
+    drawing = [[
+        ┌─ TOP ───────────────┐
+        │                     │
+        │ ┌─ B1 ────────────┐ │
+        │ │                 │ │
+        │ │ ┌────┐   ┌────┐ │ │
+        │ │ │ f1 │◄──┤ i1 │ │ │
+        │ │ └────┘   └────┘ │ │
+        │ │                 │ │
+        │ └────────┬────────┘ │
+        │          │          │
+        │          ▼          │
+┌───┐   │   ┌─ B2 ───┐        │   ┌───┐
+│ A ├──►│   │        │        ├──►│ B │
+└───┘   │   │ ┌────┐ │        │   └───┘
+        │   │ │ f2 │ │        │
+        │   │ └────┘ │        │
+        │   │   ▲    │        │
+        │   │   │    │        │
+        │   │ ┌─┴──┐ │        │
+        │   │ │ i2 │ │        │
+        │   │ └────┘ │        │
+        │   │        │        │
+        │   └────────┘        │
+        │                     │
+        └─────────────────────┘
+]],
+  },
+  {
+    name = "flowchart example 104",
+    docs = { type = "flowchart", example = 104 },
+    source = [[
+flowchart LR
+    subgraph subgraph1
+        direction TB
+        top1[top] --> bottom1[bottom]
+    end
+    subgraph subgraph2
+        direction TB
+        top2[top] --> bottom2[bottom]
+    end
+    %% ^ These subgraphs are identical, except for the links to them:
+
+    %% Link *to* subgraph1: subgraph1 direction is maintained
+    outside --> subgraph1
+    %% Link *within* subgraph2:
+    %% subgraph2 inherits the direction of the top-level graph (LR)
+    outside ---> top2
+]],
+    drawing = [[
+              ┌─ subgraph1 ─┐
+              │             │
+              │  ┌─────┐    │
+              │  │ top │    │
+┌─────────┐   │  └──┬──┘    │
+│ outside ├─┬►│     │       │
+└─────────┘ │ │     ▼       │
+            │ │ ┌────────┐  │
+            │ │ │ bottom │  │
+            │ │ └────────┘  │
+            │ │             │   ┌─ subgraph2 ──────────┐
+            │ └─────────────┘   │                      │
+            │                   │ ┌─────┐   ┌────────┐ │
+            └────────────────────►│ top ├──►│ bottom │ │
+                                │ └─────┘   └────────┘ │
+                                │                      │
+                                └──────────────────────┘
+]],
+  },
+  {
+    name = "flowchart with links between subgraphs of their own directions",
+    source = [[
+flowchart TB
+    subgraph one[Left to right]
+    direction LR
+    a -- yes --> b
+    end
+    subgraph two[Bottom to top]
+    direction BT
+    c --> d
+    end
+    x --> one
+    one -- then --- two
+    two <--> y
+]],
+    drawing = [[
+                      ┌───┐
+                      │ x │
+                      └─┬─┘
+                        │
+                        ▼
+      ┌─ Left to right ───────┐
+      │                       │
+      │ ┌───┐           ┌───┐ │
+      │ │ a ├─── yes ──►│ b │ │
+      │ └───┘           └───┘ │
+      │                       │
+      └───────────┬───────────┘
+                  │
+                  │
+                 then
+                  │
+                  │
+┌─ Bottom to top ─┴─┐
+│                   │
+│       ┌───┐       │
+│       │ d │       │
+│       └───┘       │
+│         ▲         │
+│         │         │
+│       ┌─┴─┐       │
+│       │ c │       │
+│       └───┘       │
+│                   │
+└───────────────────┘
+          ▲
+          │
+          ▼
+        ┌───┐
+        │ y │
+        └───┘
+]],
+  },
+  {
     name = "flowchart example 107",
     docs = { type = "flowchart", example = 107 },
     source = [[

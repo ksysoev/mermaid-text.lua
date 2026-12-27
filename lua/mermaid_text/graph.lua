@@ -84,9 +84,10 @@ local M = {}
 ---@field children mermaid_text.Subgraph[] the subgraphs nested directly in it, in the order they were added
 ---@field nodes string[] the ids of its direct members, in the order they were added
 ---@field region? boolean whether it is a region; no edge has one as its end
+---@field direction? mermaid_text.Direction the direction of what is in it, when it is not the one around it; nil for the one around it. No edge may lead from something in such a subgraph to something outside of it
 
 ---@class mermaid_text.Graph
----@field direction mermaid_text.Direction where the edges point: top to bottom, left to right, or the reverse of either
+---@field direction mermaid_text.Direction where the edges point: top to bottom, left to right, or the reverse of either; a subgraph may have another one
 ---@field nodes mermaid_text.Node[] in the order they were first named
 ---@field edges mermaid_text.Edge[] in the order they were first written
 ---@field subgraphs mermaid_text.Subgraph[] in the order they were added, but a subgraph after the one it is nested in

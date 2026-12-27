@@ -87,7 +87,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `c4_graph.lua` | new | What these parsers share: from elements and relations to the model |
 | `usecase.lua` | new | Parser of use case diagrams, to the model of a flowchart |
 | `subgraphs.lua` | `flowchart.lua`, in part | What the parsers of flowcharts and ER diagrams share: which nodes and subgraphs are in a subgraph, and which of these are not drawn |
-| `directions.lua` | new | What the parsers of flowcharts, agentflow diagrams and state diagrams share: which `direction` in a subgraph changes nothing |
+| `directions.lua` | new | What the parsers of flowcharts, agentflow diagrams and state diagrams share: which `direction` in a subgraph changes something, and which nothing |
 | `flow_scanner.lua` | `flowchart.lua`, in part | What the parsers of flowcharts, agentflow diagrams and block diagrams share: header, texts in brackets, chains of links, styling |
 | `architecture.lua` | new | Parser of architecture diagrams, to a model of its own: groups, nodes, and edges between sides of nodes |
 | `block.lua` | new | Parser of block diagrams, to a model of its own: a tree of blocks, and links |
@@ -124,6 +124,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `zenuml.lua` | new | Parser of ZenUML diagrams, to the model of a sequence diagram |
 | `zenuml_scanner.lua` | new | The tokens of a ZenUML diagram, without what draws nothing |
 | `graph.lua` | same | Model of a flowchart, a state diagram, a class diagram, a requirement diagram, an ER diagram, an agentflow diagram, a C4 diagram and a use case diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
+| `graph_parts.lua` | new | Takes the subgraphs with a direction of their own out of that model, each as a graph of its own, for `layout.lua` |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `sequence_limits.lua` | `init.lua`, in part | Size checks of the model of a sequence diagram, for sequence and ZenUML diagrams |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
@@ -177,8 +178,19 @@ Each frame has rows of its own, and so have the boxes outside all frames. A wide
   by side. Only unconnected boxes are moved, as another row of connected ones would need lines that pass it.
 - Left to right and right to left, where such boxes are in one column, and in swimlanes, nothing is moved.
 
-**Architecture diagrams have a layout of their own.** `layout.lua` has one direction for all edges, and so two sides of a
-box that edges use. An edge of an architecture diagram names the sides it is at, any of four, so `a:R -- L:b` and
+**A subgraph may have a direction of its own**, in a flowchart. `layout.lua` lays out a graph in one direction. A subgraph
+with another one is taken out of the graph (`graph_parts.lua`) and drawn first, by itself and with all that is in it. The
+layout around it places that drawing as one box, with the frame and the title of the subgraph, and the places of the
+nodes in it are moved along.
+
+- This is Mermaid's rule: only a subgraph that no link crosses has a direction of its own. So no line has to pass its
+  frame and turn there: the links of the subgraph itself end at the frame, as at a box. One that a link crosses is laid
+  out with the diagram around it, in that one's direction.
+- Such subgraphs nest, each drawn before the one it is in. The size limits are checked before, on the whole graph.
+- Top-down and bottom-up, the lines at the top of the frame come after its title.
+
+**Architecture diagrams have a layout of their own.** `layout.lua` has one direction for all edges of a frame, and so two
+sides of a box that edges use. An edge of an architecture diagram names the sides it is at, any of four, so `a:R -- L:b` and
 `a:B -- T:c` in one diagram ask for a row and a column at once. Its layout takes the sides as constraints on a grid, drops
 those that contradict earlier ones, takes what edges across a frame say of the nodes in it into that group, and finds
 each edge the shortest way through the lanes and channels of the grid.

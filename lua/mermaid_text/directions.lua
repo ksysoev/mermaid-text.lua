@@ -1,5 +1,5 @@
 ---@brief Which `direction` statements of a diagram's scopes (subgraphs, containers, the regions of composite states)
---- change nothing. The parsers read the statements, this module keeps Mermaid's rule: a scope whose frame a link
+--- change something, and which nothing. The parsers read the statements, this module keeps Mermaid's rule: a scope whose frame a link
 --- crosses, from something in it to something outside of it, ignores its direction and has the one around it. A
 --- link to or from the scope itself does not cross its frame.
 
@@ -50,14 +50,12 @@ local function crossed_scopes(links, parent_of)
   return crossed
 end
 
----The first statement in the source that changes something: its scope is not crossed, and the direction is not the
----one around the scope.
----@param statements mermaid_text.directions.Statement[] of several for one scope, the last one counts for what is in it
----@param direction mermaid_text.Direction the diagram's
+---The direction that each scope with a statement asks for, without the scopes that a link crosses.
+---@param statements mermaid_text.directions.Statement[] of several for one scope, the last one counts
 ---@param links mermaid_text.directions.Link[]
----@param parent_of fun(scope: table): table|nil the scope that a scope is in, nil at the top
----@return integer|nil lnum its line, nil when no statement changes anything
-function M.first_change(statements, direction, links, parent_of)
+---@param parent_of fun(scope: table): table|nil
+---@return table<table, mermaid_text.Direction>
+local function own_directions(statements, links, parent_of)
   local crossed = crossed_scopes(links, parent_of)
   ---@type table<table, mermaid_text.Direction>
   local own = {}
@@ -66,17 +64,56 @@ function M.first_change(statements, direction, links, parent_of)
       own[statement.scope] = statement.direction
     end
   end
+  return own
+end
+
+---The direction around `scope`: the one of the innermost scope around it that has its own, or the diagram's.
+---@param scope table
+---@param own table<table, mermaid_text.Direction>
+---@param direction mermaid_text.Direction the diagram's
+---@param parent_of fun(scope: table): table|nil
+---@return mermaid_text.Direction
+local function direction_around(scope, own, direction, parent_of)
+  local around = parent_of(scope)
+  while around and not own[around] do
+    around = parent_of(around)
+  end
+  return around and own[around] or direction
+end
+
+---The scopes laid out in another direction than the one around them, with that direction: no link crosses them.
+---@param statements mermaid_text.directions.Statement[] of several for one scope, the last one counts
+---@param direction mermaid_text.Direction the diagram's
+---@param links mermaid_text.directions.Link[]
+---@param parent_of fun(scope: table): table|nil the scope that a scope is in, nil at the top
+---@return table<table, mermaid_text.Direction>
+function M.changes(statements, direction, links, parent_of)
+  local own = own_directions(statements, links, parent_of)
+  ---@type table<table, mermaid_text.Direction>
+  local changed = {}
+  for scope, asked in pairs(own) do
+    if asked ~= direction_around(scope, own, direction, parent_of) then
+      changed[scope] = asked
+    end
+  end
+  return changed
+end
+
+---The first statement in the source that changes something: its scope is not crossed, and the direction is not the
+---one around the scope.
+---@param statements mermaid_text.directions.Statement[] of several for one scope, the last one counts for what is in it
+---@param direction mermaid_text.Direction the diagram's
+---@param links mermaid_text.directions.Link[]
+---@param parent_of fun(scope: table): table|nil the scope that a scope is in, nil at the top
+---@return integer|nil lnum its line, nil when no statement changes anything
+function M.first_change(statements, direction, links, parent_of)
+  local own = own_directions(statements, links, parent_of)
   ---@type integer|nil
   local first
   for _, statement in ipairs(statements) do
-    if own[statement.scope] then
-      local around = parent_of(statement.scope)
-      while around and not own[around] do
-        around = parent_of(around)
-      end
-      if statement.direction ~= (around and own[around] or direction) then
-        first = math.min(first or statement.lnum, statement.lnum)
-      end
+    local scope = statement.scope
+    if own[scope] and statement.direction ~= direction_around(scope, own, direction, parent_of) then
+      first = math.min(first or statement.lnum, statement.lnum)
     end
   end
   return first
