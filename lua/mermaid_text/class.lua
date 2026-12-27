@@ -537,7 +537,7 @@ local function read_note(state)
     return nil, err
   end
   -- A note may be blank.
-  lines = lines or { " " }
+  lines = Text.wrap(lines or { " " }, Text.NOTE_WIDTH, state.measure)
   count_item(state)
   table.insert(state.notes, { target = target and target.id, text = lines, namespace = current_namespace(state) })
   err = over_limit(state, "notes", #state.notes, "notes")

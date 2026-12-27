@@ -78,7 +78,7 @@ left out.
 
 A left note is drawn on the left of its state and a right one on its right. In a diagram with the direction `LR` or
 `RL`, where the transitions leave on those sides, a left note is above its state and a right one below it, and
-concurrent regions are one above the other.
+concurrent regions are one above the other. The text of a note wraps at 40 cells.
 
 Not drawn, an error of the kind `unsupported`:
 
@@ -102,7 +102,7 @@ a floating note (`note "text" as id`) draw nothing.
 | Relation | A line with its [ends](#line-ends), dashed for `..`; the multiplicities next to the ends, the label in the middle |
 | Lollipop (`bar ()-- foo`) | A circle with the name of the interface, one for each relation |
 | Namespace | A frame with its name or label on the border; `A.B` is a frame in the frame `A` |
-| Note | A box beside its class, joined by a dashed line; a note for no class is a box of its own |
+| Note | A box beside its class, joined by a dashed line; a note for no class is a box of its own. Its text wraps at 40 cells |
 
 The members are drawn as they are written, with their visibility (`+`, `-`, `#`, `~`) and classifiers (`*`, `$`). A
 relation written twice alike is drawn once.

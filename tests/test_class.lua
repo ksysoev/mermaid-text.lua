@@ -548,6 +548,14 @@ T["note"]["for no class is a box of its own"] = function()
   eq(graph.edges, {})
 end
 
+T["note"]["wraps at 40 cells, beside a class or not"] = function()
+  local text = ("word "):rep(9) .. "<br>" .. ("x"):rep(41)
+  local wrapped = { ("word "):rep(8):sub(1, -2), "word", ("x"):rep(40), "x" }
+  local graph = graph_of("class A", ('note for A "%s"'):format(text), ('note "%s"'):format(text))
+  eq(graph:node("A").notes, { { side = "left", text = wrapped } })
+  eq(graph:node("`note:1").label, wrapped)
+end
+
 T["direction"] = MiniTest.new_set()
 
 T["direction"]["is the last one given"] = function()
