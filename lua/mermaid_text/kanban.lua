@@ -301,33 +301,6 @@ local function find_ids(lines)
   return ids
 end
 
----Whether `text`, a line, is a styling statement. One that styles something that is no item is a task to Mermaid, and
----may well be one: `click the "Save" button`.
----@param text string without white space around it
----@param classes table<string, boolean> the classes that are defined
----@param ids table<string, boolean> of the items
----@return boolean
-local function is_styling(text, classes, ids)
-  text = text:gsub(COMMENT, "")
-  if not Styling.is_statement(text, classes) then
-    return false
-  end
-  local target, property = text:match("^style%s+([^%s,]+)%S*%s+(%a+)")
-  if target then
-    return ids[target] == true and util.contains(Styling.PROPERTIES, property)
-  end
-  local action
-  target, action = text:match("^click%s+(%S+)%s+(.*)$")
-  if not target then
-    return true
-  end
-  -- A link, with the tooltip and the target after it, or a call.
-  local after = action:match('^"[^"]*"()') or action:match('^href%s+"[^"]*"()')
-  after = after and (action:match('^%s*"[^"]*"()', after) or after)
-  return ids[target] == true
-    and (after ~= nil and action:find("^%s*_?%a*;?$", after) ~= nil or action:find("^call%s+[%w_.]+%s*%(") ~= nil)
-end
-
 ---Read a kanban board.
 ---@param source string[] its lines, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure what cuts the text an error quotes
@@ -362,7 +335,7 @@ function M.parse(source, measure)
   while lnum <= #lines do
     local text = Text.trim(lines[lnum])
     local decorates = text:find("^:::") or text:find("^::icon%(")
-    if text ~= "" and not decorates and not is_styling(text, classes, ids) then
+    if text ~= "" and not decorates and not Styling.applies(text:gsub(COMMENT, ""), classes, ids) then
       local indent = #lines[lnum]:match("^%s*")
       level = level or indent
       ---@type mermaid_text.metadata.Scanner
