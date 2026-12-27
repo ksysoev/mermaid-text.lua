@@ -290,6 +290,11 @@ local READS = {
     { "A @ 0.1 0.2", "B @ 0.1 0.3", "C @ 0.1 0.4", "A{C}" },
   },
   {
+    "a label of a flow over two lines",
+    { "component A [0.1, 0.2]", "component B [0.3, 0.4]", "A +'a", "b'> B" },
+    { "A @ 0.1 0.2", "B @ 0.3 0.4", "A --> B; a b" },
+  },
+  {
     "notes and annotations",
     { 'note "a %% b" [0.1, 0.2]', "note 'c\nd' [0.3, 0.4]", "annotations [0.1, 1]", 'annotation 12,[1, 0.5] "e"' },
     { '"a %% b" @ 0.1 0.2', '"c d" @ 0.3 0.4', "12: e @ 1 0.5" },
@@ -582,6 +587,34 @@ T["draws"]["an arrow to where a component goes, both ways"] = function()
   -- One that is too short is told.
   lines = assert(draw("wardley\ncomponent A [0.5, 0.5]\nevolve A 0.501", 60))
   eq(lines[#lines], "A evolves to 0.5")
+end
+
+T["draws"]["an arrow that does not point to another component"] = function()
+  local source = "wardley\ncomponent Web [0.5, 0.30]\ncomponent App [0.5, 0.62]\nevolve Web %s"
+  for _, target in ipairs({ "0.60", "0.61", "0.62" }) do
+    eq(#rows_with(assert(draw(source:format(target), 80)), "► ● App"), 1)
+  end
+  local lines = assert(draw(source:format("0.63"), 80))
+  eq(lines[#lines], "Web evolves to 0.63")
+end
+
+T["draws"]["a number only when it is on the map"] = function()
+  local source = "wardley\ncomponent Web [0.5, 0.50]\ncomponent App [0.5, 0.515]\ncomponent Api [0.5, 0.53]"
+  local lines = assert(draw(source, 80))
+  eq(#rows_with(lines, "Web ●●● Api"), 1)
+  eq(lines[#lines], "1  App [0.5, 0.52]")
+  eq(#rows_with(lines, "1 "), 2)
+  -- With components above and below it too, there is no room for one.
+  source = source .. "\ncomponent X [0.53, 0.515]\ncomponent Y [0.46, 0.515]"
+  lines = assert(draw(source, 80))
+  eq(lines[#lines], "●  App [0.5, 0.52]")
+end
+
+T["draws"]["the components of a pipeline that another one replaced, without a box"] = function()
+  local pipeline = "\npipeline K {\ncomponent %s\n}"
+  local source = "wardley\ncomponent K [0.6, 0.5]" .. pipeline:format("G [0.3]") .. pipeline:format("E [0.7]")
+  local found = places(assert(draw(source, 80)))
+  eq({ found.G.y, found.E.y }, { found.K.y, found.K.y + 3 })
 end
 
 T["draws"]["pipelines at any place, each with its components in its box"] = function()

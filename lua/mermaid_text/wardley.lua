@@ -73,7 +73,7 @@ local M = {}
 
 ---@class mermaid_text.wardley.RawPipeline
 ---@field parent mermaid_text.wardley.Name
----@field lnum integer
+---@field pos integer where it is in the source
 ---@field nodes { name: mermaid_text.wardley.Name, evolution: number }[]
 
 ---@class mermaid_text.wardley.RawLink
@@ -457,14 +457,14 @@ local function read_pipeline(reader, pos)
     return nil, cannot_parse(reader, pos)
   end
   ---@type mermaid_text.wardley.RawPipeline
-  local pipeline = { parent = parent, lnum = line_of(reader, pos), nodes = {} }
+  local pipeline = { parent = parent, pos = pos, nodes = {} }
   pos = Text.skip_ignored(text, open, true)
   while text:sub(pos, pos) ~= "}" or #pipeline.nodes == 0 do
     local start = text:match("^component%f[^%w_%-]()", pos)
     if not start then
       if pos > #text then
         local err = errors.syntax("the pipeline is not closed")
-        return nil, errors.at_line(err, pipeline.lnum)
+        return nil, errors.at_line(err, line_of(reader, pipeline.pos))
       end
       return nil, cannot_parse(reader, pos)
     end
@@ -514,7 +514,7 @@ local function read_link(reader, pos)
   ---@type mermaid_text.wardley.RawLink
   local link = { from = from, to = "", dotted = false }
   -- A flow with a label: `+'text'>`.
-  local label, sign, label_end = text:match("^%+'([^'\n]*)'([<>]>?)()", after)
+  local label, sign, label_end = text:match("^%+'([^']*)'([<>]>?)()", after)
   if label and sign ~= ">>" then
     link.label, flow, after = label, flow or ("+" .. sign), skip(text, label_end)
   else
@@ -663,23 +663,20 @@ end
 
 ---Add the components of the pipelines. The last pipeline of a component is the one that is drawn, as in Mermaid.
 ---@param names mermaid_text.wardley.Names changed in place
----@param raw_pipelines mermaid_text.wardley.RawPipeline[]
+---@param reader mermaid_text.wardley.Reader
 ---@return mermaid_text.wardley.Pipeline[]|nil
 ---@return mermaid_text.Error|nil err
-local function add_pipelines(names, raw_pipelines)
+local function add_pipelines(names, reader)
   ---@type mermaid_text.wardley.Pipeline[]
   local pipelines = {}
   ---@type table<string, integer>
   local places = {}
-  for _, raw in ipairs(raw_pipelines) do
+  for _, raw in ipairs(reader.pipelines) do
     local parent = names.by_id[raw.parent]
     if not parent then
-      return nil, errors.at_line(errors.syntax("the pipeline is of no component"), raw.lnum)
+      return nil, errors.at_line(errors.syntax("the pipeline is of no component"), line_of(reader, raw.pos))
     end
     local place = places[raw.parent] or #pipelines + 1
-    for _, node in ipairs(pipelines[place] and pipelines[place].nodes or {}) do
-      node.pipeline = nil
-    end
     local pipeline = { parent = parent, nodes = {} }
     places[raw.parent], pipelines[place] = place, pipeline
     for _, item in ipairs(raw.nodes) do
@@ -694,9 +691,17 @@ local function add_pipelines(names, raw_pipelines)
       names.by_name[item.name] = names.by_name[item.name] or node
     end
   end
+  ---@type table<mermaid_text.wardley.Pipeline, boolean>
+  local drawn = {}
+  for _, pipeline in ipairs(pipelines) do
+    drawn[pipeline] = true
+  end
   for _, node in ipairs(names.nodes) do
-    if node.pipeline then
+    if node.pipeline and drawn[node.pipeline] then
       table.insert(node.pipeline.nodes, node)
+    else
+      -- It stays on the map when another pipeline replaced its own.
+      node.pipeline = nil
     end
   end
   ---@type mermaid_text.wardley.Pipeline[]
@@ -738,7 +743,7 @@ local function build(reader)
       add_node(names, raw.name, raw)
     end
   end
-  local pipelines, err = add_pipelines(names, reader.pipelines)
+  local pipelines, err = add_pipelines(names, reader)
   if not pipelines then
     return nil, err
   end

@@ -39,6 +39,8 @@ local LIST_GAP = 2
 local NOTE_PART, LABEL_WIDTH = 0.35, 24
 -- How far from its place a note may be.
 local NOTE_ROWS, NOTE_CELLS = 3, 12
+-- How many cells before its place an arrow may end, so as not to point to a component there.
+local ARROW_CELLS = 2
 -- A stage with fewer cells than this has its name in the list.
 local MIN_STAGE = 3
 
@@ -60,7 +62,6 @@ local SIDES = { Canvas.UP, Canvas.RIGHT, Canvas.DOWN, Canvas.LEFT }
 ---@field nodes mermaid_text.wardley.Node[]
 ---@field first integer the first column of the mark with its text
 ---@field last integer the last one
----@field number? integer in the list
 ---@field pipeline? mermaid_text.wardley.Pipeline the one whose box it is in
 
 ---The box of a pipeline.
@@ -271,6 +272,41 @@ function Layout:place_beside(spot, text, own_gap, gap)
   return false
 end
 
+---Place the number of a mark: beside it, or else above or below it, where it is next to no other mark.
+---@param spot mermaid_text.wardley.Spot changed in place
+---@param text string
+---@return boolean placed
+function Layout:place_number(spot, text)
+  if self:place_beside(spot, text, 0, FREE_GAP) or self:place_beside(spot, text, 0, 1) then
+    return true
+  end
+  for _, step in ipairs({ -1, 1 }) do
+    local x, y = spot.x, spot.y + step
+    local last = x + #text - 1
+    -- A mark behind the number would seem to be the one it is of.
+    if self:has_room(y, x, last, 1) and not self:has_mark(x - 1, last + 1, y + step) then
+      self.router:box(x, y, #text, 1)
+      self.labels[#self.labels + 1] = { x = x, y = y, text = text }
+      return true
+    end
+  end
+  return false
+end
+
+---Whether a mark is on the cells from `first` to `last` of a row.
+---@param first integer
+---@param last integer
+---@param y integer
+---@return boolean
+function Layout:has_mark(first, last, y)
+  for _, spot in ipairs(self.spots) do
+    if spot.y == y and spot.x >= first and spot.x <= last then
+      return true
+    end
+  end
+  return false
+end
+
 ---`text` with the coordinates it is at, as they are in the source: the visibility first.
 ---@param text string
 ---@param item { visibility: number, evolution: number }
@@ -280,7 +316,8 @@ local function with_place(text, item)
   return text == "" and place or text .. " " .. place
 end
 
----Place the names, and the numbers of those without room.
+---Place the names, and the numbers of those without room. A component without room for a number either has its mark in the
+---list instead.
 function Layout:place_names()
   ---@type mermaid_text.wardley.Spot[]
   local numbered = {}
@@ -288,16 +325,29 @@ function Layout:place_names()
     local name = name_of(spot.nodes[1])
     if #spot.nodes > 1 or (name ~= "" and not self:place_beside(spot, name, NAME_GAP, FREE_GAP)) then
       numbered[#numbered + 1] = spot
-      spot.number = #numbered
     end
   end
-  for number, spot in ipairs(numbered) do
-    -- With a free cell at least: next to another number it would be read as a part of that one.
-    local text = tostring(number)
-    local _ = self:place_beside(spot, text, 0, FREE_GAP) or self:place_beside(spot, text, 0, 1)
+  local count = 0
+  ---@type mermaid_text.wardley.Spot[]
+  local unmarked = {}
+  ---@param spot mermaid_text.wardley.Spot
+  ---@param start string
+  local function add(spot, start)
     for index, node in ipairs(spot.nodes) do
-      self.list[#self.list + 1] = { index == 1 and text or "", with_place(name_of(node), node) }
+      self.list[#self.list + 1] = { index == 1 and start or "", with_place(name_of(node), node) }
     end
+  end
+  for _, spot in ipairs(numbered) do
+    local text = tostring(count + 1)
+    if self:place_number(spot, text) then
+      count = count + 1
+      add(spot, text)
+    else
+      unmarked[#unmarked + 1] = spot
+    end
+  end
+  for _, spot in ipairs(unmarked) do
+    add(spot, spot.nodes[1].anchor and "■" or "●")
   end
 end
 
@@ -325,6 +375,13 @@ function Layout:route_evolution()
     if node.target then
       local spot, x = self.by_node[node], self:column(node.target)
       local forward = x > spot.x
+      local back = forward and -1 or 1
+      -- With a free cell before another component: a head beside it would look like a link to it.
+      for _ = 1, ARROW_CELLS do
+        if (x - spot.x) * back < 0 and self:has_mark(math.min(x, x - back), math.max(x, x - back), spot.y) then
+          x = x + back
+        end
+      end
       -- As if to a box behind the head.
       local target = { x = x + (forward and 1 or -1), y = spot.y, width = 1, height = 1 }
       local path = x ~= spot.x
@@ -488,9 +545,12 @@ function Layout:place_notes()
   for _, note in ipairs(self.map.notes) do
     local x, y = self:column(note.evolution), self.rows[note.visibility]
     if note.text ~= "" and not self:place_text(Text.wrap({ note.text }, most, self.measure), x, y) then
-      count = count + 1
-      local mark = ("[%s]"):format(letter(count))
-      self:place_text({ mark }, x, y)
+      local mark = ("[%s]"):format(letter(count + 1))
+      if self:place_text({ mark }, x, y) then
+        count = count + 1
+      else
+        mark = "note"
+      end
       self.list[#self.list + 1] = { mark, with_place(note.text, note) }
     end
   end
