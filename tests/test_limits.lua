@@ -36,6 +36,7 @@ local DEFAULTS = {
   treeview = { nodes = 500, columns = 700 },
   mindmap = { nodes = 1000, rows = 1000, columns = 700 },
   kanban = { tasks = 200, rows = 1000, columns = 700 },
+  timeline = { periods = 200, events = 500, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -222,6 +223,10 @@ local CASES = {
   { "kanban", "rows", "kanban\na\n b\n c", 8, "8 rows" },
   { "kanban", "rows", "---\ntitle: T\n---\nkanban\na\n b", 6, "6 rows" },
   { "kanban", "columns", "kanban\na\nb", 79, "79 columns" },
+  { "timeline", "periods", "timeline\na\nsection b\nc", 2, "2 periods" },
+  { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
+  { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },
+  { "timeline", "columns", "timeline\na : b", 9, "9 columns" },
 }
 
 for _, case in ipairs(CASES) do

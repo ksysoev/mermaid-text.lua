@@ -44,8 +44,11 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws kanban boards (`kanban`): columns of equal width side by side, with a box for each task and its ticket, assignee
   and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.
-- `opts.width` sets the width in cells that the drawing of a scaled type fills, 80 by default. Kanban boards are the first
-  such type; the others ignore it.
+- Draws timelines (`timeline`): a list down a line, with a point for each time period, its events beside it, and the names
+  of the sections above their periods. The [support matrix](docs/support.md#timelines) says what is not drawn. The limits
+  are `periods`, `events`, `rows` and `columns` in `opts.limits.timeline`.
+- `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards and
+  timelines are such types; the others ignore it.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
