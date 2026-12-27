@@ -156,6 +156,11 @@ local QUOTED_PLACES = { "commits", "fields", "domains", "slices" }
 ---@type mermaid_text.source.Place[]
 local WHOLE_PLACES = { "commits", "fields", "domains", "slices", "cards", "points", "tiles" }
 
+---Those whose parsers read the quotes of attributes in the whole text, as a tag may be on several lines.
+---As in Mermaid, that is before the comments are taken out: a tag may start in one.
+---@type mermaid_text.source.Place[]
+local TAGGED_PLACES = { "fields", "domains", "slices", "points", "tiles" }
+
 ---Where the reading of a git graph, a packet or a cynefin diagram, a pie or a quadrant chart or a treemap is, whose quoted
 ---texts may be on several lines.
 ---@class mermaid_text.source.Quotes
@@ -1293,6 +1298,11 @@ local function read_line(raw, lines, lnum, place, quotes)
       for _, name in ipairs(WHOLE_PLACES) do
         place = M.is_keyword(word, PLACE_WORDS[name]) and name or place
       end
+      if util.contains(TAGGED_PLACES, place) then
+        -- As the parser reads them. It is as long as it was.
+        raw = util.split(Text.quote_attributes(table.concat(raw, "\n")), "\n")
+        rest = raw[lnum]:sub(#raw[lnum] - #rest + 1)
+      end
       for name, words in pairs(TEXT_WORDS) do
         if not quotes.texts and M.is_keyword(word, words) then
           quotes.texts, texts = name, name
@@ -1444,7 +1454,7 @@ function M.read(text, measure)
       for name, words in pairs(PLACE_WORDS) do
         place = M.is_keyword(word, words) and name or place
       end
-      if util.contains({ "domains", "slices", "points", "tiles" }, place) or quotes.texts == "shape" then
+      if util.contains(TAGGED_PLACES, place) or quotes.texts == "shape" then
         -- As the parser reads them: a tag may be on several lines.
         raw = util.split(Text.quote_attributes(text), "\n")
       end
