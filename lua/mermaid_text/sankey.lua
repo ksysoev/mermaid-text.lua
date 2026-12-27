@@ -131,24 +131,38 @@ local function read_value(text, measure)
   return value
 end
 
----Whether `line`, which is no flow, styles something, as in the other types. One that may be a flow with a mistake does not:
+---Whether `line` sets styles, and nothing else is on it: `style a fill:#f00,stroke-dasharray:5,5`. Such a line may look like
+---a flow, with a number after its last comma.
+---@param line string without white space around it
+---@return boolean
+local function sets_styles(line)
+  local word, styles = line:match("^(%a+)%s+%S+%s+([%a%-]+%s*:[^:].*)$")
+  if word ~= "classDef" and word ~= "style" and word ~= "linkStyle" then
+    return false
+  end
+  -- The commas in brackets are those of a color: `rgb(1,2,3)`.
+  for style in (styles:gsub("%b()", "") .. ","):gmatch("%s*([^,]*),") do
+    local property = style:match("^([%a%-]+)%s*:")
+    if property and not Styling.is_property(property) or not property and not style:find("^[%d%.][%d%.%s]*%a*;?$") then
+      return false
+    end
+  end
+  return true
+end
+
+---Whether `line`, which is no flow, is a styling statement of the other types. One that may be a flow with a mistake is none:
 ---`class action,Power plant`.
 ---@param line string without white space around it
 ---@param classes table<string, boolean> the classes that are defined
 ---@return boolean
 local function is_styling(line, classes)
-  local word = line:match("^(%a+)%s")
-  if not word or not Text.STYLING_WORDS[word] then
-    return false
-  elseif word == "classDef" then
-    return true
-  elseif word == "style" or word == "linkStyle" then
-    local property = line:match("%s([%a%-]+)%s*:[^:]")
-    return property ~= nil and Styling.is_property(property)
-  elseif not line:find(",", 1, true) then
-    return line:find("^%a+%s+%S+%s+%S") ~= nil
-  end
-  return Styling.is_statement(line, classes) or line:find("^links%s+[^%s:]+%s*:%s*{") ~= nil
+  return line:find("^classDef%s") ~= nil
+    or line:find("^class%s+[^%s,]+%s+[%a_][%w_%-]*;?$") ~= nil
+    or line:find('^click%s+%S+%s+[%a_][%w_]*%s*"') ~= nil
+    or line:find("^click%s+[^%s,]+%s+[%a_][%w_]*;?$") ~= nil
+    or line:find("^link%s+[^%s:]+%s*:.*@") ~= nil
+    or line:find("^links%s+[^%s:]+%s*:%s*{") ~= nil
+    or Styling.is_statement(line, classes)
 end
 
 ---The number of line breaks from `first` up to `last`.
@@ -269,7 +283,7 @@ function M.parse(lines, measure)
         return nil, errors.cannot_parse(line, measure, lnum)
       end
       started = true
-    elseif Text.skip_decorations(line, 1) <= #line then
+    elseif Text.skip_decorations(line, 1) <= #line and not line:find("^%%%%") and not sets_styles(line) then
       if Text.opens_block(text, Text.skip_blanks(text, pos)) then
         return nil, errors.not_supported("blocks between `---` in a diagram are", lnum)
       end

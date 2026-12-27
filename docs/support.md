@@ -1311,13 +1311,14 @@ one. A value or a total too large for a number (from about 1.8 * 10^308 on) is a
 
 A blank name is shown as `""`.
 
-A comment is a line that starts with `%%`, or follows a value. In a name `%%` is text.
+A comment is a line that starts with `%%`, or follows a value. In a name `%%` is text, but as in
+Mermaid, a line of it that starts with `%%` is a comment.
 
 The title of the front matter is drawn above the flows. Mermaid does not show it.
 
 Not drawn: the bands between the nodes, and the colors. The `config` is ignored: `linkColor`, `nodeAlignment`, `nodeColors`,
 the sizes, `prefix` and `suffix`, and `showValues`, as the values are always shown. Mermaid has no styling in sankey diagrams.
-Here `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored when the line can be no flow, and so
+Here `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, unless the line is a flow, and so
 are a class (`:::name`) and an icon (`::icon(...)`) after a name or a value. A `class` statement with several nodes needs a
 `classDef` of its class.
 

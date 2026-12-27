@@ -76,12 +76,13 @@ local READS = {
     { "a>b=1", "c>d=2" },
   },
   { "percent signs in a name", "50%% off,b %% c,1", { "50%% off>b %% c=1" } },
+  { "comments after wide spaces", "\227\128\128%% c,d,1\n\227\128\128%% e\na,b,1", { "a>b=1" } },
   { "directives", "%%{init: {\n}}%%\na,b,1\n%%{x}%%c,d,2", { "a>b=1", "c>d=2" } },
   { "texts for screen readers", "accTitle: a\na,b,1\naccDescr {\nc,d,2\n}\naccDescr: d", { "a>b=1" } },
   {
     "styling",
     "classDef hot fill:#f00,stroke:#333,color:#fff\na:::hot,b ::icon(fa:x),1\nclass a,b hot\nclass a cold\n"
-      .. "style a fill:#f00,stroke:#333\nstyle a stroke-dasharray:5 5,fill:#f00\nlinkStyle 0,1 stroke:red,color:blue\n"
+      .. "style a fill:#f00,stroke:#333\nstyle a stroke-dasharray:5 5,fill:#f00\nstyle a fill:rgb(1,2,3),stroke-dasharray:5,5\nlinkStyle 0,1 stroke:red,color:blue\n"
       .. 'click a "https://x.y" "b, c"\nclick a callback "d"\nlink a: c @ https://x.y\nlinks a: {"b": "c", "d": "e"}\n'
       .. '::icon(fa:x)\n:::hot\na,"c":::hot,2 :::hot ::icon(fa:x)\n',
     { "a>b=1", "a>c=2" },
@@ -150,6 +151,8 @@ local REFUSES = {
     "a,b,1\nclass action,Power plant",
     'line 3: cannot parse "class action,Power p…"',
   },
+  { "a flow without its commas", "a,b,1\nlink Power plant 5", 'line 3: cannot parse "link Power plant 5"' },
+  { "a name of a style without the rest", "a,b,1\nstyle color: red,e", 'line 3: cannot parse "style color: red,e"' },
   { "a second keyword", "a,b,1\nsankey", 'line 3: cannot parse "sankey"' },
   { "no flows", "%% a,b,1\n", "the diagram has no flows" },
 }
