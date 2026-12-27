@@ -44,12 +44,13 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
                                      block                 block_layout
                                      sequence              sequence_layout
                                      treeview              tree
+                                     kanban                kanban_layout
 ```
 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/block.lua`, `types/treeview.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/block.lua`, `types/treeview.lua`, `types/kanban.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `state.lua` | new | Parser of state diagrams, to the model of a flowchart |
@@ -61,12 +62,16 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `flow_scanner.lua` | `flowchart.lua`, in part | What the parsers of flowcharts, agentflow diagrams and block diagrams share: header, texts in brackets, chains of links, styling |
 | `block.lua` | new | Parser of block diagrams, to a model of its own: a tree of blocks, and links |
 | `treeview.lua` | new | Parser of treeView diagrams, to the entries of a tree |
+| `kanban.lua` | new | Parser of kanban boards, to a model of its own: columns with their tasks |
+| `metadata.lua` | new | Reads the metadata of a node (`@{ ... }`), for the parsers of agentflow diagrams and kanban boards |
+| `styling.lua` | new | Tells styling statements from names, for the parsers of treeView diagrams and kanban boards |
 | `graph.lua` | same | Model of a flowchart, a state diagram, a class diagram, a requirement diagram, an ER diagram, an agentflow diagram, a C4 diagram and a use case diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `block_layout.lua` | new | Layout of block diagrams: a grid in each block, with more room as the links need it |
 | `block_router.lua` | new | Paths of the links of a block diagram around its blocks: a search over the cells, with a limit on its steps |
 | `tree.lua` | new | Layout of a tree as rows with connectors, from a list of entries with their depth; it knows no diagram type, so other trees can use it |
+| `kanban_layout.lua` | new | Layout of a kanban board: columns that share `opts.width`, with the texts wrapped to them |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
 | `errors.lua` | new | Why a diagram is not drawn: the kinds and their messages |
 | `text.lua` | same | Labels: `<br>`, entity codes, trimming, type parameters, wrapping to a width |
@@ -95,6 +100,7 @@ local diagram, err = mermaid.render(source, opts) -- opts and each option in it 
 -- err.detail      string?             of "internal": the original error and its traceback
 
 -- opts.measure    { chars = fun(s): string[], width = fun(s): integer }
+-- opts.width      integer             cells the drawing of a scaled type fills; default 80
 -- opts.limits     { <type> = { <limit> = integer } }  overrides of the size limits, for this call
 ```
 
@@ -195,7 +201,7 @@ After 0.1.0 the package learns the other diagram types of Mermaid, in this order
 
 1. State, class and ER diagrams (drawn).
 2. The rest of the graph family: requirement (drawn), C4 (drawn), use case (drawn), swimlanes (drawn), agentflow (drawn), architecture, block (drawn).
-3. Trees, lists and lanes, from mindmaps to ZenUML: treeView (drawn), the others.
+3. Trees, lists and lanes, from mindmaps to ZenUML: treeView (drawn), kanban (drawn), the others.
 4. Charts. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such as percent bars.
 
 The [support matrix](support.md) has every type, whether it is drawn, and the planned shape of its drawing.
@@ -221,3 +227,5 @@ Made on 2026-12-26.
    those, only one that starts with `%%` is a comment.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).
+10. **Width:** `opts.width` binds the scaled types only, those whose drawing has no size of its own: kanban boards, and the
+    charts to come. The others are as wide as their diagram needs, as a graph squeezed into a width is hard to read.

@@ -87,7 +87,7 @@ end
 local example, example_drawn = readme_example(), false
 for _, sample in ipairs(samples) do
   example_drawn = example_drawn or sample.source == example
-  local diagram, err = mermaid.render(sample.source)
+  local diagram, err = mermaid.render(sample.source, { width = sample.width })
   if not diagram then
     ---@cast err mermaid_text.Error
     fail(sample.name, { "not drawn: " .. err.message, err.detail })

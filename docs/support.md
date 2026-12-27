@@ -288,7 +288,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | --- | --- | --- | --- |
 | [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | no | A tree that grows to the right from its root |
 | [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | yes | A tree of lines downwards, like a listing of folders, with the descriptions in a column. [Not drawn](#treeview): icons, highlights, markdown strings, quoted texts of several lines |
-| [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | no | Columns side by side, with a box for each task |
+| [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | yes | Columns side by side, with a box for each task; they share [`opts.width`](../README.md#width). [Not drawn](#kanban): markdown strings, texts of several lines, links of tickets, icons |
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | no | A list down a vertical line, a point for each period |
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | no | Tasks by section, each with its score as a bar and its actors |
 | [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph` | no | Commits as points on a lane for each branch |
@@ -331,6 +331,36 @@ it is text; in quotes, a name keeps it.
 
 Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), quoted texts of several lines
 and blank names.
+
+### Kanban
+
+```text
+┌─ To do ──────────────────┐ ┌─ In progress ────────────┐
+│┌────────────────────────┐│ │┌────────────────────────┐│
+││ Write the docs         ││ ││ Draw the board         ││
+│└────────────────────────┘│ ││ #MC-31  @knsv  High    ││
+│┌────────────────────────┐│ │└────────────────────────┘│
+││ Update the site        ││ │                          │
+│└────────────────────────┘│ │                          │
+└──────────────────────────┘ └──────────────────────────┘
+```
+
+The columns share [`opts.width`](../README.md#width) equally, and are all as high as the longest one. The texts wrap to
+their column, and a word longer than a line is broken. A title that does not fit on the border goes on below it.
+
+The items indented like the first one are columns. An item indented more is a task of the column above it, however deep;
+one indented less is an error of the kind `syntax`. An item is `id[text]`, only an id, or only `[text]`, and other brackets
+mean the same. As in Mermaid 13, a column whose id was used before is that column again: its tasks are added there.
+
+Of the metadata (`@{ ... }`), the `ticket`, `assigned` and `priority` of a task are its last line, and a `label` replaces
+the text of an item. The rest is ignored, and so are the first three on a column, as in Mermaid.
+
+Ignored: `ticketBaseUrl`, as text has no links, classes (`:::name`) and icons (`::icon(name)`). The styling statements of
+other diagrams are names to Mermaid here. This package ignores them when they are complete, as in a
+[treeView](#treeview).
+
+Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), texts that go on over several
+lines (a `<br>` works) and blank texts. Mermaid also reads the markdown in other texts; here `**text**` keeps its stars.
 
 ## Charts
 
