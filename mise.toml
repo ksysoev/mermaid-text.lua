@@ -2,6 +2,7 @@
 #   mise run fmt            -- format with StyLua
 #   mise run lint           -- check formatting (StyLua), lint (selene) and types (lua-language-server)
 #   mise run test [file...] -- run the mini.test specs (all, or the given files)
+#   mise run test-portable  -- draw a set of diagrams on Lua 5.1, LuaJIT and Lua 5.4, without Neovim
 #   mise run site           -- build the documentation site into .site/
 #   mise run unicode        -- generate lua/mermaid_text/unicode.lua from the Unicode data files (network)
 # Neovim itself is not pinned here: the tasks use the `nvim` on PATH, or $MERMAID_TEXT_NVIM_BIN.
@@ -19,11 +20,13 @@ VIMRUNTIME=$(${MERMAID_TEXT_NVIM_BIN:-nvim} --clean --headless +'lua io.stdout:w
 [ -n "$VIMRUNTIME" ] || { echo "typecheck: could not read VIMRUNTIME from nvim" >&2; exit 1; }
 export VIMRUNTIME
 lua-language-server --check=. --checklevel=Hint --check_format=pretty --logpath=.luals
+# The package once more as plain Lua 5.1, without Neovim's library: `vim` is an undefined global there.
+lua-language-server --check=lua --configpath="$PWD/.luarc.package.json" --checklevel=Hint --check_format=pretty --logpath=.luals
 """
 
 [tasks.lint]
 description = "Check formatting (StyLua), lint (selene) and types (lua-language-server)"
-run = ["stylua --check .", "selene .", { task = "typecheck" }]
+run = ["stylua --check .", "selene .", "selene --config selene.package.toml lua", { task = "typecheck" }]
 
 [tasks.fmt]
 description = "Format all Lua with StyLua"
@@ -32,6 +35,26 @@ run = "stylua ."
 [tasks.test]
 description = "Run the mini.test specs in headless Neovim: all, or the given spec files"
 run = "scripts/test.sh"
+
+# The interpreters are tools of these tasks only: `mise install` does not build them, the first run does.
+[tasks.test-portable]
+description = "Run the portable tests on each target Lua (one of them: test-portable:lua5.1, :luajit, :lua5.4)"
+depends = ["test-portable:*"]
+
+[tasks."test-portable:lua5.1"]
+description = "Run the portable tests on Lua 5.1"
+tools = { lua = "5.1.5" }
+run = ["lua tests/measure_portable.lua", "lua tests/diagrams_portable.lua"]
+
+[tasks."test-portable:luajit"]
+description = "Run the portable tests on LuaJIT"
+tools = { "conda:luajit" = "2.1.1744318430" }
+run = ["luajit tests/measure_portable.lua", "luajit tests/diagrams_portable.lua"]
+
+[tasks."test-portable:lua5.4"]
+description = "Run the portable tests on Lua 5.4"
+tools = { lua = "5.4.9" }
+run = ["lua tests/measure_portable.lua", "lua tests/diagrams_portable.lua"]
 
 [tasks.site]
 description = "Build the documentation site (README.md and docs/*.md) into .site/"

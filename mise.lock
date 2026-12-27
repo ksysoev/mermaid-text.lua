@@ -2,6 +2,70 @@
 
 lockfile_version = 4
 
+[conda-packages.linux-arm64."_openmp_mutex-4.5-20_gnu"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda"
+checksum = "sha256:a2527b1d81792a0ccd2c05850960df119c2b6d8f5fdec97f2db7d25dc23b1068"
+
+[conda-packages.linux-arm64."libgcc-16.2.0-h205dda4_10"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libgcc-16.2.0-h205dda4_10.conda"
+checksum = "sha256:38a4745c743e4bb6b3bf2aaa8f9945674326389199f51c15d1ee870ea9efc1a3"
+
+[conda-packages.linux-arm64."libgomp-16.2.0-h8acb6b2_10"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libgomp-16.2.0-h8acb6b2_10.conda"
+checksum = "sha256:c10c513e44fd295b05f2f5528aa2b9beb564ecf377823f8cbde475e30447f590"
+
+[conda-packages.linux-arm64-musl."_openmp_mutex-4.5-20_gnu"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda"
+checksum = "sha256:a2527b1d81792a0ccd2c05850960df119c2b6d8f5fdec97f2db7d25dc23b1068"
+
+[conda-packages.linux-arm64-musl."libgcc-16.2.0-h205dda4_10"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libgcc-16.2.0-h205dda4_10.conda"
+checksum = "sha256:38a4745c743e4bb6b3bf2aaa8f9945674326389199f51c15d1ee870ea9efc1a3"
+
+[conda-packages.linux-arm64-musl."libgomp-16.2.0-h8acb6b2_10"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libgomp-16.2.0-h8acb6b2_10.conda"
+checksum = "sha256:c10c513e44fd295b05f2f5528aa2b9beb564ecf377823f8cbde475e30447f590"
+
+[conda-packages.linux-x64."_openmp_mutex-4.5-20_gnu"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda"
+checksum = "sha256:1dd3fffd892081df9726d7eb7e0dea6198962ba775bd88842135a4ddb4deb3c9"
+
+[conda-packages.linux-x64."libgcc-16.2.0-ha9f2e26_10"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgcc-16.2.0-ha9f2e26_10.conda"
+checksum = "sha256:33ebbb8512f7df4586553b20f8b3639cb7c317eff04f77157a24d5c5d9b7f108"
+
+[conda-packages.linux-x64."libgomp-16.2.0-he0feb66_10"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgomp-16.2.0-he0feb66_10.conda"
+checksum = "sha256:8f10809bcc745bca927dabc57eac358045e22aa1382a07af40253d2c55b9dfd8"
+
+[conda-packages.linux-x64-musl."_openmp_mutex-4.5-20_gnu"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda"
+checksum = "sha256:1dd3fffd892081df9726d7eb7e0dea6198962ba775bd88842135a4ddb4deb3c9"
+
+[conda-packages.linux-x64-musl."libgcc-16.2.0-ha9f2e26_10"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgcc-16.2.0-ha9f2e26_10.conda"
+checksum = "sha256:33ebbb8512f7df4586553b20f8b3639cb7c317eff04f77157a24d5c5d9b7f108"
+
+[conda-packages.linux-x64-musl."libgomp-16.2.0-he0feb66_10"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgomp-16.2.0-he0feb66_10.conda"
+checksum = "sha256:8f10809bcc745bca927dabc57eac358045e22aa1382a07af40253d2c55b9dfd8"
+
+[conda-packages.windows-x64."ucrt-10.0.28000.0-h57928b3_0"]
+url = "https://conda.anaconda.org/conda-forge/win-64/ucrt-10.0.28000.0-h57928b3_0.conda"
+checksum = "sha256:46c94185993682f9173d51757b10e4d1856b5c32bc9e4fc77f6be5bba9a14e77"
+
+[conda-packages.windows-x64."vc-14.5-h17caf24_46"]
+url = "https://conda.anaconda.org/conda-forge/win-64/vc-14.5-h17caf24_46.conda"
+checksum = "sha256:791a1c2304b9bf130e83e9a2bf623271453d4d1ad3add64aeef573cca9664245"
+
+[conda-packages.windows-x64."vc14_runtime-14.52.37029-h0e191be_46"]
+url = "https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-h0e191be_46.conda"
+checksum = "sha256:8291fefd950b3cab8770327ce3db243bb9c6cbe9a4fb9e635dd260bb2bb514d7"
+
+[conda-packages.windows-x64."vcomp14-14.52.37029-h54d7a3b_46"]
+url = "https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.52.37029-h54d7a3b_46.conda"
+checksum = "sha256:a4f93f374563607c7411bd1538e49bcfee42f82fb07bfd7891cb692937aafff8"
+
 [[tools."aqua:Kampfkarren/selene"]]
 version = "0.33.0"
 backend = "aqua:Kampfkarren/selene"
@@ -41,86 +105,135 @@ checksum_source = "mise-versions"
 url = "https://github.com/Kampfkarren/selene/releases/download/0.33.0/selene-0.33.0-windows.zip"
 url_api = "https://api.github.com/repos/Kampfkarren/selene/releases/assets/814219348"
 
-[[tools."aqua:charmbracelet/vhs"]]
-version = "0.12.1"
-backend = "aqua:charmbracelet/vhs"
-specifiers = ["0.12.1"]
+[[tools."conda:luajit"]]
+version = "2.1.1744318430"
+backend = "conda:luajit"
+specifiers = ["2.1.1744318430"]
 
-[tools."aqua:charmbracelet/vhs"."platforms.linux-arm64"]
-checksum = "sha256:0b27029809fcc2ca2c381cceb854cbe03479a0f229b963e9bc3a2f2c36ffd3e7"
-url = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/charmbracelet/vhs/releases/assets/585610198"
-provenance = "cosign"
+[tools."conda:luajit".options]
+channel = "conda-forge"
 
-[tools."aqua:charmbracelet/vhs"."platforms.linux-arm64-musl"]
-checksum = "sha256:0b27029809fcc2ca2c381cceb854cbe03479a0f229b963e9bc3a2f2c36ffd3e7"
-url = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/charmbracelet/vhs/releases/assets/585610198"
-provenance = "cosign"
-
-[tools."aqua:charmbracelet/vhs"."platforms.linux-x64"]
-checksum = "sha256:eb33787a5b1cebf91fe0b18bd231e2d71d36c1ff4babd99ddac1a6ab411efd10"
-url = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/charmbracelet/vhs/releases/assets/585610189"
-provenance = "cosign"
-
-[tools."aqua:charmbracelet/vhs"."platforms.linux-x64-musl"]
-checksum = "sha256:eb33787a5b1cebf91fe0b18bd231e2d71d36c1ff4babd99ddac1a6ab411efd10"
-url = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/charmbracelet/vhs/releases/assets/585610189"
-provenance = "cosign"
-
-[tools."aqua:charmbracelet/vhs"."platforms.macos-arm64"]
-checksum = "sha256:b5b524ed60c949eb80dfb685a18eeb135eb863c97f7279689b4e153363cd27c5"
-url = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/charmbracelet/vhs/releases/assets/585610194"
-provenance = "cosign"
-
-[tools."aqua:charmbracelet/vhs"."platforms.macos-x64"]
-checksum = "sha256:24596d14673251496e37f5cd984ad0a1d864f3d1c4ec1f2eca251f6b9fe6367d"
-url = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Darwin_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/charmbracelet/vhs/releases/assets/585610187"
-provenance = "cosign"
-
-[tools."aqua:charmbracelet/vhs"."platforms.windows-x64"]
-checksum = "sha256:acaefb840663123fb9cf4a211b5ca8d14bf248e30780a0a436fab7a675615f26"
-url = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Windows_x86_64.zip"
-url_api = "https://api.github.com/repos/charmbracelet/vhs/releases/assets/585610191"
-provenance = "cosign"
-
-[[tools."aqua:tsl0922/ttyd"]]
-version = "1.7.7"
-backend = "aqua:tsl0922/ttyd"
-specifiers = ["1.7.7"]
-unsupported_platforms = [
-    "macos-arm64",
-    "macos-x64",
+[tools."conda:luajit"."platforms.linux-arm64"]
+checksum = "sha256:5dcc1b13460cededda1d86d877fe16d60864cfa795513a712a31b382b667c066"
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/luajit-2.1.1744318430-h80f16a2_0.conda"
+conda_deps = [
+    "libgcc-16.2.0-h205dda4_10",
+    "_openmp_mutex-4.5-20_gnu",
+    "libgomp-16.2.0-h8acb6b2_10",
 ]
 
-[tools."aqua:tsl0922/ttyd"."platforms.linux-arm64"]
-checksum = "sha256:b38acadd89d1d396a0f5649aa52c539edbad07f4bc7348b27b4f4b7219dd4165"
-url = "https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.aarch64"
-url_api = "https://api.github.com/repos/tsl0922/ttyd/releases/assets/159377644"
+[tools."conda:luajit"."platforms.linux-arm64-musl"]
+checksum = "sha256:5dcc1b13460cededda1d86d877fe16d60864cfa795513a712a31b382b667c066"
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/luajit-2.1.1744318430-h80f16a2_0.conda"
+conda_deps = [
+    "libgcc-16.2.0-h205dda4_10",
+    "_openmp_mutex-4.5-20_gnu",
+    "libgomp-16.2.0-h8acb6b2_10",
+]
 
-[tools."aqua:tsl0922/ttyd"."platforms.linux-arm64-musl"]
-checksum = "sha256:b38acadd89d1d396a0f5649aa52c539edbad07f4bc7348b27b4f4b7219dd4165"
-url = "https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.aarch64"
-url_api = "https://api.github.com/repos/tsl0922/ttyd/releases/assets/159377644"
+[tools."conda:luajit"."platforms.linux-x64"]
+checksum = "sha256:ba8559635ebee997cfb3fe3ade3131bcae487e4b6e858770c2f0dc597b700044"
+url = "https://conda.anaconda.org/conda-forge/linux-64/luajit-2.1.1744318430-h280c20c_0.conda"
+conda_deps = [
+    "libgcc-16.2.0-ha9f2e26_10",
+    "_openmp_mutex-4.5-20_gnu",
+    "libgomp-16.2.0-he0feb66_10",
+]
 
-[tools."aqua:tsl0922/ttyd"."platforms.linux-x64"]
-checksum = "sha256:8a217c968aba172e0dbf3f34447218dc015bc4d5e59bf51db2f2cd12b7be4f55"
-url = "https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64"
-url_api = "https://api.github.com/repos/tsl0922/ttyd/releases/assets/159377628"
+[tools."conda:luajit"."platforms.linux-x64-musl"]
+checksum = "sha256:ba8559635ebee997cfb3fe3ade3131bcae487e4b6e858770c2f0dc597b700044"
+url = "https://conda.anaconda.org/conda-forge/linux-64/luajit-2.1.1744318430-h280c20c_0.conda"
+conda_deps = [
+    "libgcc-16.2.0-ha9f2e26_10",
+    "_openmp_mutex-4.5-20_gnu",
+    "libgomp-16.2.0-he0feb66_10",
+]
 
-[tools."aqua:tsl0922/ttyd"."platforms.linux-x64-musl"]
-checksum = "sha256:8a217c968aba172e0dbf3f34447218dc015bc4d5e59bf51db2f2cd12b7be4f55"
-url = "https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64"
-url_api = "https://api.github.com/repos/tsl0922/ttyd/releases/assets/159377628"
+[tools."conda:luajit"."platforms.macos-arm64"]
+checksum = "sha256:51cadbc5cc111fb0f8804c501603e22d03af38285f75f393c289b254408f47ed"
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/luajit-2.1.1744318430-h1a92334_0.conda"
+conda_deps = []
 
-[tools."aqua:tsl0922/ttyd"."platforms.windows-x64"]
-checksum = "sha256:e33a27501b10b96981335bcba938b1145c7f52551a343e72160f00ab71832b37"
-url = "https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.win32.exe"
-url_api = "https://api.github.com/repos/tsl0922/ttyd/releases/assets/159377630"
+[tools."conda:luajit"."platforms.macos-x64"]
+checksum = "sha256:6a3d047c18b879867bb63c2ce44c36b3561c76d22ee173cbd710113433ac8454"
+url = "https://conda.anaconda.org/conda-forge/osx-64/luajit-2.1.1744318430-ha3d0635_0.conda"
+conda_deps = []
+
+[tools."conda:luajit"."platforms.windows-x64"]
+checksum = "sha256:57c3f176e63246a9960ed830f6c49228f629db6641b87fc399b628208156be47"
+url = "https://conda.anaconda.org/conda-forge/win-64/luajit-2.1.1744318430-h6a83c73_0.conda"
+conda_deps = [
+    "vc-14.5-h17caf24_46",
+    "vc14_runtime-14.52.37029-h0e191be_46",
+    "vcomp14-14.52.37029-h54d7a3b_46",
+    "ucrt-10.0.28000.0-h57928b3_0",
+]
+
+[[tools.lua]]
+version = "5.1.5"
+backend = "vfox:jdx/vfox-lua"
+specifiers = ["5.1.5"]
+
+[tools.lua."platforms.linux-arm64"]
+checksum = "sha256:2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333"
+url = "https://www.lua.org/ftp/lua-5.1.5.tar.gz"
+
+[tools.lua."platforms.linux-arm64-musl"]
+checksum = "sha256:2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333"
+url = "https://www.lua.org/ftp/lua-5.1.5.tar.gz"
+
+[tools.lua."platforms.linux-x64"]
+checksum = "sha256:2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333"
+url = "https://www.lua.org/ftp/lua-5.1.5.tar.gz"
+
+[tools.lua."platforms.linux-x64-musl"]
+checksum = "sha256:2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333"
+url = "https://www.lua.org/ftp/lua-5.1.5.tar.gz"
+
+[tools.lua."platforms.macos-arm64"]
+checksum = "sha256:2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333"
+url = "https://www.lua.org/ftp/lua-5.1.5.tar.gz"
+
+[tools.lua."platforms.macos-x64"]
+checksum = "sha256:2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333"
+url = "https://www.lua.org/ftp/lua-5.1.5.tar.gz"
+
+[tools.lua."platforms.windows-x64"]
+checksum = "sha256:2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333"
+url = "https://www.lua.org/ftp/lua-5.1.5.tar.gz"
+
+[[tools.lua]]
+version = "5.4.9"
+backend = "vfox:jdx/vfox-lua"
+specifiers = ["5.4.9"]
+
+[tools.lua."platforms.linux-arm64"]
+checksum = "sha256:2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6"
+url = "https://www.lua.org/ftp/lua-5.4.9.tar.gz"
+
+[tools.lua."platforms.linux-arm64-musl"]
+checksum = "sha256:2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6"
+url = "https://www.lua.org/ftp/lua-5.4.9.tar.gz"
+
+[tools.lua."platforms.linux-x64"]
+checksum = "sha256:2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6"
+url = "https://www.lua.org/ftp/lua-5.4.9.tar.gz"
+
+[tools.lua."platforms.linux-x64-musl"]
+checksum = "sha256:2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6"
+url = "https://www.lua.org/ftp/lua-5.4.9.tar.gz"
+
+[tools.lua."platforms.macos-arm64"]
+checksum = "sha256:2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6"
+url = "https://www.lua.org/ftp/lua-5.4.9.tar.gz"
+
+[tools.lua."platforms.macos-x64"]
+checksum = "sha256:2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6"
+url = "https://www.lua.org/ftp/lua-5.4.9.tar.gz"
+
+[tools.lua."platforms.windows-x64"]
+checksum = "sha256:2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6"
+url = "https://www.lua.org/ftp/lua-5.4.9.tar.gz"
 
 [[tools.lua-language-server]]
 version = "3.19.2"
