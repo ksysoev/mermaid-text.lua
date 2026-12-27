@@ -104,6 +104,10 @@ local STYLE_MACROS = {
   AddRelTag = true,
 }
 
+---The arguments whose text is drawn.
+---@type table<string, boolean>
+local TEXTS = { label = true, type = true, techn = true, descr = true }
+
 ---Statements of other types that only style the diagram or make it clickable, skipped too, and Mermaid's
 ---`accDescription`, which only C4 diagrams have.
 ---@type table<string, boolean>
@@ -205,19 +209,11 @@ local function at_end(state)
   return state.pos > #state.text
 end
 
----The lines of an argument. A written `\n` breaks a line too.
----@param state mermaid_text.c4.State
+---The lines of a text. A written `\n` breaks a line too.
 ---@param raw? string
----@return string[]|nil lines none for a blank text, nil for one that is not drawn
----@return mermaid_text.Error|nil err
-local function read_lines(state, raw)
-  if not raw then
-    return {}
-  end
-  if raw:find("^`[^`]*`$") then
-    return nil, errors.not_supported("markdown strings are", state.lnum)
-  end
-  return Text.label_lines((Text.keep_nbsp(raw):gsub("\\n", "<br>"))) or {}
+---@return string[] lines none for a blank text
+local function lines_of(raw)
+  return raw and Text.label_lines((Text.keep_nbsp(raw):gsub("\\n", "<br>"))) or {}
 end
 
 ---The error for a quote that nothing on its line closes. Mermaid lets a quoted text go on over the lines below, up to
@@ -267,6 +263,7 @@ local function read_arguments(state, slots)
       return fail(state, "a macro has no `)`")
     elseif not accept(state, ",") then
       local name, value, err = slots[count], nil, nil
+      local quoted = true
       if accept(state, '"') then
         value, err = read_quoted(state)
       elseif accept(state, "%$") then
@@ -280,10 +277,13 @@ local function read_arguments(state, slots)
       else
         local after
         value, after = state.text:match("^([^,%)]*)()", state.pos)
-        value, state.pos = Text.trim(value), after
+        value, state.pos, quoted = Text.trim(value), after, false
       end
       if not value then
         return nil, err --[[@as mermaid_text.Error]]
+      elseif quoted and TEXTS[name] and value:find("^`[^`]*`$") then
+        -- Without the quotes the backticks are text.
+        return nil, errors.not_supported("markdown strings are", state.lnum)
       end
       if name then
         values[name] = value
@@ -321,8 +321,7 @@ end
 ---@param state mermaid_text.c4.State
 ---@param macro mermaid_text.c4.Macro
 ---@param values table<string, string>
----@return mermaid_text.c4.Record|nil
----@return mermaid_text.Error|nil err
+---@return mermaid_text.c4.Record
 local function add_record(state, macro, values)
   local id = macro.role .. ":" .. (values.alias or "")
   local record = state.by_id[id]
@@ -332,19 +331,10 @@ local function add_record(state, macro, values)
     state.records[#state.records + 1] = record
   end
   record.macro = macro
-  local texts = {
-    name = values.label or "",
-    type = macro.role == "boundary" and (values.type or macro.type) or nil,
-    techn = values.techn,
-    descr = values.descr,
-  }
-  for key, raw in pairs(texts) do
-    local lines, err = read_lines(state, raw)
-    if not lines then
-      return nil, err
-    end
-    record[key] = lines
-  end
+  record.name = lines_of(values.label)
+  record.type = macro.role == "boundary" and lines_of(values.type or macro.type) or {}
+  record.techn = values.techn and lines_of(values.techn) or record.techn
+  record.descr = values.descr and lines_of(values.descr) or record.descr
   local open = state.open[#state.open]
   local parent = open and open.record
   -- A boundary with the alias of one it is in stays where it is.
@@ -371,28 +361,20 @@ local function read_macro(state, macro)
   end
   accept(state, ":::[%w_%-]+")
   if macro.role ~= "relation" then
-    local record, err = add_record(state, macro, values)
-    if record and macro.role == "boundary" then
+    local record = add_record(state, macro, values)
+    if macro.role == "boundary" then
       state.pending = { record = record, lnum = state.lnum }
     end
-    return record and true, err
+    return true
   end
   -- As in Mermaid, a relation is left out when it has no argument for its label. An empty one will do.
   if count >= (macro.slots[1] == "index" and 4 or 3) then
-    local label, techn, err
-    label, err = read_lines(state, values.label)
-    if label then
-      techn, err = read_lines(state, values.techn)
-    end
-    if not label or not techn then
-      return nil, err
-    end
     state.relations[#state.relations + 1] = {
       macro = macro,
       from = values.from or "",
       to = values.to or "",
-      label = label,
-      techn = techn,
+      label = lines_of(values.label),
+      techn = lines_of(values.techn),
       lnum = state.lnum,
     }
   end
@@ -443,23 +425,26 @@ local function read_statement(state)
     end
     return cannot_parse(state)
   end
-  if after <= #text and not text:find("^%s", after) then
+  local start = state.pos
+  state.pos = after
+  skip_spaces(state)
+  if state.pos == after and after <= #text then
+    state.pos = start
     return cannot_parse(state)
   end
   if IGNORED[word] then
     state.pos = #text + 1
     return true
   elseif word == "title" then
-    local raw = Text.trim(text:sub(after))
-    local lines, err = read_lines(state, raw)
-    if not lines then
-      return nil, err
+    local raw = Text.trim(text:sub(state.pos))
+    if raw:find('^"`[^`]*`"$') then
+      return nil, errors.not_supported("markdown strings are", state.lnum)
     end
-    state.title = table.concat(lines, " ")
+    state.title = table.concat(lines_of(raw), " ")
     state.pos = #text + 1
     return true
   elseif word == "direction" then
-    local direction = DIRECTIONS[text:match("^%s+(%u%u)%s*$", after)]
+    local direction = DIRECTIONS[text:match("^(%u%u)%s*$", state.pos)]
     if direction then
       if #state.open > 0 then
         state.directions[#state.directions + 1] = { direction = direction, lnum = state.lnum }
@@ -470,6 +455,7 @@ local function read_statement(state)
       return true
     end
   end
+  state.pos = start
   return cannot_parse(state)
 end
 

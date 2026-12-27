@@ -172,6 +172,11 @@ T["arguments"]["break lines at <br> and at a written line break"] = function()
   eq(box('System(a, "A<br/>B", "c\\nd <br> e")'), { { "A", "B", "[Software System]" }, { "c", "d", "e" } })
 end
 
+T["arguments"]["may have backticks without quotes"] = function()
+  local graph, title = parse('title `T`\nSystem(a, `A`, `b *c*`, $tags="`x`")')
+  eq({ boxes(graph), title }, { { { { "`A`", "[Software System]" }, { "`b *c*`" } } }, "`T`" })
+end
+
 T["arguments"]["may follow a no-break space"] = function()
   eq(box('System(a,\194\160"A, b"\194\160, "c")\194\160'), { { "A, b", "[Software System]" }, { "c" } })
 end
@@ -346,6 +351,11 @@ T["title"]["counts more than the one of the front matter"] = function()
   eq(first("title\n"), "┌───────────────────┐")
 end
 
+T["title"]["may follow a no-break space, as other words may"] = function()
+  local graph, title = parse("title\194\160A B\ndirection\194\160LR\nclassDef\194\160x\nSystem(a, A)")
+  eq({ graph.direction, title }, { "LR", "A B" })
+end
+
 T["direction"] = MiniTest.new_set()
 
 T["direction"]["is the one of the diagram"] = function()
@@ -391,6 +401,8 @@ local ERRORS = {
   { 'Person(a, "b)\nPerson(c, "d")', "line 2: a quoted text is not closed" },
   { 'Person(a, "b\nc")', "line 2: quoted texts of several lines are not supported yet", "unsupported" },
   { 'Person(a, "`b`")', "line 2: markdown strings are not supported yet", "unsupported" },
+  { 'title "`b`"\nPerson(a, b)', "line 2: markdown strings are not supported yet", "unsupported" },
+  { 'Person(a, b)\nRel(a, a, $label="`b`")', "line 3: markdown strings are not supported yet", "unsupported" },
   { "Boundary(a, b)", "line 2: a boundary has no `{`" },
   { "Boundary(a, b)\nPerson(c, d)", 'line 3: cannot parse "Person(c, d)"' },
   { "\nBoundary(a, b) {\nPerson(c, d)", "line 3: a boundary is not closed" },
