@@ -132,6 +132,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Quoted texts of several lines in flowcharts and half arrows (`A-|\B: text`) in sequence diagrams are `unsupported`
   errors that name them, no longer `syntax` errors. The [support matrix](docs/support.md#flowcharts) lists what is not
   drawn in both types.
+- The dashed line of a note in a state, class or use case diagram always meets the note beside its text. It met a corner of
+  some notes of one line, next to something taller.
 
 ## 0.1.0
 

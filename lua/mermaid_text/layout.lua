@@ -143,6 +143,7 @@ local M = {}
 ---@field msize integer its size along the main axis, the border included
 ---@field m integer where it starts on the main axis
 ---@field joined boolean whether a dotted line joins it to the box or the note before it
+---@field met boolean whether a dotted line meets it: that one, or the one to the note after it
 
 ---A subgraph as it is laid out.
 ---@class mermaid_text.layout.Cluster
@@ -1575,6 +1576,7 @@ local function size_notes(vertex, metrics, measure)
       msize = metrics.horizontal and width or height,
       m = 0,
       joined = true,
+      met = true,
     }
     if note.side == "left" then
       vertex.box_offset = vertex.box_offset + notes[index].csize + gap
@@ -1583,6 +1585,8 @@ local function size_notes(vertex, metrics, measure)
   local before, after = vertex.box_offset, vertex.box_offset + vertex.csize
   -- The loops, and the texts of ends, are between the box and the first note on the right.
   local apart = vertex.beside > 0
+  ---@type mermaid_text.layout.Note?
+  local inner
   for _, note in ipairs(notes) do
     if note.side == "left" then
       before = before - gap - note.csize
@@ -1591,6 +1595,11 @@ local function size_notes(vertex, metrics, measure)
       note.offset = after + gap
       after = note.offset + note.csize
       note.joined, apart = not apart, false
+      note.met = note.joined
+      if inner then
+        inner.met = true
+      end
+      inner = note
     end
   end
   vertex.csize = after
@@ -2914,8 +2923,21 @@ local function rank_size(rank)
   return size
 end
 
+---Where the dotted lines of the notes of `vertex` are on the main axis: in the middle of its box.
+---@param vertex mermaid_text.layout.Vertex
+---@param direction mermaid_text.Direction
+---@return integer
+local function note_line(vertex, direction)
+  if vertex.sides and direction == "RL" then
+    -- The middle on the canvas, where the figure of an actor is.
+    return vertex.m + math.ceil((vertex.msize - 1) / 2)
+  end
+  return vertex.m + math.floor((vertex.msize - 1) / 2)
+end
+
 ---Place the ranks and the gaps between them along the main axis. A rank is as long as its
----longest box, note or label, and a shorter one sits in its middle; a gap has a row for each of its
+---longest box, note or label, and a shorter one sits in its middle, but for a note whose dotted line would
+---meet its corner there: it is a cell off. A gap has a row for each of its
 ---tracks, and rows before and after them for the heads and the texts of the ends there. A rank where
 ---frames start has a band before its boxes for their tops, two rows for each frame nested in the next
 ---(its border and a blank row, or more of them for such ends); one where frames end has a band after
@@ -2987,6 +3009,11 @@ local function place_main(ranks, nets, metrics, clusters, direction)
         vertex.m = boxes + math.floor((size - vertex.msize) / 2)
         for _, note in ipairs(vertex.notes or {}) do
           note.m = boxes + math.floor((size - note.msize) / 2)
+          if note.met then
+            -- The middles of the box and of the note are each rounded, so they may be a cell apart.
+            local line = note_line(vertex, direction)
+            note.m = math.max(line - note.msize + 2, math.min(note.m, line - 1))
+          end
         end
       else
         vertex.msize = finish - start
@@ -3308,11 +3335,7 @@ end
 ---@return mermaid_text.layout.NoteBox[]
 function Pen:notes(vertex)
   local horizontal = self.direction == "LR" or self.direction == "RL"
-  local middle = vertex.m + math.floor((vertex.msize - 1) / 2)
-  if vertex.sides and self.direction == "RL" then
-    -- The middle on the canvas, where the figure of an actor is.
-    middle = vertex.m + math.ceil((vertex.msize - 1) / 2)
-  end
+  local middle = note_line(vertex, self.direction)
   ---@type mermaid_text.layout.NoteBox[]
   local drawn = {}
   for _, note in ipairs(vertex.notes) do
