@@ -281,12 +281,18 @@ function Parser:take_options(known)
   return options
 end
 
+---The error for a graph that depends on the name its configuration gives to the main branch.
+---@return mermaid_text.Error
+function Parser:other_main()
+  return errors.not_supported("other names of the main branch (`mainBranchName`) are", self.first)
+end
+
 ---The error for a branch that the graph does not have.
 ---@param name string
 ---@return mermaid_text.Error
 function Parser:no_branch(name)
   if self.main_renamed then
-    return errors.not_supported("other names of the main branch (`mainBranchName`) are", self.first)
+    return self:other_main()
   end
   return self:refuse(("there is no branch %s"):format(self:quote(name)))
 end
@@ -361,7 +367,9 @@ function Parser:read_branch()
   if not self:take_end() then
     return self:unknown()
   end
-  if self.by_name[name] then
+  if name == MAIN and self.main_renamed then
+    return self:other_main()
+  elseif self.by_name[name] then
     return self:refuse(("the branch %s exists already"):format(self:quote(name)))
   end
   self:add_branch(name, order)

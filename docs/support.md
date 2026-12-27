@@ -398,7 +398,7 @@ no other styling in git graphs. Here `classDef`, `class`, `style`, `linkStyle`, 
 and so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a line.
 
 Not drawn, an error of the kind `unsupported`: another name of the main branch (`mainBranchName`), when the source goes
-to that branch or merges it. In other graphs the main branch is shown as `main`.
+to that branch, merges it, or makes a branch `main` beside it. In other graphs the main branch is shown as `main`.
 
 What Mermaid refuses is an error of the kind `syntax`, such as a merge of a branch into itself, a `checkout` of a branch
 that does not exist, or a cherry-pick of a commit that is on the branch already.

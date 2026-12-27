@@ -63,8 +63,8 @@ local CLOSERS = {
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
 ---of an ER diagram, among those of a C4 diagram, among those of a use case diagram, among
 ---the names of a treeView diagram, among those of a class diagram, on a line that starts in the braces of a class, among
----those of a state diagram, or in a note of several lines of one.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"usecases"|"names"|"classes"|"members"|"states"|"note"
+---those of a state diagram, in a note of several lines of one, or among the statements of a git graph.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
@@ -75,7 +75,18 @@ local PLACE_WORDS = {
   names = { "treeView" },
   classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
+  commits = { "gitGraph", "gitGraph:" },
 }
+
+---The words of the statements of a git graph that have texts in quotes. In a title, an apostrophe opens none.
+---@type table<string, boolean>
+local COMMIT_WORDS =
+  { commit = true, branch = true, checkout = true, switch = true, merge = true, ["cherry-pick"] = true }
+
+---Where the reading of a git graph is, whose quoted texts may be on several lines.
+---@class mermaid_text.source.Quotes
+---@field allowed boolean whether a quote opens a text in the statement being read
+---@field open? string the quote that opened the text being read
 
 -- The characters `find_skipped()` stops at.
 local STOPS = '["%%;#|%[%({%-=]'
@@ -421,6 +432,51 @@ local function find_skipped_in_use_cases(line, at_start)
   end
 end
 
+---The first thing in `line` of a git graph that draws nothing in any type. Only quotes hold text there, double or single
+---ones, with a `\` before a quote that is part of it.
+---@param line string
+---@param at_start boolean whether nothing is kept of what was before `line` on its line
+---@param quotes mermaid_text.source.Quotes changed in place
+---@return mermaid_text.source.Skipped|nil what
+---@return integer|nil first
+---@return integer|nil after for a directive and a block: the position after its opening part
+local function find_skipped_in_commits(line, at_start, quotes)
+  if at_start and not quotes.open then
+    local start = skip_spaces(line, 1)
+    local what, after = accessibility(line, start)
+    if what then
+      return what, start, after
+    end
+    quotes.allowed = COMMIT_WORDS[line:match("^[%w_%-]+", start) or ""] or false
+  end
+  local pos = 1
+  while true do
+    local found
+    if quotes.open then
+      found = line:find(quotes.open == '"' and '["\\]' or "['\\]", pos)
+    else
+      found = line:find(quotes.allowed and "[\"'%%]" or "%%", pos)
+    end
+    if not found then
+      return nil
+    end
+    local char = line:sub(found, found)
+    pos = found + 1
+    if char == "\\" then
+      pos = found + 2
+    elseif quotes.open then
+      quotes.open = nil
+    elseif char ~= "%" then
+      quotes.open = char
+    elseif line:sub(found + 1, found + 1) == "%" then
+      if line:sub(found + 2, found + 2) == "{" then
+        return "directive", found, found + 3
+      end
+      return "line", found
+    end
+  end
+end
+
 ---Where `closer` is, from `pos` on line `lnum` on.
 ---@param lines string[]
 ---@param lnum integer
@@ -506,9 +562,10 @@ end
 ---@param lines string[] gets a line for each line read
 ---@param lnum integer
 ---@param place mermaid_text.source.Place
+---@param quotes mermaid_text.source.Quotes of a git graph, changed in place
 ---@return integer|nil last the last line read
 ---@return mermaid_text.Error|nil err
-local function read_line(raw, lines, lnum, place)
+local function read_line(raw, lines, lnum, place, quotes)
   -- What is kept of the line, and what of it is still to be read.
   local kept, rest = "", raw[lnum]
   while true do
@@ -516,6 +573,8 @@ local function read_line(raw, lines, lnum, place)
     local what, first, after
     if place == "usecases" then
       what, first, after = find_skipped_in_use_cases(rest, kept == "")
+    elseif place == "commits" then
+      what, first, after = find_skipped_in_commits(rest, kept == "", quotes)
     else
       what, first, after = find_skipped(rest, place)
     end
@@ -574,6 +633,8 @@ function M.read(text, measure)
   local word_lnum, front_matter = 0, false
   ---@type mermaid_text.source.Place
   local place = "header"
+  ---@type mermaid_text.source.Quotes
+  local quotes = { allowed = false }
   local lnum = 1
   while lnum <= #raw do
     ---@type integer|nil
@@ -592,7 +653,7 @@ function M.read(text, measure)
       if place == "note" and Text.trim(raw[lnum]):lower():find("^end%s+note%f[^%w_]") then
         place = "states"
       end
-      last, err = read_line(raw, lines, lnum, place)
+      last, err = read_line(raw, lines, lnum, place, quotes)
       if not last then
         return nil, err
       end

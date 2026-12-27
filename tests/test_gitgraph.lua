@@ -70,6 +70,23 @@ local GRAPHS = {
   { "messages, which are not drawn", 'commit "one"\ncommit msg: "two"', { "main N #1", "main N #2 < #1" } },
   { "single quotes and escapes", [[commit id: 'a "b" \'c\' \\' tag: "\"x\""]], { 'main N a "b" \'c\' \\ ["x"]' } },
   { "a text over several lines", 'commit id: "a\n b" tag: "c\nd"\ncommit', { "main N a|b [c d]", "main N #2 < a|b" } },
+  {
+    "a `%%` in quotes, which starts no comment",
+    [[commit id: '50 %% a' tag: "b %% c" %% d "e]]
+      .. '\ncommit id: "\\"f %% g\\"" %% h\ncommit id: "i\nj %% k\naccTitle: l" %% m\ncommit%% n',
+    {
+      "main N 50 %% a [b %% c]",
+      'main N "f %% g" < 50 %% a',
+      'main N i|j %% k|accTitle: l < "f %% g"',
+      "main N #4 < i|j %% k|accTitle: l",
+    },
+  },
+  {
+    "comments after dashes, brackets and an apostrophe in a title",
+    "title Don't %% x\nbranch b--c %% x -- y\ncommit msg: 'fix (x' %% a )\ncommit %%{init: {}}%% id: 'a'\n"
+      .. "style a 'b\naccTitle: 'c\ncommit",
+    { "b--c N #1", "b--c N a < #1", "b--c N #3 < a" },
+  },
   { "entity codes and breaks", 'commit id: "a#quot;<br>b" tag: "x<br/>y"', { 'main N a"|b [x y]' } },
   { "an empty id and an empty tag", 'commit id: "" tag: ""', { "main N #1" } },
   {
@@ -272,6 +289,7 @@ T["the parser"]["tells an unknown branch from a main branch with another name"] 
   local directive = "%%{init: { 'gitGraph': {'mainBranchName': 'trunk'}}}%%\n"
   err = vim.tbl_extend("force", err, { message = message:gsub("7", "4") })
   eq({ render(directive .. body) }, { nil, err })
+  eq({ render(directive .. "gitGraph\ncommit\nbranch main") }, { nil, err })
   eq({ render(body) }, { nil, { kind = "syntax", message = 'line 3: there is no branch "trunk"' } })
 end
 
