@@ -266,16 +266,23 @@ function Graph:nest(subgraph, parent)
   self.subgraphs = ordered
 end
 
----Take `subgraph`, which is at the top, out of the graph, with the subgraphs in it. None of them may have a
----node or be an end of an edge.
----@param subgraph mermaid_text.Subgraph
-function Graph:remove_subgraph(subgraph)
+---Take subgraphs at the top out of the graph, with the subgraphs in them. None of them may have a node or be
+---an end of an edge.
+---@param drop fun(subgraph: mermaid_text.Subgraph): boolean whether to take out this one, asked for each at the top
+function Graph:remove_subgraphs(drop)
+  ---@type table<mermaid_text.Subgraph, boolean>
+  local removed = {}
+  -- In one pass, as there may be thousands: a subgraph comes after the one it is in.
   self.subgraphs = util.filter(self.subgraphs, function(each)
-    local removed = M.within(each, subgraph)
-    if removed then
+    if each.parent then
+      removed[each] = removed[each.parent]
+    else
+      removed[each] = drop(each)
+    end
+    if removed[each] then
       self.subgraph_by_id[each.id] = nil
     end
-    return not removed
+    return not removed[each]
   end)
 end
 

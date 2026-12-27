@@ -794,12 +794,9 @@ local function resolve_lanes(state)
       end
     end
   end
-  local empty = util.filter(graph.subgraphs, function(subgraph)
-    return not subgraph.parent and not linked[subgraph] and not has_nodes(subgraph)
+  graph:remove_subgraphs(function(lane)
+    return not linked[lane] and not has_nodes(lane)
   end)
-  for _, lane in ipairs(empty) do
-    graph:remove_subgraph(lane)
-  end
   return true
 end
 

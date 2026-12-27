@@ -294,6 +294,21 @@ for _, case in ipairs(ERRORS) do
   end
 end
 
+T["render()"]["leaves out thousands of lanes without nodes at once"] = function()
+  -- They are no part of the size the limits are for. One by one, they took about four seconds.
+  local lines = { "swimlane", "subgraph L", "a", "end" }
+  for index = 1, 12000 do
+    vim.list_extend(lines, { "subgraph S" .. index, "end" })
+  end
+  local start = vim.uv.hrtime()
+  local diagram = assert(render(table.concat(lines, "\n")))
+  local elapsed = (vim.uv.hrtime() - start) / 1e6
+  eq(diagram.lines, assert(render("swimlane\nsubgraph L\na\nend")).lines)
+  if elapsed > 1500 then
+    error(("leaving out 12000 lanes took %.0f ms"):format(elapsed), 0)
+  end
+end
+
 T["render()"]["draws the largest diagrams it accepts without a long pause"] = function()
   local cases = {
     -- A lane for every other node, and a link from each node to one far away.
