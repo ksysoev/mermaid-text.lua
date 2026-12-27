@@ -11,7 +11,8 @@
 --- grouped into nets, a net being a set of boxes that all point at the same boxes. A net is one
 --- connected set of lines with a single place (a port) on each of its boxes, and two nets never
 --- share a line: they only cross, one passing over the other, so a `┼` is always a junction.
---- The edges of a net look alike: the same line (normal, dotted or thick) and the same heads.
+--- The edges of a net look alike: the same line (normal, dotted or thick) and the same heads. Edges
+--- between the same two nodes are never in one net, so each has a line of its own.
 --- An edge without a head at an end joins the box there, as a line leaving it does; one with a
 --- head at both ends has none of its ends joined.
 ---
@@ -19,6 +20,11 @@
 --- at least two ranks long for it: the edge's line passes through the label's text, and the rank
 --- keeps room around it as for a box, so a label is never on a box, another label or a line of
 --- another edge.
+---
+--- An edge from a node to itself (a self-loop) takes no part in the ranks. It leaves its box and comes
+--- back on the side at the end of the cross axis (the right one top-down, the bottom one left to
+--- right), which no other edge uses. The box is long enough for the loop's two ends, and its place in
+--- the rank has room for the loop and its label after the box.
 ---
 --- A subgraph is a cluster: its vertices are next to each other in every rank it spans, inside
 --- those of the cluster it is nested in, and the clusters nested in one parent keep one order
@@ -61,14 +67,26 @@ local M = {}
 ---@field order integer its position in its rank, from 1
 ---@field up mermaid_text.layout.Port[] the ports on the side that faces the rank before
 ---@field down mermaid_text.layout.Port[] the ports on the side that faces the rank after
----@field csize integer its size along the cross axis
+---@field csize integer its size along the cross axis, the self-loops of a box included
 ---@field msize integer its size along the main axis
+---@field loops? mermaid_text.layout.Loop[] the self-loops of a node; nil for none
+---@field loop_csize integer the part of `csize` the self-loops take, after the box
 ---@field c integer where it starts on the cross axis
 ---@field m integer where it starts on the main axis
 ---@field cluster? mermaid_text.layout.Cluster the cluster a node is a member of, or a point is inside; nil at the top
 ---@field border? mermaid_text.layout.Cluster the cluster a border item is a side of
 ---@field side? "left"|"right" the side of its cluster's block a border item is on
 ---@field cut? boolean a point inside the frame a line is cut short at, which is not drawn (see split_edges())
+
+---An edge from a node to itself. Its ends are on the side of the box at the end of the cross axis.
+---@class mermaid_text.layout.Loop
+---@field edge mermaid_text.Edge
+---@field m integer where it leaves the box on the main axis, from the start of the box
+---@field msize integer the cells it takes along the main axis, its two ends included
+---@field csize integer the cells it takes along the cross axis, after the box
+---@field turn integer where its line runs along the main axis: its cross position, 1 for the cell next to the box
+---@field label_c integer where its label starts on the cross axis, counted as `turn` is
+---@field label_width integer the cells of the widest line of its label, 0 without one
 
 ---A subgraph as it is laid out.
 ---@class mermaid_text.layout.Cluster
@@ -101,6 +119,7 @@ local M = {}
 ---@field label? string[] the lines of the edge's label
 ---@field upper_clip? mermaid_text.layout.Cluster the cluster `from` stands for, when the edge's end there is a subgraph
 ---@field lower_clip? mermaid_text.layout.Cluster the cluster `to` stands for
+---@field lane integer 1, or one more for each edge before it with the same ends, line and heads
 
 ---The part of an edge between two neighbouring ranks.
 ---@class mermaid_text.layout.Segment
@@ -112,6 +131,7 @@ local M = {}
 ---@field lower_head? mermaid_text.Head the head of its edge at the lower end, drawn when that end is a node or a frame
 ---@field upper_clip? mermaid_text.layout.Cluster the cluster whose frame the line ends at instead of its upper vertex
 ---@field lower_clip? mermaid_text.layout.Cluster the cluster whose frame the line ends at instead of its lower vertex
+---@field lane integer the one of its edge
 
 ---The lines between two neighbouring ranks that join every vertex of `uppers` to every vertex of
 ---`lowers`.
@@ -179,6 +199,8 @@ local ALIGN_ROUNDS = 200
 local ALIGN_ROUNDS_PER_FRAME = 4
 -- The blank cells between the side of a frame and what it holds.
 local FRAME_PAD = 1
+-- The blank cells between two self-loops of a box, along its side.
+local LOOP_GAP = 1
 
 ---What a shape adds to a box: cells across and down for its extra lines, and how far from the
 ---ends of a side a port must stay, on the top and bottom sides and on the left and right ones,
@@ -212,7 +234,19 @@ local HORIZONTAL = { horizontal = true, port_step = 1, node_gap = 1, line_gap = 
 ---@param id integer
 ---@return mermaid_text.layout.Vertex
 local function new_vertex(node, id)
-  return { id = id, node = node, rank = 1, order = 0, up = {}, down = {}, csize = 1, msize = 0, c = 0, m = 0 }
+  return {
+    id = id,
+    node = node,
+    rank = 1,
+    order = 0,
+    up = {},
+    down = {},
+    csize = 1,
+    msize = 0,
+    loop_csize = 0,
+    c = 0,
+    m = 0,
+  }
 end
 
 ---The clusters of the subgraphs of `graph`, in the graph's order, and the cluster of each subgraph.
@@ -290,7 +324,7 @@ local function stand_ins(graph, ids, subgraph, way)
   ---@type table<string, boolean>
   local linked = {}
   for _, edge in ipairs(graph.edges) do
-    if members[edge.from] and members[edge.to] then
+    if edge.from ~= edge.to and members[edge.from] and members[edge.to] then
       linked[way == "in" and edge.to or edge.from] = true
     end
   end
@@ -315,7 +349,8 @@ end
 ---The edges of `graph` between vertex ids, the ones that close a cycle turned around: found
 ---as the edges that lead back to a node still being visited, walking from the nodes in source
 ---order. An end that is a subgraph is laid out as one of its nodes (see stand_ins()), one that no
----other edge joins to the other end; the edge keeps the cluster to end its line at.
+---other edge joins to the other end; the edge keeps the cluster to end its line at. The edges from a
+---node to itself are not among them: they go to the loops of its vertex.
 ---@param graph mermaid_text.Graph
 ---@param by_subgraph table<mermaid_text.Subgraph, mermaid_text.layout.Cluster>
 ---@return mermaid_text.layout.Vertex[] vertices one per node, in source order
@@ -348,7 +383,11 @@ local function orient(graph, by_subgraph)
   local edges = {}
   ---@type table<integer, mermaid_text.layout.Edge[]>
   local leaving = {}
-  for index, edge in ipairs(graph.edges) do
+  -- How many edges there are of each look between two ends.
+  ---@type table<string, integer>
+  local lanes = {}
+  ---@param edge mermaid_text.Edge
+  local function add(edge)
     local from, to = ids[edge.from], ids[edge.to]
     local from_subgraph, to_subgraph = graph:subgraph(edge.from), graph:subgraph(edge.to)
     if from_subgraph or to_subgraph then
@@ -365,7 +404,10 @@ local function orient(graph, by_subgraph)
       end
       joined[pair(from, to)] = true
     end
-    edges[index] = {
+    local alike = table.concat({ edge.from, edge.to, edge.line, edge.tail or "", edge.head or "" }, "\0")
+    lanes[alike] = (lanes[alike] or 0) + 1
+    ---@type mermaid_text.layout.Edge
+    local laid_out = {
       from = from,
       to = to,
       reversed = false,
@@ -377,9 +419,21 @@ local function orient(graph, by_subgraph)
       label = edge.label,
       upper_clip = from_subgraph and by_subgraph[from_subgraph],
       lower_clip = to_subgraph and by_subgraph[to_subgraph],
+      lane = lanes[alike],
     }
+    edges[#edges + 1] = laid_out
     leaving[from] = leaving[from] or {}
-    table.insert(leaving[from], edges[index])
+    table.insert(leaving[from], laid_out)
+  end
+  for _, edge in ipairs(graph.edges) do
+    local id = ids[edge.from]
+    if id and edge.from == edge.to then
+      local vertex = vertices[id]
+      vertex.loops = vertex.loops or {}
+      table.insert(vertex.loops, { edge = edge, m = 0, msize = 0, csize = 0, turn = 0, label_c = 0, label_width = 0 })
+    else
+      add(edge)
+    end
   end
   ---@type table<integer, "open"|"done">
   local state = {}
@@ -632,6 +686,7 @@ local function split_edges(vertices, edges)
         lower_head = edge.lower_head,
         upper_clip = upper == head and upper_clip or nil,
         lower_clip = lower == tail and lower_clip or nil,
+        lane = edge.lane,
       })
       upper = lower
     end
@@ -947,11 +1002,12 @@ local function order_ranks(ranks, gaps, clusters)
   end
 end
 
----What the edges of a segment look like, as a key: the segments of a net all have the same.
+---What the edges of a segment look like, as a key: the segments of a net all have the same. The lane
+---is part of it, so edges between the same two nodes that look alike do not share their lines.
 ---@param segment mermaid_text.layout.Segment
 ---@return string
 local function look(segment)
-  return ("%s,%s,%s"):format(segment.line, segment.upper_head or "", segment.lower_head or "")
+  return ("%s,%s,%s,%d"):format(segment.line, segment.upper_head or "", segment.lower_head or "", segment.lane)
 end
 
 ---An end of a segment: its vertex, and the cluster whose frame its line ends at, if any.
@@ -1111,10 +1167,55 @@ local function first_port(csize, count, step)
   return math.floor((csize - 1) / 2) - step * math.floor((count - 1) / 2)
 end
 
+---Give the self-loops of `vertex`, whose box has its size, their sizes and their places: one after the
+---other along the box, which grows along the main axis when they need more room. The line of a loop
+---leaves the box, runs along it through the middle of the label, and comes back.
+---@param vertex mermaid_text.layout.Vertex a box
+---@param metrics mermaid_text.layout.Metrics
+---@param measure mermaid_text.Measure
+local function size_loops(vertex, metrics, measure)
+  local loops = vertex.loops
+  if not loops then
+    return
+  end
+  local total = LOOP_GAP * (#loops - 1)
+  for _, loop in ipairs(loops) do
+    local label = loop.edge.label or {}
+    local width = 0
+    for _, line in ipairs(label) do
+      width = math.max(width, measure.width(line))
+    end
+    loop.label_width = width
+    -- The label's text on the two axes, and the cells of it before the line along the box.
+    local label_m = metrics.horizontal and width or #label
+    local label_c = metrics.horizontal and #label or width
+    local before = math.max(math.floor((label_c - 1) / 2), 0)
+    -- The cell next to the box is for the head, and in a row a piece of line shows after it.
+    loop.turn = math.max(metrics.horizontal and 2 or 3, 2 + before)
+    loop.label_c = loop.turn - before
+    loop.csize = math.max(loop.turn, loop.label_c + label_c - 1)
+    -- The corners, and the label between them, in a row with a space on either side.
+    loop.msize = 2 + math.max(1, label_m + (metrics.horizontal and #label > 0 and 2 or 0))
+    vertex.loop_csize = math.max(vertex.loop_csize, loop.csize)
+    total = total + loop.msize
+  end
+  -- The side the loops are on runs along the main axis.
+  local shape = SHAPES[vertex.node.shape] or SHAPES.rect
+  local margin = metrics.horizontal and shape.across or shape.down
+  local missing = math.max(total + 2 * margin - vertex.msize, 0)
+  -- Two cells at a time, so the label stays in the middle.
+  vertex.msize = vertex.msize + missing + missing % 2
+  local m = math.floor((vertex.msize - total) / 2)
+  for _, loop in ipairs(loops) do
+    loop.m = m
+    m = m + loop.msize + LOOP_GAP
+  end
+end
+
 ---Give every vertex its size and its ports their place. A box is its label with a space on
 ---either side and a border, and the extra lines of its shape; it grows when its ports need more
----room than that. The label of an edge is its text with a space on either side, the line
----passing through its middle.
+---room than that, or its self-loops do, whose room comes after the box. The label of an edge is its
+---text with a space on either side, the line passing through its middle.
 ---@param vertices mermaid_text.layout.Vertex[]
 ---@param metrics mermaid_text.layout.Metrics
 ---@param measure mermaid_text.Measure
@@ -1141,6 +1242,7 @@ local function size_vertices(vertices, metrics, measure)
         -- Two cells at a time, so the label stays in the middle.
         vertex.csize = vertex.csize + metrics.port_step
       end
+      size_loops(vertex, metrics, measure)
     elseif vertex.label then
       local width = 0
       for _, line in ipairs(vertex.label) do
@@ -1156,6 +1258,8 @@ local function size_vertices(vertices, metrics, measure)
         port.offset = first + (index - 1) * metrics.port_step
       end
     end
+    -- Only now: the ports are around the middle of the box.
+    vertex.csize = vertex.csize + vertex.loop_csize
   end
 end
 
@@ -2143,7 +2247,7 @@ end
 ---@return mermaid_text.layout.Box
 function Pen:box(vertex)
   local x1, y1 = self:cell(vertex.m, vertex.c)
-  local x2, y2 = self:cell(vertex.m + vertex.msize - 1, vertex.c + vertex.csize - 1)
+  local x2, y2 = self:cell(vertex.m + vertex.msize - 1, vertex.c + vertex.csize - vertex.loop_csize - 1)
   local x, y = math.min(x1, x2), math.min(y1, y2)
   local width, height = math.abs(x2 - x1) + 1, math.abs(y2 - y1) + 1
   local shape = vertex.node.shape
@@ -2159,6 +2263,47 @@ function Pen:box(vertex)
     self.canvas:text(left, top + index - 1, line, "text")
   end
   return { id = vertex.node.id, x = x, y = y, width = width, height = height }
+end
+
+---Draw the self-loops of `vertex`, each with its label over the line along the box. A loop leaves the
+---box at its end nearer to the start of the main axis, so it points the way the other edges do.
+---@param vertex mermaid_text.layout.Vertex with loops
+function Pen:loops(vertex)
+  local horizontal = self.direction == "LR" or self.direction == "RL"
+  -- The last cell of the box on the cross axis, where the loops start.
+  local side = vertex.c + vertex.csize - vertex.loop_csize - 1
+  for _, loop in ipairs(vertex.loops) do
+    local edge, first, along = loop.edge, vertex.m + loop.m, side + loop.turn
+    local last = first + loop.msize - 1
+    ---@param m integer
+    ---@param head? mermaid_text.Head
+    local function finish(m, head)
+      -- A line with a head there starts next to the box, one without joins its border.
+      self:line(m, side + (head and 1 or 0), m, along, nil, edge.line)
+      if head then
+        local x, y = self:cell(m, side + 1)
+        self.canvas:arrow(x, y, horizontal and "up" or "left", head)
+      end
+    end
+    finish(first, edge.tail)
+    finish(last, edge.head)
+    self:line(first, along, last, along, nil, edge.line)
+    if edge.label then
+      local x1, y1 = self:cell(first + 1, side + loop.label_c)
+      local x2, y2 = self:cell(last - 1, side + loop.label_c)
+      local x, y = math.min(x1, x2), math.min(y1, y2)
+      if horizontal then
+        -- The spaces on either side of the text, on the row of the line.
+        local _, line_row = self:cell(first, along)
+        self.canvas:text(x, line_row, (" "):rep(loop.msize - 2), "text")
+        x = x + 1
+      end
+      for index, line in ipairs(edge.label) do
+        local left = x + math.floor((loop.label_width - self.measure.width(line)) / 2)
+        self.canvas:text(left, y + index - 1, line, "text")
+      end
+    end
+  end
 end
 
 ---Write the label of `vertex` over the line through it, each line of text in the middle of the
@@ -2369,6 +2514,9 @@ function M.draw(graph, measure)
   for _, vertex in ipairs(vertices) do
     if vertex.node then
       boxes[#boxes + 1] = pen:box(vertex)
+      if vertex.loops then
+        pen:loops(vertex)
+      end
     elseif not vertex.border and not vertex.cut then
       -- Through the port of the point, which is in the middle of a label.
       local c = column(vertex.up[1])

@@ -1230,6 +1230,215 @@ T["labels"]["are text, and their lines edges"] = function()
   })
 end
 
+T["self-loops"] = MiniTest.new_set()
+
+T["self-loops"]["leave a box and come back on one side, through their label, TD"] = function()
+  expect_drawing("flowchart TD\nA -->|again| A\nX --> A --> B", {
+    "┌───┐",
+    "│ X │",
+    "└─┬─┘",
+    "  │",
+    "  ▼",
+    "┌───┐",
+    "│   ├───┐",
+    "│ A │ again",
+    "│   │◄──┘",
+    "└─┬─┘",
+    "  │",
+    "  ▼",
+    "┌───┐",
+    "│ B │",
+    "└───┘",
+  })
+end
+
+T["self-loops"]["leave a box and come back on one side, through their label, BT"] = function()
+  expect_drawing("flowchart BT\nA -->|again| A\nX --> A --> B", {
+    "┌───┐",
+    "│ B │",
+    "└───┘",
+    "  ▲",
+    "  │",
+    "┌─┴─┐",
+    "│   │◄──┐",
+    "│ A │ again",
+    "│   ├───┘",
+    "└───┘",
+    "  ▲",
+    "  │",
+    "┌─┴─┐",
+    "│ X │",
+    "└───┘",
+  })
+end
+
+T["self-loops"]["leave a box and come back on one side, through their label, LR"] = function()
+  expect_drawing("flowchart LR\nA -->|again| A\nX --> A --> B", {
+    "┌───┐   ┌─────────┐   ┌───┐",
+    "│ X ├──►│    A    ├──►│ B │",
+    "└───┘   └┬────────┘   └───┘",
+    "         │       ▲",
+    "         └ again ┘",
+  })
+end
+
+T["self-loops"]["leave a box and come back on one side, through their label, RL"] = function()
+  expect_drawing("flowchart RL\nA -->|again| A\nX --> A --> B", {
+    "┌───┐   ┌─────────┐   ┌───┐",
+    "│ B │◄──┤    A    │◄──┤ X │",
+    "└───┘   └────────┬┘   └───┘",
+    "         ▲       │",
+    "         └ again ┘",
+  })
+end
+
+T["self-loops"]["are next to each other on a box with several"] = function()
+  expect_drawing("flowchart TD\nA -->|a<br>wider one| A\nA <-.-> A", {
+    "┌───┐",
+    "│   ├─────┐",
+    "│   │     a",
+    "│   │ wider one",
+    "│   │◄────┘",
+    "│ A │",
+    "│   │◄┄┐",
+    "│   │  ┆",
+    "│   │◄┄┘",
+    "│   │",
+    "└───┘",
+  })
+  expect_drawing("flowchart LR\nA -->|a<br>wider one| A\nA <-.-> A", {
+    "┌─────────────────┐",
+    "│        A        │",
+    "└┬────────────────┘",
+    " │           ▲ ▲ ▲",
+    " └     a     ┘ └┄┘",
+    "   wider one",
+  })
+end
+
+T["self-loops"]["stay inside the frame of their node's subgraph"] = function()
+  expect_drawing("flowchart TD\nsubgraph S\nA -->|again| A\nend\nA --> B", {
+    "┌─ S ─────────┐",
+    "│             │",
+    "│ ┌───┐       │",
+    "│ │   ├───┐   │",
+    "│ │ A │ again │",
+    "│ │   │◄──┘   │",
+    "│ └─┬─┘       │",
+    "│   │         │",
+    "└───│─────────┘",
+    "    │",
+    "    ▼",
+    "  ┌───┐",
+    "  │ B │",
+    "  └───┘",
+  })
+  expect_drawing("flowchart LR\nsubgraph S\nA -->|again| A\nend\nA --> B", {
+    "┌─ S ─────────┐",
+    "│             │",
+    "│ ┌─────────┐ │   ┌───┐",
+    "│ │    A    ├────►│ B │",
+    "│ └┬────────┘ │   └───┘",
+    "│  │       ▲  │",
+    "│  └ again ┘  │",
+    "│             │",
+    "└─────────────┘",
+  })
+end
+
+T["self-loops"]["do not change which node a link to a subgraph leads to"] = function()
+  -- `a` points at itself only: it is still the first node of `S` that no other one points at.
+  local function lines(loop)
+    local canvas, boxes = draw("flowchart TD\nsubgraph S\na\nb\nend\nx --> S" .. loop)
+    return canvas:lines(), boxes
+  end
+  local _, plain = lines("")
+  local _, looped = lines("\na --> a")
+  eq(looped[1].y, plain[1].y)
+  eq(looped[3].x < looped[2].x, true)
+end
+
+T["parallel edges"] = MiniTest.new_set()
+
+T["parallel edges"]["have a line, a label and heads each, TD"] = function()
+  expect_drawing("flowchart TD\nA -->|one| B\nA -.->|two| B\nB ==>|three| A", {
+    "      ┌─────┐",
+    "      │  A  │",
+    "      └┬─┬──┘",
+    "       │ ┆ ▲",
+    "  ┌────┘ ┆ ┗━━━━━┓",
+    "  │      ┆       ┃",
+    " one    two    three",
+    "  │      ┆       ┃",
+    "  └────┐ ┆ ┏━━━━━┛",
+    "       ▼ ▼ ┃",
+    "      ┌────┴┐",
+    "      │  B  │",
+    "      └─────┘",
+  })
+end
+
+T["parallel edges"]["have a line, a label and heads each, BT"] = function()
+  expect_drawing("flowchart BT\nA -->|one| B\nA -.->|two| B\nB ==>|three| A", {
+    "      ┌─────┐",
+    "      │  B  │",
+    "      └────┬┘",
+    "       ▲ ▲ ┃",
+    "  ┌────┘ ┆ ┗━━━━━┓",
+    "  │      ┆       ┃",
+    " one    two    three",
+    "  │      ┆       ┃",
+    "  └────┐ ┆ ┏━━━━━┛",
+    "       │ ┆ ▼",
+    "      ┌┴─┴──┐",
+    "      │  A  │",
+    "      └─────┘",
+  })
+end
+
+T["parallel edges"]["have a line, a label and heads each, LR"] = function()
+  expect_drawing("flowchart LR\nA -->|one| B\nA -.->|two| B\nB ==>|three| A", {
+    "┌───┐ ┌── one ──┐ ┌───┐",
+    "│   ├─┘         └►│   │",
+    "│ A ├┄┄┄┄ two ┄┄┄►│ B │",
+    "│   │◄┓         ┏━┤   │",
+    "└───┘ ┗━ three ━┛ └───┘",
+  })
+end
+
+T["parallel edges"]["have a line, a label and heads each, RL"] = function()
+  expect_drawing("flowchart RL\nA -->|one| B\nA -.->|two| B\nB ==>|three| A", {
+    "┌───┐ ┌── one ──┐ ┌───┐",
+    "│   │◄┘         └─┤   │",
+    "│ B │◄┄┄┄ two ┄┄┄┄┤ A │",
+    "│   ├━┓         ┏►│   │",
+    "└───┘ ┗━ three ━┛ └───┘",
+  })
+end
+
+T["parallel edges"]["that look alike do not share a line"] = function()
+  expect_drawing("flowchart TD\nA -->|yes| B\nA -->|no| B", {
+    "┌─────┐",
+    "│  A  │",
+    "└──┬─┬┘",
+    "   │ └───┐",
+    "   │     │",
+    "  yes    no",
+    "   └─┐ ┌─┘",
+    "     ▼ ▼",
+    "  ┌─────┐",
+    "  │  B  │",
+    "  └─────┘",
+  })
+  expect_drawing("flowchart LR\nA -->|yes| B\nA -->|no| B\nA --> B", {
+    "┌───┐ ┌─ yes ─┐ ┌───┐",
+    "│   ├─┘       └►│   │",
+    "│ A ├─── no ───►│ B │",
+    "│   ├─┐       ┌►│   │",
+    "└───┘ └───────┘ └───┘",
+  })
+end
+
 T["subgraphs"] = MiniTest.new_set()
 
 T["subgraphs"]["frames the boxes of a subgraph, its title after the line that crosses its top"] = function()
@@ -2247,7 +2456,7 @@ local function styled_graph(random, direction, labeled)
       local look = LOOKS[random(1, #LOOKS)]
       local length = random(1, 4) == 1 and random(2, 3) or 1
       local label = labeled and random(1, 2) == 1 and EDGE_LABELS[random(1, #EDGE_LABELS)] or nil
-      -- Another look between the same two nodes is not added.
+      -- The same look between the same two nodes is not added again.
       graph:add_edge(
         "N" .. from,
         "N" .. to,
@@ -2411,6 +2620,56 @@ for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
   end
 end
 
+-- A graph of a few nodes, some of them in a subgraph, with many edges: several between the same two
+-- nodes, some that look alike but for their label or length, and self-loops.
+local function crowded_graph(random, direction)
+  local graph = Graph.new(direction)
+  local count = random(1, 4)
+  local subgraph = random(1, 2) == 1 and assert(graph:add_subgraph("S", { "Title" })) or nil
+  local labels = { { "A longer label" }, { "日本語", "two" }, { "x", "y", "z" } }
+  for index = 1, count do
+    graph:add_node("N" .. index, labels[random(1, 8)], SHAPES[random(1, #SHAPES)])
+    if subgraph and (index == 1 or random(1, 2) == 1) then
+      graph:add_member(subgraph, "N" .. index)
+    end
+  end
+  for _ = 1, random(2, 3 * count + 2) do
+    local from, to = "N" .. random(1, count), "N" .. random(1, count)
+    if subgraph and random(1, 6) == 1 and graph:subgraph_of(from) == nil then
+      to = "S"
+    end
+    local look = LOOKS[random(1, 2) == 1 and 1 or random(1, #LOOKS)]
+    local length = random(1, 4) == 1 and 2 or 1
+    local label = random(1, 2) == 1 and EDGE_LABELS[random(1, #EDGE_LABELS)] or nil
+    graph:add_edge(from, to, { line = look.line, head = look.head, tail = look.tail, length = length, label = label })
+  end
+  return graph
+end
+
+for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
+  T["invariants"]["hold for generated graphs with self-loops and parallel edges drawn " .. direction] = function()
+    local seed = 20261228
+    local function random(low, high)
+      seed = (seed * 1103515245 + 12345) % 2147483648
+      return low + math.floor(seed / 65536) % (high - low + 1)
+    end
+    local drawn = 0
+    for _ = 1, 300 do
+      local graph = crowded_graph(random, direction)
+      local found = problem(graph)
+      if found ~= "the graph is not drawn: a link to a subgraph would not end at its frame" then
+        drawn = drawn + 1
+        if found then
+          local canvas = layout.draw(graph, neovim)
+          local lines = canvas and table.concat(canvas:lines(), "\n") or ""
+          error(("%s (%s)\n%s"):format(found, describe_clustered(graph), lines), 0)
+        end
+      end
+    end
+    eq(drawn > 270, true)
+  end
+end
+
 T["invariants"]["hold for a line that is led around the others"] = function()
   local source = "flowchart LR\nN1 --> N5\nN1 --> N4\nN4 --> N5\nN3 --> N1\nN5 --> N3\nN2 --> N4"
   for _, direction in ipairs({ "LR", "RL", "TB", "BT" }) do
@@ -2448,6 +2707,11 @@ T["invariants"]["hold for the diagrams of the other cases"] = function()
     "graph LR\nsubgraph S\nA --> B\nsubgraph T [Inner]\nC\nend\nend\nS <--> D\nT --o D\nA --> C",
     "graph BT\nsubgraph one\na1 --> a2\nend\nsubgraph two\nb1 --> b2\nend\none ==> two\na1 -- x --> b1",
     "graph RL\nsubgraph one [A long title]\na1 --> a2\nend\nb --> one\na2 --> b",
+    "graph LR\nA -->|again| A\nX --> A --> B",
+    "graph TD\nA((c)) --> A\nB[(db)] -->|x| B\nC{r} --- C\nD{{h}} o--o D\nE([s]) -.->|two<br>lines| E",
+    "graph RL\nA((c)) --> A\nB[(db)] -->|x| B\nC{r} --- C\nD{{h}} o--o D\nE([s]) -.->|two<br>lines| E",
+    "graph BT\nA -->|one| B\nA -.->|two| B\nB ==>|three| A\nA -->|four| B",
+    "graph LR\nsubgraph S\nA -->|again| A\nend\nS -->|x| B\nS -->|y| B\nB -->|z| S",
   }
   for _, source in ipairs(sources) do
     local graph = assert(flowchart.parse(vim.split(source, "\n", { plain = true }), neovim))
@@ -2491,6 +2755,53 @@ T["invariants"]["read the edges from the drawing itself"] = function()
   canvas:arrow(2, 7, "down")
   local two = { { id = "A", x = 0, y = 0, width = 5, height = 3 }, { id = "B", x = 0, y = 8, width = 5, height = 3 } }
   eq(read_edges(canvas, two), { "A>?", "B>?" })
+  -- Self-loops, from their start or their head, and how many times each edge is found: once from
+  -- either end.
+  for _, direction in ipairs({ "TD", "LR" }) do
+    local found
+    canvas, boxes = draw("graph " .. direction .. "\nA -->|x| A\nA x-.-x A\nA === A\nA --> B\nA ---> B")
+    eq(read_edges(canvas, boxes), { "A-A thick", 'A>A "x"', "A>B", "Ax-xA dotted" })
+    found = select(2, read_edges(canvas, boxes))
+    eq(found, { ["A-A thick"] = 2, ['A>A "x"'] = 2, ["A>B"] = 4, ["Ax-xA dotted"] = 2 })
+  end
+  -- A line that ends on another side of its box, or meets another line, is no self-loop.
+  canvas = Canvas.new(neovim)
+  canvas:box(0, 0, 5, 3)
+  canvas:line(4, 1, 7, 1, "edge")
+  canvas:line(7, 1, 7, 4, "edge")
+  canvas:line(7, 4, 2, 4, "edge")
+  canvas:line(2, 4, 2, 2, "edge")
+  eq(read_edges(canvas, { { id = "A", x = 0, y = 0, width = 5, height = 3 } }), { "A>?" })
+  -- Nor is one that crosses the border of a frame.
+  canvas = Canvas.new(neovim)
+  canvas:frame(0, 0, 11, 9, "S", -1)
+  canvas:box(2, 2, 5, 5)
+  canvas:line(6, 3, 14, 3, "edge", 1)
+  canvas:line(14, 3, 14, 5, "edge", 1)
+  canvas:line(14, 5, 6, 5, "edge", 1)
+  local inner, outer =
+    { id = "A", x = 2, y = 2, width = 5, height = 5 }, { id = "S", x = 0, y = 0, width = 11, height = 9 }
+  eq(read_edges(canvas, { inner }, { outer }), { "A>?" })
+  -- Nor is one that crosses another line.
+  canvas = Canvas.new(neovim)
+  canvas:box(0, 0, 5, 5)
+  canvas:line(6, 0, 6, 6, "edge", 2)
+  canvas:line(4, 1, 8, 1, "edge", 1)
+  canvas:line(8, 1, 8, 3, "edge", 1)
+  canvas:line(8, 3, 4, 3, "edge", 1)
+  eq(read_edges(canvas, { { id = "A", x = 0, y = 0, width = 5, height = 5 } }), { "A>?" })
+  -- Two lines to the same box that share their start are not two edges.
+  canvas = Canvas.new(neovim)
+  canvas:box(0, 0, 9, 3)
+  canvas:box(0, 6, 9, 3)
+  canvas:line(4, 2, 4, 3, "edge")
+  canvas:line(2, 3, 6, 3, "edge")
+  canvas:line(2, 3, 2, 5, "edge")
+  canvas:line(6, 3, 6, 5, "edge")
+  canvas:arrow(2, 5, "down")
+  canvas:arrow(6, 5, "down")
+  two = { { id = "A", x = 0, y = 0, width = 9, height = 3 }, { id = "B", x = 0, y = 6, width = 9, height = 3 } }
+  eq(read_edges(canvas, two), { "A>?", "A>B" })
   -- Over the borders of frames, and to and from frames: their heads and the lines that join them.
   local frames
   canvas, boxes, frames = draw("graph TD\nsubgraph S\nA\nend\nX --> S\nS --- Y\nX --> A\nZ ==> A")

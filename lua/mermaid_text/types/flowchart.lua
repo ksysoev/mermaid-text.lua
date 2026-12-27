@@ -24,14 +24,17 @@ local LIMITS = {
 
 ---The ranks that the long links of `graph` add to the layout: a link of length n crosses n - 1
 ---ranks between its ends, each a point to place like a node. A link with text is at least two
----ranks long, as the layout puts its text on a rank of its own.
+---ranks long, as the layout puts its text on a rank of its own. A link from a node to itself is drawn
+---beside the node, and adds none.
 ---@param graph mermaid_text.Graph
 ---@return integer
 local function long_link_ranks(graph)
   local ranks = 0
   for _, edge in ipairs(graph.edges) do
-    local length = edge.label and math.max(edge.length, 2) or edge.length
-    ranks = ranks + length - 1
+    if edge.from ~= edge.to then
+      local length = edge.label and math.max(edge.length, 2) or edge.length
+      ranks = ranks + length - 1
+    end
   end
   return ranks
 end

@@ -2,7 +2,8 @@
 --- mermaid_text.Graph out. It reads the part of the syntax this package draws: the header with its
 --- direction, nodes of the classic shapes (`A`, `A[Text]`, `A(Text)`, `A{Text}`, …) with quoted
 --- text and entity codes, links of each kind (`-->`, `---`, `-.->`, `==>`, longer ones, with
---- arrowheads, circles or crosses on one end or both, and labels), chains of them, `&` between nodes,
+--- arrowheads, circles or crosses on one end or both, and labels), also several between two nodes and
+--- one from a node to itself, chains of them, `&` between nodes,
 --- subgraphs (`subgraph` … `end`, nested, with links to and from them), `;` and `%%` comment lines.
 --- Styles, classes and click actions are read and left out: this package does not apply them. Anything
 --- else is an error that names the line and the construct, never a guess: a diagram this package cannot
@@ -676,13 +677,7 @@ local function read_statement(scanner, state)
     end
     for _, from in ipairs(froms) do
       for _, to in ipairs(tos) do
-        if to == from then
-          return unsupported(scanner, "self-loops are")
-        end
-        local ok, edge_err = graph:add_edge(from, to, link)
-        if not ok then
-          return nil, errors.at_line(edge_err --[[@as mermaid_text.Error]], scanner.lnum)
-        end
+        graph:add_edge(from, to, link)
         local key = from .. "\0" .. to
         state.links[key] = state.links[key] or scanner.lnum
         -- Stop at once: groups joined by `&` multiply into edges, `A & … --> B & …` of a
@@ -751,7 +746,7 @@ end
 ---subgraph, in the order of their `end`, takes the nodes its statements named that no subgraph
 ---took before, and the subgraphs they named that are at the top, unless that one is the subgraph
 ---or a subgraph it is in. Then check what a layout cannot draw: an empty subgraph, and a link between a
----subgraph and a node or a subgraph inside it.
+---subgraph and itself, or a node or a subgraph inside it.
 ---@param state mermaid_text.flowchart.State
 ---@return boolean|nil ok
 ---@return mermaid_text.Error|nil err
@@ -795,7 +790,9 @@ local function resolve_subgraphs(state)
     local to_in = to or graph:subgraph_of(edge.to)
     if (from and Graph.within(to_in, from)) or (to and Graph.within(from_in, to)) then
       local lnum = state.links[edge.from .. "\0" .. edge.to]
-      local err = errors.unsupported("links between a subgraph and its own nodes are not supported yet")
+      local what = from and from == to and "links from a subgraph to itself"
+        or "links between a subgraph and its own nodes"
+      local err = errors.unsupported(what .. " are not supported yet")
       return nil, errors.at_line(err, lnum)
     end
   end
