@@ -463,13 +463,14 @@ local function place_all(group, all, width, height)
     ---@type table<mermaid_text.treemap.Tile, integer>
     local cells = {}
     local scale = count_cells(group, cells) / value
-    -- How far the leaves are from their parts of the cells, all together.
+    -- How far the leaves are from their parts of the cells, all together. One whose part is less than the smallest box
+    -- should have that.
     local off = 0
     for _, tile in ipairs(all) do
       if tile.group then
         tile.weight = tile.value + (tile.width * tile.height - cells[tile]) / scale
       else
-        local ratio = cells[tile] / (tile.value * scale)
+        local ratio = cells[tile] / math.max(tile.value * scale, tile.min_width * MIN_HEIGHT)
         off = off + math.max(ratio, 1 / ratio) - 1
       end
     end
@@ -603,6 +604,35 @@ local function list_rows(tiles, width, measure)
   return rows
 end
 
+---Draw the map in a height, with the title above it and the list below it.
+---@param group mermaid_text.treemap.Group
+---@param all mermaid_text.treemap.Tile[] also those in sections
+---@param width integer
+---@param height integer enough for the boxes
+---@param above string[] the lines of the title
+---@param measure mermaid_text.Measure
+---@return mermaid_text.Canvas
+---@return integer rows of the whole drawing
+local function draw_map(group, all, width, height, above, measure)
+  place_all(group, all, width, height)
+  local canvas = require("mermaid_text.canvas").new(measure)
+  for index, line in ipairs(above) do
+    canvas:text(math.floor((width - measure.width(line)) / 2), index - 1, line, "text")
+  end
+  ---@type mermaid_text.treemap.Tile[]
+  local numbered = {}
+  for _, tile in ipairs(all) do
+    if draw_tile(canvas, tile, #above, #numbered + 1, measure) then
+      numbered[#numbered + 1] = tile
+    end
+  end
+  local list = list_rows(numbered, width, measure)
+  for index, line in ipairs(list) do
+    canvas:text(0, #above + height + index, line, "text")
+  end
+  return canvas, #above + height + (#list > 0 and #list + 1 or 0)
+end
+
 ---Draw a treemap.
 ---@param map mermaid_text.Treemap
 ---@param measure mermaid_text.Measure
@@ -639,28 +669,16 @@ function M.draw(map, measure, width, limits, title)
   if #above + math.max(half, least) > limits.rows then
     return nil, errors.too_large(("too large to draw (%d rows)"):format(#above + math.max(half, least)))
   end
+  half = math.max(half, least)
   -- In the least height all boxes would be the smallest ones, those of large values too.
-  local height = math.max(half, least, math.min(math.floor(least * SPARE), limits.rows - #above))
-  place_all(group, all, width, height)
-
-  local canvas = require("mermaid_text.canvas").new(measure)
-  for index, line in ipairs(above) do
-    canvas:text(math.floor((width - measure.width(line)) / 2), index - 1, line, "text")
+  local height = math.max(half, math.min(math.floor(least * SPARE), limits.rows - #above))
+  local canvas, rows = draw_map(group, all, width, height, above, measure)
+  if rows > limits.rows and height > half then
+    -- Without the spare rows there may be room for the list.
+    canvas, rows = draw_map(group, all, width, half, above, measure)
   end
-  ---@type mermaid_text.treemap.Tile[]
-  local numbered = {}
-  for _, tile in ipairs(all) do
-    if draw_tile(canvas, tile, #above, #numbered + 1, measure) then
-      numbered[#numbered + 1] = tile
-    end
-  end
-  local list = list_rows(numbered, width, measure)
-  local rows = #above + height + (#list > 0 and #list + 1 or 0)
   if rows > limits.rows then
     return nil, errors.too_large(("too large to draw (%d rows)"):format(rows))
-  end
-  for index, line in ipairs(list) do
-    canvas:text(0, #above + height + index, line, "text")
   end
   return canvas
 end

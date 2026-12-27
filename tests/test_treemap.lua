@@ -153,7 +153,8 @@ click A "https://example.com" "It's"
 click A callback
 link A: Home @ https://example.com
 links A: {}
-classDef three color:red; "d": 4]],
+classDef three color:red; "d": 4
+classDef four color:red; class A four]],
     { "A", ">a = 1 (1)", ">b = 2 (2)", ">c = 3 (3)", ">d = 4 (4)" },
   },
 }
@@ -166,8 +167,8 @@ for _, case in ipairs(READS) do
   end
 end
 
-T["reads"]["many rows on one line in linear time"] = function()
-  local source = "treemap\n" .. ('"a": 1 '):rep(20000)
+T["reads"]["many rows and styles on one line in linear time"] = function()
+  local source = "treemap\n" .. ('"a": 1 classDef a b;'):rep(20000)
   local start = os.clock()
   eq(#outline(source), 20000)
   eq(os.clock() - start < 2, true)
@@ -195,6 +196,7 @@ local ERRORS = {
   { "a value with an exponent", '"a": 1e5', "syntax", 'line 2: cannot parse "e5"' },
   { "a name without quotes", '"a": 1\nb: 2', "syntax", 'line 3: cannot parse "b: 2"' },
   { "a name that is not closed", '"a": 1\n"b: 2', "syntax", 'line 3: cannot parse ""b: 2"' },
+  { "styling after a row on its line", '"a": 1 style "b": 200', "syntax", 'line 2: cannot parse "style "b": 200"' },
   { "a word that starts as a title", '"a": 1\ntitles b', "syntax", 'line 3: cannot parse "titles b"' },
   { "no rows", "", "syntax", "the diagram has no leaf with a value of more than 0" },
   { "sections only", '"A"\n  "B"', "syntax", "the diagram has no leaf with a value of more than 0" },
@@ -442,6 +444,47 @@ T["draws"]["a small leaf in a smaller box than a larger one"] = function()
   for index = 2, 6 do
     eq(areas[index - 1] < areas[index] * 1.1, true)
   end
+end
+
+T["draws"]["boxes near their parts beside a leaf that is much too small for one"] = function()
+  local lines = assert(draw(
+    [[
+treemap
+"n1": 33
+"S2"
+  "n2": 1
+  "S3"
+    "n3": 22
+"n4": 35
+"S5"
+  "n5": 26
+  "n6": 15
+"n7": 25
+"S8"
+  "n8": 33
+  "n9": 45
+"S10"
+  "n10": 44
+  "n11": 44
+"S12"
+  "n12": 2
+"n13": 1]],
+    40
+  ))
+  local areas = areas_of(lines, { "n3 ", "n1 ", "n9 " })
+  -- The smallest box takes 12 cells.
+  eq(areas[1] > 2 * 12, true)
+  eq(areas[2] > areas[1] and areas[3] > areas[1], true)
+end
+
+T["draws"]["a map without spare rows when the list needs them"] = function()
+  local source = { "treemap" }
+  for index = 1, 100 do
+    source[#source + 1] = ('"Item %d": %d'):format(index, 1000000 + index)
+  end
+  local lines = assert(draw(table.concat(source, "\n"), 40, { treemap = { rows = 150 } }))
+  eq(#lines <= 150, true)
+  eq(count_boxes(lines), 100)
 end
 
 T["draws"]["values that are far apart"] = function()

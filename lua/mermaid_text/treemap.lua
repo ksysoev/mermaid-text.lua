@@ -33,6 +33,7 @@ local M = {}
 ---@field text string the lines of the source, joined by "\n"
 ---@field pos integer
 ---@field lnum integer the line of `pos`
+---@field clear integer the position after the keyword, or after the last `classDef`: styling may follow on that line
 ---@field measure mermaid_text.Measure
 local Reader = {}
 Reader.__index = Reader
@@ -62,6 +63,7 @@ end
 
 ---The indentation of what is at the current position: the characters of the white space right before it on its line.
 ---@return integer
+---@return integer before the position before that white space
 function Reader:indent()
   local count, pos = 0, self.pos - 1
   while true do
@@ -72,7 +74,7 @@ function Reader:indent()
     elseif pos > 1 and self.text:sub(pos - 1, pos) == Text.NBSP then
       pos = pos - 2
     else
-      return count
+      return count, pos
     end
     count = count + 1
   end
@@ -143,19 +145,29 @@ end
 ---@return string|nil title
 function Reader:statement()
   local word = self.text:match("^%a+", self.pos)
+  local after = self.pos + #(word or "")
   if word ~= "title" and not Text.STYLING_WORDS[word] then
     return false
-  end
-  local line = self.text:match("^[^\n]*", self.pos)
-  if #line > #word and Text.skip_blanks(line, #word + 1) == #word + 1 then
+  elseif after <= #self.text and Text.skip_blanks(self.text, after) == after then
     return false
-  elseif word == "title" then
-    self:move(self.pos + #line)
-    local title = Text.strip(line:sub(#word + 1))
-    return true, Text.quoted_line(title:match('^"(`.*`)"$') or title)
+  elseif word == "classDef" then
+    -- As in Mermaid, a row may come after its `;`, and it may come after a row.
+    local stop = self.text:find("[;\n]", after) or #self.text + 1
+    self:move(self.text:sub(stop, stop) == ";" and stop + 1 or stop)
+    self.clear = self.pos
+    return true
   end
-  -- As in Mermaid, a row may come after the `;` of a `classDef`.
-  self:move(self.pos + #(word == "classDef" and line:match("^[^;]*;") or line))
+  local _, before = self:indent()
+  local stop = self.text:find("\n", after, true) or #self.text + 1
+  if word == "title" then
+    local title = Text.strip(self.text:sub(after, stop - 1))
+    self:move(stop)
+    return true, Text.quoted_line(title:match('^"(`.*`)"$') or title)
+  elseif before > 0 and before + 1 ~= self.clear and self.text:sub(before, before) ~= "\n" then
+    -- After a row this is a mistake, and a row after it would be lost.
+    return false
+  end
+  self:move(stop)
   return true
 end
 
@@ -170,6 +182,7 @@ function Reader:header()
     return self:cannot_parse()
   end
   self:move(self.pos + #word)
+  self.clear = self.pos
 end
 
 ---Read the source of a treemap.
@@ -180,7 +193,7 @@ end
 function M.parse(lines, measure)
   -- In one text, as a row may be on several lines.
   local text = Text.quote_attributes(table.concat(lines, "\n"))
-  local reader = setmetatable({ text = text, pos = 1, lnum = 1, measure = measure }, Reader)
+  local reader = setmetatable({ text = text, pos = 1, lnum = 1, clear = 1, measure = measure }, Reader)
   local header_err = reader:header()
   if header_err then
     return nil, header_err
