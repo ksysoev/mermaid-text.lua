@@ -215,7 +215,7 @@ local function label_of(raw)
     return Text.entity(name) and "#" .. name .. ";" or nil
   end))) or { "" }
   for _, line in ipairs(lines) do
-    if Blanks.strip(line) ~= "" then
+    if line:find("%S") then
       return lines, false
     end
   end

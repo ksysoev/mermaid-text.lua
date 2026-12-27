@@ -206,7 +206,7 @@ end
 ---@return mermaid_text.Error|nil err
 ---@return boolean|nil blank whether it does not parse for its text, which is blank but not empty
 local function read_inner_label(scanner, line)
-  local text = scanner.text
+  local text, opened = scanner.text, scanner.pos
   skip_spaces(scanner)
   local err = Scan.quote_error(scanner, line == "thick" and "==" or line == "dotted" and "%-?%." or "%-%-")
   if err then
@@ -228,7 +228,7 @@ local function read_inner_label(scanner, line)
   if not finish then
     return nil
   end
-  local raw = Blanks.strip(scanner.raw:sub(scanner.pos, finish - 1))
+  local raw = Blanks.label(scanner.raw:sub(opened, finish - 1))
   local quoted = raw:match('^"(.*)"$')
   raw = quoted or raw
   if raw:find('"', 1, true) then
@@ -404,7 +404,7 @@ local function read_subgraph_header(scanner)
   if not id then
     id = table.concat(label_lines(Blanks.spaced(raw)) or title, " ")
   end
-  return Blanks.strip(id), title
+  return Blanks.label(id), title
 end
 
 ---Read a `subgraph` statement: open a subgraph, nested in the innermost open one.

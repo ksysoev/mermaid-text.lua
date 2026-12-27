@@ -627,15 +627,17 @@ end
 ---(`Vec~&str~`, `List~?~`), and two tildes are a pair whatever follows them (`List~int~items`). A text whose pairs are
 ---still not clear stays as it is.
 ---@param text string one line
+---@param masked? string `text` with plain spaces for its other blanks, as long as it is
 ---@return string
-function M.generics(text)
+function M.generics(text, masked)
+  masked = masked or text
   ---@type integer[]
   local positions = {}
   for pos in text:gmatch("()~") do
     positions[#positions + 1] = pos --[[@as integer]]
   end
-  local opens = match_tildes(text, positions, false) or match_tildes(text, positions, true)
-  if not opens and #positions == 2 and text:find("^[^%s~]", positions[1] + 1) then
+  local opens = match_tildes(masked, positions, false) or match_tildes(masked, positions, true)
+  if not opens and #positions == 2 and masked:find("^[^%s~]", positions[1] + 1) then
     opens = { true, false }
   end
   if not opens then

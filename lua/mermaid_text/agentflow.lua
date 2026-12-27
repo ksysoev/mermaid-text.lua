@@ -328,7 +328,7 @@ local function read_link(scanner, state)
     local finish = from and text:find("--", from, true)
     if finish then
       run, mark, stop = text:match("^%-(%-+)([>x])()", finish)
-      raw = Blanks.strip(scanner.raw:sub(opened, finish - 1))
+      raw = Blanks.label(scanner.raw:sub(pos + 2, finish - 1))
       raw = raw:match('^"(.*)"$') or raw
       if run and not raw:find('"', 1, true) then
         link = { line = "normal", head = HEADS[mark], length = #run }
@@ -367,7 +367,8 @@ end
 local function read_declaration(scanner)
   local text, start = scanner.text, scanner.pos
   local raw, err
-  if text:sub(start, start) == '"' then
+  local quoted = text:sub(start, start) == '"'
+  if quoted then
     raw, err = read_text(scanner, "", Scan.NODE_TEXT)
     if err then
       return nil, err
@@ -376,8 +377,9 @@ local function read_declaration(scanner)
     scanner.pos = text:match('^[^%[%]%(%){}"|;@<>]*()', start)
     raw = scanner.raw:sub(start, scanner.pos - 1)
   end
-  raw = Blanks.strip(raw or "")
-  local id = Blanks.spaced(raw)
+  -- In quotes, the blanks around it are shown.
+  raw = quoted and util.trim(raw or "") or Blanks.strip(raw or "")
+  local id = Blanks.spaced(Blanks.label(raw))
   if id == "" then
     scanner.pos = start
     return cannot_parse(scanner)

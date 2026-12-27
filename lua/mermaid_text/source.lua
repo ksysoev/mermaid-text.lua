@@ -1333,8 +1333,8 @@ local function read_line(raw, lines, lnum, place, quotes)
   local kept, rest = "", raw[lnum]
   -- The texts that `rest` may have.
   local texts = quotes.texts
-  -- Whether something is taken out before `rest`.
-  local cut = false
+  -- Whether something is taken out before `rest`, and the first word of the diagram is before it.
+  local cut, begun = false, false
   -- The line that `rest` is the end of, and its mask: made once, as a line may have many directives.
   ---@type string|nil, string
   local line, masked = nil, ""
@@ -1363,7 +1363,9 @@ local function read_line(raw, lines, lnum, place, quotes)
     -- The keyword of a type with quoted places may come after a directive, and a statement after the keyword.
     if place == "header" then
       local word = first_word(kept .. Text.trim(rest)) or ""
-      quotes.blanks = M.is_keyword(word, BLANK_WORDS)
+      if not begun then
+        quotes.blanks = M.is_keyword(word, BLANK_WORDS)
+      end
       if M.is_keyword(word, WHOLE_LINE_WORDS) then
         lines[lnum] = kept .. rest
         return lnum
@@ -1435,6 +1437,10 @@ local function read_line(raw, lines, lnum, place, quotes)
       lines[lnum] = (place == "usecases" and kept ~= "") and before .. rest or kept
       return lnum
     end
+    if place == "header" and not begun and kept ~= "" then
+      -- What is after the directive may be on another line, without the word.
+      begun, quotes.blanks = true, M.is_keyword(first_word(kept) or "", BLANK_WORDS)
+    end
     if closer > lnum then
       lines[lnum] = kept
       for index = lnum + 1, closer - 1 do
@@ -1444,7 +1450,7 @@ local function read_line(raw, lines, lnum, place, quotes)
     end
     ---@cast next_pos integer
     rest, cut = raw[closer]:sub(next_pos), true
-    if place == "header" and kept == "" then
+    if place == "header" and not begun then
       rest = plain_start(rest)
       -- `rest` stays the end of the line.
       raw[closer] = raw[closer]:sub(1, next_pos - 1) .. rest

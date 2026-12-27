@@ -79,6 +79,7 @@ T["blanks"]["masks them without moving a character, and spaces them one for one"
     eq(Blanks.mask(text), "ä" .. blank .. "“b”" .. blank .. blank .. "あ")
     eq(Blanks.spaced(text), "ä “b”  あ")
   end
+  eq(Blanks.spaced("a\tb\r c"), "a b  c")
   eq(Blanks.mask("a \t\n“–€"), "a \t\n“–€")
   -- Bytes that are no UTF-8 stay.
   eq(Blanks.mask("\226\194\160\226\128"), "\226  \226\128")
@@ -153,7 +154,7 @@ local LISTED = {
   sequence = {
     sources = {
       "·sequenceDiagram·\n·participant·A·as·Alice·\n·actor·B·\n·A·->>·+·B·:·hi·\n·B·-->>·-·A·:·yo·;·A·-x·B·:·x",
-      "sequenceDiagram\n·Alice·Smith·->>·B:·x\n·participant·Alice·Smith·\n·Note·over·Alice·Smith·,·B·:·n\n"
+      "sequenceDiagram\n·Alice Smith·->>·B:·x\n·participant·Alice·Smith·\n·Note·over·Alice·Smith·,·B·:·n\n"
         .. "·Note·left·of·B·:·m·\n·note·right·of·B·:·o·\n·activate·Alice·Smith·\n·deactivate·Alice·Smith·",
       "sequenceDiagram\n·autonumber·10·5·\n·loop·often·\n·alt·one·\n·A->>B:x\n·else·two·\n·A->>B:·wrap:·y\n·end·\n·end·\n"
         .. "·autonumber·off·\n·par·a·\n·A->>B:x\n·and·b·\n·A->>B:x\n·end·\n·critical·c\n·option·d\n·end·\n·opt·e\n·end\n·break·f\n·end",
@@ -347,6 +348,93 @@ T["a type with all blanks"]["reads a name of several words as the same one with 
     -- A no-break space and an em space are as wide as a plain one.
     for _, blank in ipairs({ NBSP, EM_SPACE }) do
       eq(vim.tbl_map(Blanks.spaced, draw(fill(source, blank))), plain)
+    end
+  end
+end
+
+T["a type with all blanks"]["has them after a directive that ends on a line below the keyword"] = function()
+  local directive = " %%{init: {\n}}%%\n"
+  for _, char in ipairs(WIDE) do
+    for keyword, body in pairs({
+      ["flowchart LR"] = "A[x] --> B·%% note\n·accTitle: hello\n·%% x",
+      ["stateDiagram"] = "A --> B·%% note\n·accTitle: hello",
+      ["sequenceDiagram"] = "A->>B: x·%% note\n·accDescr {\nx\n}",
+      ["classDiagram"] = "A --> B·%% note\n·accTitle: hello",
+    }) do
+      local plain = draw(keyword .. "\n" .. fill(body, " "))
+      eq({ char[1], drawn(keyword .. directive .. fill(body, char[2])) }, { char[1], plain })
+      -- On the line where the directive ends too, and with nothing before it but the word.
+      eq({ char[1], drawn(keyword .. " %%{init: {\n}}%%" .. fill(body, char[2])) }, { char[1], plain })
+    end
+  end
+end
+
+-- Sources with a text of a wide blank only, that a sign or a quote closes: it is drawn.
+local BLANK_TEXTS = {
+  "flowchart LR\nA --·--> B",
+  "flowchart LR\nA -- · --> B",
+  "flowchart LR\nA == · ==> B",
+  "flowchart LR\nA -. · .-> B",
+  "flowchart LR\nA -->|·| B",
+  "flowchart LR\nA[·]",
+  'flowchart LR\nsubgraph "·"\nA\nend',
+  "swimlane LR\nA -- · --> B",
+  "agentflow LR\nA -- · --> B",
+  'agentflow LR\nflow "·"\nA\nend',
+  "classDiagram\nclass A <<·>>",
+  "classDiagram\nclass A {\n<<·>>\n}",
+  "classDiagram\nclass `·`",
+  'requirementDiagram\nrequirement "·" {\n}',
+  'block\na\nb\na -- "·" --> b',
+  'C4Context\nPerson(a, "A", "·")',
+  'C4Context\nPerson(a, "·A·")',
+}
+
+T["a type with all blanks"]["draws a text of nothing else that is closed"] = function()
+  for _, source in ipairs(BLANK_TEXTS) do
+    for _, blank in ipairs({ NBSP, EM_SPACE, IDEOGRAPHIC }) do
+      local lines = table.concat(draw(fill(source, blank)), "\n")
+      eq({ source, lines:find(blank, 1, true) ~= nil }, { source, true })
+    end
+  end
+  for _, source in ipairs({ "flowchart LR\nA --   --> B", "agentflow LR\nA --   --> B" }) do
+    eq(refusal(source), 'line 2: cannot parse "--   --> B"')
+  end
+end
+
+-- A name with a `·` where it first stands, and with a plain space after that.
+local WRITTEN = {
+  "sequenceDiagram\nparticipant 山田·太郎\n山田 太郎->>B: x",
+  "sequenceDiagram\nactor 山田·太郎\nactivate 山田 太郎",
+  "sequenceDiagram\n山田·太郎->>B: x\nB->>山田 太郎: y",
+  "sequenceDiagram\nB->>山田·太郎: x\n山田 太郎->>B: y",
+  "sequenceDiagram\nNote over 山田·太郎: x\nB->>山田 太郎: y",
+  "sequenceDiagram\nactivate 山田·太郎\nB->>山田 太郎: y",
+  "sequenceDiagram\nlink 山田·太郎: x @ y\nB->>山田 太郎: y",
+  "requirementDiagram\nrequirement 山田·太郎 {\n}\nelement e {\n}\ne - traces -> 山田 太郎",
+  "classDiagram\nclass `山田·太郎`\n`山田 太郎` --> C",
+  "flowchart\nsubgraph 山田·太郎\nA\nend",
+  "agentflow\nflow 山田·太郎\nA\nend",
+  "agentflow\nconnector 山田·太郎",
+  "kanban\n山田·太郎\n a",
+}
+
+T["a type with all blanks"]["shows a name as it is written where it first stands"] = function()
+  for _, source in ipairs(WRITTEN) do
+    for _, blank in ipairs({ NBSP, EM_SPACE, IDEOGRAPHIC }) do
+      local lines = table.concat(draw(fill(source, blank)), "\n")
+      eq({ source, lines:find("山田" .. blank .. "太郎", 1, true) ~= nil }, { source, true })
+      eq({ source, lines:find("山田 太郎", 1, true) }, { source })
+    end
+  end
+end
+
+T["a type with all blanks"]["reads the type parameters of a member beside each"] = function()
+  local source = "classDiagram\nclass A {\n+get(List~int~·x, List~int~·y) int\n+m(Map~K,·V~)\n+Vec~&str~·z\n}"
+  for _, char in ipairs(WIDE) do
+    local lines = table.concat(draw(fill(source, char[2])), "\n")
+    for _, member in ipairs({ "+get(List<int>·x, List<int>·y) int", "+m(Map<K,·V>)", "+Vec<&str>·z" }) do
+      eq({ char[1], member, lines:find(fill(member, char[2]), 1, true) ~= nil }, { char[1], member, true })
     end
   end
 end
@@ -595,6 +683,17 @@ end
 
 T["every type"]["reads the title of front matter after a byte order mark"] = function()
   eq(draw(BOM .. '---\ntitle: T\n---\npie\n"a" : 1'), draw('---\ntitle: T\n---\npie\n"a" : 1'))
+end
+
+T["every type"]["has only its own blanks after a directive below the keyword"] = function()
+  -- The line goes on after the keyword: a blank that the type does not know is no white space there.
+  for keyword, body in pairs({ erDiagram = "·A", pie = '·"a" : 1', gitGraph = "·commit", ["venn-beta"] = "·set A" }) do
+    local plain = draw(keyword .. " %%{init: {\n}}%%" .. fill(body, " "))
+    eq(
+      { keyword, vim.deep_equal(drawn(keyword .. " %%{init: {\n}}%%" .. fill(body, EM_SPACE)), plain) },
+      { keyword, false }
+    )
+  end
 end
 
 T["every type"]["takes a long run of blanks before its keyword without a long pause"] = function()

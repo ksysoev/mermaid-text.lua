@@ -217,9 +217,11 @@ end
 
 ---The id that `name`, a name of one or several words, writes: with plain spaces between the words, whatever stands there.
 ---@param name string
----@return string
+---@return string id
+---@return string text the id as it is written
 local function id_of(name)
-  return Blanks.spaced((strip(name)))
+  local text = strip(name)
+  return Blanks.spaced(text), text
 end
 
 ---Whether the `;` at `semicolon` ends an entity code (`#59;`) that starts at `from` or after it:
@@ -270,11 +272,12 @@ end
 ---The participant `id`, added as the last one when no statement named it before.
 ---@param state mermaid_text.sequence.State
 ---@param id string
+---@param text string the id as it is written, shown when no statement named it before
 ---@return mermaid_text.sequence.Participant
-local function participant(state, id)
+local function participant(state, id, text)
   local found = state.by_id[id]
   if not found then
-    found = { id = id, label = label_lines(id) or { id }, actor = false }
+    found = { id = id, label = label_lines(text) or { id }, actor = false }
     state.by_id[id] = found
     table.insert(state.sequence.participants, found)
   end
@@ -298,13 +301,13 @@ local function declaration(actor)
   return function(state, rest)
     local as, after = Blanks.mask(rest):match("%s()[aA][sS]%s+()")
     local alias = as and rest:sub(after)
-    local id = id_of(as and rest:sub(1, as - 1) or rest)
+    local id, text = id_of(as and rest:sub(1, as - 1) or rest)
     if not is_id(id) then
       -- With a type (`A@{ "type": "database" }`), which may go on over the next lines, Mermaid draws it.
       return cannot_parse(state, rest:find("^[^@{}]+@{") ~= nil)
     end
     local known = state.by_id[id] ~= nil
-    local declared = participant(state, id)
+    local declared = participant(state, id, text)
     if alias then
       declared.label = label_lines(alias) or { id }
       declared.actor = actor
@@ -341,11 +344,11 @@ end
 ---@return mermaid_text.sequence.Handler
 local function activation(kind)
   return function(state, rest)
-    local id = id_of(rest)
+    local id, text = id_of(rest)
     if not is_id(id) then
       return cannot_parse(state)
     end
-    participant(state, id)
+    participant(state, id, text)
     if kind == "activate" then
       activate(state, id)
     else
@@ -387,11 +390,12 @@ local function note(state, rest)
         return cannot_parse(state)
       end
       for index, id in ipairs(actors) do
-        actors[index] = id_of(id)
+        local text
+        actors[index], text = id_of(id)
         if not is_id(actors[index]) then
           return cannot_parse(state)
         end
-        participant(state, actors[index])
+        participant(state, actors[index], text)
       end
       if actors[2] == actors[1] then
         actors[2] = nil
@@ -491,12 +495,11 @@ end
 ---Nothing of it is drawn, but the participant it names is one of the diagram, as in Mermaid.
 ---@type mermaid_text.sequence.Handler
 local function menu(state, rest)
-  local id = rest:match("^([^:]*):")
-  id = id and id_of(id)
-  if not id or not is_id(id) then
+  local id, text = id_of(rest:match("^([^:]*):") or "")
+  if not is_id(id) then
     return cannot_parse(state)
   end
-  participant(state, id)
+  participant(state, id, text)
   return true
 end
 
@@ -580,9 +583,10 @@ local function message(state)
   if not first or not arrow then
     return cannot_parse(state)
   end
-  local from = id_of(head:sub(1, first - 1))
+  local from, from_text = id_of(head:sub(1, first - 1))
   local sign, to = strip(head:sub(first + #arrow[1])):match("^([%+%-]?)(.*)$")
-  to = id_of(to)
+  local to_text
+  to, to_text = id_of(to)
   if from:find("%(%)$") or to:find("^%(%)") then
     return unsupported(state, "central connections are")
   end
@@ -593,8 +597,8 @@ local function message(state)
   if not arrow[2] then
     return unsupported(state, "half arrows are")
   end
-  participant(state, from)
-  participant(state, to)
+  participant(state, from, from_text)
+  participant(state, to, to_text)
   if sign == "+" then
     activate(state, to)
   elseif sign == "-" then

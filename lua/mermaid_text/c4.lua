@@ -22,6 +22,7 @@ local Blanks = require("mermaid_text.blanks")
 local C4Graph = require("mermaid_text.c4_graph")
 local Source = require("mermaid_text.source")
 local errors = require("mermaid_text.errors")
+local util = require("mermaid_text.util")
 
 local M = {}
 
@@ -219,7 +220,7 @@ local function read_quoted(state)
   if not quote then
     return not_closed(state)
   end
-  local text = Blanks.strip(state.text:sub(state.pos, quote - 1))
+  local text = util.trim(state.text:sub(state.pos, quote - 1))
   state.pos = quote + 1
   return text
 end
@@ -275,7 +276,7 @@ local function read_arguments(state, slots)
         return nil, errors.not_supported("markdown strings are", state.lnum)
       end
       if name then
-        values[name] = NAMES[name] and Blanks.spaced(value) or value
+        values[name] = NAMES[name] and Blanks.strip(Blanks.spaced(value)) or value
       end
       if not accept(state, ",") and not state.text:find("^%)", state.pos) then
         if state.pos > #state.text then

@@ -63,11 +63,11 @@ function M.mask(text)
   return replaced(text, SPACES)
 end
 
----`text` with one plain space for each blank that `%s` does not find.
+---`text`, which is on one line, with one plain space for each blank.
 ---@param text string
 ---@return string
 function M.spaced(text)
-  return replaced(text, SPACE)
+  return (replaced(text, SPACE):gsub("%s", " "))
 end
 
 ---The bytes of the blank at `pos`, or before it, that `%s` does not find.
@@ -129,6 +129,15 @@ function M.strip(text)
     last = last - size
   end
   return text:sub(first, last), indent
+end
+
+---The text of a label without the blanks around it. One that is nothing but blanks, and not all of ASCII, is a label
+---too: it draws them.
+---@param text string
+---@return string
+function M.label(text)
+  local stripped = M.strip(text)
+  return stripped ~= "" and stripped or util.trim(text)
 end
 
 return M

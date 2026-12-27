@@ -267,7 +267,7 @@ local function read_name(state)
   local text = state.text
   local written, after = state.raw:match("^`([^`]+)`()", state.pos)
   local id = written and Blanks.spaced(written)
-  if id and not Text.label_lines(id) then
+  if written and not Text.label_lines(written) then
     -- Mermaid draws it.
     return nil, errors.at_line(errors.unsupported("a name is blank"), state.lnum)
   elseif not id then
@@ -307,7 +307,7 @@ end
 ---@param record mermaid_text.class.Record
 ---@param raw string
 local function annotate(record, raw)
-  record.annotations[#record.annotations + 1] = Text.label_lines("«" .. Blanks.strip(raw) .. "»")
+  record.annotations[#record.annotations + 1] = Text.label_lines("«" .. Blanks.label(raw) .. "»")
 end
 
 ---Add a member: an annotation (`<<name>>`), a method, which has a `)`, or an attribute.
@@ -330,7 +330,8 @@ local function add_member(state, record, raw)
   for index, line in ipairs(Text.label_lines(raw) or {}) do
     -- The sign of the visibility may be a tilde too.
     local sign = index == 1 and line:match("^[#+~%-]") or ""
-    rows[#rows + 1] = { sign .. Text.generics(line:sub(#sign + 1)) }
+    local member = line:sub(#sign + 1)
+    rows[#rows + 1] = { sign .. Text.generics(member, Blanks.mask(member)) }
   end
   return true
 end
@@ -366,7 +367,7 @@ local function read_annotation(state)
   local first, last, after = state.text:match("^%s*<<()[^<>]*()>>()", state.pos)
   local raw = first and state.raw:sub(first, last - 1)
   -- Not in the pattern, which would take quadratic time on a long text that is not closed.
-  if not raw or Blanks.strip(raw) == "" then
+  if not raw or not raw:find("%S") then
     return nil
   end
   state.pos = after
