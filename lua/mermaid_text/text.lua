@@ -26,6 +26,9 @@ local QUOTE_LENGTH = 20
 ---A no-break space (U+00A0) in UTF-8: white space to Mermaid, but not to Lua's `%s`.
 M.NBSP = "\194\160"
 
+---The wide space of Chinese and Japanese (U+3000) in UTF-8: the same.
+M.WIDE_SPACE = "\227\128\128"
+
 ---The cells the text of a note wraps at, in state and class diagrams.
 M.NOTE_WIDTH = 40
 
@@ -74,6 +77,50 @@ function M.trim(text)
     end
   end
   return text:sub(first, last)
+end
+
+---The position of the first character at `pos` or after it that is no white space, no-break and wide spaces included;
+---after the end of `text` when there is none.
+---@param text string
+---@param pos integer
+---@return integer pos
+---@return integer count the characters of white space before it
+function M.skip_blanks(text, pos)
+  local count = 0
+  while pos <= #text do
+    if text:find("^%s", pos) then
+      pos = pos + 1
+    elseif text:sub(pos, pos + #M.NBSP - 1) == M.NBSP then
+      pos = pos + #M.NBSP
+    elseif text:sub(pos, pos + #M.WIDE_SPACE - 1) == M.WIDE_SPACE then
+      pos = pos + #M.WIDE_SPACE
+    else
+      break
+    end
+    count = count + 1
+  end
+  return pos, count
+end
+
+---`text` without the white space around it, no-break and wide spaces included.
+---@param text string
+---@return string stripped
+---@return integer indent the characters of white space before it
+function M.strip(text)
+  local first, indent = M.skip_blanks(text, 1)
+  local last = #text
+  while last >= first do
+    if text:find("^%s", last) then
+      last = last - 1
+    elseif text:sub(last - #M.NBSP + 1, last) == M.NBSP then
+      last = last - #M.NBSP
+    elseif text:sub(last - #M.WIDE_SPACE + 1, last) == M.WIDE_SPACE then
+      last = last - #M.WIDE_SPACE
+    else
+      break
+    end
+  end
+  return text:sub(first, last), indent
 end
 
 ---`text`, cut to the longest piece of source an error quotes.

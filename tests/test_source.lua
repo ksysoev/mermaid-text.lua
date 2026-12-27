@@ -188,7 +188,10 @@ T["read()"]["keeps the lines of an Ishikawa diagram but comments on a line of th
     { " ishikawa-beta %% a\nb", "ishikawa-beta\nb" },
     { "ishikawa\naccTitle: a\naccDescr {\n}", "ishikawa\naccTitle: a\naccDescr {\n}" },
     { "%% a\n%%{wrap}%% ishikawa a %%{wrap}%% %% b", "\nishikawa a  %% b" },
-    { "ishikawa\na %%{init: {\n}}%% %% b\nc %%{ d\n%%{ e", "ishikawa\na\n\nc %%{ d\n" },
+    { "ishikawa\na %%{init: {\n}}%% %% b\nc %%{ d\n%%{ e", "ishikawa\n\na  %% b\nc %%{ d\n" },
+    { "ishikawa %%{wrap}%% %% a\n  %%{wrap}%% b\n%%{wrap}%% %%{ c", "ishikawa\n   b\n" },
+    { "ishikawa\n  %%{ a\n}%%  b %%{\n}%%c", "ishikawa\n\n\n    b c" },
+    { "ishikawa\n \227\128\128%% a", "ishikawa\n" },
     { "ishikawa\n%%{wrap}%% %% a", "ishikawa\n" },
   }
   for _, case in ipairs(cases) do

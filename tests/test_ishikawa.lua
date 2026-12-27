@@ -81,6 +81,13 @@ local TREES = {
     "ishikawa\nP\naccTitle: a\naccDescr: b\naccDescr { c",
     { "P", "  accTitle: a", "  accDescr: b", "  accDescr { c" },
   },
+  {
+    "a directive before a cause as nothing, with the blanks on both sides of it",
+    "ishikawa\nP\n a\n  %%{wrap}%% b\n   c\n %%{init: {\n}}%%  d",
+    { "P", "  a", "    b", "    c", "    d" },
+  },
+  { "a comment after a directive", "ishikawa %%{wrap}%% %% x\nP\n %%{wrap}%% %%{wrap}%% %% y\n a", { "P", "  a" } },
+  { "comments after wide spaces", "ishikawa\n\227\128\128%% x\nP\n \227\128\128%%\n a", { "P", "  a" } },
   { "breaks and entity codes", "ishikawa\nP<br/>Q\n a<BR>b #quot;c#quot;", { "P|Q", '  a|b "c"' } },
   { "a text with only a break", "ishikawa\nP\n <br>\n  a", { "P", "  ", "    a" } },
   {
@@ -131,6 +138,12 @@ for _, line in ipairs(IGNORED) do
   end
 end
 
+T["the parser"]["finds a classDef indented with no-break or wide spaces"] = function()
+  for _, blank in ipairs({ "\194\160", "\227\128\128", " \227\128\128\194\160" }) do
+    eq(outline(("ishikawa\nP\n%sclassDef hot fill:#f96%s\n class a hot\n b"):format(blank, blank)), { "P", "  b" })
+  end
+end
+
 T["the parser"]["ignores classes and icons at the end of a text"] = function()
   eq(
     outline("ishikawa P:::big\n a :::hot\n  b::icon(fa:x) :::hot :::big-one\n  c ::icon()"),
@@ -141,8 +154,14 @@ end
 T["the parser"]["takes text that only looks like styling for a cause"] = function()
   local texts = {
     "style guide",
+    "style of management: autocratic",
     "class A shares",
+    "classDef of terms: none",
+    "class A of",
     "click the button",
+    "click to call support",
+    'click Save "twice"',
+    "click the href twice",
     "classDef",
     "a:::b c",
     "a ::icon(b) c",
@@ -361,6 +380,7 @@ T["limits"]["take a long line no longer to read than a short one, for its length
     (":"):rep(200000),
     ("\227\128\128"):rep(60000) .. "a" .. ("\227\128\128"):rep(60000),
     ("a %%{ "):rep(30000),
+    ("%%{a}%% "):rep(5000) .. "%% b",
   }
   for index, line in ipairs(lines) do
     local start = os.clock()

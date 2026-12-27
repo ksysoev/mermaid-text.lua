@@ -520,16 +520,20 @@ local function find_skipped_in_use_cases(line, at_start)
 end
 
 ---The first thing in `line` of an Ishikawa diagram that draws nothing in any type: a comment on a line of its own, or a
----directive anywhere.
+---directive anywhere. Wide spaces are white space here, as the indentation of a cause may have them.
 ---@param line string without the first word of the diagram
----@param at_start boolean whether no text is kept of what was before `line` on its line
+---@param at_start boolean whether only white space is kept of what was before `line` on its line
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after for a directive: the position after its opening part
 local function find_skipped_in_causes(line, at_start)
-  local what, first, after = find_skipped_in_note(line)
-  if what == "directive" or at_start then
-    return what, first, after
+  local start = Text.skip_blanks(line, 1)
+  if at_start and line:find("^%%%%", start) and line:sub(start + 2, start + 2) ~= "{" then
+    return "line", start
+  end
+  local pos, last = line:find("%%{", start, true)
+  if pos and last then
+    return "directive", pos, last + 1
   end
 end
 
@@ -551,6 +555,42 @@ local function find_closer(lines, lnum, pos, closer, barrier)
     elseif last then
       return index, last + 1
     end
+  end
+end
+
+---Read line `lnum` of an Ishikawa diagram as `read_line()` does. As in Mermaid, only a directive itself goes: the white
+---space on both sides of it stays, which may be the indentation of a cause. What is around a directive of several lines is
+---one line, the last of them.
+---@param raw string[]
+---@param lines string[] gets a line for each line read
+---@param lnum integer
+---@param pos integer where the text of the line starts: after the first word of the diagram on its line
+---@param word string that word, or nothing
+---@return integer last the last line read
+local function read_causes(raw, lines, lnum, pos, word)
+  -- The pieces kept, and whether there is no text in them.
+  local kept, at_start = { word }, true
+  while true do
+    local rest = raw[lnum]:sub(pos)
+    local what, first, after = find_skipped_in_causes(rest, at_start)
+    local before = what and rest:sub(1, first - 1) or rest
+    at_start = at_start and Text.skip_blanks(before, 1) > #before
+    ---@type integer|nil, integer|nil
+    local closer, next_pos
+    if what == "directive" then
+      closer, next_pos = find_closer(raw, lnum, pos + after - 1, "}%%", "%%{")
+    end
+    if not closer or not next_pos then
+      -- A directive that nothing closes is a comment, or a part of the text before it.
+      kept[#kept + 1] = rest
+      lines[lnum] = at_start and word or table.concat(kept)
+      return lnum
+    end
+    kept[#kept + 1] = before
+    for index = lnum, closer - 1 do
+      lines[index] = ""
+    end
+    lnum, pos = closer, next_pos
   end
 end
 
@@ -621,25 +661,24 @@ end
 ---@return integer|nil last the last line read
 ---@return mermaid_text.Error|nil err
 local function read_line(raw, lines, lnum, place)
+  if place == "causes" then
+    return read_causes(raw, lines, lnum, 1, "")
+  end
   -- What is kept of the line, and what of it is still to be read.
   local kept, rest = "", raw[lnum]
-  -- What `kept` is before the text of the line: the first word of an Ishikawa diagram on its line.
-  local head = ""
   while true do
     if place == "header" and kept == "" then
       local start = skip_spaces(rest, 1)
       if place_on_line(rest, start, place) == "causes" then
-        place = "causes"
-        head = rest:match("^[^%s;]*", start)
-        kept, rest = head, rest:sub(start + #head)
+        local word = rest:match("^[^%s;]*", start)
+        -- `rest` is the end of the line.
+        return read_causes(raw, lines, lnum, #raw[lnum] - #rest + start + #word, word)
       end
     end
     ---@type mermaid_text.source.Skipped|nil, integer|nil, integer|nil
     local what, first, after
     if place == "usecases" then
       what, first, after = find_skipped_in_use_cases(rest, kept == "")
-    elseif place == "causes" then
-      what, first, after = find_skipped_in_causes(rest, kept == head)
     else
       what, first, after = find_skipped(rest, place)
     end
@@ -665,10 +704,8 @@ local function read_line(raw, lines, lnum, place)
       end
     end
     if not closer then
-      -- Also a directive that nothing closes: it is a comment, or after a text a part of it in a use case diagram, whose
-      -- parser knows it, and in an Ishikawa diagram.
-      local is_text = (place == "usecases" or place == "causes") and kept ~= head
-      lines[lnum] = is_text and before .. rest or kept
+      -- Also a directive that nothing closes: it is a comment, or text that the parser of use case diagrams knows.
+      lines[lnum] = (place == "usecases" and kept ~= "") and before .. rest or kept
       return lnum
     end
     if closer > lnum then
@@ -676,7 +713,7 @@ local function read_line(raw, lines, lnum, place)
       for index = lnum + 1, closer - 1 do
         lines[index] = ""
       end
-      kept, head, lnum = "", "", closer
+      kept, lnum = "", closer
     end
     ---@cast next_pos integer
     rest = raw[closer]:sub(next_pos)

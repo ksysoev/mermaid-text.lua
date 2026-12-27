@@ -385,13 +385,14 @@ A label breaks at `<br>` and wraps at 40 cells. A line that is a markdown string
 without its quotes and the marks of bold and italic text; in other lines these are drawn as written.
 
 As in Mermaid, `%%` starts a comment only at the start of a line or right after the keyword: `50 %% more` is text. So are
-lines that start with `accTitle` or `accDescr`. The `title` of the front matter is not drawn, as the effect is in its
+lines that start with `accTitle` or `accDescr`. The blanks around a directive before a cause are its indentation. The `title` of the front matter is not drawn, as the effect is in its
 place.
 
 Mermaid has no styling here and takes it for text. This package ignores classes (`:::name`) and icons (`::icon(...)`) at
-the end of a line or on a line of their own, and these statements when they are complete: `classDef name fill:#f00`,
-`style name fill:#f00`, `click name "url"` (or `href`, `call`), and `class name other` when `other` has a `classDef`. Any
-other line that starts with one of these words, such as `style guide`, is a cause.
+the end of a line or on a line of their own, and these statements when they are complete: `classDef name fill:#f00` and
+`style name fill:#f00` with a common property, `click name "https://example.com"` (or `href "..."`, `call name()`), and
+`class name other` when `other` has a `classDef`. Any other line that starts with one of these words, such as
+`style guide`, `style of work: calm` or `click Save "twice"`, is a cause.
 
 All causes are drawn, however deep they are: none is an error of the kind `unsupported`. The keyword needs a space or a
 line break after it.
@@ -420,9 +421,9 @@ The levels are checked, where Mermaid takes any indentation. Each of these is an
 - in a diagram with connectors, an indented name without one.
 
 Icons (`icon(name)`) and classes (`:::name`) are ignored, so `:::highlight` marks nothing. The styling statements of
-other diagrams are names to Mermaid here. This package ignores them when they are complete: `classDef name fill:#f00`,
-`style name fill:#f00`, `click name "url"` (or `href`, `call`), and `class name other` when `other` has a
-`classDef`. In quotes, such a text is a name. As in the other types, ` %%` ends a name or a description, where to Mermaid
+other diagrams are names to Mermaid here. This package ignores them when they are complete: `classDef name fill:#f00` and
+`style name fill:#f00` with a common property, `click name "https://example.com"` (or `href "..."`, `call name()`), and
+`class name other` when `other` has a `classDef`. In quotes, such a text is a name. As in the other types, ` %%` ends a name or a description, where to Mermaid
 it is text; in quotes, a name keeps it.
 
 Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), quoted texts of several lines

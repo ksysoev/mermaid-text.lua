@@ -261,14 +261,17 @@ draws("annotations", {
   },
   {
     "are not what names that start like a styling statement are",
-    "class action notes\nclassDef a b :::c\nstyle guide a :::highlight\nstyle guide\nstyle guide old\nclick me\nclassDef\nclass notes highlight",
+    'class action notes\nclassDef a b :::c\nstyle guide a :::highlight\nstyle guide\nstyle guide old\nstyle of work: calm\nclick me\nclick to call support\nclick Save "twice"\nclassDef\nclass notes highlight',
     {
       "├── class action notes",
       "├── classDef a b",
       "├── style guide a",
       "├── style guide",
       "├── style guide old",
+      "├── style of work: calm",
       "├── click me",
+      "├── click to call support",
+      '├── click Save "twice"',
       "├── classDef",
       "└── class notes highlight",
     },

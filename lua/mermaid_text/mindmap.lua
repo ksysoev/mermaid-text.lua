@@ -11,6 +11,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Styling = require("mermaid_text.styling")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
@@ -58,17 +59,9 @@ local SHAPES = {
   ["["] = "rect",
 }
 
--- The first words of the properties a style sets (`stroke-width`).
--- stylua: ignore
-local PROPERTIES = {
-  "align", "animation", "background", "border", "box", "color", "cursor", "display", "fill", "filter", "font", "height",
-  "letter", "line", "margin", "max", "min", "opacity", "outline", "overflow", "padding", "rx", "ry", "shadow", "stroke",
-  "text", "transform", "transition", "visibility", "white", "width", "word",
-}
-
 -- White space of several bytes, which Lua's `%s` does not know: a no-break space, and the wide space of Chinese and
 -- Japanese (U+3000).
-local WIDE_BLANKS = { Text.NBSP, "\227\128\128" }
+local WIDE_BLANKS = { Text.NBSP, Text.WIDE_SPACE }
 
 ---The first of `marks` that is in `text` at `pos`.
 ---@param text string
@@ -234,14 +227,9 @@ local function is_styling(line, outside)
   local word, after = line:match("^(%a+)%s+[%w_,%-]+%s+()")
   if word == "classDef" or word == "style" or word == "linkStyle" then
     local property = line:match("^([%a%-]+)%s*:%s*%S", after)
-    return property ~= nil and util.contains(PROPERTIES, property:match("^%a+"))
+    return property ~= nil and Styling.is_property(property)
   elseif word == "click" then
-    -- A link has a `/`, a `#` or a `:` in it, and only a tooltip (`"text"`) or a target (`_blank`) after it.
-    local after_link = line:match('^"[^"%s/#:]*[/#:][^"%s]*"%s*()', after)
-    return line:find('^href%s+"', after) ~= nil
-      or after_link ~= nil and (after_link > #line or line:find('^[";_]', after_link) ~= nil)
-      or line:find("^call%s+[%w_]+%(", after) ~= nil
-      or outside
+    return Styling.is_action(line, after) or outside
   end
   return outside and word == "class" and Text.trim(line):find("^[%w_,%-]+%s*;?$", after) ~= nil
 end

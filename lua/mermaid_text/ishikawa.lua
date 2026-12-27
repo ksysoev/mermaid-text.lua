@@ -32,41 +32,6 @@ local M = {}
 ---@field index integer
 ---@field level integer how far it is to the right of the first cause, 1 for no further
 
--- The wide space of Chinese and Japanese (U+3000): white space to Mermaid, but not to Lua's `%s`.
-local WIDE_SPACE = "\227\128\128"
-
----The text of a line, without the white space around it.
----@param line string
----@return string text
----@return integer indent the characters of white space before it
-local function read_indent(line)
-  local first, last, indent = 1, #line, 0
-  while first <= last do
-    if line:find("^%s", first) then
-      first = first + 1
-    elseif line:sub(first, first + 1) == Text.NBSP then
-      first = first + #Text.NBSP
-    elseif line:sub(first, first + 2) == WIDE_SPACE then
-      first = first + #WIDE_SPACE
-    else
-      break
-    end
-    indent = indent + 1
-  end
-  while last >= first do
-    if line:find("^%s", last) then
-      last = last - 1
-    elseif line:sub(last - 1, last) == Text.NBSP then
-      last = last - #Text.NBSP
-    elseif line:sub(last - 2, last) == WIDE_SPACE then
-      last = last - #WIDE_SPACE
-    else
-      break
-    end
-  end
-  return line:sub(first, last), indent
-end
-
 ---`text` without the classes (`:::name`) and icons (`::icon(name)`) at its end.
 ---@param text string
 ---@return string
@@ -98,7 +63,7 @@ local function strip_decorations(text)
     pos = after or found + 1
   end
   if first and last > #text then
-    return (read_indent(text:sub(1, first - 1)))
+    return (Text.strip(text:sub(1, first - 1)))
   end
   return text
 end
@@ -122,7 +87,7 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_header(lines, measure)
   for lnum, line in ipairs(lines) do
-    local header = read_indent(line)
+    local header = Text.strip(line)
     if header ~= "" then
       local word = header:match("^[^%s;]*")
       if not Source.is_keyword(word, { "ishikawa" }) then
@@ -155,7 +120,7 @@ function M.parse(lines, measure)
   ---@type integer|nil
   local baseline
   for lnum = header_lnum, #lines do
-    local text, indent = read_indent(lnum == header_lnum and header or lines[lnum])
+    local text, indent = Text.strip(lnum == header_lnum and header or lines[lnum])
     if text:lower():find("^ishikawa%f[^%w_]") then
       -- As in Mermaid, where the keyword is one in any case.
       return nil, errors.at_line(errors.syntax("a text starts with the keyword `ishikawa`"), lnum)
