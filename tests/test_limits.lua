@@ -3,7 +3,7 @@
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
 -- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua,
 -- tests/test_cynefin.lua, tests/test_railroad.lua, tests/test_pie.lua, tests/test_gantt.lua, tests/test_quadrant.lua,
--- tests/test_xychart.lua and tests/test_radar.lua.
+-- tests/test_xychart.lua, tests/test_radar.lua and tests/test_venn.lua.
 
 local MiniTest = require("mini.test")
 
@@ -54,6 +54,7 @@ local DEFAULTS = {
   quadrant = { points = 500, rows = 1000, columns = 700 },
   xychart = { series = 50, values = 2000, height = 16, rows = 1000, columns = 700 },
   radar = { axes = 200, curves = 50, rows = 1000, columns = 700 },
+  venn = { regions = 500, texts = 2000, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -272,6 +273,11 @@ local CASES = {
   { "radar", "curves", "radar\naxis a\ncurve b{1}, c{2}", 2, "2 curves" },
   { "radar", "rows", "radar\naxis a, b\ncurve c{1, 2}\ncurve d{1, 2}", 5, "5 rows" },
   { "radar", "columns", "radar\naxis a\ncurve b{1}", 80, "80 columns" },
+  { "venn", "regions", "venn\nset A\nset B\nunion A,B", 3, "3 regions" },
+  { "venn", "texts", "venn\nset A\n text a\n text b", 2, "2 texts" },
+  { "venn", "rows", "venn\ntitle a\nset A\n text a\nset B", 5, "5 rows" },
+  { "venn", "columns", "venn\nset A", 7, "7 columns" },
+  { "venn", "columns", "venn\ntitle abcdefghij\nset A", 11, "11 columns" },
   { "timeline", "periods", "timeline\na\nsection b\nc", 2, "2 periods" },
   { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
   { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },

@@ -44,6 +44,8 @@ local xychart = require("mermaid_text.xychart")
 local xychart_layout = require("mermaid_text.xychart_layout")
 local radar = require("mermaid_text.radar")
 local radar_layout = require("mermaid_text.radar_layout")
+local venn = require("mermaid_text.venn")
+local venn_layout = require("mermaid_text.venn_layout")
 local railroad = require("mermaid_text.railroad")
 local railroad_abnf = require("mermaid_text.railroad_abnf")
 local railroad_ebnf = require("mermaid_text.railroad_ebnf")
@@ -290,6 +292,10 @@ local KINDS = {
     "too_large",
   },
   { "a radar chart of too many axes", "radar" .. ("\naxis a"):rep(201) .. "\ncurve b{a: 1}", "too_large" },
+  { "a Venn diagram that does not parse", "venn\nset 1", "syntax" },
+  { "a Venn diagram with a union of an unknown set", "venn\nset A\nunion A,B", "syntax" },
+  { "a Venn diagram without sets", "venn\ntitle a", "syntax" },
+  { "a Venn diagram of too many texts", "venn\nset A" .. ("\n text a"):rep(2001), "too_large" },
   { "an XY chart with more categories than fit", "xychart\nx-axis [" .. ("a, "):rep(40) .. "a]\nbar [1]", "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
@@ -387,6 +393,8 @@ local THROWS = {
   { "the XY chart layout", xychart_layout, "draw", "xychart\nbar [1]" },
   { "the radar parser", radar, "parse", "radar\naxis a\ncurve b{1}" },
   { "the radar layout", radar_layout, "draw", "radar\naxis a\ncurve b{1}" },
+  { "the Venn parser", venn, "parse", "venn\nset A" },
+  { "the Venn layout", venn_layout, "draw", "venn\nset A" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
@@ -487,6 +495,7 @@ for _, case in ipairs(UNTYPED) do
       quadrant,
       xychart,
       radar,
+      venn,
       journey,
       eventmodeling,
       railroad,

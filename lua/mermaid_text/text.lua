@@ -208,6 +208,28 @@ function M.opens_block(text, pos)
   return after ~= nil and text:find("\n%-%-%-%f[%z%s]", after) ~= nil
 end
 
+---The position after the text for screen readers at `pos`: `accTitle: ...`, `accDescr: ...` or `accDescr { ... }`.
+---@param text string
+---@param pos integer
+---@return integer|nil after nil when there is none
+---@return boolean unclosed whether nothing closes the braces of the one that is there
+function M.after_accessibility(text, pos)
+  local word = (text:match("^[%a_][%w_%-]*", pos) or ""):lower()
+  if word ~= "acctitle" and word ~= "accdescr" then
+    return nil, false
+  end
+  local sign_pos = M.skip_comments(text, pos + #word, false)
+  if text:sub(sign_pos, sign_pos) == ":" then
+    return M.line_end(text, sign_pos), false
+  end
+  sign_pos = M.skip_comments(text, sign_pos, true)
+  if word ~= "accdescr" or text:sub(sign_pos, sign_pos) ~= "{" then
+    return nil, false
+  end
+  local closer = text:find("}", sign_pos, true)
+  return closer and closer + 1, not closer
+end
+
 ---The text in double or single quotes at `pos`, which may be on several lines, in the types where `\` escapes a
 ---character in it: git graphs, packet, cynefin and railroad diagrams and pie charts.
 ---@param text string
@@ -428,6 +450,21 @@ function M.skip_decorations(text, pos)
       or text:match("^:::[%w_%-]+()", pos)
       or text:match("^::icon%([^)\n]*%)()", pos)
     if not after then
+      return pos
+    end
+    pos = after
+  end
+end
+
+---The start of the next statement at `pos` or after it: past line breaks, comments, and classes and icons on lines of
+---their own.
+---@param text string
+---@param pos integer
+---@return integer
+function M.next_statement(text, pos)
+  while true do
+    local after = M.skip_decorations(text, M.skip_comments(text, pos, true))
+    if after == pos then
       return pos
     end
     pos = after

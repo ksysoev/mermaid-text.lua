@@ -17,8 +17,8 @@ The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that
 Flowcharts, sequence, ZenUML, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
 architecture, block, treeView, Ishikawa (fishbone), packet and cynefin diagrams, mindmaps, kanban boards, git graphs,
 timelines, user journeys, JSON and YAML documents, event models, railroad diagrams of grammars, pie charts, gantt
-charts, quadrant charts, XY charts and radar charts are drawn today. The [support matrix](docs/support.md) lists all 34
-diagram types of Mermaid and what is planned for each.
+charts, quadrant charts, XY charts, radar charts and Venn diagrams are drawn today. The [support matrix](docs/support.md)
+lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -142,6 +142,7 @@ are:
   to its columns. A horizontal chart gives its values the width, and cuts a label to a third of it.
 - `radar`: a bar as long as the scale takes the room that the texts leave. The labels of the axes get up to a third of the
   width and wrap there.
+- `venn`: the names of the regions and their texts wrap to it. With short texts the frame is narrower.
 
 Every other type is as wide as its diagram needs and ignores the option.
 
@@ -151,8 +152,8 @@ less when their texts are short. An event model needs up to 28, by the names of 
 more with `showData`, by its longest value, a gantt chart up to 19, and a quadrant chart 15, or up to 21 with labels
 of the y-axis. An XY chart needs 3 cells for each category, or 2 for each value without categories, or one for each of
 its bars and one more, and those of the numbers on its left. A horizontal one needs 8 beside its labels, or more by
-the numbers below it. A radar chart needs up to 13, or more when a value has more than one digit. Below that the error
-is of the kind `"too_large"`, and its message has the width that is needed.
+the numbers below it. A radar chart needs up to 13, or more when a value has more than one digit, and a Venn diagram
+up to 10. Below that the error is of the kind `"too_large"`, and its message has the width that is needed.
 
 ### The diagram
 
@@ -326,6 +327,10 @@ nil	too_large: too large to draw (more than 100 edges)
 | `radar` | `curves` | 50 | curves |
 | `radar` | `rows` | 1000 | rows of the drawing: at least one for each curve of each axis |
 | `radar` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
+| `venn` | `regions` | 500 | sets, unions and other areas with texts |
+| `venn` | `texts` | 2000 | texts |
+| `venn` | `rows` | 1000 | rows of the drawing |
+| `venn` | `columns` | 700 | columns of the drawing: `opts.width` at most |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.
