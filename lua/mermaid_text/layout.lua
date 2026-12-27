@@ -1680,6 +1680,10 @@ local function size_vertices(vertices, metrics, measure, direction)
       for _, line in ipairs(vertex.node.label) do
         width = math.max(width, measure.width(line))
       end
+      if vertex.node.shape == "actor" then
+        -- Room for the figure, also over a label without any text.
+        width = math.max(width, FIGURE_SIZE - 2)
+      end
       width = width + 4 + shape.width
       local height = #vertex.node.label + sections_height + 2 + shape.height
       vertex.csize = metrics.horizontal and height or width

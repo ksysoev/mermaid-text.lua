@@ -363,6 +363,17 @@ local UNSUPPORTED = {
   { 'A\nnote for A "`b`"', "line 3: markdown strings are not supported yet" },
 }
 
+T["parse()"]["reads a long line of metadata in no time"] = function()
+  local started = vim.uv.hrtime()
+  local graph = parse("actor A@{" .. ("'a%%' "):rep(20000) .. "}\nA --> B")
+  eq(#graph.nodes, 2)
+  eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
+end
+
+T["parse()"]["reads a comment right after a text in quotes in metadata"] = function()
+  eq(nodes(parse("actor A@{ icon: 'x'%% }\n}")), { { "A", "actor", "A" } })
+end
+
 T["parse()"]["does not draw"] = MiniTest.new_set()
 
 for _, case in ipairs(UNSUPPORTED) do
@@ -735,13 +746,26 @@ T["render()"]["draws every kind of line at an actor, in every direction"] = func
     "B --|> A",
     'note for A "A note"',
   }, "\n")
-  for _, label in ipairs({ "A", "Ann", "Anna", "A long name of an actor", "用户", "Two<br>lines" }) do
+  for _, label in ipairs({ "", "A", "Ann", "Anna", "A long name of an actor", "用户", "Two<br>lines" }) do
     for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
       local source = ("direction %s\n%s"):format(direction, body:format(label))
       parse(source)
       parse(source .. "\nA --> A\nA -- again --x A")
     end
   end
+end
+
+T["render()"]["draws the lines of an actor without a label up to its figure"] = function()
+  local diagram = assert(render('actor A("")\nX --> A\nY --> A'))
+  eq(diagram.lines, {
+    "╭───╮",
+    "( X )─┐",
+    "╰───╯ │   ○",
+    "      ├► ─┼─",
+    "╭───╮ │  ╱ ╲",
+    "( Y )─┘",
+    "╰───╯",
+  })
 end
 
 return T

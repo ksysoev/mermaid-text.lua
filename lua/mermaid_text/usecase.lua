@@ -301,9 +301,15 @@ local function skip_metadata(state)
     return false
   end
   local start = state.lnum
+  local comment = find_comment(state.text, state.pos)
   while true do
     -- What is in quotes, or in a comment, closes nothing.
-    local comment = find_comment(state.text, state.pos)
+    if state.text:find("^%%%%", state.pos) then
+      comment = state.pos
+    elseif comment and comment < state.pos then
+      -- Only now: a line of many texts in quotes is searched once.
+      comment = find_comment(state.text, state.pos)
+    end
     local found = state.text:match("^[^\"'}]*()", state.pos) --[[@as integer]]
     local char = (not comment or found < comment) and state.text:sub(found, found) or ""
     if char == "}" then
@@ -318,6 +324,7 @@ local function skip_metadata(state)
       state.pos = close + 1
     elseif state.lnum < #state.lines then
       go_to(state, state.lnum + 1)
+      comment = find_comment(state.text, state.pos)
     else
       fail_syntax(state, "metadata is not closed", start)
       return nil
