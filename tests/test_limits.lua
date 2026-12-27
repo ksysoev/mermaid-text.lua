@@ -1,7 +1,8 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
--- tests/test_mindmap.lua, tests/test_gitgraph.lua and tests/test_ishikawa.lua.
+-- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua and
+-- tests/test_packet.lua.
 
 local MiniTest = require("mini.test")
 
@@ -38,7 +39,9 @@ local DEFAULTS = {
   kanban = { tasks = 200, rows = 1000, columns = 700 },
   gitgraph = { commits = 500, rows = 1000, columns = 700 },
   ishikawa = { nodes = 1000, rows = 1000, columns = 700 },
+  packet = { fields = 500, rows = 1000, columns = 700 },
   timeline = { periods = 200, events = 500, rows = 1000, columns = 700 },
+  journey = { tasks = 500, rows = 1000, columns = 700 },
   json = { depth = 20, nodes = 500, text = 80, columns = 700 },
 }
 
@@ -232,10 +235,18 @@ local CASES = {
   { "ishikawa", "nodes", "ishikawa\na\n b\n  c", 3, "3 nodes" },
   { "ishikawa", "rows", "ishikawa\na\n b\n c", 5, "5 rows" },
   { "ishikawa", "columns", "ishikawa\na\n b", 12, "12 columns" },
+  { "packet", "fields", 'packet\n0: "a"\n1: "b"', 2, "2 fields" },
+  { "packet", "rows", 'packet\n0-95: "a"\n96: "b"', 12, "12 rows" },
+  { "packet", "rows", '---\ntitle: T\n---\npacket\n0: "a"', 5, "5 rows" },
+  { "packet", "columns", 'packet\n0-31: "a"', 65, "65 columns" },
   { "timeline", "periods", "timeline\na\nsection b\nc", 2, "2 periods" },
   { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
   { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },
   { "timeline", "columns", "timeline\na : b", 9, "9 columns" },
+  { "journey", "tasks", "journey\na: 1\nsection b\nc: 2", 2, "2 tasks" },
+  { "journey", "rows", "journey\ntitle a\nsection b\nc<br>d: 1\ne: 2", 5, "5 rows" },
+  { "journey", "columns", "journey\na: 1: b", 17, "17 columns" },
+  { "journey", "columns", "journey\ntitle abcdefghijklmnopqrst\na: 1", 21, "21 columns" },
   { "json", "nodes", "json\n[1, [2]]", 3, "3 nodes" },
   { "json", "columns", 'json\n{"a": 12}', 7, "7 columns" },
 }
