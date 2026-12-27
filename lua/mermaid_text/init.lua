@@ -8,6 +8,8 @@
 --- (lua/mermaid_text/canvas.lua) and the reading of labels (lua/mermaid_text/text.lua) are shared.
 --- Nothing here touches a buffer: the host shows the drawing.
 
+local util = require("mermaid_text.util")
+
 local M = {}
 
 ---A diagram type this package draws.
@@ -203,7 +205,7 @@ end
 local function keyword(lines)
   for _, line in ipairs(lines) do
     local text = require("mermaid_text.text").trim(line)
-    if text ~= "" and not vim.startswith(text, "%%") then
+    if text ~= "" and not util.starts_with(text, "%%") then
       return text:match("^[^%s;]+")
     end
   end
@@ -215,7 +217,7 @@ end
 local function type_of(lines)
   local word = keyword(lines)
   for _, kind in ipairs(M.TYPES) do
-    if vim.tbl_contains(kind.keywords, word) then
+    if util.contains(kind.keywords, word) then
       return kind
     end
   end
@@ -226,7 +228,7 @@ end
 ---@param text string
 ---@return mermaid_text.Entry
 local function build(text)
-  local lines = vim.split(text, "\n", { plain = true })
+  local lines = util.split(text, "\n")
   -- A text that is no flowchart goes to the flowchart parser too: it words the reason.
   local kind = type_of(lines) or M.TYPES[1]
   -- A layout that fails must not take the rest of the buffer's rendering with it.

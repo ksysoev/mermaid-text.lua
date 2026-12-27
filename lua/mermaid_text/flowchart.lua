@@ -21,6 +21,7 @@ end
 
 local Graph = require("mermaid_text.graph")
 local Text = require("mermaid_text.text")
+local util = require("mermaid_text.util")
 
 local clip, label_lines = Text.clip, Text.label_lines
 
@@ -353,7 +354,7 @@ local function read_inner_label(scanner, line)
   if not finish then
     return nil
   end
-  local raw = vim.trim(text:sub(scanner.pos, finish - 1))
+  local raw = util.trim(text:sub(scanner.pos, finish - 1))
   if raw:sub(1, 2) == '"`' then
     return unsupported(scanner, "markdown strings are")
   end
@@ -685,7 +686,7 @@ local function read_header(scanner)
   if word == "---" then
     return unsupported(scanner, "front matter is")
   end
-  if not vim.tbl_contains(M.KEYWORDS, word) then
+  if not util.contains(M.KEYWORDS, word) then
     return nil, ('"%s" is not supported'):format(clip(word))
   end
   scanner.pos = stop
@@ -769,9 +770,9 @@ function M.parse(lines, max_edges)
   ---@type mermaid_text.flowchart.State|nil
   local state
   for lnum, line in ipairs(lines) do
-    local text = vim.trim(line)
+    local text = util.trim(line)
     -- Only a whole line is a comment in Mermaid.
-    if text ~= "" and not vim.startswith(text, "%%") then
+    if text ~= "" and not util.starts_with(text, "%%") then
       ---@type mermaid_text.flowchart.Scanner
       local scanner = { text = text, pos = 1, lnum = lnum }
       if not state then

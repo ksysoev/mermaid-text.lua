@@ -10,6 +10,8 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local util = require("mermaid_text.util")
+
 local M = {}
 
 ---The characters of entity codes with a name (`#quot;`).
@@ -78,7 +80,7 @@ function M.entity(name)
   if code >= 0xD800 and code <= 0xDFFF then
     return nil
   end
-  return vim.fn.nr2char(code, true)
+  return util.utf8_char(code)
 end
 
 ---The lines of a label: split at `<br>`, each trimmed and with single spaces, and their entity
@@ -92,7 +94,7 @@ function M.label_lines(raw)
   local empty = true
   while true do
     local first, last = raw:find("<[bB][rR]%s*/?>", from)
-    local line = vim.trim(raw:sub(from, first and first - 1 or -1)):gsub("%s+", " ")
+    local line = util.trim(raw:sub(from, first and first - 1 or -1)):gsub("%s+", " ")
     empty = empty and line == ""
     lines[#lines + 1] = (line:gsub("#(%w+);", M.entity))
     if not first then
