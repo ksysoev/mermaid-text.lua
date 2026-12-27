@@ -141,6 +141,8 @@ T["read()"]["keeps the lines in the braces of a class but comments"] = function(
   eq(assert(read("erDiagram\nclass A {\na %% b")).lines[3], "a")
   -- Those of a C4 diagram hold statements too, its brackets arguments.
   eq(assert(read("C4Context\nNode(a, 5 %% b) { %% c {d}\n} %% e")).lines, { "C4Context", "Node(a, 5 %% b) {", "}" })
+  local source = assert(read("C4Context\ntitle 5%%\nNode(a, b)%% c\n{%% d\n}%% e"))
+  eq(source.lines, { "C4Context", "title 5%%", "Node(a, b)", "{", "}" })
 end
 
 T["read()"]["leaves out directives"] = function()

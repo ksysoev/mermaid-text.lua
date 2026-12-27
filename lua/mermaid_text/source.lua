@@ -276,11 +276,16 @@ local function find_members(line)
   end
 end
 
----Whether white space or a `;` is before `pos`, where a `%%` then starts a comment.
+---Whether white space or a `;` is before `pos`, where a `%%` then starts a comment, or one of the characters that end a
+---statement in a C4 diagram.
 ---@param line string
 ---@param pos integer
+---@param place mermaid_text.source.Place
 ---@return boolean
-local function after_space(line, pos)
+local function after_statement(line, pos, place)
+  if place == "macros" and line:find("^[%){}]", pos - 1) then
+    return true
+  end
   return line:find("^[%s;]", pos - 1) ~= nil or line:sub(pos - #Text.NBSP, pos - 1) == Text.NBSP
 end
 
@@ -328,7 +333,7 @@ local function find_skipped(line, place)
     local next_pos = pos + 1
     if char == "%" then
       if line:sub(pos + 1, pos + 1) == "%" then
-        if pos == start or bare or after_space(line, pos) then
+        if pos == start or bare or after_statement(line, pos, place) then
           if line:sub(pos + 2, pos + 2) == "{" then
             return "directive", pos, pos + 3
           end

@@ -172,6 +172,17 @@ T["arguments"]["break lines at <br> and at a written line break"] = function()
   eq(box('System(a, "A<br/>B", "c\\nd <br> e")'), { { "A", "B", "[Software System]" }, { "c", "d", "e" } })
 end
 
+T["arguments"]["may be empty, and count as in Mermaid"] = function()
+  local text = { { "A", "[Container]" }, { "text" } }
+  for _, macro in ipairs({ 'Container(a, A,, "text")', 'Container(a, A, , "text")', 'Container(a, A,,,"text")' }) do
+    eq(box(macro), text)
+  end
+  eq(box('Container(a, A,,,,"text")'), { { "A", "[Container]" }, {} })
+  eq(#parse('Person(, "A")').nodes, 1)
+  eq(#parse(AB .. "Rel(a, b, )").edges, 1)
+  eq(#parse(AB .. "Rel(a, b,)").edges, 0)
+end
+
 T["arguments"]["may have backticks without quotes"] = function()
   local graph, title = parse('title `T`\nSystem(a, `A`, `b *c*`, $tags="`x`")')
   eq({ boxes(graph), title }, { { { { "`A`", "[Software System]" }, { "`b *c*`" } } }, "`T`" })

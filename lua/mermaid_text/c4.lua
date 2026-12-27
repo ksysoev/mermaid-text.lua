@@ -248,7 +248,8 @@ local function read_quoted(state)
   return text
 end
 
----Read the arguments of a macro, from after its `(` to after its `)`.
+---Read the arguments of a macro, from after its `(` to after its `)`. Empty ones count as in Mermaid: a blank before a
+---comma or the `)` is one, and so are two commas next to each other, but a third comma only parts two arguments.
 ---@param state mermaid_text.c4.State
 ---@param slots string[] the names of the arguments that have none
 ---@return table<string, string>|nil values by the name of the argument
@@ -257,7 +258,16 @@ local function read_arguments(state, slots)
   ---@type table<string, string>
   local values = {}
   local count = 0
-  while not accept(state, "%)") do
+  while true do
+    local start = state.pos
+    local after_comma = state.text:sub(start - 1, start - 1) == ","
+    if accept(state, "%)") then
+      if after_comma and state.pos > start + 1 then
+        count = count + 1
+        values[slots[count] or ""] = ""
+      end
+      return values, count
+    end
     count = count + 1
     if state.pos > #state.text then
       return fail(state, "a macro has no `)`")
@@ -294,12 +304,13 @@ local function read_arguments(state, slots)
         end
         return cannot_parse(state)
       end
-    elseif slots[count] then
-      -- Nothing before the comma: an empty argument.
-      values[slots[count]] = ""
+    else
+      values[slots[count] or ""] = ""
+      if state.pos == start + 1 and state.text:sub(state.pos, state.pos) == "," then
+        state.pos = state.pos + 1
+      end
     end
   end
-  return values, count
 end
 
 ---Whether `record` is `boundary` or in it.
