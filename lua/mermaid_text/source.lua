@@ -25,8 +25,8 @@
 --- In an Ishikawa diagram, whose lines are all text, only comments on a line of their own are taken out, or right after
 --- the first word, and `accTitle` and `accDescr` are text too.
 --- In a JSON or a YAML diagram nothing is taken out below the line of the keyword: its parser, which knows where the
---- strings are, skips what is around the value. In an event modeling, a railroad and a ZenUML diagram nothing is taken
---- out after the keyword.
+--- strings are, skips what is around the value. In an event modeling, a railroad and a ZenUML diagram and an XY chart
+--- nothing is taken out after the keyword.
 --- In a treeView diagram single quotes hold text too, where a word may start.
 --- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
 --- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
@@ -74,7 +74,8 @@ local CLOSERS = {
 ---architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
 ---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
 ---graph, among those of a packet diagram, among those of a cynefin diagram, among those of a pie chart, among those
----of a quadrant chart, among the lines of an Ishikawa diagram, or among those of a JSON, a YAML, an event modeling, a railroad or a ZenUML diagram.
+---of a quadrant chart, among the lines of an Ishikawa diagram, or among those of a JSON, a YAML, an event modeling, a railroad or a ZenUML
+---diagram or an XY chart.
 ---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"slices"|"points"|"causes"|"values"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
@@ -102,12 +103,14 @@ local PLACE_WORDS = {
     "railroad-abnf",
     "railroad-peg",
     "zenuml",
+    "xychart",
   },
 }
 
 ---Those of the diagrams whose first statement may be on the line of the word, which their parsers read whole.
 ---@type string[]
-local WHOLE_LINE_WORDS = { "eventmodeling", "railroad", "railroad-ebnf", "railroad-abnf", "railroad-peg", "zenuml" }
+local WHOLE_LINE_WORDS =
+  { "eventmodeling", "railroad", "railroad-ebnf", "railroad-abnf", "railroad-peg", "zenuml", "xychart" }
 
 ---The words of the statements of a git graph that have texts in quotes. In a title, an apostrophe opens none.
 ---@type table<string, boolean>
@@ -152,7 +155,7 @@ function M.is_keyword(word, keywords)
 end
 
 ---The first word in `text`. The keyword of a cynefin diagram ends with its `:`, and before a comment, as those of a pie
----and a quadrant chart do.
+---chart, a quadrant and an XY chart do.
 ---@param text string without white space before it
 ---@return string|nil
 local function first_word(text)
@@ -160,6 +163,7 @@ local function first_word(text)
     or text:match("^(cynefin[%w%-]*)%%%%")
     or text:match("^(pie[%w%-]*)%%%%")
     or text:match("^(quadrantChart[%w%-]*)%%%%")
+    or text:match("^(xychart[%w%-]*)%%%%")
     or text:match("^[^%s;]+")
 end
 

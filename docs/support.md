@@ -928,7 +928,7 @@ faithful shape in text, so a substitute shows their data, or will: pie, radar, v
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
 | [Gantt](https://mermaid.js.org/syntax/gantt.html) | `gantt` | no | A row for each task, with a bar on an axis of dates |
-| [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart`, `xychart-beta` | no | Bars and lines between two axes |
+| [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart`, `xychart-beta` | yes | Bars and lines between two axes, as wide as [`opts.width`](../README.md#width). [Not drawn](#xy-chart): labels of points, values on the bars, the colors |
 | [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | yes | A frame split in four, with the points at their places, as wide as [`opts.width`](../README.md#width). [Not drawn](#quadrant): the styles of points, the colors, the places of the axes |
 | [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap`, `treemap-beta` | no | Nested boxes with areas proportional to their values |
 | [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | no | Components at their places in a frame: visibility up, evolution to the right |
@@ -994,6 +994,73 @@ the axes (`xAxisPosition`, `yAxisPosition`). Mermaid has no other styling in qua
 `class`, `style`, `linkStyle`, `click`, `link` or `links` is ignored unless it is a point (`style guide: [0.1, 0.2]`), and
 so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a statement. No syntax of Mermaid's quadrant charts is
 an error of the kind `unsupported`.
+
+### XY chart
+
+```text
+ Boxes sold
+ 80 ┐                                              ▓▓▓▓▓
+    │                                              ▓▓▓▓▓
+ 70 ┤                                              ▓▓▓▓▓
+    │                            ▃▃▃▃▃             ▓▓▓▓▓
+ 60 ┤                            █████      ╭─────●▓▓▓▓▓
+    │                            █████      │      ▓▓▓▓▓
+ 50 ┤                            █████▓▓▓▓▓ │      ▓▓▓▓▓
+    │                          ╭─────●──────╯ ▂▂▂▂▂▓▓▓▓▓
+ 40 ┤               ▁▁▁▁▁      │ █████▓▓▓▓▓   █████▓▓▓▓▓
+    │               █████      │ █████▓▓▓▓▓   █████▓▓▓▓▓
+ 30 ┤             ╭─────●▅▅▅▅▅─╯ █████▓▓▓▓▓   █████▓▓▓▓▓
+    │             │ █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓
+ 20 ┤  █████      │ █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓
+    │  ████●▃▃▃▃▃─╯ █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓
+ 10 ┤  █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓
+    │  █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓
+  0 ┴──────┬────────────┬────────────┬────────────┬──────
+         spring       summer       autumn       winter
+ █ apples   ▓ pears   ● planned
+```
+
+The categories are side by side, each with its bars, and the values go up. The drawing fits in
+[`opts.width`](../README.md#width), and has 16 rows between the axes, or as many as `opts.limits.xychart.height`. A bar
+is exact to an eighth of a row. The label of a category is one line, cut with `…` when it is wider than its columns.
+
+`xychart horizontal` has the categories below each other, and bars that grow to the right, exact to an eighth of a cell.
+A label is cut there to a third of the width, but a number of the x axis is not.
+
+Several bars of a category are side by side, with the fills `█ ▓ ▒ ░`. The points of the lines are `● ◆ ■ ▲`, each on
+the row where a bar of its value would end. The fifth one starts again with the first fill or point, and the end of a
+bar that is only a part of a cell has the same block in every fill. A line goes over the bars, but behind the cells
+where they end, so that their length can be read; a point is drawn over them. Where lines are on the same cells, the
+last one shows. The legend has the series with a name, as in Mermaid. When there are several bars, or several lines,
+those without a name are in it too, as `bar 1` or `line 2`.
+
+A range of the y axis is honored: a value outside it is drawn at its edge. Without a range it goes from the smallest
+value to the largest one, and with bars it has 0 in it, as otherwise the smallest bar would have no length, as in
+Mermaid. A range from a larger number to a smaller one turns the axis around. When all values are the same, or both ends
+of the range, the axis goes from half of that number to one and a half of it, or from 0 to 1. When 0 is in a range that
+goes below it, bars start at 0, and those below it go the other way. Unicode has fewer blocks for these: they are exact
+to about a third of a cell. In any other range bars start at its first number, and one whose value is not beyond that
+has no length.
+
+As in Mermaid, values without a category are left out. Without categories, the x axis has a range, or goes from 1 to the
+number of values of the first series, and each line goes over all of it. Bars beside a series with another number of
+values are then `unsupported`. Categories with the same name are drawn beside each other, where Mermaid draws them over
+each other, and an `x-axis` holds for the series before it too.
+
+A number beyond 10^300 is an error of the kind `too_large`.
+
+Text without quotes is, as in Mermaid, words of ASCII letters, digits and the signs `+ = * # _ . & -`, which no keyword
+such as `line` or `title` may be among; any other text needs double quotes. After `x-axis` and `y-axis`, a digit starts
+a range. Unlike in Mermaid, a list in brackets may be on several lines.
+
+The last `title` of the diagram is drawn above it, rather than the one of the front matter. The titles of the axes are
+above the axis on the left and below the other one.
+
+Not drawn, an error of the kind `unsupported`: labels of points (`line [5 "peak"]`). On bars they are ignored, as in
+Mermaid. The `config` is ignored: `chartOrientation`, the values on the bars (`showDataLabel`), what of the axes, the
+titles and the legend is shown, the sizes, and the colors. Mermaid has no styling in XY charts. Here `classDef`,
+`class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, and so are a class (`:::name`) and an icon
+(`::icon(...)`) after a statement.
 
 ### Pie
 
