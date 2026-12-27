@@ -16,8 +16,8 @@
 -- https://mermaid.js.org/syntax/ishikawa.html, https://mermaid.js.org/syntax/timeline.html,
 -- https://mermaid.js.org/syntax/userJourney.html, https://mermaid.js.org/syntax/packet.html,
 -- https://mermaid.js.org/syntax/cynefin.html, https://mermaid.js.org/syntax/json.html,
--- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html and
--- https://mermaid.js.org/syntax/pie.html, MIT) that use only syntax this package draws. They are copied as they are on the
+-- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html,
+-- https://mermaid.js.org/syntax/pie.html and https://mermaid.js.org/syntax/xyChart.html, MIT) that use only syntax this package draws. They are copied as they are on the
 -- page, numbered in the page's order, without the indentation of the page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
@@ -12592,6 +12592,373 @@ pie showData
  名前の長いス…  █████      33.3%     100
  Tea            ▏           0.4%     1.2
  Rest           ▏          <0.1%   <0.01
+]],
+  },
+  {
+    name = "xychart example 1",
+    docs = { type = "xychart", example = 1 },
+    source = [[
+xychart
+    title "Sales Revenue"
+    x-axis [jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec]
+    y-axis "Revenue (in $)" 4000 --> 11000
+    bar [5000, 6000, 7500, 8200, 9500, 10500, 11000, 10200, 9200, 8500, 7000, 6000]
+    line [5000, 6000, 7500, 8200, 9500, 10500, 11000, 10200, 9200, 8500, 7000, 6000]
+]],
+    drawing = [[
+ Sales Revenue
+ Revenue (in $)
+ 11000 ┐                                    ╭██●██╮
+       │                              ╭▇▇●▇▇╯█████╰▁▁●▁▁╮
+ 10000 ┤                              │█████ █████ █████│
+       │                        ╭▅▅●▅▅╯█████ █████ █████│
+  9000 ┤                        │█████ █████ █████ █████╰▇▇●▇▇╮
+       │                        │█████ █████ █████ █████ █████╰▂▂●▂▂╮
+  8000 ┤                  ╭▅▅●▅▅╯█████ █████ █████ █████ █████ █████│
+       │                  │█████ █████ █████ █████ █████ █████ █████│
+       │            ╭██●██╯█████ █████ █████ █████ █████ █████ █████│
+  7000 ┤            │█████ █████ █████ █████ █████ █████ █████ █████╰▇▇●▇▇╮
+       │            │█████ █████ █████ █████ █████ █████ █████ █████ █████│
+  6000 ┤      ╭▅▅●▅▅╯█████ █████ █████ █████ █████ █████ █████ █████ █████╰▅▅●▅▅
+       │      │█████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+  5000 ┤ ▂▂●▂▂╯█████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+       │ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+       │ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+  4000 ┴───┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬──
+          jan   feb   mar   apr   may   jun   jul   aug   sep   oct   nov   dec
+]],
+  },
+  {
+    name = "xychart example 2",
+    docs = { type = "xychart", example = 2 },
+    source = [[
+xychart
+  title "An Example Chart"
+  x-axis ["90d", "60d", "30d", "7d", "1d", "Current"]
+  y-axis "Seconds" 0 --> 198.2
+  line "avg" [48.1, 41.5, 45.7, 72.8, 67.7, 59.9]
+  line "p50" [38.2, 36.8, 39.7, 54.5, 49.0, 38.4]
+  line "p95" [112.2, 75.3, 103.0, 177.0, 180.2, 109.4]
+]],
+    drawing = [[
+ An Example Chart
+ Seconds
+     │
+     │                                        ╭─■───────────■─────────╮
+     │                                        │                       │
+ 150 ┤                                        │                       │
+     │                                        │                       │
+     │                                        │                       │
+     │                                        │                       │
+ 100 ┤      ■─────────╮           ╭─■─────────╯                       ╰─■
+     │                │           │
+     │                ╰─■─────────╯
+     │                                ╭─────────●───────────●─╮
+     │                                │   ╭─────◆─────╮       ╰─────────●
+  50 ┤      ◆─────╮─────●─────╭─────◆─────╯           ╰─────◆───────────◆
+     │            ╰─────◆─────╯
+     │
+     │
+   0 ┴──────┬───────────┬───────────┬───────────┬───────────┬───────────┬─────
+           90d         60d         30d          7d          1d       Current
+ ● avg   ◆ p50   ■ p95
+]],
+  },
+  {
+    name = "xychart example 3",
+    docs = { type = "xychart", example = 3 },
+    source = [[
+xychart
+    line [+1.3, .6, 2.4, -.34]
+]],
+    drawing = [[
+     │                                    ╭────────●────────╮
+     │                                    │                 │
+   2 ┤                                    │                 │
+     │                                    │                 │
+     │                                    │                 │
+ 1.5 ┤                                    │                 │
+     │         ●────────╮                 │                 │
+     │                  │                 │                 │
+   1 ┤                  │                 │                 │
+     │                  │                 │                 │
+     │                  ╰────────●────────╯                 │
+ 0.5 ┤                                                      │
+     │                                                      │
+     │                                                      │
+   0 ┤                                                      │
+     │                                                      ╰────────●
+     └─────────┬─────────────────┬─────────────────┬─────────────────┬────────
+               1                 2                 3                 4
+]],
+  },
+  {
+    name = "xychart example 4",
+    docs = { type = "xychart", example = 4 },
+    source = [[
+---
+config:
+  themeVariables:
+    xyChart:
+      plotColorPalette: '#000000, #0000FF, #00FF00, #FF0000'
+---
+xychart
+title "Different Colors in xyChart"
+x-axis "categoriesX" ["Category 1", "Category 2", "Category 3", "Category 4"]
+y-axis "valuesY" 0 --> 50
+%% Black line
+line [10,20,30,40]
+%% Blue bar
+bar [20,30,25,35]
+%% Green bar
+bar [15,25,20,30]
+%% Red line
+line [5,15,25,35]
+]],
+    drawing = [[
+ Different Colors in xyChart
+ valuesY
+ 50 ┐
+    │
+    │
+ 40 ┤                                                     ╭────────●
+    │                                                     │ ╭▂▂▂▂▂▂◆
+    │                                                     │ │███████
+ 30 ┤                    ▅▅▅▅▅▅▅        ╭────────●────────╯ │███████▅▅▅▅▅▅▅
+    │                    ███████        │                   │███████▓▓▓▓▓▓▓
+    │                    ███████▓▓▓▓▓▓▓ │ ╭██████◆──────────╯███████▓▓▓▓▓▓▓
+ 20 ┤  ▃▃▃▃▃▃▃        ╭────────●────────╯ │███████▃▃▃▃▃▃▃    ███████▓▓▓▓▓▓▓
+    │  ███████        │  ███████▓▓▓▓▓▓▓   │███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+    │  ███████▆▆▆▆▆▆▆ │ ╭──────◆──────────╯███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+ 10 ┤  ██████●────────╯ │███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+    │  ███████▓▓▓▓▓▓▓   │███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+    │  ██████◆──────────╯███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+    │  ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+  0 ┴────────┬─────────────────┬─────────────────┬─────────────────┬─────────
+         Category 1        Category 2        Category 3        Category 4
+                                   categoriesX
+ ● line 1   █ bar 1   ▓ bar 2   ◆ line 2
+]],
+  },
+  {
+    name = "xychart example 5",
+    docs = { type = "xychart", example = 5 },
+    source = [[
+---
+config:
+    xyChart:
+        showDataLabel: true
+---
+xychart
+    title "Genres in top 100 book survey of 2025"
+    x-axis [comedy, romance, mystery, crime, "non fiction", other]
+    y-axis "Number of Books" 0 --> 30
+    bar [12,2,20,25,17,24]
+]],
+    drawing = [[
+ Genres in top 100 book survey of 2025
+ Number of Books
+ 30 ┐
+    │
+ 25 ┤                                      ▃▃▃▃▃▃▃▃▃
+    │                                      █████████               ▆▆▆▆▆▆▆▆▆
+    │                                      █████████               █████████
+ 20 ┤                          ▅▅▅▅▅▅▅▅▅   █████████               █████████
+    │                          █████████   █████████   ▁▁▁▁▁▁▁▁▁   █████████
+    │                          █████████   █████████   █████████   █████████
+ 15 ┤                          █████████   █████████   █████████   █████████
+    │  ▃▃▃▃▃▃▃▃▃               █████████   █████████   █████████   █████████
+ 10 ┤  █████████               █████████   █████████   █████████   █████████
+    │  █████████               █████████   █████████   █████████   █████████
+    │  █████████               █████████   █████████   █████████   █████████
+  5 ┤  █████████               █████████   █████████   █████████   █████████
+    │  █████████   ▁▁▁▁▁▁▁▁▁   █████████   █████████   █████████   █████████
+    │  █████████   █████████   █████████   █████████   █████████   █████████
+  0 ┴──────┬───────────┬───────────┬───────────┬───────────┬───────────┬─────
+         comedy     romance     mystery      crime    non fiction    other
+]],
+  },
+  {
+    name = "xychart example 6",
+    docs = { type = "xychart", example = 6 },
+    source = [[
+---
+config:
+    xyChart:
+        showDataLabel: true
+        showDataLabelOutsideBar: true
+---
+xychart
+    title "Genres in top 100 book survey of 2025"
+    x-axis [comedy, romance, mystery, crime, "non fiction", other]
+    y-axis "Number of Books" 0 --> 30
+    bar [12,2,20,25,17,24]
+]],
+    drawing = [[
+ Genres in top 100 book survey of 2025
+ Number of Books
+ 30 ┐
+    │
+ 25 ┤                                      ▃▃▃▃▃▃▃▃▃
+    │                                      █████████               ▆▆▆▆▆▆▆▆▆
+    │                                      █████████               █████████
+ 20 ┤                          ▅▅▅▅▅▅▅▅▅   █████████               █████████
+    │                          █████████   █████████   ▁▁▁▁▁▁▁▁▁   █████████
+    │                          █████████   █████████   █████████   █████████
+ 15 ┤                          █████████   █████████   █████████   █████████
+    │  ▃▃▃▃▃▃▃▃▃               █████████   █████████   █████████   █████████
+ 10 ┤  █████████               █████████   █████████   █████████   █████████
+    │  █████████               █████████   █████████   █████████   █████████
+    │  █████████               █████████   █████████   █████████   █████████
+  5 ┤  █████████               █████████   █████████   █████████   █████████
+    │  █████████   ▁▁▁▁▁▁▁▁▁   █████████   █████████   █████████   █████████
+    │  █████████   █████████   █████████   █████████   █████████   █████████
+  0 ┴──────┬───────────┬───────────┬───────────┬───────────┬───────────┬─────
+         comedy     romance     mystery      crime    non fiction    other
+]],
+  },
+  {
+    name = "xychart example 9",
+    docs = { type = "xychart", example = 9 },
+    source = [[
+---
+config:
+    xyChart:
+        width: 900
+        height: 600
+        showDataLabel: true
+    themeVariables:
+        xyChart:
+            titleColor: "#ff0000"
+---
+xychart
+    title "Sales Revenue"
+    x-axis [jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec]
+    y-axis "Revenue (in $)" 4000 --> 11000
+    bar [5000, 6000, 7500, 8200, 9500, 10500, 11000, 10200, 9200, 8500, 7000, 6000]
+    line [5000, 6000, 7500, 8200, 9500, 10500, 11000, 10200, 9200, 8500, 7000, 6000]
+]],
+    drawing = [[
+ Sales Revenue
+ Revenue (in $)
+ 11000 ┐                                    ╭██●██╮
+       │                              ╭▇▇●▇▇╯█████╰▁▁●▁▁╮
+ 10000 ┤                              │█████ █████ █████│
+       │                        ╭▅▅●▅▅╯█████ █████ █████│
+  9000 ┤                        │█████ █████ █████ █████╰▇▇●▇▇╮
+       │                        │█████ █████ █████ █████ █████╰▂▂●▂▂╮
+  8000 ┤                  ╭▅▅●▅▅╯█████ █████ █████ █████ █████ █████│
+       │                  │█████ █████ █████ █████ █████ █████ █████│
+       │            ╭██●██╯█████ █████ █████ █████ █████ █████ █████│
+  7000 ┤            │█████ █████ █████ █████ █████ █████ █████ █████╰▇▇●▇▇╮
+       │            │█████ █████ █████ █████ █████ █████ █████ █████ █████│
+  6000 ┤      ╭▅▅●▅▅╯█████ █████ █████ █████ █████ █████ █████ █████ █████╰▅▅●▅▅
+       │      │█████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+  5000 ┤ ▂▂●▂▂╯█████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+       │ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+       │ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+  4000 ┴───┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬──
+          jan   feb   mar   apr   may   jun   jul   aug   sep   oct   nov   dec
+]],
+  },
+  {
+    name = "a horizontal XY chart with bars both ways, a clipped one, a line and styling",
+    width = 48,
+    source = [[
+xychart-beta horizontal %% a comment
+    title "Stock<br>by fruit"
+    x-axis Fruit [apples, "very long pears indeed", "梨"]
+    y-axis Boxes -5 --> 20
+    bar "2023" [3, -4, 40]
+    bar "2024" [5.5, -0.1, 12] :::red
+    line average [1, 2, -3]
+    classDef red fill:#f00;
+    click apples "https://example.com"
+]],
+    drawing = [[
+ Stock by fruit
+ Fruit
+                  │
+           apples ┤      █●█▌
+                  │      ▓│▓▓▓▓▍
+                  │       ╰╮
+ very long pears… ┤ ▐████  ●
+                  │     ▕  │
+                  │  ╭─────╯
+               梨 ┤  ●   ███████████████████████
+                  │      ▓▓▓▓▓▓▓▓▓▓▓▓▓▊
+                  └┬────┬─────┬─────┬─────┬────┐
+                   -5   0     5     10    15  20
+                               Boxes
+ █ 2023   ▓ 2024   ● average
+]],
+  },
+  {
+    name = "an XY chart with two lines of different lengths over a range of numbers",
+    width = 40,
+    source = [[
+---
+title: Population
+---
+xychart
+    x-axis Year 1990 --> 2020
+    line [1, 2, 3, 2, 1, 5, 6, 7, 8, 9, 10, 3, 4]
+    line "expected" [5, 3]
+]],
+    drawing = [[
+ Population
+ 10 ┐                    ╭●╮
+    │                  ╭●╯ │
+    │                  │   │
+  8 ┤                ╭●╯   │
+    │                │     │
+    │              ╭●╯     │
+    │              │       │
+  6 ┤            ╭●╯       │
+    │ ◆─────────●───────╮  │
+    │          │        │  │
+  4 ┤          │        │  │ ╭●
+    │          │        │  │ │
+    │    ╭●╮   │        ╰───●─◆
+    │    │ │   │
+  2 ┤  ╭●╯ ╰●╮ │
+    │ ●╯     ╰●╯
+    └─┬─────┬─────┬─────┬─────┐
+     1990 1997.5 2005 2012.5 2020
+                Year
+ ● line 1   ◆ expected
+]],
+  },
+  {
+    name = "a narrow XY chart with cut categories and bars below zero",
+    width = 40,
+    source = [[
+xychart
+    accTitle: Profit
+    x-axis [spring, summer, autumn, "the winter"]
+    bar "north" [3, -4, 1.5, -0.01]
+    bar "south" [-1, 2.25, 0, 4]
+]],
+    drawing = [[
+  4 ┐                            ▓▓▓
+    │                            ▓▓▓
+  3 ┤ ███                        ▓▓▓
+    │ ███        ▄▄▄             ▓▓▓
+  2 ┤ ███        ▓▓▓             ▓▓▓
+    │ ███        ▓▓▓  ███        ▓▓▓
+  1 ┤ ███        ▓▓▓  ███        ▓▓▓
+    │ ███        ▓▓▓  ███        ▓▓▓
+  0 ┤    ▓▓▓  ███             ▔▔▔
+    │    ▓▓▓  ███
+ -1 ┤         ███
+    │         ███
+ -2 ┤         ███
+    │         ███
+ -3 ┤         ███
+    │         ███
+ -4 ┴───┬───────┬───────┬───────┬────
+      spring  summer  autumn the wi…
+ █ north   ▓ south
 ]],
   },
 }

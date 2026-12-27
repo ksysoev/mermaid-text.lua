@@ -45,8 +45,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
-  packet and cynefin diagrams, timelines, user journeys, event models and pie charts are such types; the others ignore
-  it.
+  packet and cynefin diagrams, timelines, user journeys, event models, pie charts and XY charts are such types; the
+  others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
@@ -84,6 +84,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws pie charts (`pie`) as a table: a row for each slice, with a bar in proportion to its value, exact to an eighth of a
   cell, its percentage and, with `showData`, its value. The limits are `slices`, `rows` and `columns` in
   `opts.limits.pie`. The [support matrix](docs/support.md#pie) says what is not drawn.
+- Draws XY charts (`xychart`), vertical and horizontal: bars, exact to an eighth of a cell, and lines between two axes with
+  their numbers and categories, and a legend. The limits are `series`, `values`, `rows` and `columns` in
+  `opts.limits.xychart`, where `height` sets the rows of a vertical chart, 16 by default. The
+  [support matrix](docs/support.md#xy-chart) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's

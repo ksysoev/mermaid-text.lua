@@ -35,6 +35,8 @@ local packet = require("mermaid_text.packet")
 local packet_layout = require("mermaid_text.packet_layout")
 local pie = require("mermaid_text.pie")
 local pie_layout = require("mermaid_text.pie_layout")
+local xychart = require("mermaid_text.xychart")
+local xychart_layout = require("mermaid_text.xychart_layout")
 local railroad = require("mermaid_text.railroad")
 local railroad_ebnf = require("mermaid_text.railroad_ebnf")
 local railroad_layout = require("mermaid_text.railroad_layout")
@@ -240,6 +242,13 @@ local KINDS = {
   { "a pie chart with a block of YAML in it", 'pie\n---\na: b\n---\n"a": 1', "unsupported" },
   { "a pie chart with a value too large for a number", 'pie\n"a": ' .. ("9"):rep(400), "too_large" },
   { "a pie chart of too many rows", "pie\ntitle " .. ("a "):rep(40000) .. '\n"a": 1', "too_large" },
+  { "an XY chart that does not parse", "xychart\nbar [a]", "syntax" },
+  { "an XY chart without bars or lines", "xychart", "syntax" },
+  { "an XY chart with a label of a point", 'xychart\nline [1 "a"]', "unsupported" },
+  { "an XY chart with bars and a line of another length", "xychart\nbar [1]\nline [1, 2]", "unsupported" },
+  { "an XY chart with a value too large for a number", "xychart\nbar [" .. ("9"):rep(400) .. "]", "too_large" },
+  { "an XY chart of too many series", "xychart" .. ("\nbar [1]"):rep(51), "too_large" },
+  { "an XY chart with more categories than fit", "xychart\nx-axis [" .. ("a, "):rep(40) .. "a]\nbar [1]", "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
@@ -324,6 +333,8 @@ local THROWS = {
   { "the cynefin layout", cynefin_layout, "draw", "cynefin" },
   { "the pie parser", pie, "parse", 'pie\n"a": 1' },
   { "the pie layout", pie_layout, "draw", 'pie\n"a": 1' },
+  { "the XY chart parser", xychart, "parse", "xychart\nbar [1]" },
+  { "the XY chart layout", xychart_layout, "draw", "xychart\nbar [1]" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
@@ -418,6 +429,7 @@ for _, case in ipairs(UNTYPED) do
       packet,
       cynefin,
       pie,
+      xychart,
       journey,
       eventmodeling,
       railroad,

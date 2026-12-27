@@ -66,6 +66,7 @@ M.TYPES = {
   (require("mermaid_text.types.eventmodeling")),
   (require("mermaid_text.types.railroad")),
   (require("mermaid_text.types.pie")),
+  (require("mermaid_text.types.xychart")),
 }
 
 ---The type of a diagram that starts with `word`.

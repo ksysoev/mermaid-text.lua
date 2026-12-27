@@ -1,5 +1,5 @@
----@brief What the chart types share: numbers and percentages as they are shown, and the legend, which tells the fills of
---- the series apart. The bars themselves are drawn by the canvas (`Canvas:meter()` of lua/mermaid_text/canvas.lua), by the
+---@brief What the chart types share: numbers and percentages as they are shown, the ticks of an axis, and the legend, which
+--- tells the fills of the series apart. The bars themselves are drawn by the canvas (`Canvas:meter()` of lua/mermaid_text/canvas.lua), by the
 --- number of their series.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
@@ -15,6 +15,8 @@ local M = {}
 local FILL, ENTRY_GAP = 2, 3
 -- From here on a number is shown with an exponent. Every Lua counts with exactly those below it.
 local LARGE = 1e15
+-- Below this step the values of an axis are shown with an exponent where that is shorter.
+local SMALL = 1e-6
 
 ---The place of a series in a legend.
 ---@class mermaid_text.chart.Entry
@@ -55,6 +57,43 @@ function M.percent(share)
   return M.number(share * 100, 1) .. "%"
 end
 
+---The round numbers from `low` to `high` to put on an axis: the multiples of 1, 2 or 5 times a power of ten.
+---@param low number
+---@param high number more than `low`
+---@param count integer about how many there should be: at most one more, and none when there is no round number between
+---@return number[] values from low to high
+---@return number step between two of them
+function M.ticks(low, high, count)
+  -- In parts, as the difference may be too large for a number.
+  local least = high / count - low / count
+  local power = 10 ^ math.floor(math.log(least) / math.log(10))
+  local step = 10 * power
+  for _, factor in ipairs({ 5, 2, 1 }) do
+    step = factor * power >= least and factor * power or step
+  end
+  ---@type number[]
+  local values = {}
+  -- A little less and more, as a multiple may be rounded to just outside.
+  local first, last = math.ceil(low / step - 1e-9), math.floor(high / step + 1e-9)
+  for index = 0, math.min(last - first, count) do
+    values[index + 1] = (first + index) * step
+  end
+  return values, step
+end
+
+---A value on an axis as it is shown, with as many decimals as tell it from the next one.
+---@param value number
+---@param step number between two values there, more than 0
+---@return string
+function M.tick_label(value, step)
+  if math.abs(value) < step * 1e-9 then
+    return "0"
+  elseif step < SMALL then
+    return ("%.6g"):format(value)
+  end
+  return M.number(value, math.max(1 - math.floor(math.log(step) / math.log(10)), 1))
+end
+
 ---Place the legend of the series `names`, in their order: side by side, in as many rows as they need.
 ---@param names string[] one line each
 ---@param width integer the cells it may take, at least 3
@@ -82,9 +121,14 @@ end
 ---@param x integer
 ---@param y integer
 ---@param legend mermaid_text.chart.Legend
-function M.draw_legend(canvas, x, y, legend)
+---@param draw_mark? fun(x: integer, y: integer, series: integer) draws what stands for a series; default its fill
+function M.draw_legend(canvas, x, y, legend, draw_mark)
   for _, entry in ipairs(legend.entries) do
-    canvas:meter(x + entry.x, y + entry.y, 1, entry.series)
+    if draw_mark then
+      draw_mark(x + entry.x, y + entry.y, entry.series)
+    else
+      canvas:meter(x + entry.x, y + entry.y, 1, entry.series)
+    end
     canvas:text(x + entry.x + FILL, y + entry.y, entry.name, "text")
   end
 end

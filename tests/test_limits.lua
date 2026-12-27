@@ -2,7 +2,7 @@
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
 -- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua,
--- tests/test_cynefin.lua, tests/test_railroad.lua and tests/test_pie.lua.
+-- tests/test_cynefin.lua, tests/test_railroad.lua, tests/test_pie.lua and tests/test_xychart.lua.
 
 local MiniTest = require("mini.test")
 
@@ -48,6 +48,7 @@ local DEFAULTS = {
   eventmodeling = { frames = 200, links = 400, rows = 1000, columns = 700 },
   railroad = { items = 1000, depth = 30, rows = 1000, columns = 700 },
   pie = { slices = 500, rows = 1000, columns = 700 },
+  xychart = { series = 50, values = 2000, height = 16, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -251,6 +252,10 @@ local CASES = {
   { "pie", "slices", 'pie\n"a": 1\n"b": 2', 2, "2 slices" },
   { "pie", "rows", 'pie title a\n"b": 1\n"c": 1', 3, "3 rows" },
   { "pie", "columns", 'pie\n"a": 1', 80, "80 columns" },
+  { "xychart", "series", "xychart\nbar [1]\nline [1]", 2, "2 series" },
+  { "xychart", "values", "xychart\nbar [1, 2]\nline [1, 2]", 4, "4 values" },
+  { "xychart", "rows", "xychart\ntitle a\nbar [1]", 19, "19 rows" },
+  { "xychart", "columns", "xychart\nbar [1]", 80, "80 columns" },
   { "timeline", "periods", "timeline\na\nsection b\nc", 2, "2 periods" },
   { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
   { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },
