@@ -1,8 +1,9 @@
 ---@brief The parser of Mermaid agentflow diagrams: the lines of an `agentflow` in, a mermaid_text.Graph out.
 --- The syntax is close to the flowchart's, whose scanner it shares (lua/mermaid_text/flow_scanner.lua). Its
 --- own are the metadata (`@{ … }`, on one line or several), three links (`-->`, `--x` and `-.-`), and the
---- statements `flow … end`, `global … end` and `connector`. Of the metadata, the keys `shape`, `label` and
---- `view` are applied and the others are left out.
+--- statements `flow … end`, `global … end` and `connector`. Of the metadata, `shape` and `label` of a node and
+--- `view` of a container are applied, and the rest is left out. As in Mermaid, `view` before the `end` of its
+--- container has no effect, unless it is on the line of the `flow`.
 ---
 --- It works in two steps, as the last line may change what the first one means. The statements are read into
 --- a graph in which every id is a node, and into a list of the containers. Then the graph to draw is built,
@@ -187,6 +188,10 @@ local function split_row(row)
     elseif found == 1 or row:find("^[%s:,%[{]", found - 1) then
       -- A quote in a word (`don't`) opens nothing.
       local close = row:find(char, pos, true)
+      -- A `''` in single quotes is a quote.
+      while close and char == "'" and row:sub(close + 1, close + 1) == "'" do
+        close = row:find(char, close + 2, true)
+      end
       pos = close and close + 1 or pos
     end
   end
@@ -194,8 +199,8 @@ local function split_row(row)
   return entries
 end
 
----The entries of metadata on several lines: those that are indented the least. A deeper line is a part
----of the entry above it.
+---The entries of metadata on several lines: those that are indented the least, each with the deeper lines
+---below it after line breaks.
 ---@param rows string[]
 ---@return string[]
 local function top_rows(rows)
@@ -206,27 +211,52 @@ local function top_rows(rows)
       least = math.min(least, #rows[index]:match("^%s*"))
     end
   end
-  local entries = { rows[1] }
+  -- The lines of each entry.
+  ---@type string[][]
+  local entries = { { rows[1] } }
   for index = 2, #rows do
-    if #rows[index]:match("^%s*") == least then
-      entries[#entries + 1] = rows[index]
+    local row = rows[index]
+    if row:find("%S") then
+      if #row:match("^%s*") == least then
+        entries[#entries + 1] = { row }
+      else
+        local entry = entries[#entries]
+        entry[#entry + 1] = util.trim(row)
+      end
     end
   end
-  return entries
+  local texts = {}
+  for index, entry in ipairs(entries) do
+    texts[index] = table.concat(entry, "\n")
+  end
+  return texts
 end
 
 ---The text of the YAML scalar `value`, or false for none.
----@param value string
+---@param value string what follows the key, with "\1" for `\\` and "\2" for `\"`
 ---@return string|false
 local function read_scalar(value)
   value = util.trim(value)
-  local quoted = value:match('^"([^"]*)"') or value:gsub("''", "\1"):match("^'([^']*)'")
+  local quoted = value:match('^"([^"]*)"')
   if quoted then
-    -- The line breaks of a text in quotes. A `''` is a quote in it.
-    quoted = quoted:gsub("\1", "'"):gsub("\\n", "<br>")
+    quoted = quoted:gsub("\\n", "<br>"):gsub("\\t", " "):gsub("\1", "\\"):gsub("\2", '"')
     return quoted ~= "" and quoted
   end
+  value = value:gsub("\1", "\\\\"):gsub("\2", '\\"')
+  if value:sub(1, 1) == "'" then
+    quoted = value:sub(2):gsub("''", "\1"):match("^([^']*)'")
+    if quoted then
+      quoted = quoted:gsub("\1", "'")
+      return quoted ~= "" and quoted
+    end
+  end
+  -- A text on the lines below the key: `|` keeps its lines, `>` joins them.
+  local style, block = value:match("^([|>])[%d%+%-]*[^\n]*\n(.*)$")
+  if style then
+    return (block:gsub("\n", style == "|" and "<br>" or " "))
+  end
   -- Without the comment after it, and the comma that Mermaid forgives at the end of a line.
+  value = value:gsub("\n", " ")
   value = util.trim((" " .. value):match("^(.-)%s#") or value):gsub(",$", "")
   return not NO_VALUE[value] and value
 end
@@ -287,6 +317,9 @@ local function read_data(scanner)
     local rows, err = read_rows(scanner)
     if not rows then
       return nil, err
+    end
+    for index, row in ipairs(rows) do
+      rows[index] = row:gsub("\\\\", "\1"):gsub('\\"', "\2")
     end
     for _, entry in ipairs(#rows == 1 and split_row(rows[1]) or top_rows(rows)) do
       local key, value = entry:match("^%s*[\"']([%w_%-]+)[\"']%s*:(.*)$")
@@ -646,7 +679,7 @@ local function read_statement(scanner, state)
       local first = text:match("^%s+()", after)
       local stop = first and id_end(text, first)
       local id = stop and text:sub(first, stop - 1)
-      if id and not state.graph:node(id) then
+      if id and not state.link_ids[id] and not state.graph:node(id) then
         state.graph:add_node(id, nil, TASK)
       end
     end

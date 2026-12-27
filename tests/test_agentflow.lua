@@ -226,6 +226,13 @@ local METADATA = {
   { "a text on the lines below its key", "@{\n  note: |\n    shape: task\n  shape: tool\n}", "subroutine a" },
   { "a comment of YAML", "@{\n  shape: tool # a kind\n}", "subroutine a" },
   { "a quoted text over two lines", '@{ label: "A\n  B", shape: tool }', "subroutine A|B" },
+  { "escaped quotes", [[@{ label: "say \"a, b\" \\", shape: tool }]], [[subroutine say "a, b" \]] },
+  { "a comma after a doubled quote", "@{ label: 'it''s, b', shape: tool }", "subroutine it's, b" },
+  { "a quoted text that starts with a quote", "@{ label: '''a'' b' }", "round 'a' b" },
+  { "empty quotes", "@{ label: '', shape: '' }", "round a" },
+  { "a text that keeps its lines", "@{\n  label: |-\n    A\n    B\n  shape: tool\n}", "subroutine A|B" },
+  { "a text that joins its lines", "@{\n  label: >\n    A\n    B\n}", "round A B" },
+  { "a plain text over two lines", "@{\n  label: A\n    B\n}", "round A B" },
   { "no value", "@{ label: null, shape: }", "round a" },
   { "two blocks", "@{ shape: tool }@{ label: A }", "subroutine A" },
   { "a pictogram", '@{ icon: "fa:star", img: "https://example.com/a.png", w: 60, view: collapsed }', "round a" },
@@ -350,6 +357,10 @@ T["collapsed containers"]["may be opened again"] = function()
   eq(nodes(parse("flow f@{ view: collapsed }\na\nend\nf@{ model: x }")), { "f rect f" })
 end
 
+T["collapsed containers"]["are not collapsed before their end, as in Mermaid"] = function()
+  eq(frames(parse("f@{ view: collapsed }\nflow f\na\nf@{ view: collapsed }\nend")), { "f: a" })
+end
+
 T["connectors"] = MiniTest.new_set()
 
 T["connectors"]["are nodes, whose metadata is ignored"] = function()
@@ -387,6 +398,10 @@ click c href "https://example.com"
   eq(nodes(graph), { "a round a", "b subroutine b", "c round c" })
   eq(edges(graph), { "a>b" })
   eq(frames(graph), { "F: c" })
+end
+
+T["styling"]["of a link by its id adds no node"] = function()
+  eq(nodes(parse("a e1@--> b\nstyle e1 stroke:red\nstyle c fill:red")), { "a round a", "b round b", "c round c" })
 end
 
 T["header"] = MiniTest.new_set()
