@@ -476,7 +476,7 @@ T["read()"]["joins what is around a directive of several lines in every kind of 
     { "kanban\na[b]\nc[d %%{a\n}%% e]", { "kanban", "a[b]", "", "c[d  e]" } },
     { 'packet\n0-1: %%{a\n}%% "a %% b"', { "packet", "", '0-1:  "a %% b"' } },
     { 'packet\n0-1: "a %%{"a":\n1}%% %% b" %% c', { "packet", "", '0-1: "a  %% b"' } },
-    { 'packet\n0-1: "a %%{a\n}%%\nb"', { "packet", "", '0-1: "a', 'b"' } },
+    { 'packet\n0-1: "a %%{a\n}%%\nb"', { "packet", "", '0-1: "a ', 'b"' } },
     { 'pie %%{a\n}%% showData\n"a": 1', { "", "pie  showData", '"a": 1' } },
     { "pie\n'a %%{'a':\n1}%% b': 1", { "pie", "", "'a  b': 1" } },
     { 'treemap\n"a %%{"a":\n1}%% b": 1', { "treemap", "", '"a  b": 1' } },
