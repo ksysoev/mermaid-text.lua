@@ -1,5 +1,5 @@
 -- The layout of flowcharts as text and the canvas it draws on (lua/mermaid_text/layout.lua,
--- lua/mermaid_text/canvas.lua), and the cache of drawn diagrams (lua/mermaid_text/init.lua):
+-- lua/mermaid_text/canvas.lua), and render() of them (lua/mermaid_text/init.lua):
 -- the source of a diagram in, lines of text out. The modules touch no buffer: the cases run in
 -- the runner, without a child Neovim, but for one that watches LuaJIT.
 
@@ -2527,7 +2527,6 @@ T["layout"]["is not compiled by LuaJIT on macOS arm64"] = function()
     end, "trace")
     local mermaid = require("mermaid_text")
     for _ = 1, 100 do
-      mermaid.reset()
       assert(mermaid.render("graph TD\nsubgraph S\nA --> B\nend\nA -->|yes| C\nB --> D\nC --> D\nD --> A"))
       assert(mermaid.render("sequenceDiagram\nA->>+B: x\nNote over A,B: n\nalt a\nB-->>-A: y\nelse b\nA->>A: z\nend"))
     end
@@ -2568,7 +2567,7 @@ T["layout"]["draws a graph of 50 nodes at once"] = function()
   end
 end
 
-T["render()"] = MiniTest.new_set({ hooks = { pre_case = mermaid.reset } })
+T["render()"] = MiniTest.new_set()
 
 T["render()"]["draws a flowchart"] = function()
   local diagram, err = render("graph LR\nA --> B")
@@ -2584,33 +2583,37 @@ T["render()"]["draws a flowchart"] = function()
   eq(diagram.chunks[1], { { "┌───┐", "node" }, { "   " }, { "┌───┐", "node" } })
 end
 
-T["render()"]["keeps a diagram until its text changes"] = function()
-  local first = render("graph LR\nA --> B")
-  eq(mermaid.stats(), { hits = 0, misses = 1 })
-  -- The same table: nothing was parsed or laid out again.
-  eq(rawequal(render("graph LR\nA --> B"), first), true)
-  eq(mermaid.stats(), { hits = 1, misses = 1 })
-  eq(rawequal(render("graph LR\nA --> C"), first), false)
-  eq(mermaid.stats(), { hits = 1, misses = 2 })
-end
-
-T["render()"]["forgets its diagrams when there are too many"] = function()
-  for index = 1, mermaid.CACHE_SIZE do
-    render("graph LR\nA --> B" .. index)
+T["render()"]["keeps nothing between calls"] = function()
+  -- { source, what changes in its result }
+  local cases = {
+    { "graph LR\nA --> B", 1 },
+    { "sequenceDiagram\nA->>B: x", 1 },
+    { "graph LR\nA ~~~ B", 2 },
+  }
+  for _, case in ipairs(cases) do
+    local first, second = { render(case[1]) }, { render(case[1]) }
+    local expected = vim.deepcopy(first)
+    eq(second, expected)
+    -- Change every table of the first result: the second one, and a third call, stay as they were.
+    local function spoil(value)
+      for key, inner in pairs(value) do
+        if type(inner) == "table" then
+          spoil(inner)
+        end
+        value[key] = "changed"
+      end
+    end
+    spoil(first[case[2]])
+    eq(second, expected)
+    eq({ render(case[1]) }, expected)
   end
-  render("graph LR\nA --> B1")
-  eq(mermaid.stats(), { hits = 1, misses = mermaid.CACHE_SIZE })
-  -- One more text empties the cache: the first one is drawn again.
-  render("graph LR\nA --> C")
-  render("graph LR\nA --> B1")
-  eq(mermaid.stats(), { hits = 1, misses = mermaid.CACHE_SIZE + 2 })
 end
 
 T["render()"]["gives the reason a text is not drawn"] = function()
-  local source = ("graph TD\nA%d ~~~ B"):format(vim.uv.hrtime())
-  eq({ render(source) }, { nil, { kind = "unsupported", message = "line 2: invisible links are not supported yet" } })
-  eq({ render(source) }, { nil, { kind = "unsupported", message = "line 2: invisible links are not supported yet" } })
-  eq(mermaid.stats(), { hits = 1, misses = 1 })
+  eq(
+    { render("graph TD\nA ~~~ B") },
+    { nil, { kind = "unsupported", message = "line 2: invisible links are not supported yet" } }
+  )
 end
 
 T["render()"]["does not draw another diagram type or an empty block"] = function()
@@ -2664,7 +2667,6 @@ T["render()"]["does not draw a graph with too many nodes or edges"] = function()
   eq(render(long_edges("LR", 30, LIMITS.edges)) ~= nil, true)
   local source = long_edges("LR", 30, LIMITS.edges + 1)
   -- The parse stops at the edge past the limit.
-  eq({ render(source) }, { nil, { kind = "too_large", message = "too large to draw (more than 100 edges)" } })
   eq({ render(source) }, { nil, { kind = "too_large", message = "too large to draw (more than 100 edges)" } })
 end
 

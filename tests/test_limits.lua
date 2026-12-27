@@ -8,7 +8,7 @@ local mermaid = require("mermaid_text")
 
 local eq = MiniTest.expect.equality
 
-local T = MiniTest.new_set({ hooks = { pre_case = mermaid.reset } })
+local T = MiniTest.new_set()
 
 -- The limits of every type with their defaults, by name.
 local DEFAULTS = {
@@ -92,7 +92,6 @@ for _, case in ipairs(CASES) do
       return mermaid.render(source, { limits = { [kind] = { [name] = value } } })
     end
     local refused = { nil, { kind = "too_large", message = ("too large to draw (%s)"):format(message) } }
-    -- The same text each time: a remembered result of other limits must not come back.
     eq(mermaid.render(source) ~= nil, true)
     eq({ with(needs - 1) }, refused)
     eq(with(needs) ~= nil, true)
@@ -133,17 +132,6 @@ T["opts.limits"]["leaves the limits it does not name at their defaults"] = funct
     nil,
     { kind = "too_large", message = "too large to draw (101 nodes, 0 edges)" },
   })
-end
-
-T["opts.limits"]["keeps a diagram for equal limits, in another table too"] = function()
-  local source = nodes(2)
-  local first = mermaid.render(source, { limits = { flowchart = { nodes = 5 } } })
-  eq(rawequal(mermaid.render(source, { limits = { flowchart = { nodes = 5 } } }), first), true)
-  eq(mermaid.stats(), { hits = 1, misses = 1 })
-  -- The defaults, passed or not, are equal too.
-  local default = mermaid.render(source)
-  eq(rawequal(mermaid.render(source, { limits = { flowchart = { nodes = 100 } } }), default), true)
-  eq(mermaid.stats(), { hits = 2, misses = 2 })
 end
 
 T["opts.limits"]["with an unknown name or a bad value is an error of the caller"] = function()

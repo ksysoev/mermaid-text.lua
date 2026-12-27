@@ -13,7 +13,7 @@ local neovim = require("tests.neovim_measure")
 
 local eq = MiniTest.expect.equality
 
-local T = MiniTest.new_set({ hooks = { pre_case = mermaid.reset } })
+local T = MiniTest.new_set()
 
 -- render() with Neovim's measure.
 local function render(source)

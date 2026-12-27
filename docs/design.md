@@ -77,8 +77,8 @@ local diagram, err = mermaid.render(source, opts)
 - `diagram` has the shape rubric uses today, so its display code barely changes.
 - `render()` is synchronous. The size limits exist because an editor waits for it; the defaults are today's.
   Each type declares its own, and the README lists them.
-- No state is kept between calls. The cache moves to rubric, which knows when it goes stale: widths change with
-  `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
+- No state is kept between calls. **Done.** The cache moves to rubric, which knows when it goes stale: widths change
+  with `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
 
 ## Text measuring
 

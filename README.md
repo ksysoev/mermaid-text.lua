@@ -51,8 +51,7 @@ local measure = {
 local diagram, err = require("mermaid_text").render(source, { measure = measure })
 ```
 
-Make the table once, not for each call: a drawing is remembered for the functions that measured it. A `measure`
-without both functions is a mistake in the host's code, and `render` throws an error.
+A `measure` without both functions is a mistake in the host's code, and `render` throws an error.
 
 `render` works at once, while the host waits, so each diagram type limits the size of what it draws. A larger diagram
 gives an error of the kind `"too_large"`. A host changes the limits for a call with `opts.limits`:
@@ -93,6 +92,10 @@ fit to show to a user, and a `kind`:
 | `"too_large"` | The diagram exceeds a size limit of its type (`opts.limits`) |
 | `"glyph_width"` | The box characters are not one cell wide by `opts.measure`, as with Neovim's when `'ambiwidth'` is `double` |
 | `"internal"` | A bug in a parser or a layout; `detail` has the original error and its traceback, to log |
+
+`render` keeps nothing between calls: each call draws the diagram again, and its result is yours to change. A host that
+redraws often should keep the results on its side, by source, and drop them when its `measure` gives other widths, as
+Neovim's does after a change of `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
 
 ## Development
 
