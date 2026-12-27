@@ -34,7 +34,7 @@ local unsupported = {
   {
     "103, 104",
     { "flowchart LR", "    subgraph TOP", "        direction TB", "        top1[top] --> top2[bottom]", "    end" },
-    "line 3: direction statements are not supported yet",
+    "line 3: a direction of its own in a subgraph is not supported yet",
   },
   { "105", { "flowchart LR", "    one@{ view: collapsed }" }, "line 2: node shapes are not supported yet" },
 }
