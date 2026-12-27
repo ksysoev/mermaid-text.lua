@@ -13,9 +13,10 @@
 -- https://mermaid.js.org/syntax/architecture.html, https://mermaid.js.org/syntax/block.html,
 -- https://mermaid.js.org/syntax/treeView.html, https://mermaid.js.org/syntax/mindmap.html,
 -- https://mermaid.js.org/syntax/kanban.html, https://mermaid.js.org/syntax/gitgraph.html,
--- https://mermaid.js.org/syntax/ishikawa.html and https://mermaid.js.org/syntax/packet.html, MIT) that use only syntax this package draws. They are copied as they are
--- on the page, numbered in the page's order, without the indentation of the page's code block. The other diagrams are
--- our own.
+-- https://mermaid.js.org/syntax/ishikawa.html, https://mermaid.js.org/syntax/timeline.html and
+-- https://mermaid.js.org/syntax/packet.html, MIT) that use only syntax this package draws. They are copied as they are on
+-- the page, numbered in the page's order, without the indentation of the page's code block. The other diagrams are our
+-- own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -10148,6 +10149,533 @@ ishikawa-beta 納期の遅れ<br/>50 %% of orders
                     │
 A cause with a name that is too long for
          one line of the drawing
+]],
+  },
+  {
+    name = "timeline example 1",
+    docs = { type = "timeline", example = 1 },
+    source = [[
+timeline
+    title History of Social Media Platform
+    2002 : LinkedIn
+    2004 : Facebook
+         : Google
+    2005 : YouTube
+    2006 : Twitter
+]],
+    drawing = [[
+History of Social Media Platform
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
+│
+●─ 2005 ── YouTube
+│
+●─ 2006 ── Twitter
+]],
+  },
+  {
+    name = "timeline example 2",
+    docs = { type = "timeline", example = 2 },
+    source = [[
+timeline
+    title History of Social Media Platform
+    2002 : LinkedIn
+    2004 : Facebook : Google
+    2005 : YouTube
+    2006 : Twitter
+]],
+    drawing = [[
+History of Social Media Platform
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
+│
+●─ 2005 ── YouTube
+│
+●─ 2006 ── Twitter
+]],
+  },
+  {
+    name = "timeline example 3",
+    docs = { type = "timeline", example = 3 },
+    source = [[
+timeline
+    title Timeline of Industrial Revolution
+    section 17th-20th century
+        Industry 1.0 : Machinery, Water power, Steam <br>power
+        Industry 2.0 : Electricity, Internal combustion engine, Mass production
+        Industry 3.0 : Electronics, Computers, Automation
+    section 21st century
+        Industry 4.0 : Internet, Robotics, Internet of Things
+        Industry 5.0 : Artificial intelligence, Big data, 3D printing
+]],
+    drawing = [[
+Timeline of Industrial Revolution
+
+17th-20th century
+●─ Industry 1.0 ── Machinery, Water power, Steam
+│                  power
+│
+●─ Industry 2.0 ── Electricity, Internal combustion engine, Mass production
+│
+●─ Industry 3.0 ── Electronics, Computers, Automation
+
+21st century
+●─ Industry 4.0 ── Internet, Robotics, Internet of Things
+│
+●─ Industry 5.0 ── Artificial intelligence, Big data, 3D printing
+]],
+  },
+  {
+    name = "timeline example 4",
+    docs = { type = "timeline", example = 4 },
+    source = [[
+timeline
+        title England's History Timeline
+        section Stone Age
+          7600 BC : Britain's oldest known house was built in Orkney, Scotland
+          6000 BC : Sea levels rise and Britain becomes an island.<br> The people who live here are hunter-gatherers.
+        section Bronze Age
+          2300 BC : People arrive from Europe and settle in Britain. <br>They bring farming and metalworking.
+                  : New styles of pottery and ways of burying the dead appear.
+          2200 BC : The last major building works are completed at Stonehenge.<br> People now bury their dead in stone circles.
+                  : The first metal objects are made in Britain. Some other nice things happen. It is a good time to be alive.
+]],
+    drawing = [[
+England's History Timeline
+
+Stone Age
+●─ 7600 BC ── Britain's oldest known house was built in Orkney, Scotland
+│
+●─ 6000 BC ── Sea levels rise and Britain becomes an island.
+│             The people who live here are hunter-gatherers.
+
+Bronze Age
+●─ 2300 BC ── People arrive from Europe and settle in Britain.
+│             They bring farming and metalworking.
+│
+│             New styles of pottery and ways of burying the dead appear.
+│
+●─ 2200 BC ── The last major building works are completed at Stonehenge.
+│             People now bury their dead in stone circles.
+│
+│             The first metal objects are made in Britain. Some other nice
+│             things happen. It is a good time to be alive.
+]],
+  },
+  {
+    name = "timeline example 5",
+    docs = { type = "timeline", example = 5 },
+    source = [[
+timeline
+        title MermaidChart 2023 Timeline
+        section 2023 Q1 <br> Release Personal Tier
+          Bullet 1 : sub-point 1a : sub-point 1b
+               : sub-point 1c
+          Bullet 2 : sub-point 2a : sub-point 2b
+        section 2023 Q2 <br> Release XYZ Tier
+          Bullet 3 : sub-point <br> 3a : sub-point 3b
+               : sub-point 3c
+          Bullet 4 : sub-point 4a : sub-point 4b
+]],
+    drawing = [[
+MermaidChart 2023 Timeline
+
+2023 Q1
+Release Personal Tier
+●─ Bullet 1 ── sub-point 1a
+│              sub-point 1b
+│              sub-point 1c
+│
+●─ Bullet 2 ── sub-point 2a
+│              sub-point 2b
+
+2023 Q2
+Release XYZ Tier
+●─ Bullet 3 ── sub-point
+│              3a
+│
+│              sub-point 3b
+│
+│              sub-point 3c
+│
+●─ Bullet 4 ── sub-point 4a
+│              sub-point 4b
+]],
+  },
+  {
+    name = "timeline example 6",
+    docs = { type = "timeline", example = 6 },
+    source = [[
+timeline TD
+  title MermaidChart 2023 Timeline
+    section 2023 Q1 <br> Release Personal Tier
+      Bullet 1 : sub-point 1a : sub-point 1b
+      Bullet 2 : sub-point 2a : sub-point 2b
+    section 2023 Q2 <br> Release XYZ Tier
+      Bullet 3 : sub-point <br> 3a : sub-point 3b
+      Bullet 4 : sub-point 4a : sub-point 4b
+]],
+    drawing = [[
+MermaidChart 2023 Timeline
+
+2023 Q1
+Release Personal Tier
+●─ Bullet 1 ── sub-point 1a
+│              sub-point 1b
+│
+●─ Bullet 2 ── sub-point 2a
+│              sub-point 2b
+
+2023 Q2
+Release XYZ Tier
+●─ Bullet 3 ── sub-point
+│              3a
+│
+│              sub-point 3b
+│
+●─ Bullet 4 ── sub-point 4a
+│              sub-point 4b
+]],
+  },
+  {
+    name = "timeline example 7",
+    docs = { type = "timeline", example = 7 },
+    source = [[
+    timeline
+        title History of Social Media Platform
+          2002 : LinkedIn
+          2004 : Facebook : Google
+          2005 : YouTube
+          2006 : Twitter
+]],
+    drawing = [[
+History of Social Media Platform
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
+│
+●─ 2005 ── YouTube
+│
+●─ 2006 ── Twitter
+]],
+  },
+  {
+    name = "timeline example 8",
+    docs = { type = "timeline", example = 8 },
+    source = [[
+---
+config:
+  timeline:
+    disableMulticolor: true
+---
+    timeline
+        title History of Social Media Platform
+          2002 : LinkedIn
+          2004 : Facebook : Google
+          2005 : YouTube
+          2006 : Twitter
+]],
+    drawing = [[
+History of Social Media Platform
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
+│
+●─ 2005 ── YouTube
+│
+●─ 2006 ── Twitter
+]],
+  },
+  {
+    name = "timeline example 9",
+    docs = { type = "timeline", example = 9 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'classic'
+  themeVariables:
+    cScale0: '#ff0000'
+    cScaleLabel0: '#ffffff'
+    cScale1: '#00ff00'
+    cScale2: '#0000ff'
+    cScaleLabel2: '#ffffff'
+---
+       timeline
+        title History of Social Media Platform
+          2002 : LinkedIn
+          2004 : Facebook : Google
+          2005 : YouTube
+          2006 : Twitter
+          2007 : Tumblr
+          2008 : Instagram
+          2010 : Pinterest
+]],
+    drawing = [[
+History of Social Media Platform
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
+│
+●─ 2005 ── YouTube
+│
+●─ 2006 ── Twitter
+│
+●─ 2007 ── Tumblr
+│
+●─ 2008 ── Instagram
+│
+●─ 2010 ── Pinterest
+]],
+  },
+  {
+    name = "timeline example 10",
+    docs = { type = "timeline", example = 10 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'base'
+  timeline:
+    disableMulticolor: true
+---
+    timeline
+        title History of Social Media Platform
+          2002 : LinkedIn
+          2004 : Facebook : Google
+          2005 : YouTube
+          2006 : Twitter
+          2007 : Tumblr
+          2008 : Instagram
+          2010 : Pinterest
+]],
+    drawing = [[
+History of Social Media Platform
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
+│
+●─ 2005 ── YouTube
+│
+●─ 2006 ── Twitter
+│
+●─ 2007 ── Tumblr
+│
+●─ 2008 ── Instagram
+│
+●─ 2010 ── Pinterest
+]],
+  },
+  {
+    name = "timeline example 11",
+    docs = { type = "timeline", example = 11 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'forest'
+---
+    timeline
+        title History of Social Media Platform
+          2002 : LinkedIn
+          2004 : Facebook : Google
+          2005 : YouTube
+          2006 : Twitter
+          2007 : Tumblr
+          2008 : Instagram
+          2010 : Pinterest
+]],
+    drawing = [[
+History of Social Media Platform
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
+│
+●─ 2005 ── YouTube
+│
+●─ 2006 ── Twitter
+│
+●─ 2007 ── Tumblr
+│
+●─ 2008 ── Instagram
+│
+●─ 2010 ── Pinterest
+]],
+  },
+  {
+    name = "timeline example 12",
+    docs = { type = "timeline", example = 12 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'dark'
+---
+    timeline
+        title History of Social Media Platform
+          2002 : LinkedIn
+          2004 : Facebook : Google
+          2005 : YouTube
+          2006 : Twitter
+          2007 : Tumblr
+          2008 : Instagram
+          2010 : Pinterest
+]],
+    drawing = [[
+History of Social Media Platform
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
+│
+●─ 2005 ── YouTube
+│
+●─ 2006 ── Twitter
+│
+●─ 2007 ── Tumblr
+│
+●─ 2008 ── Instagram
+│
+●─ 2010 ── Pinterest
+]],
+  },
+  {
+    name = "timeline example 13",
+    docs = { type = "timeline", example = 13 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'default'
+---
+    timeline
+        title History of Social Media Platform
+          2002 : LinkedIn
+          2004 : Facebook : Google
+          2005 : YouTube
+          2006 : Twitter
+          2007 : Tumblr
+          2008 : Instagram
+          2010 : Pinterest
+]],
+    drawing = [[
+History of Social Media Platform
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
+│
+●─ 2005 ── YouTube
+│
+●─ 2006 ── Twitter
+│
+●─ 2007 ── Tumblr
+│
+●─ 2008 ── Instagram
+│
+●─ 2010 ── Pinterest
+]],
+  },
+  {
+    name = "timeline example 14",
+    docs = { type = "timeline", example = 14 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'neutral'
+---
+    timeline
+        title History of Social Media Platform
+          2002 : LinkedIn
+          2004 : Facebook : Google
+          2005 : YouTube
+          2006 : Twitter
+          2007 : Tumblr
+          2008 : Instagram
+          2010 : Pinterest
+]],
+    drawing = [[
+History of Social Media Platform
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
+│
+●─ 2005 ── YouTube
+│
+●─ 2006 ── Twitter
+│
+●─ 2007 ── Tumblr
+│
+●─ 2008 ── Instagram
+│
+●─ 2010 ── Pinterest
+]],
+  },
+  {
+    name = "timeline with sections at 40",
+    width = 40,
+    source = [[
+timeline LR
+title A plan of the releases that come<br>after this one
+Before : #quot;Idea#quot; : 100%% sure
+section First half
+Q1 : Write the parser, the layout and the documentation of the new type:::big
+   : Release
+January and February : 日本語のテキストを折り返すことができる長い出来事
+section Second half
+Q3
+classDef big fill:#f00
+]],
+    drawing = [[
+A plan of the releases that come
+after this one
+●─ Before ─────── "Idea"
+│                 100%% sure
+
+First half
+●─ Q1 ─────────── Write the parser,
+│                 the layout and
+│                 the documentation
+│                 of the new type
+│
+│                 Release
+│
+●─ January and ── 日本語のテキスト
+│  February       を折り返すことが
+│                 できる長い出来事
+
+Second half
+●─ Q3
+]],
+  },
+  {
+    name = "timeline TD with a title in the front matter",
+    source = [[
+---
+title: Social media
+---
+timeline TD
+    2002 : LinkedIn
+    2004 : Facebook : Google %% and more
+    style 2002 fill:#f00
+]],
+    drawing = [[
+Social media
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
 ]],
   },
   {

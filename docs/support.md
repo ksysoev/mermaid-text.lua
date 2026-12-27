@@ -314,7 +314,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | yes | A tree that grows to the right from its root, not around it as in Mermaid; [colors and icons](#mindmaps) are not drawn |
 | [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | yes | A tree of lines downwards, like a listing of folders, with the descriptions in a column. [Not drawn](#treeview): icons, highlights, markdown strings, quoted texts of several lines |
 | [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | yes | Columns side by side, with a box for each task; they share [`opts.width`](../README.md#width). [Not drawn](#kanban): markdown strings, texts of several lines, links of tickets, icons |
-| [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | no | A list down a vertical line, a point for each period |
+| [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | yes | A list down a vertical line, a point for each period, fitted to [`opts.width`](../README.md#width); always vertical, also with `LR`. [Not drawn](#timelines): colors, icons, markdown strings, texts on the line below their keyword |
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | no | Tasks by section, each with its score as a bar and its actors |
 | [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph`, `gitGraph:` | yes | Commits as points on a lane for each branch, from left to right, down (`TB:`) or up (`BT:`). [Not drawn](#git-graphs): another name of the main branch |
 | [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | yes | Rows of 32 bits, split into fields with the numbers of their bits above; they fit in [`opts.width`](../README.md#width). [Not drawn](#packet): other lengths of a row, a descending order of the bits, rows without numbers |
@@ -533,6 +533,39 @@ Ignored: the `packet` part of the `config`. The rows always have 32 bits (`bitsP
 ascending order (`bitOrder`). Mermaid has no styling in packet diagrams. Here `classDef`, `class`, `style`, `linkStyle`,
 `click`, `link` and `links` are ignored, and so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a line.
 All the syntax of Mermaid 13 is read, so nothing is an error of the kind `unsupported`.
+
+### Timelines
+
+```text
+History of Social Media Platform
+
+Early years
+●─ 2002 ── LinkedIn
+│
+●─ 2004 ── Facebook
+│          Google
+```
+
+A timeline is always a list from top to bottom, with `timeline LR`, `timeline TD` or neither: in text, periods with many
+events do not fit side by side. The name of a section is above its periods, and the periods before the first section have
+none.
+
+The texts wrap to [`opts.width`](../README.md#width), and a `<br>` breaks them too. When an event of a period takes several
+lines, an empty row is between the events of that period. A `title` in the diagram is drawn rather than the one of the front
+matter.
+
+As in Mermaid, almost any line is a period. A period ends at its first `:` or `#`, and a `#` there starts a comment, unless
+it is that of an entity code (`#35;`). An event starts at a `:` with white space after it, so `10:30` is an error as a
+period, and text in an event. An event belongs to the last period, also when a section is between them. As in the other
+types, ` %%` ends a text, where to Mermaid it is a part of it.
+
+Ignored: colors, classes (`:::name`), and icons on a line of their own (`::icon(name)`); one such as `fa:fa-car` in a text
+is drawn as written. The styling statements of other diagrams are periods or mistakes to Mermaid here. This package ignores
+them when they are complete, as in a [treeView](#treeview), and `style` and `click` only for a period that the timeline has,
+or when Mermaid could not read the line (`style a fill:#f00`, `click a "https://example.com"`).
+
+Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), blank texts, and a title, a section
+or an event whose text is on the line below. The marks of `**bold**` in other texts are drawn as written.
 
 ## Charts
 

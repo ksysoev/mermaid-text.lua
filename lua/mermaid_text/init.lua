@@ -58,6 +58,7 @@ M.TYPES = {
   (require("mermaid_text.types.gitgraph")),
   (require("mermaid_text.types.packet")),
   (require("mermaid_text.types.ishikawa")),
+  (require("mermaid_text.types.timeline")),
 }
 
 ---The type of a diagram that starts with `word`.

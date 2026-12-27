@@ -15,8 +15,8 @@ flowchart LR
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
 Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
-architecture, block, treeView, Ishikawa (fishbone) and packet diagrams, mindmaps, kanban boards and git graphs are drawn
-today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
+architecture, block, treeView, Ishikawa (fishbone) and packet diagrams, mindmaps, kanban boards, git graphs and timelines
+are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -118,16 +118,20 @@ Neovim's does after a change of `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
 
 ### Width
 
-The drawing of a scaled type fills `opts.width` and is never wider, and its texts wrap or are cut to fit. The scaled types are:
+The drawing of a scaled type is fitted to `opts.width` and is never wider, and its texts wrap or are cut to fit. The scaled types
+are:
 
 - `kanban`: the columns share the width equally. The cells that are left over stay unused.
 - `packet`: every bit takes the same number of cells, the most that 32 of them fit with. The cells that are left over stay
   unused. Labels are cut to their fields.
+- `timeline`: the names of the periods get up to half of the width, or more when the events leave it, and the events the
+  rest. With short texts the drawing is narrower.
 
 Every other type is as wide as its diagram needs and ignores the option.
 
-A scaled type cannot be drawn in any width: a kanban board needs 11 cells for each column, less one, and a packet
-diagram 33 cells. Below that the error is of the kind `"too_large"`, and its message has the width that is needed.
+A scaled type cannot be drawn in any width: a kanban board needs 11 cells for each column, less one, a packet diagram 33
+cells, and a timeline 15 cells, or less when its texts are short. Below that the error is of the kind `"too_large"`, and
+its message has the width that is needed.
 
 ### The diagram
 
@@ -249,6 +253,10 @@ nil	too_large: too large to draw (more than 100 edges)
 | `packet` | `fields` | 500 | fields |
 | `packet` | `rows` | 1000 | rows of the drawing; each row of 32 bits takes four, or two when no field starts in it |
 | `packet` | `columns` | 700 | columns of the drawing |
+| `timeline` | `periods` | 200 | time periods |
+| `timeline` | `events` | 500 | events of all periods |
+| `timeline` | `rows` | 1000 | rows of the drawing |
+| `timeline` | `columns` | 700 | columns of the drawing |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.
