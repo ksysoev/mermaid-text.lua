@@ -327,11 +327,13 @@ local function skip_to_statement(state)
     state.pos = Text.skip_blanks(text, state.pos)
     local after = after_comment(text, state.pos)
     if not after then
-      local word, sign, sign_pos = text:match("^(%a+)[ \t]*([:{])()", state.pos)
+      local word, word_end = text:match("^(%a+)()", state.pos)
       word = word and word:lower()
+      local sign_pos = word and skip_blanks(text, word_end) or state.pos
+      local sign = text:sub(sign_pos, sign_pos)
       if (word == "acctitle" or word == "accdescr") and sign == ":" then
         after = text:find("\n", sign_pos, true) or #text + 1
-      elseif word == "accdescr" then
+      elseif word == "accdescr" and sign == "{" then
         local close = text:find("}", sign_pos, true)
         if not close then
           return at_position(state, errors.syntax("`accDescr` is not closed"), state.pos)
@@ -441,13 +443,14 @@ local function read_statement(state, folds)
     if not path then
       return false, err
     end
-    local view, after = text:match("^@{%s*[\"']?view[\"']?%s*:%s*[\"']?(%a+)[\"']?%s*,?%s*}()", state.pos)
+    local data = text:match("^@[^\r\n}]*}?", state.pos) --[[@as string]]
+    local view = data:gsub(Text.NBSP, " "):match("^@{%s*[\"']?view[\"']?%s*:%s*[\"']?(%a+)[\"']?%s*,?%s*}$")
     if view ~= "collapsed" and view ~= "expanded" then
-      local got = ("`%s`"):format(Text.clip(text:match("^@[^\r\n}]*}?", state.pos), state.measure))
+      local got = ("`%s`"):format(Text.clip(data, state.measure))
       return false, expected(state, "`@{ view: collapsed }` or `@{ view: expanded }`", got)
     end
     folds[#folds + 1] = { path = path, collapsed = view == "collapsed" }
-    state.pos = after
+    state.pos = state.pos + #data
     return true, check_line_end(state, "the statement")
   elseif class_end then
     state.pos = class_end

@@ -307,7 +307,7 @@ draws("statement", {
   },
   {
     "may have no-break spaces around it, as the value may",
-    '\194\160\n\194\160direction\194\160LR\194\160\na@{ view: collapsed }\194\160\n\194\160{"a": [1]}\194\160\n\194\160\n',
+    '\194\160\n\194\160direction\194\160LR\194\160\naccTitle\194\160: x\naccDescr\194\160{\n}\na@{\194\160view: collapsed }\194\160\n\194\160{"a": [1]}\194\160\n\194\160\n',
     { '"a": […] 1 item' },
   },
 })
