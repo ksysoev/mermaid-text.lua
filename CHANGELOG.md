@@ -49,6 +49,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
   packet and cynefin diagrams, timelines, user journeys, event models, pie charts, gantt charts, quadrant charts, XY
   charts, radar charts, wardley maps, treemaps, Venn and sankey diagrams are such types; the others ignore it.
+- Wrapped Chinese and Japanese text does not start a line with closing punctuation or end one with an opening bracket,
+  unless the line has no other place to break.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
