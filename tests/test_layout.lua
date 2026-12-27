@@ -1743,8 +1743,14 @@ T["subgraphs"]["are not drawn when a link to one would be drawn on another link"
   -- go on into the frame, on the line of another link.
   local source = "graph TD\nsubgraph one\n  a\n  b\nend\na --> x --> b\nx --> one"
   local graph = assert(flowchart.parse(vim.split(source, "\n", { plain = true })))
-  eq({ layout.draw(graph) }, { nil, "a link to a subgraph would not end at its frame" })
-  eq({ mermaid.render(source) }, { nil, "a link to a subgraph would not end at its frame" })
+  eq(
+    { layout.draw(graph) },
+    { nil, { kind = "unsupported", message = "a link to a subgraph would not end at its frame" } }
+  )
+  eq(
+    { mermaid.render(source) },
+    { nil, { kind = "unsupported", message = "a link to a subgraph would not end at its frame" } }
+  )
 end
 
 -- Check `source` drawn in each direction: `{direction}` in it is replaced.
@@ -1861,7 +1867,7 @@ T["subgraphs"]["are not drawn when a link to one must end beside its frame"] = f
         direction,
         link,
         nil,
-        "a link to a subgraph would not end at its frame",
+        { kind = "unsupported", message = "a link to a subgraph would not end at its frame" },
       })
     end)
   end
@@ -2555,7 +2561,7 @@ T["render()"] = MiniTest.new_set({ hooks = { pre_case = mermaid.reset } })
 T["render()"]["draws a flowchart"] = function()
   local diagram, err = mermaid.render("graph LR\nA --> B")
   eq(err, nil)
-  assert(diagram, err)
+  assert(diagram, err and err.message)
   eq(diagram.lines, {
     "┌───┐   ┌───┐",
     "│ A ├──►│ B │",
@@ -2590,14 +2596,23 @@ end
 
 T["render()"]["gives the reason a text is not drawn"] = function()
   local source = ("graph TD\nA%d ~~~ B"):format(vim.uv.hrtime())
-  eq({ mermaid.render(source) }, { nil, "line 2: invisible links are not supported yet" })
-  eq({ mermaid.render(source) }, { nil, "line 2: invisible links are not supported yet" })
+  eq(
+    { mermaid.render(source) },
+    { nil, { kind = "unsupported", message = "line 2: invisible links are not supported yet" } }
+  )
+  eq(
+    { mermaid.render(source) },
+    { nil, { kind = "unsupported", message = "line 2: invisible links are not supported yet" } }
+  )
   eq(mermaid.stats(), { hits = 1, misses = 1 })
 end
 
 T["render()"]["does not draw another diagram type or an empty block"] = function()
-  eq({ mermaid.render("classDiagram\n  Animal <|-- Duck") }, { nil, '"classDiagram" is not supported' })
-  eq({ mermaid.render("") }, { nil, "the diagram is empty" })
+  eq(
+    { mermaid.render("classDiagram\n  Animal <|-- Duck") },
+    { nil, { kind = "unsupported", message = '"classDiagram" is not supported' } }
+  )
+  eq({ mermaid.render("") }, { nil, { kind = "syntax", message = "the diagram is empty" } })
 end
 
 -- The source of a chain of `nodes` nodes with long edges added until there are `edges` edges,
@@ -2635,13 +2650,16 @@ T["render()"]["does not draw a graph with too many nodes or edges"] = function()
   local diagram = mermaid.render(table.concat(nodes, "\n"))
   eq(diagram ~= nil, true)
   nodes[#nodes + 1] = "Last"
-  eq({ mermaid.render(table.concat(nodes, "\n")) }, { nil, "too large to draw (101 nodes, 0 edges)" })
+  eq(
+    { mermaid.render(table.concat(nodes, "\n")) },
+    { nil, { kind = "too_large", message = "too large to draw (101 nodes, 0 edges)" } }
+  )
   -- 30 nodes: enough pairs for more than 100 edges.
   eq(mermaid.render(long_edges("LR", 30, mermaid.MAX_EDGES)) ~= nil, true)
   local source = long_edges("LR", 30, mermaid.MAX_EDGES + 1)
   -- The parse stops at the edge past the limit.
-  eq({ mermaid.render(source) }, { nil, "too large to draw (more than 100 edges)" })
-  eq({ mermaid.render(source) }, { nil, "too large to draw (more than 100 edges)" })
+  eq({ mermaid.render(source) }, { nil, { kind = "too_large", message = "too large to draw (more than 100 edges)" } })
+  eq({ mermaid.render(source) }, { nil, { kind = "too_large", message = "too large to draw (more than 100 edges)" } })
 end
 
 T["render()"]["does not draw a graph with too many subgraphs"] = function()
@@ -2659,9 +2677,12 @@ T["render()"]["does not draw a graph with too many subgraphs"] = function()
     return table.concat(lines, "\n")
   end
   local diagram, err = mermaid.render(nested(mermaid.MAX_SUBGRAPHS))
-  assert(diagram, err)
-  eq({ mermaid.render(nested(mermaid.MAX_SUBGRAPHS + 1)) }, { nil, "too large to draw (51 subgraphs)" })
-  eq({ mermaid.render(nested(400)) }, { nil, "too large to draw (400 subgraphs)" })
+  assert(diagram, err and err.message)
+  eq(
+    { mermaid.render(nested(mermaid.MAX_SUBGRAPHS + 1)) },
+    { nil, { kind = "too_large", message = "too large to draw (51 subgraphs)" } }
+  )
+  eq({ mermaid.render(nested(400)) }, { nil, { kind = "too_large", message = "too large to draw (400 subgraphs)" } })
 end
 
 T["render()"]["does not draw a graph whose links cross too many ranks"] = function()
@@ -2671,10 +2692,10 @@ T["render()"]["does not draw a graph whose links cross too many ranks"] = functi
     return ("graph TD\nA -->|text| B\nB %s> C"):format(("-"):rep(dashes))
   end
   local diagram, err = mermaid.render(source(mermaid.MAX_NODES + 1))
-  assert(diagram, err)
+  assert(diagram, err and err.message)
   eq({ mermaid.render(source(mermaid.MAX_NODES + 2)) }, {
     nil,
-    "too large to draw (links 101 ranks longer than the shortest)",
+    { kind = "too_large", message = "too large to draw (links 101 ranks longer than the shortest)" },
   })
   -- A few links of a thousand dashes would each take seconds to lay out.
   local lines = { "graph LR" }
@@ -2683,7 +2704,7 @@ T["render()"]["does not draw a graph whose links cross too many ranks"] = functi
   end
   eq({ mermaid.render(table.concat(lines, "\n")) }, {
     nil,
-    "too large to draw (links 19960 ranks longer than the shortest)",
+    { kind = "too_large", message = "too large to draw (links 19960 ranks longer than the shortest)" },
   })
 end
 
@@ -2704,7 +2725,7 @@ T["render()"]["draws the largest graphs it accepts without a long pause"] = func
     local start = vim.uv.hrtime()
     local diagram, err = mermaid.render(source)
     local elapsed = (vim.uv.hrtime() - start) / 1e6
-    assert(diagram, err)
+    assert(diagram, err and err.message)
     eq(#diagram.lines, diagram.height)
     if elapsed > 3000 then
       error(("drawing %d nodes and %d edges took %.0f ms"):format(case[2], mermaid.MAX_EDGES, elapsed), 0)
@@ -2741,7 +2762,7 @@ T["render()"]["draws the largest graphs with subgraphs it accepts without a long
     local start = vim.uv.hrtime()
     local diagram, err = mermaid.render(source(case[1], case[2], case[3]))
     local elapsed = (vim.uv.hrtime() - start) / 1e6
-    assert(diagram, err)
+    assert(diagram, err and err.message)
     if elapsed > 3000 then
       error(("drawing %d nodes in subgraphs took %.0f ms"):format(case[2], elapsed), 0)
     end

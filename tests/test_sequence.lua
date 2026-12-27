@@ -30,7 +30,7 @@ local function err_of(body)
   local lines = { "sequenceDiagram" }
   local parsed, err = sequence.parse(vim.list_extend(lines, lines_of(body)))
   eq(parsed, nil)
-  return err
+  return err and err.message
 end
 
 -- The ids of the participants of a model, in order.
@@ -84,22 +84,34 @@ T["header"]["separates statements at `;`, but not in an entity code"] = function
 end
 
 T["header"]["names the line of an error"] = function()
-  eq({ sequence.parse({ "sequenceDiagram", "", "A->>B: Hi", "A ? B" }) }, { nil, 'line 4: cannot parse "A ? B"' })
+  eq(
+    { sequence.parse({ "sequenceDiagram", "", "A->>B: Hi", "A ? B" }) },
+    { nil, { kind = "syntax", message = 'line 4: cannot parse "A ? B"' } }
+  )
 end
 
 T["header"]["does not read another diagram, front matter or text after the keyword"] = function()
-  eq({ sequence.parse({ "classDiagram", "A <|-- B" }) }, { nil, '"classDiagram" is not supported' })
+  eq(
+    { sequence.parse({ "classDiagram", "A <|-- B" }) },
+    { nil, { kind = "unsupported", message = '"classDiagram" is not supported' } }
+  )
   eq({ sequence.parse({ "---", "title: T", "---", "sequenceDiagram" }) }, {
     nil,
-    "line 1: front matter is not supported yet",
+    { kind = "unsupported", message = "line 1: front matter is not supported yet" },
   })
-  eq({ sequence.parse({ "sequenceDiagram LR" }) }, { nil, 'line 1: cannot parse "sequenceDiagram LR"' })
+  eq(
+    { sequence.parse({ "sequenceDiagram LR" }) },
+    { nil, { kind = "syntax", message = 'line 1: cannot parse "sequenceDiagram LR"' } }
+  )
 end
 
 T["header"]["calls a diagram without participants empty"] = function()
-  eq({ sequence.parse({}) }, { nil, "the diagram is empty" })
-  eq({ sequence.parse({ "sequenceDiagram" }) }, { nil, "the diagram is empty" })
-  eq({ sequence.parse({ "sequenceDiagram", "autonumber", "loop x", "end" }) }, { nil, "the diagram is empty" })
+  eq({ sequence.parse({}) }, { nil, { kind = "syntax", message = "the diagram is empty" } })
+  eq({ sequence.parse({ "sequenceDiagram" }) }, { nil, { kind = "syntax", message = "the diagram is empty" } })
+  eq(
+    { sequence.parse({ "sequenceDiagram", "autonumber", "loop x", "end" }) },
+    { nil, { kind = "syntax", message = "the diagram is empty" } }
+  )
 end
 
 T["header"]["returns a reason for any text, and throws for none"] = function()
@@ -128,7 +140,7 @@ T["header"]["returns a reason for any text, and throws for none"] = function()
   for _, statement in ipairs(odd) do
     local ok, parsed, err = pcall(sequence.parse, { "sequenceDiagram", statement })
     eq(ok, true)
-    eq({ statement, parsed, type(err) }, { statement, nil, "string" })
+    eq({ statement, parsed, type(err and err.message) }, { statement, nil, "string" })
   end
 end
 
@@ -1729,7 +1741,7 @@ T["layout"]["does not draw a diagram without participants"] = function()
     { layout.draw({ participants = {}, items = {}, counts = { items = 0, activations = 0, blocks = 0, depth = 0 } }) },
     {
       nil,
-      "the diagram is empty",
+      { kind = "syntax", message = "the diagram is empty" },
     }
   )
 end
@@ -1758,10 +1770,13 @@ end
 T["render()"]["gives the reason a sequence diagram is not drawn"] = function()
   eq({ mermaid.render("sequenceDiagram\n  box Aqua\n  A->>B: Hi\n  end") }, {
     nil,
-    "line 2: participant boxes are not supported yet",
+    { kind = "unsupported", message = "line 2: participant boxes are not supported yet" },
   })
-  eq({ mermaid.render("%% first\nsequenceDiagram\n  A->>B") }, { nil, 'line 3: cannot parse "A->>B"' })
-  eq({ mermaid.render("sequenceDiagram") }, { nil, "the diagram is empty" })
+  eq(
+    { mermaid.render("%% first\nsequenceDiagram\n  A->>B") },
+    { nil, { kind = "syntax", message = 'line 3: cannot parse "A->>B"' } }
+  )
+  eq({ mermaid.render("sequenceDiagram") }, { nil, { kind = "syntax", message = "the diagram is empty" } })
 end
 
 T["render()"]["lists sequence diagrams among the types it draws"] = function()
@@ -1796,13 +1811,13 @@ end
 T["render()"]["does not draw a diagram of too many participants, messages or notes"] = function()
   eq({ mermaid.render(large(mermaid.MAX_PARTICIPANTS + 1, 1, 1)) }, {
     nil,
-    "too large to draw (31 participants, 1 messages and notes)",
+    { kind = "too_large", message = "too large to draw (31 participants, 1 messages and notes)" },
   })
   local source = large(2, mermaid.MAX_SEQUENCE_ITEMS, 1)
   eq(mermaid.render(source) ~= nil, true)
   eq({ mermaid.render(source .. "\nNote over P1: One more") }, {
     nil,
-    "too large to draw (2 participants, 201 messages and notes)",
+    { kind = "too_large", message = "too large to draw (2 participants, 201 messages and notes)" },
   })
 end
 
@@ -1811,12 +1826,18 @@ T["render()"]["does not draw a diagram of too many blocks, or of blocks nested t
   for _ = 1, mermaid.MAX_BLOCKS + 1 do
     vim.list_extend(lines, { "opt", "A->>B: x", "end" })
   end
-  eq({ mermaid.render(table.concat(lines, "\n")) }, { nil, "too large to draw (51 blocks)" })
+  eq(
+    { mermaid.render(table.concat(lines, "\n")) },
+    { nil, { kind = "too_large", message = "too large to draw (51 blocks)" } }
+  )
   local function nested(depth)
     return "sequenceDiagram\n" .. ("loop\n"):rep(depth) .. "A->>B: x\n" .. ("end\n"):rep(depth)
   end
   eq(mermaid.render(nested(mermaid.MAX_BLOCK_DEPTH)) ~= nil, true)
-  eq({ mermaid.render(nested(mermaid.MAX_BLOCK_DEPTH + 1)) }, { nil, "too large to draw (blocks nested 9 deep)" })
+  eq(
+    { mermaid.render(nested(mermaid.MAX_BLOCK_DEPTH + 1)) },
+    { nil, { kind = "too_large", message = "too large to draw (blocks nested 9 deep)" } }
+  )
 end
 
 -- Render `source` and give what render() returns, or fail when it took longer than a second.
@@ -1833,17 +1854,20 @@ end
 T["render()"]["does not draw a diagram of too many rows"] = function()
   -- The parts of a block, the lines of a text and the activations are counted by no other limit.
   local parts = "sequenceDiagram\nalt\nA->>B: x\n" .. ("else\n"):rep(5000) .. "end"
-  eq({ render_in_time(parts) }, { nil, "too large to draw (10010 rows)" })
+  eq({ render_in_time(parts) }, { nil, { kind = "too_large", message = "too large to draw (10010 rows)" } })
   local text = "sequenceDiagram\nA->>B: x" .. ("<br>x"):rep(5000)
-  eq({ render_in_time(text) }, { nil, "too large to draw (5007 rows)" })
+  eq({ render_in_time(text) }, { nil, { kind = "too_large", message = "too large to draw (5007 rows)" } })
   local messages = "sequenceDiagram" .. ("\nA->>B: x" .. ("<br>x"):rep(500)):rep(mermaid.MAX_SEQUENCE_ITEMS)
-  eq({ render_in_time(messages) }, { nil, "too large to draw (100405 rows)" })
+  eq({ render_in_time(messages) }, { nil, { kind = "too_large", message = "too large to draw (100405 rows)" } })
   local notes = "sequenceDiagram\nNote over A: x" .. ("<br>x"):rep(5000)
-  eq({ render_in_time(notes) }, { nil, "too large to draw (5009 rows)" })
+  eq({ render_in_time(notes) }, { nil, { kind = "too_large", message = "too large to draw (5009 rows)" } })
   local labels = "sequenceDiagram\nparticipant A as x" .. ("<br>x"):rep(5000)
-  eq({ render_in_time(labels) }, { nil, "too large to draw (5005 rows)" })
+  eq({ render_in_time(labels) }, { nil, { kind = "too_large", message = "too large to draw (5005 rows)" } })
   local activations = "sequenceDiagram" .. ("\nactivate A"):rep(100000)
-  eq({ render_in_time(activations) }, { nil, "too large to draw (100000 activations)" })
+  eq(
+    { render_in_time(activations) },
+    { nil, { kind = "too_large", message = "too large to draw (100000 activations)" } }
+  )
 end
 
 T["render()"]["does not draw a diagram of too many columns"] = function()
@@ -1853,8 +1877,11 @@ T["render()"]["does not draw a diagram of too many columns"] = function()
   end
   local limit = mermaid.MAX_SEQUENCE_COLUMNS
   eq(assert(render_in_time(wide(limit))).width, limit)
-  eq({ render_in_time(wide(limit + 1)) }, { nil, ("too large to draw (%d columns)"):format(limit + 1) })
-  eq({ render_in_time(wide(60008)) }, { nil, "too large to draw (60008 columns)" })
+  eq(
+    { render_in_time(wide(limit + 1)) },
+    { nil, { kind = "too_large", message = ("too large to draw (%d columns)"):format(limit + 1) } }
+  )
+  eq({ render_in_time(wide(60008)) }, { nil, { kind = "too_large", message = "too large to draw (60008 columns)" } })
   -- The text of a participant, of a note, of a message to itself and of a block.
   local label = ("x"):rep(2000)
   local sources = {
@@ -1868,9 +1895,15 @@ T["render()"]["does not draw a diagram of too many columns"] = function()
   }
   for _, source in ipairs(sources) do
     local diagram, err = render_in_time(source)
-    eq({ source:sub(1, 40), diagram, (err or ""):match("^too large to draw %(%d+ columns%)$") ~= nil }, {
+    eq({
+      source:sub(1, 40),
+      diagram,
+      err and err.kind,
+      err and err.message:match("^too large to draw %(%d+ columns%)$") ~= nil,
+    }, {
       source:sub(1, 40),
       nil,
+      "too_large",
       true,
     })
   end
@@ -1879,7 +1912,10 @@ T["render()"]["does not draw a diagram of too many columns"] = function()
   for _ = 2, mermaid.MAX_SEQUENCE_ITEMS do
     rows[#rows + 1] = "A->>B: x" .. ("<br>x"):rep(2)
   end
-  eq({ render_in_time(table.concat(rows, "\n")) }, { nil, "too large to draw (60008 columns)" })
+  eq(
+    { render_in_time(table.concat(rows, "\n")) },
+    { nil, { kind = "too_large", message = "too large to draw (60008 columns)" } }
+  )
 end
 
 -- Parse `lines`, or fail when it took longer than a second.
@@ -1901,7 +1937,10 @@ T["render()"]["reads a line of many no-break spaces or entity codes without a lo
   -- The `;` of an entity code ends no statement: each is looked at once.
   local codes = "A->>B: " .. ("#59;"):rep(20000)
   eq(assert(parse_in_time({ "sequenceDiagram", codes })).items, { message("A", "B", { (";"):rep(20000) }) })
-  eq({ render_in_time("sequenceDiagram\n" .. codes) }, { nil, "too large to draw (20008 columns)" })
+  eq(
+    { render_in_time("sequenceDiagram\n" .. codes) },
+    { nil, { kind = "too_large", message = "too large to draw (20008 columns)" } }
+  )
   -- Nor do the statements of a line: each is copied once.
   local statements = assert(parse_in_time({ "sequenceDiagram", ("activate A;deactivate A;"):rep(400) }))
   eq(statements.counts.activations, 800)
@@ -1985,7 +2024,7 @@ T["render()"]["draws the largest diagrams it accepts without a long pause"] = fu
     local start = vim.uv.hrtime()
     local diagram, err = mermaid.render(source)
     local elapsed = (vim.uv.hrtime() - start) / 1e6
-    assert(diagram, err)
+    assert(diagram, err and err.message)
     eq(#diagram.lines, diagram.height)
     eq({ index, diagram.height }, { index, index == 1 and mermaid.MAX_SEQUENCE_ROWS or diagram.height })
     eq({ index, diagram.width }, { index, index == 2 and columns or diagram.width })

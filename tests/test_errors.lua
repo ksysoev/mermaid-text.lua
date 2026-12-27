@@ -1,0 +1,167 @@
+-- The errors render() returns (lua/mermaid_text/errors.lua): the kind of each failure, for every diagram
+-- type. The wording is in the specs of the parsers and layouts.
+
+local MiniTest = require("mini.test")
+
+local flowchart = require("mermaid_text.flowchart")
+local layout = require("mermaid_text.layout")
+local mermaid = require("mermaid_text")
+local sequence = require("mermaid_text.sequence")
+local sequence_layout = require("mermaid_text.sequence_layout")
+
+local eq = MiniTest.expect.equality
+
+-- What a case replaced, put back after it: { table, key, value }.
+local replaced = {}
+
+local function replace(module, key, value)
+  replaced[#replaced + 1] = { module, key, module[key] }
+  module[key] = value
+end
+
+local T = MiniTest.new_set({
+  hooks = {
+    pre_case = mermaid.reset,
+    post_case = function()
+      for _, each in ipairs(replaced) do
+        each[1][each[2]] = each[3]
+      end
+      replaced = {}
+      vim.o.ambiwidth = "single"
+      -- A made-up failure must not stay in the cache.
+      mermaid.reset()
+    end,
+  },
+})
+
+-- { name, source, kind }. For flowcharts, `unsupported` and `syntax` follow Mermaid's own parser: it accepts the
+-- ones, and rejects the others.
+local KINDS = {
+  { "a flowchart with an invisible link", "graph TD\nA ~~~ B", "unsupported" },
+  { "a flowchart with parallel edges", "graph TD\nA --> B\nA --- B", "unsupported" },
+  { "a self-loop", "graph TD\nA --> A", "unsupported" },
+  { "a blank label", "graph TD\nA[ ]", "unsupported" },
+  { "no label", "graph TD\nA[]", "syntax" },
+  { "an empty quoted label", 'graph TD\nA[""]', "syntax" },
+  { "a blank title", "graph TD\nsubgraph one[ ]\na\nend", "unsupported" },
+  { "no title", "graph TD\nsubgraph one[]\na\nend", "syntax" },
+  { "a subgraph without a name", "graph TD\nsubgraph\na\nend", "unsupported" },
+  { "an empty subgraph", "graph TD\na\nsubgraph one\nend", "unsupported" },
+  { "two subgraphs of one name", "graph TD\nsubgraph one\na\nend\nsubgraph one\nb\nend", "unsupported" },
+  { "a node, then a subgraph of its name", "graph TD\none[Text]\nsubgraph one\na\nend", "unsupported" },
+  { "a subgraph, then a node of its name", "graph TD\nsubgraph one\na\nend\none(Text)", "unsupported" },
+  { "a link inside a subgraph to it", "graph TD\nsubgraph one\na\nend\na --> one", "unsupported" },
+  { "a link the layout cannot end", "graph TD\nsubgraph S\na\nb\nend\na --> x --> b\nx --> S", "unsupported" },
+  { "a flowchart that does not parse", "graph TD\nA -->", "syntax" },
+  { "an unknown direction", "graph XX\nA", "syntax" },
+  { "a subgraph that is not closed", "graph TD\nsubgraph one\na", "syntax" },
+  { "an end without a subgraph", "graph TD\na\nend", "syntax" },
+  { "a flowchart without nodes", "graph TD", "syntax" },
+  {
+    "a flowchart of too many edges",
+    "graph TD\nA & B & C & D & E & F & G & H & I & J & K --> a & b & c & d & e & f & g & h & i & j",
+    "too_large",
+  },
+  { "a flowchart of too long links", "graph TD\nA " .. ("-"):rep(200) .. "> B", "too_large" },
+  { "a sequence diagram with a participant box", "sequenceDiagram\nbox Aqua\nA->>B: x\nend", "unsupported" },
+  { "a sequence diagram that does not parse", "sequenceDiagram\nA ? B", "syntax" },
+  { "a participant that is not active", "sequenceDiagram\ndeactivate A", "syntax" },
+  { "a block that is not closed", "sequenceDiagram\nloop\nA->>B: x", "syntax" },
+  { "a sequence diagram without participants", "sequenceDiagram", "syntax" },
+  { "a sequence diagram of too many columns", "sequenceDiagram\nA->>B: " .. ("x"):rep(2000), "too_large" },
+  { "a sequence diagram of too many rows", "sequenceDiagram\nA->>B: x" .. ("<br>x"):rep(2000), "too_large" },
+}
+
+T["kind"] = MiniTest.new_set()
+
+for _, case in ipairs(KINDS) do
+  T["kind"]["of " .. case[1]] = function()
+    local diagram, err = mermaid.render(case[2])
+    assert(err, "no error")
+    eq({ diagram, err.kind, err.detail }, { nil, case[3], nil })
+    eq({ type(err.message), err.message ~= "" }, { "string", true })
+  end
+end
+
+T["kind"]["is glyph_width while box characters take two cells"] = function()
+  local expected = { nil, { kind = "glyph_width", message = "needs single-width box characters" } }
+  for _, source in ipairs({ "graph TD\nA --> B", "sequenceDiagram\nA->>B: x" }) do
+    eq(mermaid.render(source) ~= nil, true)
+    vim.o.ambiwidth = "double"
+    eq({ mermaid.render(source) }, expected)
+    vim.o.ambiwidth = "single"
+  end
+end
+
+T["internal"] = MiniTest.new_set()
+
+-- What throws: { name, module, function, source }.
+local THROWS = {
+  { "the flowchart parser", flowchart, "parse", "graph TD\nA --> B" },
+  { "the flowchart layout", layout, "draw", "graph TD\nA --> B" },
+  { "the sequence parser", sequence, "parse", "sequenceDiagram\nA->>B: x" },
+  { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
+}
+
+for _, case in ipairs(THROWS) do
+  T["internal"]["has the error thrown by " .. case[1]] = function()
+    replace(case[2], case[3], function()
+      error("made to fail")
+    end)
+    local diagram, err = mermaid.render(case[4])
+    assert(err, "no error")
+    eq({ diagram, err.kind, err.message }, { nil, "internal", "cannot draw the diagram" })
+    -- With the place it was thrown at, and the traceback from there.
+    eq(err.detail:match("test_errors%.lua:%d+: made to fail\n") ~= nil, true)
+    eq(err.detail:match("stack traceback:.*test_errors%.lua:%d+.*init%.lua:%d+") ~= nil, true)
+  end
+end
+
+T["internal"]["has an error thrown after the layout, or one that is no string"] = function()
+  replace(layout, "draw", function()
+    return {
+      chunks = function()
+        -- selene: allow(incorrect_standard_library_use)
+        error({ code = 1 })
+      end,
+    }
+  end)
+  local diagram, err = mermaid.render("graph TD\nA --> B")
+  assert(err, "no error")
+  eq({ diagram, err.kind, err.message }, { nil, "internal", "cannot draw the diagram" })
+  eq(err.detail:match("^table: .*stack traceback:") ~= nil, true)
+end
+
+T["internal"]["is a layout that gives neither a drawing nor an error"] = function()
+  replace(layout, "draw", function() end)
+  local expected =
+    { kind = "internal", message = "cannot draw the diagram", detail = "flowchart: no drawing and no error" }
+  eq({ mermaid.render("graph TD\nA --> B") }, { nil, expected })
+end
+
+T["dispatcher"] = MiniTest.new_set()
+
+-- { name, source, kind, message }
+local UNTYPED = {
+  { "an empty source", "", "syntax", "the diagram is empty" },
+  { "a blank source", " \n\t\n\194\160", "syntax", "the diagram is empty" },
+  { "a source of only comments", "%% one\n\n  %% two", "syntax", "the diagram is empty" },
+  { "an unknown first word", "\nfoo bar", "unsupported", '"foo" is not supported' },
+  { "a type not drawn yet", "%% x\npie title Pets", "unsupported", '"pie" is not supported' },
+  { "a long first word", ("x"):rep(30), "unsupported", '"' .. ("x"):rep(20) .. '…" is not supported' },
+  { "front matter", "\n---\ntitle: T\n---\ngraph TD", "unsupported", "line 2: front matter is not supported yet" },
+  { "a source that starts with `;`", "\n; graph TD", "syntax", 'line 2: cannot parse "; graph TD"' },
+}
+
+for _, case in ipairs(UNTYPED) do
+  T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
+    for _, parser in ipairs({ flowchart, sequence }) do
+      replace(parser, "parse", function()
+        error("called")
+      end)
+    end
+    eq({ mermaid.render(case[2]) }, { nil, { kind = case[3], message = case[4] } })
+  end
+end
+
+return T

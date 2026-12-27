@@ -22,6 +22,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
 end
 
 local Text = require("mermaid_text.text")
+local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
 
 local clip, label_lines = Text.clip, Text.label_lines
@@ -117,7 +118,7 @@ M.KEYWORD = "sequenceDiagram"
 ---@field statement string the statement being read
 
 ---Reads the rest of a statement, after its keyword, into the state.
----@alias mermaid_text.sequence.Handler fun(state: mermaid_text.sequence.State, rest: string): boolean|nil, string|nil
+---@alias mermaid_text.sequence.Handler fun(state: mermaid_text.sequence.State, rest: string): boolean|nil, mermaid_text.Error|nil
 
 ---The arrows of a message, the longer of two that start alike first.
 ---@type { [1]: string, [2]: mermaid_text.sequence.Style, [3]: mermaid_text.sequence.Head }[]
@@ -156,26 +157,27 @@ local IGNORED = { acctitle = true, accdescr = true }
 ---@type table<string, boolean>
 local MENUS = { link = true, links = true, properties = true, details = true }
 
+---A syntax error on the line of the state's statement.
 ---@param state mermaid_text.sequence.State
 ---@param message string
 ---@return nil
----@return string
+---@return mermaid_text.Error
 local function fail(state, message)
-  return nil, ("line %d: %s"):format(state.lnum, message)
+  return nil, errors.at_line(errors.syntax(message), state.lnum)
 end
 
 ---@param state mermaid_text.sequence.State
 ---@param what string the construct, with its verb: "titles are"
 ---@return nil
----@return string
+---@return mermaid_text.Error
 local function unsupported(state, what)
-  return fail(state, what .. " not supported yet")
+  return nil, errors.at_line(errors.unsupported(what .. " not supported yet"), state.lnum)
 end
 
 ---The error for a statement that is no sequence diagram syntax this package knows.
 ---@param state mermaid_text.sequence.State
 ---@return nil
----@return string
+---@return mermaid_text.Error
 local function cannot_parse(state)
   return fail(state, ('cannot parse "%s"'):format(clip(state.statement)))
 end
@@ -313,7 +315,7 @@ end
 ---@param state mermaid_text.sequence.State
 ---@param id string
 ---@return boolean|nil ok
----@return string|nil err
+---@return mermaid_text.Error|nil err
 local function deactivate(state, id)
   local active = state.active[id] or 0
   if active == 0 then
@@ -541,7 +543,7 @@ end
 ---deactivate the sender.
 ---@param state mermaid_text.sequence.State
 ---@return boolean|nil ok
----@return string|nil err
+---@return mermaid_text.Error|nil err
 local function message(state)
   local head, raw = state.statement:match("^([^:]*):(.*)$")
   if not head then
@@ -595,7 +597,7 @@ end
 ---space, a `:` or the end of the statement after it: `loop->>A: x` is a message of `loop`.
 ---@param state mermaid_text.sequence.State
 ---@return boolean|nil ok
----@return string|nil err
+---@return mermaid_text.Error|nil err
 local function read_statement(state)
   local statement = state.statement
   local word, after = statement:match("^([A-Za-z_]+)()")
@@ -627,14 +629,14 @@ end
 ---Read the header, the first statement of a diagram: its keyword.
 ---@param state mermaid_text.sequence.State
 ---@return boolean|nil ok
----@return string|nil err
+---@return mermaid_text.Error|nil err
 local function read_header(state)
   local word = state.statement:match("^%S+")
   if word == "---" then
     return unsupported(state, "front matter is")
   end
   if word ~= M.KEYWORD then
-    return nil, ('"%s" is not supported'):format(clip(word))
+    return nil, errors.unsupported(('"%s" is not supported'):format(clip(word)))
   end
   if state.statement ~= M.KEYWORD then
     return cannot_parse(state)
@@ -663,7 +665,7 @@ end
 ---Parse a sequence diagram.
 ---@param lines string[] the lines of the diagram, without the fences of its code block
 ---@return mermaid_text.Sequence|nil sequence
----@return string|nil err a short reason, with the line it is about when there is one
+---@return mermaid_text.Error|nil err a short reason, with the line it is about when there is one
 function M.parse(lines)
   local state = new_state()
   local header = false
@@ -688,10 +690,10 @@ function M.parse(lines)
     end
   end
   if #state.open > 0 then
-    return nil, ("line %d: a block is not closed"):format(state.open[#state.open].lnum)
+    return nil, errors.at_line(errors.syntax("a block is not closed"), state.open[#state.open].lnum)
   end
   if #state.sequence.participants == 0 then
-    return nil, "the diagram is empty"
+    return nil, errors.syntax("the diagram is empty")
   end
   return state.sequence
 end
