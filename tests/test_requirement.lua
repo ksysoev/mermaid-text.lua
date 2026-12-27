@@ -189,6 +189,8 @@ for _, line in ipairs({
   'click a href "https://example.com"',
   'click "my-req" "https://example.com/a - b"',
   "click my-req-1 call open()",
+  "click a call f(1 - 2)",
+  "style x-traces-y fill:#fff",
   "click a call open(x)",
   "link a: Docs @ https://example.com",
   "links a: {}",

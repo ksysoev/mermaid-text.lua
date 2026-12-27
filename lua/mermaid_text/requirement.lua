@@ -369,19 +369,13 @@ local function read_relation(scanner, state)
   return true
 end
 
----Whether `statement`, which starts with a word of IGNORED, is a relation of a name that starts with it
----(`link budget - traces -> a`): the name ends at a dash that has white space around it, or the type of a
----relation after it.
+---Whether `statement`, which starts with a word of IGNORED, is a relation of a name that starts with it:
+---`link budget - traces -> a`, `link budget <- traces - a`, also with a type that does not exist.
 ---@param statement string
 ---@return boolean
 local function is_relation(statement)
-  local spaced, after = statement:match('^[^":,{<>=%-]*()<?%-()')
-  if not spaced then
-    return false
-  end
-  local word = statement:match("^%s*(%a+)%s*%-", after)
-  return (statement:find("^%s", spaced - 1) and statement:find("^%s", after)) ~= nil
-    or RELATIONS[word and word:lower() or ""] ~= nil
+  local name = '^[^":,{<>=%-]*'
+  return statement:find(name .. "%-%s*%a+%s*%->") ~= nil or statement:find(name .. "<%-%s*%a+%s*%-") ~= nil
 end
 
 ---Read one statement outside a definition.
