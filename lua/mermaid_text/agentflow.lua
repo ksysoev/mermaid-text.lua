@@ -24,6 +24,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Graph = require("mermaid_text.graph")
 local Metadata = require("mermaid_text.metadata")
 local Scan = require("mermaid_text.flow_scanner")
@@ -137,6 +138,7 @@ local HEADS = { [">"] = "arrow", x = "cross" }
 ---What follows `flow` or `connector`.
 ---@class mermaid_text.agentflow.Declaration
 ---@field id string
+---@field text string the id as it is written
 ---@field title? string[] nil when it has none
 ---@field view? string|false the `view` of its metadata
 
@@ -326,7 +328,7 @@ local function read_link(scanner, state)
     local finish = from and text:find("--", from, true)
     if finish then
       run, mark, stop = text:match("^%-(%-+)([>x])()", finish)
-      raw = util.trim(text:sub(opened, finish - 1))
+      raw = Blanks.strip(scanner.raw:sub(opened, finish - 1))
       raw = raw:match('^"(.*)"$') or raw
       if run and not raw:find('"', 1, true) then
         link = { line = "normal", head = HEADS[mark], length = #run }
@@ -372,15 +374,16 @@ local function read_declaration(scanner)
     end
   else
     scanner.pos = text:match('^[^%[%]%(%){}"|;@<>]*()', start)
-    raw = text:sub(start, scanner.pos - 1)
+    raw = scanner.raw:sub(start, scanner.pos - 1)
   end
-  local id = util.trim(raw or "")
+  raw = Blanks.strip(raw or "")
+  local id = Blanks.spaced(raw)
   if id == "" then
     scanner.pos = start
     return cannot_parse(scanner)
   end
   ---@type mermaid_text.agentflow.Declaration
-  local declared = { id = id }
+  local declared = { id = id, text = raw }
   skip_spaces(scanner)
   if scanner.text:sub(scanner.pos, scanner.pos) == "[" then
     local bracket = scanner.pos
@@ -422,7 +425,7 @@ local function read_connector(scanner, state)
   local id = declared.id
   if not state.connectors[id] then
     state.connectors[id] = true
-    state.graph:add_node(id, label_lines(id), TASK)
+    state.graph:add_node(id, label_lines(declared.text), TASK)
   end
   state.graph:add_node(id, declared.title)
   mention(state, id)
@@ -449,7 +452,8 @@ local function close_block(scanner, state)
   local id = declared.id
   local container = state.by_id[id]
   if not container then
-    container = { id = id, title = label_lines(id) or { id }, lnum = open.lnum, collapsed = false, members = {} }
+    container =
+      { id = id, title = label_lines(declared.text) or { id }, lnum = open.lnum, collapsed = false, members = {} }
     state.by_id[id] = container
     state.containers[#state.containers + 1] = container
     if state.max_containers and #state.containers > state.max_containers then
@@ -650,10 +654,10 @@ function M.parse(lines, measure, max_edges, max_containers)
   ---@type mermaid_text.agentflow.State|nil
   local state
   ---@type mermaid_text.metadata.Scanner
-  local scanner = { text = "", pos = 1, lnum = 0, measure = measure, lines = lines }
+  local scanner = Scan.new("", 0, measure, lines)
   while scanner.lnum < #lines do
     scanner.lnum = scanner.lnum + 1
-    scanner.text, scanner.pos = util.trim(lines[scanner.lnum]), 1
+    Scan.set_text(scanner, lines[scanner.lnum])
     if scanner.text ~= "" then
       if not state then
         local direction, err = Scan.read_header(scanner, M.KEYWORDS)

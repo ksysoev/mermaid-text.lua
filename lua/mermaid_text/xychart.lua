@@ -12,12 +12,22 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 
-local line_end, skip = Text.line_end, Text.skip_comments
+local line_end = Text.line_end
 
 local M = {}
+
+---The position after the white space, the comments and the directives at `pos`.
+---@param text string
+---@param pos integer
+---@param over_lines boolean whether line breaks are white space
+---@return integer
+local function skip(text, pos, over_lines)
+  return Text.skip_comments(text, pos, over_lines, Blanks.skip)
+end
 
 ---@class mermaid_text.xychart.Axis
 ---@field title string one line; may be empty
@@ -101,10 +111,10 @@ end
 ---@return mermaid_text.Error
 local function cannot_parse(reader, pos)
   local text = reader.text
-  local rest = Text.strip(text:sub(pos, line_end(text, pos) - 1))
+  local rest = Blanks.strip(text:sub(pos, line_end(text, pos) - 1))
   if rest == "" then
     pos = reader.first
-    rest = Text.strip(text:sub(pos, line_end(text, pos) - 1))
+    rest = Blanks.strip(text:sub(pos, line_end(text, pos) - 1))
   end
   return errors.cannot_parse(rest, reader.measure, Text.line_of(reader.text, pos))
 end
@@ -164,7 +174,7 @@ local function read_text(reader, pos, numbers)
     parts[#parts + 1] = part .. (after > pos + #part and " " or "")
     pos = after
   end
-  return #parts > 0 and Text.trim(table.concat(parts)) or nil, pos
+  return #parts > 0 and Blanks.strip(table.concat(parts)) or nil, pos
 end
 
 ---Read a list in brackets, which may be on several lines.
@@ -302,7 +312,9 @@ local function read_statement(reader)
       return nil, errors.at_line(errors.syntax("`accDescr` is not closed"), Text.line_of(reader.text, pos))
     end
     return closer + 1
-  elseif Text.STYLING_WORDS[text:match("^(%a+)%f[%z%s\194\227]", reader.first)] then
+  end
+  local word, after = text:match("^(%a+)()", reader.first)
+  if Text.STYLING_WORDS[word] and (after > #text or Blanks.after(text, after)) then
     return line_end(text, pos)
   end
   return nil, cannot_parse(reader, reader.first)
@@ -314,7 +326,7 @@ end
 ---@return integer
 local function next_statement(text, pos)
   while true do
-    local after = Text.skip_decorations(text, skip(text, pos, true))
+    local after = Text.skip_decorations(text, skip(text, pos, true), Blanks.skip)
     after = text:match("^;()", after) or after
     if after == pos then
       return pos

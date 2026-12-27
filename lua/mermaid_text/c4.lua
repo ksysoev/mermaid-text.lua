@@ -18,9 +18,9 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local C4Graph = require("mermaid_text.c4_graph")
 local Source = require("mermaid_text.source")
-local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 
 local M = {}
@@ -101,6 +101,10 @@ local STYLE_MACROS = {
   AddRelTag = true,
 }
 
+---The arguments that name an element or a boundary: the same one with any blank in the name.
+---@type table<string, boolean>
+local NAMES = { alias = true, from = true, to = true }
+
 ---The arguments whose text is drawn.
 ---@type table<string, boolean>
 local TEXTS = { label = true, type = true, techn = true, descr = true }
@@ -159,18 +163,14 @@ end
 ---@return nil
 ---@return mermaid_text.Error
 local function cannot_parse(state)
-  local rest = Text.trim(state.text:sub(state.pos))
+  local rest = Blanks.strip(state.text:sub(state.pos))
   return nil, errors.cannot_parse(rest ~= "" and rest or state.text, state.measure, state.lnum)
 end
 
----Move after white space. A no-break space is one between arguments.
+---Move after white space.
 ---@param state mermaid_text.c4.State
 local function skip_spaces(state)
-  local pos = state.pos
-  repeat
-    state.pos = pos
-    pos = state.text:match("^%s+()", pos) or state.text:match("^" .. Text.NBSP .. "()", pos)
-  until not pos
+  state.pos = Blanks.skip(state.text, state.pos)
 end
 
 ---Move after `pattern` when it is next, after white space.
@@ -200,7 +200,7 @@ end
 local function not_closed(state)
   for index = state.lnum + 1, #state.lines do
     local line = state.lines[index]
-    local word = line:match("^%s*([%a_]+)%(")
+    local word = Blanks.mask(line):match("^%s*([%a_]+)%(")
     if word and (MACROS[word] or STYLE_MACROS[word]) then
       break
     elseif line:find('"', 1, true) then
@@ -219,7 +219,7 @@ local function read_quoted(state)
   if not quote then
     return not_closed(state)
   end
-  local text = Text.trim(state.text:sub(state.pos, quote - 1))
+  local text = Blanks.strip(state.text:sub(state.pos, quote - 1))
   state.pos = quote + 1
   return text
 end
@@ -253,8 +253,10 @@ local function read_arguments(state, slots)
       if accept(state, '"') then
         value, err = read_quoted(state)
       elseif accept(state, "%$") then
-        local key, after = state.text:match('^([%w_]+)%s*=%s*"()', state.pos)
-        if not key then
+        local key, after = state.text:match("^([%w_]+)()", state.pos)
+        after = key and state.text:match("^=()", (Blanks.skip(state.text, after)))
+        after = after and state.text:match('^"()', (Blanks.skip(state.text, after)))
+        if not after then
           state.pos = state.pos - 1
           return cannot_parse(state)
         end
@@ -263,7 +265,8 @@ local function read_arguments(state, slots)
       else
         local after
         value, after = state.text:match("^([^,%)]*)()", state.pos)
-        value, state.pos, quoted = Text.trim(value), after, false
+        value = Blanks.strip(value)
+        state.pos, quoted = after, false
       end
       if not value then
         return nil, err --[[@as mermaid_text.Error]]
@@ -272,7 +275,7 @@ local function read_arguments(state, slots)
         return nil, errors.not_supported("markdown strings are", state.lnum)
       end
       if name then
-        values[name] = value
+        values[name] = NAMES[name] and Blanks.spaced(value) or value
       end
       if not accept(state, ",") and not state.text:find("^%)", state.pos) then
         if state.pos > #state.text then
@@ -418,7 +421,7 @@ local function read_statement(state)
     state.pos = #text + 1
     return true
   elseif word == "title" then
-    local raw = Text.trim(text:sub(state.pos))
+    local raw = Blanks.strip(text:sub(state.pos))
     if raw:find('^"`[^`]*`"$') then
       return nil, errors.not_supported("markdown strings are", state.lnum)
     end
@@ -512,8 +515,7 @@ function M.parse(lines, measure, limits)
   ---@type mermaid_text.c4.State|nil
   local state
   for lnum, line in ipairs(lines) do
-    -- A no-break space is white space to Mermaid. In a text it stays, as the text does not wrap there.
-    local text = Text.trim(line)
+    local text = Blanks.strip(line)
     if state then
       state.text, state.pos, state.lnum = text, 1, lnum
       local ok, err = read_line(state)
@@ -521,7 +523,7 @@ function M.parse(lines, measure, limits)
         return nil, err
       end
     elseif text ~= "" then
-      local word = text:match("^[^%s;]+") or text
+      local word = Blanks.mask(text):match("^[^%s;]+") or text
       if not Source.is_keyword(word, M.KEYWORDS) then
         return nil, errors.unknown_type(word, measure)
       end

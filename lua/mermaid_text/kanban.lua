@@ -13,6 +13,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Metadata = require("mermaid_text.metadata")
 local Scan = require("mermaid_text.flow_scanner")
 local Source = require("mermaid_text.source")
@@ -48,9 +49,6 @@ local M = {}
 local OPENERS = { "^%-%)()", "^%(%-()", "^%(%(()", "^%)%)()", "^{{()", "^%(()", "^%)()", "^%[()" }
 ---@type string[]
 local CLOSERS = { "^%(%-()", "^%(%(()", "^%)%)()", "^}}()", "^%(()", "^%)()", "^%]()" }
-
--- U+3000, the space of Chinese and Japanese input methods, in UTF-8.
-local IDEOGRAPHIC_SPACE = "\227\128\128"
 
 -- An id ends at a bracket or an `@`.
 local ID = "^[^%[(){}@]*"
@@ -118,12 +116,12 @@ local function read_text(scanner)
       end
       return cannot_parse(scanner)
     end
-    raw, pos = text:sub(start + 1, close - 1), close + 1
+    raw, pos = scanner.raw:sub(start + 1, close - 1), close + 1
     if raw:sub(1, 1) == "`" then
       return unsupported(scanner, "markdown strings are")
     end
   else
-    raw = text:match(TEXT, start)
+    raw = scanner.raw:match(TEXT, start)
     pos = start + #raw
     if pos > #text and goes_on(scanner) then
       return unsupported(scanner, "texts of several lines are")
@@ -156,21 +154,23 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_item(scanner)
   local lnum = scanner.lnum
-  local id = ""
+  -- The id, as it is written: it may be the text too.
+  local name = ""
   if not scanner.text:find("^%-%)", scanner.pos) then
     -- A comment ends an id, whatever brackets are in it.
-    id = scanner.text:match(ID)
-    local comment = id:find(COMMENT)
+    local comment = scanner.text:match(ID):match("%s()%%%%")
     if comment then
-      id, scanner.text = id:sub(1, comment - 1), id:sub(1, comment - 1)
+      scanner.text, scanner.raw = scanner.text:sub(1, comment - 1), scanner.raw:sub(1, comment - 1)
     end
-    scanner.pos = scanner.pos + #id
+    name = scanner.raw:match(ID)
+    scanner.pos = scanner.pos + #name
     -- To Mermaid the class is a part of the id. A `:::` with more than a name after it is text.
-    id = Text.trim(id)
-    id = Text.trim(id:match("^(.-):::[%w_%-]+$") or id)
+    name = Blanks.strip(name)
+    name = Blanks.strip(name:match("^(.-):::[%w_%-]+$") or name)
   end
+  local id = Blanks.spaced(name)
   ---@type string|nil, mermaid_text.Error|nil
-  local raw, err = id, nil
+  local raw, err = name, nil
   local opened = after_any(scanner.text, scanner.pos, OPENERS)
   if opened then
     scanner.pos = opened
@@ -214,7 +214,7 @@ local function read_item(scanner)
       return nil, errors.at_line(errors.unsupported("an item has no text"), lnum)
     end
   end
-  return { id = id ~= "" and id or raw, text = lines, named = opened ~= nil or label ~= nil, data = data }
+  return { id = id ~= "" and id or Blanks.spaced(raw), text = lines, named = opened ~= nil or label ~= nil, data = data }
 end
 
 ---`value`, one of the metadata, on one line and after `sign`, unless it starts with it.
@@ -251,42 +251,10 @@ local function quote_attributes(line)
       if not tag:find('="', 1, true) then
         return tag
       end
-      local quote = line:sub(1, pos - 1):find(":%s*'[^']*$") and "''" or "'"
+      local quote = Blanks.mask(line:sub(1, pos - 1)):find(":%s*'[^']*$") and "''" or "'"
       return (tag:gsub('="([^"]*)"', "=" .. quote .. "%1" .. quote))
     end)
   )
-end
-
----`line` with a plain space for each no-break or ideographic space it is indented with or has before a comment, and
----without those at its end: they are white space to Mermaid.
----@param line string
----@return string
-local function with_plain_blanks(line)
-  for _, blank in ipairs({ Text.NBSP, IDEOGRAPHIC_SPACE }) do
-    line = line:gsub(blank .. "%%%%", " %%%%")
-  end
-  local last = #line
-  while last > 0 do
-    if line:find("^%s", last) then
-      last = last - 1
-    elseif line:sub(last - #Text.NBSP + 1, last) == Text.NBSP then
-      last = last - #Text.NBSP
-    elseif line:sub(last - #IDEOGRAPHIC_SPACE + 1, last) == IDEOGRAPHIC_SPACE then
-      last = last - #IDEOGRAPHIC_SPACE
-    else
-      break
-    end
-  end
-  line = line:sub(1, last)
-  local indent, pos = 0, 1
-  while true do
-    local after = line:match("^%s()", pos) or line:match("^" .. Text.NBSP .. "()", pos)
-    after = after or line:match("^" .. IDEOGRAPHIC_SPACE .. "()", pos)
-    if not after then
-      return (" "):rep(indent) .. line:sub(pos)
-    end
-    indent, pos = indent + 1, after
-  end
 end
 
 ---The ids of the items that the lines may have.
@@ -295,8 +263,8 @@ end
 local function find_ids(lines)
   local ids = {}
   for _, line in ipairs(lines) do
-    local id = line:gsub(COMMENT, ""):match("^[^%[(){}@:]*")
-    ids[Text.trim(id)] = true
+    local id = Blanks.mask(line):gsub(COMMENT, ""):match("^[^%[(){}@:]*")
+    ids[util.trim(id)] = true
   end
   return ids
 end
@@ -309,21 +277,26 @@ end
 function M.parse(source, measure)
   local lines = util.copy(source)
   local lnum = 1
-  while lines[lnum] and Text.trim(lines[lnum]) == "" do
+  while lines[lnum] and Blanks.strip(lines[lnum]) == "" do
     lnum = lnum + 1
   end
-  local header = Text.trim(lines[lnum] or "")
-  local word = header:match("^%S*")
+  local header = Blanks.strip(lines[lnum] or "")
+  local word = Blanks.mask(header):match("^%S*")
   if not Source.is_keyword(word, { "kanban" }) then
     return nil, errors.cannot_parse(header, measure, lnum)
   end
   -- The first column may be on the line of the keyword.
   lines[lnum] = header:sub(#word + 1)
-  for index = lnum, #lines do
-    lines[index] = quote_attributes(with_plain_blanks(lines[index]))
+  ---@type string[]
+  local masked = {}
+  for index, line in ipairs(lines) do
+    if index >= lnum then
+      lines[index] = quote_attributes(line)
+    end
+    masked[index] = Blanks.mask(lines[index])
   end
 
-  local classes, ids = Styling.classes(lines), find_ids(lines)
+  local classes, ids = Styling.classes(masked), find_ids(lines)
   ---@type mermaid_text.kanban.Column[]
   local columns = {}
   ---@type table<string, mermaid_text.kanban.Column>
@@ -333,13 +306,12 @@ function M.parse(source, measure)
   ---@type integer|nil
   local level
   while lnum <= #lines do
-    local text = Text.trim(lines[lnum])
+    local line, indent = Blanks.strip(lines[lnum])
+    local text = Blanks.mask(line)
     local decorates = text:find("^:::") or text:find("^::icon%(")
     if text ~= "" and not decorates and not Styling.applies(text:gsub(COMMENT, ""), classes, ids) then
-      local indent = #lines[lnum]:match("^%s*")
       level = level or indent
-      ---@type mermaid_text.metadata.Scanner
-      local scanner = { text = text, pos = 1, lnum = lnum, measure = measure, lines = lines }
+      local scanner = Scan.new(line, lnum, measure, lines)
       if indent < level then
         return fail(scanner, "the item is indented less than the first column")
       end

@@ -65,7 +65,9 @@ When the width is too small, the error is `errors.too_large()` with the width th
 under [Width](README.md#width). Any other type leaves the argument out.
 
 **The parser** starts with the keyword's line, and compares the word with `Source.is_keyword()`, so that the `-beta`
-form passes. It returns errors, made by `lua/mermaid_text/errors.lua`, and never throws one:
+form passes. When the type's grammar in Mermaid has `\s` between words, the parser takes its white space from
+`lua/mermaid_text/blanks.lua`, which has every character of it, and the keyword goes into `BLANK_WORDS` of the source's
+reader. It returns errors, made by `lua/mermaid_text/errors.lua`, and never throws one:
 
 - `errors.not_supported(what, lnum)` for syntax that Mermaid draws and this package does not;
 - `errors.cannot_parse(text, measure, lnum)` for text it does not know, quoted in the message;

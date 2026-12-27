@@ -77,6 +77,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
 | `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/packet.lua`, `types/cynefin.lua`, `types/timeline.lua`, `types/journey.lua`, `types/json.lua`, `types/yaml.lua`, `types/eventmodeling.lua`, `types/railroad.lua`, `types/pie.lua`, `types/zenuml.lua`, `types/gantt.lua`, `types/quadrant.lua`, `types/xychart.lua`, `types/radar.lua`, `types/wardley.lua`, `types/treemap.lua`, `types/venn.lua`, `types/sankey.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `blanks.lua` | new | White space as JavaScript's `\s` has it, for the types whose grammar in Mermaid has all of it between words |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `state.lua` | new | Parser of state diagrams, to the model of a flowchart |

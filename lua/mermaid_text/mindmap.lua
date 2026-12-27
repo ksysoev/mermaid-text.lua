@@ -11,6 +11,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Styling = require("mermaid_text.styling")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
@@ -58,10 +59,6 @@ local SHAPES = {
   ["("] = "round",
   ["["] = "rect",
 }
-
--- White space of several bytes, which Lua's `%s` does not know: a no-break space, and the wide space of Chinese and
--- Japanese (U+3000).
-local WIDE_BLANKS = { Text.NBSP, Text.WIDE_SPACE }
 
 ---The first of `marks` that is in `text` at `pos`.
 ---@param text string
@@ -114,21 +111,11 @@ end
 ---Go to the next character that is no white space, also on a line below.
 ---@return integer indent the characters of white space before it on its line, or since the last thing read there
 function Parser:skip_blank()
-  local indent = 0
-  while true do
-    local char = self.text:match("^%s", self.pos)
-    if char then
-      indent = char == "\n" and 0 or indent + 1
-      self:move(self.pos + 1)
-    else
-      local blank = mark_at(self.text, self.pos, WIDE_BLANKS)
-      if not blank then
-        return indent
-      end
-      indent = indent + 1
-      self:move(self.pos + #blank)
-    end
-  end
+  local start, after = self.pos, Blanks.skip(self.text, self.pos)
+  self:move(after)
+  local skipped = self.text:sub(start, after - 1)
+  local _, indent = Blanks.skip(skipped, skipped:match("^.*\n()") or 1)
+  return indent
 end
 
 ---Skip the icons and the class at the next character, and expect the end of the line after them.
@@ -137,12 +124,7 @@ end
 function Parser:read_decorations()
   local text = self.text
   while true do
-    local pos = text:match("^[^%S\n]*()", self.pos)
-    local blank = mark_at(text, pos, WIDE_BLANKS)
-    while blank do
-      pos = text:match("^[^%S\n]*()", pos + #blank)
-      blank = mark_at(text, pos, WIDE_BLANKS)
-    end
+    local pos = Blanks.skip(text, self.pos, true)
     self:move(pos)
     if text:find("^:::", pos) then
       self:move(pos + #self:rest())
@@ -152,7 +134,7 @@ function Parser:read_decorations()
     end
     local after_icon = text:match("^::[iI][cC][oO][nN]%([^)\n]*%)()", pos)
     if not after_icon then
-      return nil, errors.cannot_parse(Text.trim(self:rest()), self.measure, self.lnum)
+      return nil, errors.cannot_parse((Blanks.strip(self:rest())), self.measure, self.lnum)
     end
     self:move(after_icon)
   end
@@ -194,9 +176,9 @@ function Parser:read_node()
   local opener = mark_at(self.text, self.pos, OPENERS)
   if not opener then
     if self:rest() ~= "" then
-      return nil, nil, errors.cannot_parse(Text.trim(rest), self.measure, lnum)
+      return nil, nil, errors.cannot_parse((Blanks.strip(rest)), self.measure, lnum)
     end
-    return read_lines(id), "plain"
+    return read_lines((Blanks.strip(id))), "plain"
   end
   self:move(self.pos + #opener)
   local raw, markdown, err = self:read_text(lnum)
@@ -207,7 +189,7 @@ function Parser:read_node()
   if self.pos > #self.text then
     return nil, nil, errors.at_line(errors.syntax("the shape of a node is not closed"), lnum)
   elseif not raw or not closer then
-    return nil, nil, errors.cannot_parse(Text.trim(rest), self.measure, lnum)
+    return nil, nil, errors.cannot_parse((Blanks.strip(rest)), self.measure, lnum)
   end
   self:move(self.pos + #closer)
   if markdown then
@@ -247,7 +229,7 @@ function Parser:read_statement(indent)
       return nil, errors.at_line(errors.syntax("an icon or a class without a node before it"), lnum)
     end
     return self:read_decorations()
-  elseif Styling.is_mindmap_statement(line, #self.nodes > 0 and indent <= self.open[1].indent) then
+  elseif Styling.is_mindmap_statement(Blanks.mask(line), #self.nodes > 0 and indent <= self.open[1].indent) then
     self:move(self.pos + #line)
     return true
   end
@@ -275,7 +257,7 @@ function M.parse(lines, measure)
   local parser = setmetatable({ text = text, pos = 1, lnum = 1, measure = measure, nodes = {}, open = {} }, Parser)
   parser:skip_blank()
   -- The keyword. The root may be on its line.
-  parser:move(text:match("^[^%s;]+;?()", parser.pos) or parser.pos)
+  parser:move(parser.pos + (Blanks.mask(parser:rest()):match("^[^%s;]+;?()") or 1) - 1)
   while true do
     local indent = parser:skip_blank()
     if parser.pos > #text then

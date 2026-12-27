@@ -108,8 +108,15 @@ T["box"]["takes unquoted names and texts of several words, also of keywords"] = 
 end
 
 T["box"]["is read the same with no-break spaces"] = function()
-  local body = 'requirement "a" {\nrisk: high\ntext: "x y"\n}\nelement b {\n}\ndirection LR\nb - traces -> a'
+  local body = 'requirement "a" {\nrisk: high\ntext: "x"\n}\nelement b {\n}\ndirection LR\nb - traces -> a'
   eq(lines_of((body:gsub(" ", "\194\160"))), lines_of(body))
+end
+
+T["box"]["keeps the no-break spaces of its texts"] = function()
+  local graph = parse('requirement a\194\160b {\ntext: "x\194\160y"\n}\nelement c {\n}\nc - traces -> a b')
+  eq(boxes(graph)[1], { { "«requirement»", "a\194\160b" }, { "Text: x\194\160y" } })
+  -- Its name is the same with a plain space.
+  eq(edges(graph), { "element:c traces requirement:a b" })
 end
 
 T["box"]["is as wide as its text"] = function()

@@ -5,6 +5,9 @@
 --- lines wrapped or cut to a width, and a piece of the source cut short for an error message. The parsers of the diagram types
 --- (lua/mermaid_text/flowchart.lua, lua/mermaid_text/sequence.lua) share it, so a label
 --- reads the same in each of them.
+---
+--- White space here is that of the types with less of it than JavaScript's `\s`: ASCII, no-break spaces and, for some,
+--- U+3000. The parsers of the other types take theirs from lua/mermaid_text/blanks.lua.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -170,10 +173,15 @@ end
 ---@param text string
 ---@param pos integer
 ---@param over_lines boolean whether line breaks are white space
+---@param skip? fun(text: string, pos: integer, in_line?: boolean): integer what skips white space, for a type that has
+---more of it: `skip()` of lua/mermaid_text/blanks.lua
 ---@return integer
-function M.skip_comments(text, pos, over_lines)
+function M.skip_comments(text, pos, over_lines, skip)
   local blank = over_lines and "^%s+()" or "^[ \t\r\v\f]+()"
   while true do
+    if skip then
+      pos = skip(text, pos, not over_lines)
+    end
     local after = text:match(blank, pos)
     if not after then
       if text:sub(pos, pos + 1) == "%%" then
@@ -441,10 +449,12 @@ end
 ---The position after the classes (`:::name`) and icons (`::icon(name)`) at `pos` of `text`, and the white space there.
 ---@param text string
 ---@param pos integer
+---@param skip? fun(text: string, pos: integer): integer what skips white space: see `skip_comments()`
 ---@return integer
-function M.skip_decorations(text, pos)
+function M.skip_decorations(text, pos, skip)
+  skip = skip or M.skip_blanks
   while true do
-    pos = M.skip_blanks(text, pos)
+    pos = skip(text, pos)
     -- The dashes of an arrow are not part of the name before it.
     local after = text:match("^:::[%w_%-]-()%-%->", pos)
       or text:match("^:::[%w_%-]+()", pos)

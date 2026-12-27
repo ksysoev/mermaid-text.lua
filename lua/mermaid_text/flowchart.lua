@@ -20,12 +20,12 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Graph = require("mermaid_text.graph")
 local Scan = require("mermaid_text.flow_scanner")
 local Subgraphs = require("mermaid_text.subgraphs")
 local errors = require("mermaid_text.errors")
 local Text = require("mermaid_text.text")
-local util = require("mermaid_text.util")
 
 local clip, label_lines = Text.clip, Text.label_lines
 local fail, unsupported, no_text, cannot_parse = Scan.fail, Scan.unsupported, Scan.no_text, Scan.cannot_parse
@@ -228,7 +228,7 @@ local function read_inner_label(scanner, line)
   if not finish then
     return nil
   end
-  local raw = util.trim(text:sub(scanner.pos, finish - 1))
+  local raw = Blanks.strip(scanner.raw:sub(scanner.pos, finish - 1))
   local quoted = raw:match('^"(.*)"$')
   raw = quoted or raw
   if raw:find('"', 1, true) then
@@ -353,11 +353,13 @@ local function read_subgraph_header(scanner)
     -- Mermaid draws one without a title.
     return nil, errors.at_line(errors.unsupported("a subgraph has no name"), scanner.lnum)
   end
+  ---@type string|nil, integer|nil
   local id, bracket = text:match('^([^%[%]%(%){}"|;@<>=~]+)%[()', scanner.pos)
   if id and id:find("%-[%-.]") then
     -- The dashes of a link.
     id, bracket = nil, nil
   end
+  id = bracket and Blanks.spaced(scanner.raw:sub(scanner.pos, bracket - 2))
   ---@type string|nil
   local raw
   if bracket then
@@ -387,7 +389,7 @@ local function read_subgraph_header(scanner)
       scanner.pos = words_end
       return cannot_parse(scanner)
     end
-    raw = text:sub(scanner.pos, words_end - 1)
+    raw = Blanks.strip(scanner.raw:sub(scanner.pos, words_end - 1))
     scanner.pos = words_end
   end
   skip_spaces(scanner)
@@ -399,7 +401,10 @@ local function read_subgraph_header(scanner)
   if not title then
     return no_text(scanner, raw, "a subgraph has an empty title")
   end
-  return id and util.trim(id) or table.concat(title, " "), title
+  if not id then
+    id = table.concat(label_lines(Blanks.spaced(raw)) or title, " ")
+  end
+  return Blanks.strip(id), title
 end
 
 ---Read a `subgraph` statement: open a subgraph, nested in the innermost open one.
@@ -525,10 +530,8 @@ function M.parse(lines, measure, max_edges, dialect)
   ---@type mermaid_text.flowchart.State|nil
   local state
   for lnum, line in ipairs(lines) do
-    local text = util.trim(line)
-    if text ~= "" then
-      ---@type mermaid_text.flowchart.Scanner
-      local scanner = { text = text, pos = 1, lnum = lnum, measure = measure, lines = lines }
+    local scanner = Scan.new(line, lnum, measure, lines)
+    if scanner.text ~= "" then
       if not state then
         local direction, err = read_header(scanner, dialect.keywords)
         if not direction then

@@ -10,6 +10,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Source = require("mermaid_text.source")
 local Styling = require("mermaid_text.styling")
 local Text = require("mermaid_text.text")
@@ -56,21 +57,21 @@ local function strip_decorations(text)
     end
     if not after then
       first, last = nil, nil
-    elseif not first or not last or Text.skip_blanks(text, last) ~= found then
+    elseif not first or not last or Blanks.skip(text, last) ~= found then
       first = found
     end
     last = after
     pos = after or found + 1
   end
   if first and last > #text then
-    return (Text.strip(text:sub(1, first - 1)))
+    return (Blanks.strip(text:sub(1, first - 1)))
   end
   return text
 end
 
 ---Whether `text`, a line, is a styling statement. Any line may be a cause, so a `style` needs a known property and a
 ---`click` a link or a call: `style of work: calm` and `click Save "twice"` are causes.
----@param text string without white space around it
+---@param text string without white space around it, with plain spaces for its other blanks
 ---@param classes table<string, boolean> the classes that are defined
 ---@return boolean
 local function is_styling(text, classes)
@@ -105,9 +106,9 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_header(lines, measure)
   for lnum, line in ipairs(lines) do
-    local header = Text.strip(line)
+    local header = Blanks.strip(line)
     if header ~= "" then
-      local word = header:match("^[^%s;]*")
+      local word = Blanks.mask(header):match("^[^%s;]*")
       if not Source.is_keyword(word, { "ishikawa" }) then
         return nil, lnum, errors.cannot_parse(header, measure, lnum)
       end
@@ -128,7 +129,12 @@ function M.parse(lines, measure)
   if not header then
     return nil, err
   end
-  local classes = Styling.classes(lines)
+  ---@type string[]
+  local masked = {}
+  for lnum, line in ipairs(lines) do
+    masked[lnum] = Blanks.mask(line)
+  end
+  local classes = Styling.classes(masked)
   ---@type string[]|nil
   local effect
   ---@type mermaid_text.ishikawa.Cause[]
@@ -139,12 +145,12 @@ function M.parse(lines, measure)
   ---@type integer|nil
   local baseline
   for lnum = header_lnum, #lines do
-    local text, indent = Text.strip(lnum == header_lnum and header or lines[lnum])
+    local text, indent = Blanks.strip(lnum == header_lnum and header or lines[lnum])
     if text:lower():find("^ishikawa%f[^%w_]") then
       -- As in Mermaid, where the keyword is one in any case.
       return nil, errors.at_line(errors.syntax("a text starts with the keyword `ishikawa`"), lnum)
     end
-    text = is_styling(text, classes) and "" or strip_decorations(text)
+    text = is_styling(Blanks.mask(text), classes) and "" or strip_decorations(text)
     if text ~= "" and not effect then
       effect = read_label(text, measure)
     elseif text ~= "" then

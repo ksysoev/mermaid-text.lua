@@ -10,6 +10,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Source = require("mermaid_text.source")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
@@ -51,7 +52,9 @@ local M = {}
 ---@field count integer the blocks, without spaces and the root
 
 ---The position in the source: that of the flowchart's scanner, whose line is one of `lines`.
----@alias mermaid_text.block.Scanner mermaid_text.flowchart.Scanner
+---@class mermaid_text.block.Scanner: mermaid_text.flowchart.Scanner
+---@field lines string[] the lines of the diagram as `text` has them
+---@field raws string[] the same as `raw` has them
 
 ---A composite whose `end` is still to come.
 ---@class mermaid_text.block.Open
@@ -138,7 +141,7 @@ local function skip_blank(scanner, pattern)
       return false
     end
     scanner.lnum = scanner.lnum + 1
-    scanner.text, scanner.pos = scanner.lines[scanner.lnum], 1
+    scanner.text, scanner.raw, scanner.pos = scanner.lines[scanner.lnum], scanner.raws[scanner.lnum], 1
   end
 end
 
@@ -148,11 +151,11 @@ end
 ---@param pattern string starts with `^`
 ---@return any ... nil when there is no match
 local function peek(scanner, pattern)
-  local lnum, text, pos = scanner.lnum, scanner.text, scanner.pos
+  local lnum, text, raw, pos = scanner.lnum, scanner.text, scanner.raw, scanner.pos
   if skip_blank(scanner) and scanner.text:find(pattern, scanner.pos) then
     return scanner.text:match(pattern, scanner.pos)
   end
-  scanner.lnum, scanner.text, scanner.pos = lnum, text, pos
+  scanner.lnum, scanner.text, scanner.raw, scanner.pos = lnum, text, raw, pos
 end
 
 ---Whether `word` is at the scanner's position, with no letter, digit or `_` after it.
@@ -199,7 +202,7 @@ local function read_quoted(scanner, closer, what)
     return cannot_parse(scanner)
   end
   scanner.pos = quote + 1 + #closer
-  return text:sub(pos + 1, quote - 1)
+  return scanner.raw:sub(pos + 1, quote - 1)
 end
 
 ---The lines of the text `raw`. HTML's way to write an entity code, `&nbsp;`, is read too, as Mermaid's
@@ -212,7 +215,7 @@ local function label_of(raw)
     return Text.entity(name) and "#" .. name .. ";" or nil
   end))) or { "" }
   for _, line in ipairs(lines) do
-    if line:find("%S") then
+    if Blanks.strip(line) ~= "" then
       return lines, false
     end
   end
@@ -614,11 +617,11 @@ local function read_columns(scanner, state)
   if not at_word(scanner, "columns") then
     return false
   end
-  local lnum, text, pos = scanner.lnum, scanner.text, scanner.pos
+  local lnum, text, raw, pos = scanner.lnum, scanner.text, scanner.raw, scanner.pos
   scanner.pos = pos + #"columns"
   local value = peek(scanner, "^%d+") or peek(scanner, "^auto%f[^%w_]")
   if not value then
-    scanner.lnum, scanner.text, scanner.pos = lnum, text, pos
+    scanner.lnum, scanner.text, scanner.raw, scanner.pos = lnum, text, raw, pos
     return false
   end
   scanner.pos = scanner.pos + #value
@@ -709,13 +712,22 @@ end
 ---@return mermaid_text.BlockDiagram|nil
 ---@return mermaid_text.Error|nil err
 function M.parse(lines, measure, max_depth)
-  local trimmed = {}
+  ---@type string[], string[]
+  local raws, texts = {}, {}
   for index, line in ipairs(lines) do
-    -- A no-break space is white space to Mermaid.
-    trimmed[index] = Text.trim((line:gsub(Text.NBSP, " ")))
+    raws[index] = Blanks.strip(line)
+    texts[index] = Blanks.mask(raws[index])
   end
   ---@type mermaid_text.block.Scanner
-  local scanner = { lines = trimmed, text = trimmed[1] or "", pos = 1, lnum = 1, measure = measure }
+  local scanner = {
+    lines = texts,
+    raws = raws,
+    text = texts[1] or "",
+    raw = raws[1] or "",
+    pos = 1,
+    lnum = 1,
+    measure = measure,
+  }
   if not skip_blank(scanner) then
     return nil, errors.syntax("the diagram is empty")
   end

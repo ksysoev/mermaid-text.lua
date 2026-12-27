@@ -141,6 +141,11 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   some notes of one line, next to something taller.
 - The dashed line of a note in a state or use case diagram is also drawn when the state, use case or actor has an edge to
   itself: it runs past that edge, and the box is a row or a column larger where it needs one.
+- As in Mermaid, no-break spaces, the spaces of typography such as an em space, the wide space of Chinese and Japanese and
+  a byte order mark are white space between words, around statements and after the keyword. This goes for flowcharts,
+  swimlane, sequence, state, class, requirement, block, C4 (but not `c4-beta`), agentflow, Ishikawa and event modeling
+  diagrams, mindmaps, kanban boards, timelines, user journeys, and XY, gantt and quadrant charts. In a label they stay as
+  they are. Before the keyword they are skipped in every type, so a file that starts with a byte order mark is drawn.
 
 ## 0.1.0
 
