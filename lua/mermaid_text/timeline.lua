@@ -31,10 +31,8 @@ local M = {}
 ---@field title? string[] the lines of its `title` statement
 ---@field sections mermaid_text.timeline.Section[] at least one
 
--- U+3000, the space of Chinese and Japanese input methods, in UTF-8.
-local IDEOGRAPHIC_SPACE = "\227\128\128"
 -- White space to Mermaid, but not to Lua's `%s`.
-local WIDE_BLANKS = { Text.NBSP, IDEOGRAPHIC_SPACE }
+local WIDE_BLANKS = { Text.NBSP, Text.WIDE_SPACE }
 
 -- A class, which the other types read after a name.
 local CLASS = ":::[%w_%-]+"
@@ -51,38 +49,6 @@ local function after_blank(text, pos)
     if text:sub(pos, pos + #blank - 1) == blank then
       return pos + #blank
     end
-  end
-end
-
----The position of the first character at `pos` or after it that is no white space.
----@param text string
----@param pos integer
----@return integer pos after the end of `text` when there is none
-local function skip_blanks(text, pos)
-  while pos <= #text do
-    local after = after_blank(text, pos)
-    if not after then
-      break
-    end
-    pos = after
-  end
-  return pos
-end
-
----`text` without the white space around it.
----@param text string
----@return string
-local function trim(text)
-  text = text:sub(skip_blanks(text, 1))
-  while true do
-    local trimmed = Text.trim(text)
-    if trimmed:sub(-#IDEOGRAPHIC_SPACE) == IDEOGRAPHIC_SPACE then
-      trimmed = trimmed:sub(1, -#IDEOGRAPHIC_SPACE - 1)
-    end
-    if trimmed == text then
-      return text
-    end
-    text = trimmed
   end
 end
 
@@ -128,7 +94,7 @@ end
 ---@return integer|nil
 local function after_decoration(text, pos)
   local after = text:match("^" .. CLASS .. "()", pos) or text:match("^::icon%([^)]*%)()", pos)
-  after = after and skip_blanks(text, after)
+  after = after and Text.skip_blanks(text, after)
   return after and (after > #text or text:find("^[:#]", after)) and after or nil
 end
 
@@ -166,10 +132,10 @@ end
 ---@return string[]|nil
 ---@return mermaid_text.Error|nil err
 local function read_text(reader, raw, what)
-  raw = trim(raw)
+  raw = Text.strip(raw)
   local class = what ~= "a title" and raw:match("()" .. CLASS .. "$")
   if class then
-    raw = trim(raw:sub(1, class - 1))
+    raw = Text.strip(raw:sub(1, class - 1))
   end
   if raw:find('^"`.*`"$') then
     return nil, errors.not_supported("markdown strings are", reader.lnum)
@@ -186,7 +152,7 @@ end
 ---@param what string "an event"
 ---@return mermaid_text.Error
 local function without_text(reader, what)
-  if trim(reader.lines[reader.lnum + 1] or "") ~= "" then
+  if Text.strip(reader.lines[reader.lnum + 1] or "") ~= "" then
     return errors.not_supported(what .. " with its text on the line below is", reader.lnum)
   end
   return errors.at_line(errors.syntax(what .. " has no text"), reader.lnum)
@@ -201,7 +167,7 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_heading(reader, keyword, text, pos)
   local what = "a " .. keyword
-  if skip_blanks(text, pos) > #text then
+  if Text.skip_blanks(text, pos) > #text then
     return nil, without_text(reader, what)
   end
   -- To Mermaid a title may have a `:`, and a section may not. The one of a `:::` belongs to a class.
@@ -272,7 +238,7 @@ end
 ---@param pos integer
 ---@return mermaid_text.Error|nil err
 local function read_statements(reader, text, pos)
-  pos = skip_blanks(text, pos)
+  pos = Text.skip_blanks(text, pos)
   while pos <= #text do
     local keyword, text_pos = keyword_at(text, pos)
     ---@type integer|nil, mermaid_text.Error|nil
@@ -295,7 +261,7 @@ local function read_statements(reader, text, pos)
     if not after then
       return err
     end
-    pos = skip_blanks(text, after)
+    pos = Text.skip_blanks(text, after)
   end
 end
 
@@ -305,7 +271,7 @@ end
 local function find_names(lines)
   local names = {}
   for _, line in ipairs(lines) do
-    names[trim(line:sub(1, period_end(line, 1) - 1))] = true
+    names[Text.strip(line:sub(1, period_end(line, 1) - 1))] = true
   end
   return names
 end
@@ -321,7 +287,7 @@ local function is_styling(text, classes, names)
   local readable = colon and after_blank(text, colon + 1)
   -- With a word that is no property, it is a period with an event: `classDef syntax added : in v9`.
   local property = text:match("^classDef%s+%S+%s+(%a+)")
-  if readable and property and not util.contains(Styling.PROPERTIES, property) then
+  if readable and property and not Styling.is_property(property) then
     return false
   elseif Styling.applies(text, classes, names) then
     return true
@@ -362,7 +328,7 @@ function M.parse(source, measure)
     reader.lnum = index
     -- The end of the line stays: a `:` with only white space after it is no event.
     local text = lines[index]:gsub("\r$", "")
-    if not is_styling(trim(text), classes, names) then
+    if not is_styling(Text.strip(text), classes, names) then
       local err = read_statements(reader, text, 1)
       if err then
         return nil, err

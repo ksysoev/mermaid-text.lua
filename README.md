@@ -15,8 +15,8 @@ flowchart LR
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
 Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
-architecture, block and treeView diagrams, mindmaps, kanban boards and timelines are drawn today. The
-[support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
+architecture, block, treeView and Ishikawa (fishbone) diagrams, mindmaps, kanban boards, git graphs and timelines are
+drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -240,6 +240,12 @@ nil	too_large: too large to draw (more than 100 edges)
 | `kanban` | `tasks` | 200 | tasks |
 | `kanban` | `rows` | 1000 | rows of the drawing |
 | `kanban` | `columns` | 700 | columns of the drawing, not of the board |
+| `gitgraph` | `commits` | 500 | commits, with merges and cherry-picks |
+| `gitgraph` | `rows` | 1000 | rows of the drawing |
+| `gitgraph` | `columns` | 700 | columns of the drawing; in a graph from left to right each commit takes four or more |
+| `ishikawa` | `nodes` | 1000 | causes, and the effect |
+| `ishikawa` | `rows` | 1000 | rows of the drawing |
+| `ishikawa` | `columns` | 700 | columns of the drawing |
 | `timeline` | `periods` | 200 | time periods |
 | `timeline` | `events` | 500 | events of all periods |
 | `timeline` | `rows` | 1000 | rows of the drawing |

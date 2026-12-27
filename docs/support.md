@@ -9,6 +9,7 @@ package reads a keyword of every type it draws with `-beta` too.
 
 What is the same in every type is read for all of them. The `title` of the front matter is drawn above the diagram. The
 rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments, `accTitle` and `accDescr` are skipped.
+Only an [Ishikawa diagram](#ishikawa) takes some of these for text.
 
 ## Flowcharts and sequence diagrams
 
@@ -315,9 +316,9 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | yes | Columns side by side, with a box for each task; they share [`opts.width`](../README.md#width). [Not drawn](#kanban): markdown strings, texts of several lines, links of tickets, icons |
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | yes | A list down a vertical line, a point for each period, fitted to [`opts.width`](../README.md#width); always vertical, also with `LR`. [Not drawn](#timelines): colors, icons, markdown strings, texts on the line below their keyword |
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | no | Tasks by section, each with its score as a bar and its actors |
-| [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph` | no | Commits as points on a lane for each branch |
+| [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph`, `gitGraph:` | yes | Commits as points on a lane for each branch, from left to right, down (`TB:`) or up (`BT:`). [Not drawn](#git-graphs): another name of the main branch |
 | [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | no | Rows of 32 bits, split into fields |
-| [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | no | A horizontal spine that ends in the effect, with the causes above and below it |
+| [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | yes | A horizontal spine that ends in the effect, with the causes above and below it and their sub-causes listed along them; [styling and the title](#ishikawa) are not drawn |
 | [JSON and YAML](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta`, `yaml`, `yaml-beta` | no | A tree of keys and values |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | no | A grid: time from left to right, a lane for each kind of step |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
@@ -356,6 +357,44 @@ starts a comment also in a text without a shape: write `["50 %% more"]` for the 
 
 All shapes and texts of nodes are drawn: none is an error of the kind `unsupported`. The keyword needs a space or a line
 break after it, so `mindmap((root))` is not read as a mindmap.
+
+### Ishikawa
+
+```text
+Methods          Machines
+   │                 │
+   ├─ no SOP         ├─ old press   ┌─────────┐
+───┼─────────────────┴─────────────►│ Defects │
+   ├─ training                      └─────────┘
+   │
+People
+```
+
+The effect is in the box at the end of the spine. The causes at the top are straight lines up and down from it, not
+slanted ones as in Mermaid: the first is above the spine, the second below it, the third above it again, and so on from
+left to right. Mermaid starts at the effect and goes to the left. The sub-causes of a cause are listed along its line, in
+the order of the source from top to bottom on both sides, and what is below a sub-cause starts under its text.
+
+As in Mermaid, the first line of text is the effect, on the line of the keyword or below it, and its indentation does not
+count. Every other line is a cause, below the nearest one above it that is indented less, whatever the number of spaces;
+a tab counts as one. A cause that is indented less than the first one is at the top. Blank lines may be anywhere, where
+Mermaid refuses some of them. Without an effect, or with a line that starts with the word `ishikawa`, the diagram is an
+error of the kind `syntax`.
+
+A label breaks at `<br>` and wraps at 40 cells. A line that is a markdown string (``"`**text**`"``) as a whole is drawn
+without its quotes and the marks of bold and italic text; in other lines these are drawn as written.
+
+As in Mermaid, `%%` starts a comment only at the start of a line or right after the keyword: `50 %% more` is text. So are
+lines that start with `accTitle` or `accDescr`. The blanks around a directive before a cause are its indentation. The
+`title` of the front matter is not drawn, as the effect is in its place.
+
+Mermaid has no styling here and takes it for text. This package ignores classes (`:::name`) and icons (`::icon(...)`) at
+the end of a line or on a line of their own, and these statements when they are complete: `classDef name fill:#f00`,
+`style name fill:#f00` with a common property, `click name "https://example.com"` (or `href "..."`, `call name()`), and
+`class name other` when `other` has a `classDef`. Any other line that starts with one of these words, such as
+`style guide`, `style of work: calm` or `click Save "twice"`, is a cause.
+
+All causes are drawn, however deep they are: none is an error of the kind `unsupported`.
 
 ### TreeView
 
@@ -419,6 +458,44 @@ that is only an id, where to Mermaid it is text; in brackets it is kept.
 
 Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), texts that go on over several
 lines (a `<br>` works) and blank texts. Mermaid also reads the markdown in other texts; here `**text**` keeps its stars.
+
+### Git graphs
+
+```text
+                                           [v1.0]
+main     ●────┬─────────✖───┬────────────┬─●
+         init │         fix ┆            │
+              │             ╰┄╮          │
+              │               ┆ [fix]    │
+develop       ╰─●─────────────┴─●──────■─╯
+                parser
+```
+
+Each branch has a lane, a row from left to right (`gitGraph` and `gitGraph LR:`) or a column that goes down
+(`gitGraph TB:`) or up (`gitGraph BT:`). The lanes are in the order the branches are made in, or by their `order:`. A
+branch without commits of its own shows only its name.
+
+A commit is a point (`●`), a cross with `type: REVERSE` (`✖`) or a square with `type: HIGHLIGHT` (`■`). A merge and a
+cherry-pick are points too, a merge unless it has a type. The line of a merge comes from the last commit of the branch
+that it merges, and the line of a cherry-pick, which is dotted, from the commit that it copies. A line that crosses
+another passes over it, which shows as a gap; where lines join, they belong together.
+
+Each commit has a place of its own, in the order of the source. Its id is below it, and its tags are above it, in
+brackets; when time goes down or up, both are to its right. A long id wraps, at 24 cells from left to right and at 40
+otherwise. As in Mermaid, a cherry-pick without a `tag:` has the tag `cherry-pick:` with the id of its commit. Unlike in
+Mermaid, a commit without an id shows none, and a commit that repeats an id is drawn beside the first one, not in its
+place.
+
+The messages of commits (`msg:`) are ignored, as in Mermaid, and so is the `gitGraph` part of the `config`:
+`showBranches`, `showCommitLabel`, `rotateCommitLabel`, `parallelCommits`, `mainBranchOrder` and the colors. Mermaid has
+no other styling in git graphs. Here `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored,
+and so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a line.
+
+Not drawn, an error of the kind `unsupported`: another name of the main branch (`mainBranchName`), when the source goes
+to that branch, merges it, or makes a branch `main` beside it. In other graphs the main branch is shown as `main`.
+
+What Mermaid refuses is an error of the kind `syntax`, such as a merge of a branch into itself, a `checkout` of a branch
+that does not exist, or a cherry-pick of a commit that is on the branch already.
 
 ### Timelines
 

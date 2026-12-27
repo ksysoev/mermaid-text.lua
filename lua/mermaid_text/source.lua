@@ -19,6 +19,9 @@
 --- In an architecture diagram quotes, `'` too, and brackets hold text, but not its lines (`a:R -- L:b`).
 --- In a use case diagram and a kanban board only comments on a line of their own are taken out: their parsers, which
 --- know where a statement ends and what is a label, a stereotype or metadata, skip those after a statement.
+--- In a git graph only quotes hold text, `'` too, with escapes and over several lines.
+--- In an Ishikawa diagram, whose lines are all text, only comments on a line of their own are taken out, or right after
+--- the first word, and `accTitle` and `accDescr` are text too.
 --- In a treeView diagram single quotes hold text too, where a word may start.
 --- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
 --- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
@@ -37,6 +40,7 @@ local M = {}
 ---The source of a diagram, read.
 ---@class mermaid_text.Source
 ---@field lines string[] its lines, as many as were given; what every type skips is blank
+---@field raw string[] its lines as they were given
 ---@field title? string the `title` of its front matter, on one line
 ---@field word string the word it starts with, as it is written
 ---@field lnum integer the line of that word
@@ -61,10 +65,11 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of an ER diagram, among those of a C4 diagram, among those of a use case diagram or a kanban
----board, among those of an architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in the braces of
----a class, among those of a state diagram, or in a note of several lines of one.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"
+---of an ER diagram, among those of a C4 diagram, among those of a use case diagram or a kanban board, among those of an
+---architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
+---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
+---graph, or among the lines of an Ishikawa diagram.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"causes"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
@@ -76,7 +81,19 @@ local PLACE_WORDS = {
   names = { "treeView" },
   classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
+  commits = { "gitGraph", "gitGraph:" },
+  causes = { "ishikawa" },
 }
+
+---The words of the statements of a git graph that have texts in quotes. In a title, an apostrophe opens none.
+---@type table<string, boolean>
+local COMMIT_WORDS =
+  { commit = true, branch = true, checkout = true, switch = true, merge = true, ["cherry-pick"] = true }
+
+---Where the reading of a git graph is, whose quoted texts may be on several lines.
+---@class mermaid_text.source.Quotes
+---@field allowed boolean whether a quote opens a text in the statement being read
+---@field open? string the quote that opened the text being read
 
 -- The characters `find_skipped()` stops at.
 local STOPS = '["%%;#|%[%({%-=]'
@@ -191,14 +208,20 @@ local function after_text(line, pos, opener, place)
   return after_closed(line, pos, opener)
 end
 
----Where a line is that starts at `start`: in an architecture diagram a statement may be on the line of the first word.
+---Where a line is that starts at `start`: in an architecture and an Ishikawa diagram the first statement or text may be
+---on the line of the first word.
 ---@param line string
 ---@param start integer
 ---@param place mermaid_text.source.Place
 ---@return mermaid_text.source.Place
 local function place_on_line(line, start, place)
-  if place == "header" and M.is_keyword(line:match("^[^%s;]*", start), PLACE_WORDS.services) then
-    return "services"
+  if place == "header" then
+    local word = line:match("^[^%s;]*", start)
+    for _, name in ipairs({ "services", "causes" }) do
+      if M.is_keyword(word, PLACE_WORDS[name]) then
+        return name
+      end
+    end
   end
   return place
 end
@@ -510,6 +533,79 @@ local function find_skipped_in_use_cases(line, at_start)
   end
 end
 
+---The first thing in `line` of an Ishikawa diagram that draws nothing in any type: a comment on a line of its own, or a
+---directive anywhere. Wide spaces are white space here, as the indentation of a cause may have them.
+---@param line string without the first word of the diagram
+---@param at_start boolean whether only white space is kept of what was before `line` on its line
+---@return mermaid_text.source.Skipped|nil what
+---@return integer|nil first
+---@return integer|nil after for a directive: the position after its opening part
+local function find_skipped_in_causes(line, at_start)
+  local start = Text.skip_blanks(line, 1)
+  if at_start and line:find("^%%%%", start) and line:sub(start + 2, start + 2) ~= "{" then
+    return "line", start
+  end
+  local pos, last = line:find("%%{", start, true)
+  if pos and last then
+    return "directive", pos, last + 1
+  end
+end
+
+---Where the first statement may be in `text`, the start of a line of a git graph: after its white space, and after the
+---keyword and the direction on the line that has them.
+---@param text string
+---@return integer
+local function after_header(text)
+  local start = skip_spaces(text, 1)
+  start = text:match("^gitGraph[%w%-]*%s*:?%s*()", start) or start
+  return text:match("^[LTB][RBT]%s*:%s*()", start) or start
+end
+
+---The first thing in `line` of a git graph that draws nothing in any type. Only quotes hold text there, double or single
+---ones, with a `\` before a quote that is part of it.
+---@param line string
+---@param kept string what is kept of what was before `line` on its line
+---@param quotes mermaid_text.source.Quotes changed in place
+---@return mermaid_text.source.Skipped|nil what
+---@return integer|nil first
+---@return integer|nil after for a directive and a block: the position after its opening part
+local function find_skipped_in_commits(line, kept, quotes)
+  if not quotes.open and after_header(kept) > #kept then
+    local start = skip_spaces(line, 1)
+    local what, after = accessibility(line, start)
+    if what then
+      return what, start, after
+    end
+    quotes.allowed = COMMIT_WORDS[line:match("^[%w_%-]+", after_header(line))] or false
+  end
+  local pos = 1
+  while true do
+    local found
+    if quotes.open then
+      found = line:find(quotes.open == '"' and '["\\]' or "['\\]", pos)
+    else
+      found = line:find(quotes.allowed and "[\"'%%]" or "%%", pos)
+    end
+    if not found then
+      return nil
+    end
+    local char = line:sub(found, found)
+    pos = found + 1
+    if char == "\\" then
+      pos = found + 2
+    elseif quotes.open then
+      quotes.open = nil
+    elseif char ~= "%" then
+      quotes.open = char
+    elseif line:sub(found + 1, found + 1) == "%" then
+      if line:sub(found + 2, found + 2) == "{" then
+        return "directive", found, found + 3
+      end
+      return "line", found
+    end
+  end
+end
+
 ---Where `closer` is, from `pos` on line `lnum` on.
 ---@param lines string[]
 ---@param lnum integer
@@ -528,6 +624,42 @@ local function find_closer(lines, lnum, pos, closer, barrier)
     elseif last then
       return index, last + 1
     end
+  end
+end
+
+---Read line `lnum` of an Ishikawa diagram as `read_line()` does. As in Mermaid, only a directive itself goes: the white
+---space on both sides of it stays, which may be the indentation of a cause. What is around a directive of several lines is
+---one line, the last of them.
+---@param raw string[]
+---@param lines string[] gets a line for each line read
+---@param lnum integer
+---@param pos integer where the text of the line starts: after the first word of the diagram on its line
+---@param word string that word, or nothing
+---@return integer last the last line read
+local function read_causes(raw, lines, lnum, pos, word)
+  -- The pieces kept, and whether there is no text in them.
+  local kept, at_start = { word }, true
+  while true do
+    local rest = raw[lnum]:sub(pos)
+    local what, first, after = find_skipped_in_causes(rest, at_start)
+    local before = what and rest:sub(1, first - 1) or rest
+    at_start = at_start and Text.skip_blanks(before, 1) > #before
+    ---@type integer|nil, integer|nil
+    local closer, next_pos
+    if what == "directive" then
+      closer, next_pos = find_closer(raw, lnum, pos + after - 1, "}%%", "%%{")
+    end
+    if not closer or not next_pos then
+      -- A directive that nothing closes is a comment, or a part of the text before it.
+      kept[#kept + 1] = rest
+      lines[lnum] = at_start and word or table.concat(kept)
+      return lnum
+    end
+    kept[#kept + 1] = before
+    for index = lnum, closer - 1 do
+      lines[index] = ""
+    end
+    lnum, pos = closer, next_pos
   end
 end
 
@@ -595,16 +727,34 @@ end
 ---@param lines string[] gets a line for each line read
 ---@param lnum integer
 ---@param place mermaid_text.source.Place
+---@param quotes mermaid_text.source.Quotes of a git graph, changed in place
 ---@return integer|nil last the last line read
 ---@return mermaid_text.Error|nil err
-local function read_line(raw, lines, lnum, place)
+local function read_line(raw, lines, lnum, place, quotes)
+  if place == "causes" then
+    return read_causes(raw, lines, lnum, 1, "")
+  end
   -- What is kept of the line, and what of it is still to be read.
   local kept, rest = "", raw[lnum]
   while true do
+    if place == "header" and kept == "" then
+      local start = skip_spaces(rest, 1)
+      if place_on_line(rest, start, place) == "causes" then
+        local word = rest:match("^[^%s;]*;?", start)
+        -- `rest` is the end of the line.
+        return read_causes(raw, lines, lnum, #raw[lnum] - #rest + start + #word, word)
+      end
+    end
     ---@type mermaid_text.source.Skipped|nil, integer|nil, integer|nil
     local what, first, after
+    -- The keyword of a git graph may come after a directive, and a statement after the keyword.
+    if place == "header" and M.is_keyword((kept .. Text.trim(rest)):match("^[^%s;]*"), PLACE_WORDS.commits) then
+      place = "commits"
+    end
     if place == "usecases" then
       what, first, after = find_skipped_in_use_cases(rest, kept == "")
+    elseif place == "commits" then
+      what, first, after = find_skipped_in_commits(rest, kept, quotes)
     else
       what, first, after = find_skipped(rest, place)
     end
@@ -663,6 +813,8 @@ function M.read(text, measure)
   local word_lnum, front_matter = 0, false
   ---@type mermaid_text.source.Place
   local place = "header"
+  ---@type mermaid_text.source.Quotes
+  local quotes = { allowed = false }
   local lnum = 1
   while lnum <= #raw do
     ---@type integer|nil
@@ -681,7 +833,7 @@ function M.read(text, measure)
       if place == "note" and Text.trim(raw[lnum]):lower():find("^end%s+note%f[^%w_]") then
         place = "states"
       end
-      last, err = read_line(raw, lines, lnum, place)
+      last, err = read_line(raw, lines, lnum, place, quotes)
       if not last then
         return nil, err
       end
@@ -716,7 +868,7 @@ function M.read(text, measure)
   if not word then
     return nil, errors.syntax("the diagram is empty")
   end
-  return { lines = lines, title = title, word = word, lnum = word_lnum }
+  return { lines = lines, raw = raw, title = title, word = word, lnum = word_lnum }
 end
 
 return M

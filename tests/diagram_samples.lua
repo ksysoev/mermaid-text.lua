@@ -12,8 +12,10 @@
 -- https://mermaid.js.org/syntax/usecase.html, https://mermaid.js.org/syntax/agentflow.html,
 -- https://mermaid.js.org/syntax/architecture.html, https://mermaid.js.org/syntax/block.html,
 -- https://mermaid.js.org/syntax/treeView.html, https://mermaid.js.org/syntax/mindmap.html,
--- https://mermaid.js.org/syntax/kanban.html and https://mermaid.js.org/syntax/timeline.html, MIT) that use only syntax this package draws. They are
--- copied as they are on the page, numbered in the page's order, without the indentation of the page's code block. The other diagrams are our own.
+-- https://mermaid.js.org/syntax/kanban.html, https://mermaid.js.org/syntax/gitgraph.html,
+-- https://mermaid.js.org/syntax/ishikawa.html and https://mermaid.js.org/syntax/timeline.html, MIT) that use only
+-- syntax this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the page's code block. The other diagrams are
+-- our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -9186,6 +9188,966 @@ The board of the release that
 │            │ ││ Doe      ││
 │            │ │└──────────┘│
 └────────────┘ └────────────┘
+]],
+  },
+  {
+    name = "gitgraph example 1",
+    docs = { type = "gitgraph", example = 1 },
+    source = [[
+---
+title: Example Git diagram
+---
+gitGraph
+   commit
+   commit
+   branch develop
+   checkout develop
+   commit
+   commit
+   checkout main
+   merge develop
+   commit
+   commit
+]],
+    drawing = [[
+       Example Git diagram
+main     ●───●─┬───────┬─●───●───●
+               │       │
+develop        ╰─●───●─╯
+]],
+  },
+  {
+    name = "gitgraph example 2",
+    docs = { type = "gitgraph", example = 2 },
+    source = [[
+gitGraph
+   commit
+   commit
+   commit
+]],
+    drawing = [[
+main  ●───●───●
+]],
+  },
+  {
+    name = "gitgraph example 3",
+    docs = { type = "gitgraph", example = 3 },
+    source = [[
+gitGraph
+   commit id: "Alpha"
+   commit id: "Beta"
+   commit id: "Gamma"
+]],
+    drawing = [[
+main  ●──────●─────●
+      Alpha  Beta  Gamma
+]],
+  },
+  {
+    name = "gitgraph example 4",
+    docs = { type = "gitgraph", example = 4 },
+    source = [[
+gitGraph
+   commit id: "Normal"
+   commit
+   commit id: "Reverse" type: REVERSE
+   commit
+   commit id: "Highlight" type: HIGHLIGHT
+   commit
+]],
+    drawing = [[
+main  ●───────●───✖────────●───■──────────●
+      Normal      Reverse      Highlight
+]],
+  },
+  {
+    name = "gitgraph example 5",
+    docs = { type = "gitgraph", example = 5 },
+    source = [[
+gitGraph
+   commit
+   commit id: "Normal" tag: "v1.0.0"
+   commit
+   commit id: "Reverse" type: REVERSE tag: "RC_1"
+   commit
+   commit id: "Highlight" type: HIGHLIGHT tag: "8.8.4"
+   commit
+]],
+    drawing = [[
+          [v1.0.0]      [RC_1]       [8.8.4]
+main  ●───●─────────●───✖────────●───■──────────●
+          Normal        Reverse      Highlight
+]],
+  },
+  {
+    name = "gitgraph example 6",
+    docs = { type = "gitgraph", example = 6 },
+    source = [[
+gitGraph
+   commit
+   commit
+   branch develop
+   commit
+   commit
+   commit
+]],
+    drawing = [[
+main     ●───●─╮
+               │
+develop        ╰─●───●───●
+]],
+  },
+  {
+    name = "gitgraph example 7",
+    docs = { type = "gitgraph", example = 7 },
+    source = [[
+gitGraph
+   commit
+   commit
+   branch develop
+   commit
+   commit
+   commit
+   checkout main
+   commit
+   commit
+]],
+    drawing = [[
+main     ●───●─┬─────────────●───●
+               │
+develop        ╰─●───●───●
+]],
+  },
+  {
+    name = "gitgraph example 8",
+    docs = { type = "gitgraph", example = 8 },
+    source = [[
+gitGraph
+   commit
+   commit
+   branch develop
+   commit
+   commit
+   commit
+   checkout main
+   commit
+   commit
+   merge develop
+   commit
+   commit
+]],
+    drawing = [[
+main     ●───●─┬─────────────●───●─┬─●───●───●
+               │                   │
+develop        ╰─●───●───●─────────╯
+]],
+  },
+  {
+    name = "gitgraph example 9",
+    docs = { type = "gitgraph", example = 9 },
+    source = [[
+gitGraph
+   commit id: "1"
+   commit id: "2"
+   branch nice_feature
+   checkout nice_feature
+   commit id: "3"
+   checkout main
+   commit id: "4"
+   checkout nice_feature
+   branch very_nice_feature
+   checkout very_nice_feature
+   commit id: "5"
+   checkout main
+   commit id: "6"
+   checkout nice_feature
+   commit id: "7"
+   checkout main
+   merge nice_feature id: "customID" tag: "customTag" type: REVERSE
+   checkout very_nice_feature
+   commit id: "8"
+   checkout main
+   commit id: "9"
+]],
+    drawing = [[
+                                               [customTag]
+main               ●───●─┬─────●───────●─────┬─✖────────────────●
+                   1   2 │     4       6     │ customID         9
+                         │                   │
+nice_feature             ╰─●─┬─────────────●─╯
+                           3 │             7
+                             │
+very_nice_feature            ╰─────●────────────────────────●
+                                   5                        8
+]],
+  },
+  {
+    name = "gitgraph example 10",
+    docs = { type = "gitgraph", example = 10 },
+    source = [[
+gitGraph
+    commit id: "ZERO"
+    branch develop
+    branch release
+    commit id:"A"
+    checkout main
+    commit id:"ONE"
+    checkout develop
+    commit id:"B"
+    checkout main
+    merge develop id:"MERGE"
+    commit id:"TWO"
+    checkout release
+    cherry-pick id:"MERGE" parent:"B"
+    commit id:"THREE"
+    checkout develop
+    commit id:"C"
+]],
+    drawing = [[
+main     ●────┬─────●──────┬─●─────┬─●
+         ZERO │     ONE    │ MERGE ┆ TWO
+              │            │       ╰┄┄┄┄┄╮
+develop       ├──────────●─┴─────────────┆──────────────────────────────────────●
+              │          B               ┆                                      C
+              │                          ┆
+              │                          ┆ [cherry-pick:MERGE|parent:B]
+release       ╰─●────────────────────────┴─●─────────────────────────────●
+                A                                                        THREE
+]],
+  },
+  {
+    name = "gitgraph example 11",
+    docs = { type = "gitgraph", example = 11 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'base'
+  gitGraph:
+    showBranches: false
+---
+      gitGraph
+        commit
+        branch hotfix
+        checkout hotfix
+        commit
+        branch develop
+        checkout develop
+        commit id:"ash" tag:"abc"
+        branch featureB
+        checkout featureB
+        commit type:HIGHLIGHT
+        checkout main
+        checkout hotfix
+        commit type:NORMAL
+        checkout develop
+        commit type:REVERSE
+        checkout featureB
+        commit
+        checkout main
+        merge hotfix
+        checkout featureB
+        commit
+        checkout develop
+        branch featureA
+        commit
+        checkout develop
+        merge hotfix
+        checkout featureA
+        commit
+        checkout featureB
+        commit
+        checkout develop
+        merge featureA
+        branch release
+        checkout release
+        commit
+        checkout main
+        commit
+        checkout release
+        merge main
+        checkout develop
+        merge release
+]],
+    drawing = [[
+main      ●─┬───────────────────────────┬─●───────────────────────────────●─╮
+            │                           │                                   │
+hotfix      ╰─●─┬─────────────●─────────┴───────────╮                       │
+                │                                   │                       │
+                │ [abc]                             │                       │
+develop         ╰─●─────┬─────────✖─┬───────────────┴─●─────────┬─●─┬───────│───┬─●
+                  ash   │           │                           │   │       │   │
+                        │           │                           │   │       │   │
+featureB                ╰─■─────────│─●───────●───────────────● │   │       │   │
+                                    │                           │   │       │   │
+featureA                            ╰─────────────●───────●─────╯   │       │   │
+                                                                    │       │   │
+release                                                             ╰─●─────┴─●─╯
+]],
+  },
+  {
+    name = "gitgraph example 12",
+    docs = { type = "gitgraph", example = 12 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'base'
+  gitGraph:
+    rotateCommitLabel: true
+---
+gitGraph
+  commit id: "feat(api): ..."
+  commit id: "a"
+  commit id: "b"
+  commit id: "fix(client): .extra long label.."
+  branch c2
+  commit id: "feat(modules): ..."
+  commit id: "test(client): ..."
+  checkout main
+  commit id: "fix(api): ..."
+  commit id: "ci: ..."
+  branch b1
+  commit
+  branch b2
+  commit
+]],
+    drawing = [[
+main  ●───────────────●───●───●────────────────────────┬────────────────────────────────────────●──────────────●───────╮
+      feat(api): ...  a   b   fix(client): .extra long │                                        fix(api): ...  ci: ... │
+                              label..                  │                                                               │
+                                                       │                                                               │
+c2                                                     ╰─●───────────────────●                                         │
+                                                         feat(modules): ...  test(client): ...                         │
+                                                                                                                       │
+b1                                                                                                                     ╰─●─╮
+                                                                                                                           │
+b2                                                                                                                         ╰─●
+]],
+  },
+  {
+    name = "gitgraph example 14",
+    docs = { type = "gitgraph", example = 14 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'base'
+  gitGraph:
+    showBranches: false
+    showCommitLabel: false
+---
+      gitGraph
+        commit
+        branch hotfix
+        checkout hotfix
+        commit
+        branch develop
+        checkout develop
+        commit id:"ash"
+        branch featureB
+        checkout featureB
+        commit type:HIGHLIGHT
+        checkout main
+        checkout hotfix
+        commit type:NORMAL
+        checkout develop
+        commit type:REVERSE
+        checkout featureB
+        commit
+        checkout main
+        merge hotfix
+        checkout featureB
+        commit
+        checkout develop
+        branch featureA
+        commit
+        checkout develop
+        merge hotfix
+        checkout featureA
+        commit
+        checkout featureB
+        commit
+        checkout develop
+        merge featureA
+        branch release
+        checkout release
+        commit
+        checkout main
+        commit
+        checkout release
+        merge main
+        checkout develop
+        merge release
+]],
+    drawing = [[
+main      ●─┬─────────────────────────┬─●───────────────────────────────●─╮
+            │                         │                                   │
+hotfix      ╰─●─┬───────────●─────────┴───────────╮                       │
+                │                                 │                       │
+develop         ╰─●───┬─────────✖─┬───────────────┴─●─────────┬─●─┬───────│───┬─●
+                  ash │           │                           │   │       │   │
+                      │           │                           │   │       │   │
+featureB              ╰─■─────────│─●───────●───────────────● │   │       │   │
+                                  │                           │   │       │   │
+featureA                          ╰─────────────●───────●─────╯   │       │   │
+                                                                  │       │   │
+release                                                           ╰─●─────┴─●─╯
+]],
+  },
+  {
+    name = "gitgraph example 16",
+    docs = { type = "gitgraph", example = 16 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'base'
+  gitGraph:
+    showBranches: true
+    showCommitLabel: true
+---
+      gitGraph
+      commit
+      branch test1 order: 3
+      branch test2 order: 2
+      branch test3 order: 1
+]],
+    drawing = [[
+main   ●
+
+test3
+
+test2
+
+test1
+]],
+  },
+  {
+    name = "gitgraph example 17",
+    docs = { type = "gitgraph", example = 17 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'base'
+  gitGraph:
+    showBranches: true
+    showCommitLabel: true
+    mainBranchOrder: 2
+---
+      gitGraph
+      commit
+      branch test1 order: 3
+      branch test2
+      branch test3
+      branch test4 order: 1
+]],
+    drawing = [[
+main   ●
+
+test2
+
+test3
+
+test4
+
+test1
+]],
+  },
+  {
+    name = "gitgraph example 18",
+    docs = { type = "gitgraph", example = 18 },
+    source = [[
+gitGraph LR:
+   commit
+   commit
+   branch develop
+   commit
+   commit
+   checkout main
+   commit
+   commit
+   merge develop
+   commit
+   commit
+]],
+    drawing = [[
+main     ●───●─┬─────────●───●─┬─●───●───●
+               │               │
+develop        ╰─●───●─────────╯
+]],
+  },
+  {
+    name = "gitgraph example 19",
+    docs = { type = "gitgraph", example = 19 },
+    source = [[
+gitGraph TB:
+   commit
+   commit
+   branch develop
+   commit
+   commit
+   checkout main
+   commit
+   commit
+   merge develop
+   commit
+   commit
+]],
+    drawing = [[
+main  develop
+●
+│
+●
+├─────╮
+│     ●
+│     │
+│     ●
+│     │
+●     │
+│     │
+●     │
+├─────╯
+●
+│
+●
+│
+●
+]],
+  },
+  {
+    name = "gitgraph example 20",
+    docs = { type = "gitgraph", example = 20 },
+    source = [[
+gitGraph BT:
+   commit
+   commit
+   branch develop
+   commit
+   commit
+   checkout main
+   commit
+   commit
+   merge develop
+   commit
+   commit
+]],
+    drawing = [[
+●
+│
+●
+│
+●
+├─────╮
+●     │
+│     │
+●     │
+│     │
+│     ●
+│     │
+│     ●
+├─────╯
+●
+│
+●
+main  develop
+]],
+  },
+  {
+    name = "gitgraph example 21",
+    docs = { type = "gitgraph", example = 21 },
+    source = [[
+---
+config:
+  gitGraph:
+    parallelCommits: false
+---
+gitGraph:
+  commit
+  branch develop
+  commit
+  commit
+  checkout main
+  commit
+  commit
+]],
+    drawing = [[
+main     ●─┬─────────●───●
+           │
+develop    ╰─●───●
+]],
+  },
+  {
+    name = "gitgraph example 25",
+    docs = { type = "gitgraph", example = 25 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'default'
+---
+      gitGraph
+        commit type:HIGHLIGHT
+        branch hotfix
+        checkout hotfix
+        commit
+        branch develop
+        checkout develop
+        commit id:"ash" tag:"abc"
+        branch featureB
+        checkout featureB
+        commit type:HIGHLIGHT
+        checkout main
+        checkout hotfix
+        commit type:NORMAL
+        checkout develop
+        commit type:REVERSE
+        checkout featureB
+        commit
+        checkout main
+        merge hotfix
+        checkout featureB
+        commit
+        checkout develop
+        branch featureA
+        commit
+        checkout develop
+        merge hotfix
+        checkout featureA
+        commit
+        checkout featureB
+        commit
+        checkout develop
+        merge featureA
+        branch release
+        checkout release
+        commit
+        checkout main
+        commit
+        checkout release
+        merge main
+        checkout develop
+        merge release
+]],
+    drawing = [[
+main      ■─┬───────────────────────────┬─●───────────────────────────────●─╮
+            │                           │                                   │
+hotfix      ╰─●─┬─────────────●─────────┴───────────╮                       │
+                │                                   │                       │
+                │ [abc]                             │                       │
+develop         ╰─●─────┬─────────✖─┬───────────────┴─●─────────┬─●─┬───────│───┬─●
+                  ash   │           │                           │   │       │   │
+                        │           │                           │   │       │   │
+featureB                ╰─■─────────│─●───────●───────────────● │   │       │   │
+                                    │                           │   │       │   │
+featureA                            ╰─────────────●───────●─────╯   │       │   │
+                                                                    │       │   │
+release                                                             ╰─●─────┴─●─╯
+]],
+  },
+  {
+    name = "gitgraph example 28",
+    docs = { type = "gitgraph", example = 28 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'classic'
+---
+       gitGraph
+       commit
+       branch develop
+       commit tag:"v1.0.0"
+       commit
+       checkout main
+       commit type: HIGHLIGHT
+       commit
+       merge develop
+       commit
+       branch featureA
+       commit
+]],
+    drawing = [[
+main      ●─┬───────────────■───●─┬─●───●─╮
+            │                     │       │
+            │ [v1.0.0]            │       │
+develop     ╰─●─────────●─────────╯       │
+                                          │
+featureA                                  ╰─●
+]],
+  },
+  {
+    name = "gitgraph example 30",
+    docs = { type = "gitgraph", example = 30 },
+    source = [[
+---
+config:
+  logLevel: 'debug'
+  theme: 'classic'
+  themeVariables:
+    'gitBranchLabel0': '#ffffff'
+    'gitBranchLabel1': '#ffffff'
+    'gitBranchLabel2': '#ffffff'
+    'gitBranchLabel3': '#ffffff'
+    'gitBranchLabel4': '#ffffff'
+    'gitBranchLabel5': '#ffffff'
+    'gitBranchLabel6': '#ffffff'
+    'gitBranchLabel7': '#ffffff'
+    'gitBranchLabel8': '#ffffff'
+    'gitBranchLabel9': '#ffffff'
+---
+  gitGraph
+    checkout main
+    branch branch1
+    branch branch2
+    branch branch3
+    branch branch4
+    branch branch5
+    branch branch6
+    branch branch7
+    branch branch8
+    branch branch9
+    checkout branch1
+    commit
+]],
+    drawing = [[
+main
+
+branch1  ●
+
+branch2
+
+branch3
+
+branch4
+
+branch5
+
+branch6
+
+branch7
+
+branch8
+
+branch9
+]],
+  },
+  {
+    name = "gitgraph from top to bottom",
+    source = [[
+gitGraph TB:
+  commit id: "init"
+  branch develop
+  commit id: "add a parser"
+  branch feature/tags order: 1
+  commit id: "draw tags" type: HIGHLIGHT
+  checkout develop
+  merge feature/tags tag: "rc"
+  checkout main
+  cherry-pick id: "draw tags"
+  merge develop id: "release" tag: "v1.0" tag: "stable"
+]],
+    drawing = [[
+main                       develop          feature/tags
+● init
+├──────────────────────────╮
+│                          ● add a parser
+│                          ├────────────────╮
+│                          │                ■ draw tags
+│                          │              ╭┄┤
+│                          ├────────────────╯
+│                          ● [rc]         ┆
+├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
+● [cherry-pick:draw tags]  │
+├──────────────────────────╯
+● release [v1.0] [stable]
+]],
+  },
+  {
+    name = "gitgraph from bottom to top",
+    source = [[
+gitGraph BT:
+  title Releases
+  commit id: "one"
+  branch hotfix
+  commit id: "two" type: REVERSE tag: "bad"
+  commit id: "three<br>over two lines"
+  checkout main
+  merge hotfix
+  commit
+]],
+    drawing = [[
+       Releases
+●
+│
+●
+├──────╮
+│      │ three
+│      ● over two lines
+│      │
+│      ✖ two [bad]
+├──────╯
+● one
+main   hotfix
+]],
+  },
+  {
+    name = "gitgraph with lines that cross",
+    source = [[
+gitGraph
+  commit id: "a"
+  branch one
+  commit id: "b"
+  branch two
+  commit id: "c"
+  branch three
+  commit id: "d"
+  checkout one
+  commit id: "e"
+  checkout main
+  cherry-pick id: "d"
+  cherry-pick id: "b" tag: ""
+  merge two
+  checkout three
+  merge main
+  checkout one
+  merge three tag: "all"
+]],
+    drawing = [[
+                             [cherry-pick:d]
+main   ●─┬─────────────────┬─●───────────────┬─●─┬─●─╮
+       a │                 ┆                 ┆   │   │
+         │     ╭┄┄┄┄┄┄┄┄┄┄┄┆┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯   │   │
+         │     ┆           ┆                     │   │     [all]
+one      ╰─●─┬─┴─────────●─┆─────────────────────│───│───┬─●
+           b │           e ┆                     │   │   │
+             │             ┆                     │   │   │
+two          ╰───●─┬───────┆─────────────────────╯   │   │
+                 c │       ┆                         │   │
+                   │   ╭┄┄┄╯                         │   │
+three              ╰─●─┴─────────────────────────────┴─●─╯
+                     d
+]],
+  },
+  {
+    name = "ishikawa example 1",
+    docs = { type = "ishikawa", example = 1 },
+    source = [[
+ishikawa
+    Blurry Photo
+    Process
+        Out of focus
+        Shutter speed too slow
+        Protective film not removed
+        Beautification filter applied
+    User
+        Shaky hands
+    Equipment
+        LENS
+            Inappropriate lens
+            Damaged lens
+            Dirty lens
+        SENSOR
+            Damaged sensor
+            Dirty sensor
+    Environment
+        Subject moved too quickly
+        Too dark
+]],
+    drawing = [[
+Process                                Equipment
+   │                                       │
+   ├─ Out of focus                         ├─ LENS
+   ├─ Shutter speed too slow               │  ├─ Inappropriate lens
+   ├─ Protective film not removed          │  ├─ Damaged lens
+   ├─ Beautification filter applied        │  └─ Dirty lens
+   │                                       ├─ SENSOR
+   │                                       │  ├─ Damaged sensor
+   │                                       │  └─ Dirty sensor             ┌──────────────┐
+───┼───────────────────────────────────────┼─────────────────────────────►│ Blurry Photo │
+   │                                       ├─ Subject moved too quickly   └──────────────┘
+   ├─ Shaky hands                          ├─ Too dark
+   │                                       │
+ User                                 Environment
+]],
+  },
+  {
+    name = "an Ishikawa diagram with causes of two levels",
+    source = [[
+ishikawa
+    Late delivery
+    Methods
+        No checklist
+            Nobody owns it
+            Old one is lost
+        Rework
+    People
+        New team
+            No training
+                Budget cut
+    Machines
+        Printer fails
+            Worn parts
+    Materials
+        Paper is late
+            One supplier
+]],
+    drawing = [[
+Methods                    Machines
+   │                           │
+   ├─ No checklist             ├─ Printer fails
+   │  ├─ Nobody owns it        │  └─ Worn parts
+   │  └─ Old one is lost       │
+   ├─ Rework                   │                    ┌───────────────┐
+───┼───────────────────────────┼───────────────────►│ Late delivery │
+   ├─ New team                 │                    └───────────────┘
+   │  └─ No training           ├─ Paper is late
+   │     └─ Budget cut         │  └─ One supplier
+   │                           │
+People                     Materials
+]],
+  },
+  {
+    name = "an Ishikawa diagram with only an effect",
+    source = [[
+ishikawa
+    Late delivery
+]],
+    drawing = [[
+      ┌───────────────┐
+─────►│ Late delivery │
+      └───────────────┘
+]],
+  },
+  {
+    name = "an Ishikawa diagram with long labels, wide characters and styling",
+    source = [[
+ishikawa-beta 納期の遅れ<br/>50 %% of orders
+  %% the people first
+  人:::urgent
+      経験不足
+          "`**No** _training_`"
+  A cause with a name that is too long for one line of the drawing ::icon(fa:clock)
+    A sub-cause that says a lot about the reason and wraps too
+      Why
+    Next
+  classDef urgent fill:#f96
+  Method
+]],
+    drawing = [[
+                   人                                          Method
+                    │                                             │
+                    ├─ 経験不足                                   │
+                    │  └─ No training                             │     ┌─────────────────┐
+────────────────────┼─────────────────────────────────────────────┴────►│   納期の遅れ    │
+                    ├─ A sub-cause that says a lot about the            │ 50 %% of orders │
+                    │  reason and wraps too                             └─────────────────┘
+                    │  └─ Why
+                    ├─ Next
+                    │
+A cause with a name that is too long for
+         one line of the drawing
 ]],
   },
   {

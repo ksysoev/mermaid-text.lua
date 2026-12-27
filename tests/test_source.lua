@@ -55,7 +55,8 @@ T["read()"]["knows the quotes of an architecture diagram, and no apostrophe is o
 end
 
 T["read()"]["gives the first word and its line"] = function()
-  eq(read("\n  graph TD\nA"), { lines = { "", "  graph TD", "A" }, word = "graph", lnum = 2 })
+  local lines = { "", "  graph TD", "A" }
+  eq(read("\n  graph TD\nA"), { lines = lines, raw = lines, word = "graph", lnum = 2 })
   eq(assert(read("graph;A")).word, "graph")
   eq(assert(read("%%{init: {\n}}%% graph TD")).lnum, 2)
 end
@@ -64,6 +65,7 @@ T["read()"]["keeps the number of every line"] = function()
   local source = "%% a\n---\ntitle: T\n---\n%%{init: {\n}}%%\ngraph TD %% b\naccDescr {\na\n}\nA"
   eq(read(source), {
     lines = { "", "", "", "", "", "", "graph TD", "", "", "", "A" },
+    raw = vim.split(source, "\n"),
     title = "T",
     word = "graph",
     lnum = 7,
@@ -179,6 +181,26 @@ T["read()"]["leaves comments after a statement of a use case diagram to its pars
   eq(source.lines, { "usecase", "", "A  %% b", "", "", "", "", "", "", "B" })
   -- In other diagrams a single quote is an apostrophe.
   eq(assert(read("graph TD\nA --> B 'x %% y'")).lines[2], "A --> B 'x")
+end
+
+T["read()"]["keeps the lines of an Ishikawa diagram but comments on a line of their own"] = function()
+  -- { source, what is left of it }
+  local cases = {
+    { "ishikawa Costs 50 %% up\na %% b\n  %% c\n%%\nd", "ishikawa Costs 50 %% up\na %% b\n\n\nd" },
+    { " ishikawa-beta %% a\nb", "ishikawa-beta\nb" },
+    { "ishikawa\naccTitle: a\naccDescr {\n}", "ishikawa\naccTitle: a\naccDescr {\n}" },
+    { "%% a\n%%{wrap}%% ishikawa a %%{wrap}%% %% b", "\nishikawa a  %% b" },
+    { "ishikawa\na %%{init: {\n}}%% %% b\nc %%{ d\n%%{ e", "ishikawa\n\na  %% b\nc %%{ d\n" },
+    { "ishikawa %%{wrap}%% %% a\n  %%{wrap}%% b\n%%{wrap}%% %%{ c", "ishikawa\n   b\n" },
+    { "ishikawa\n  %%{ a\n}%%  b %%{\n}%%c", "ishikawa\n\n\n    b c" },
+    { "ishikawa\n \227\128\128%% a", "ishikawa\n" },
+    { "ishikawa\n%%{wrap}%% %% a", "ishikawa\n" },
+  }
+  for _, case in ipairs(cases) do
+    eq({ case[1], table.concat(assert(read(case[1])).lines, "\n") }, case)
+  end
+  -- Only the first word of a diagram counts.
+  eq(assert(read("graph TD\nishikawa a %% b")).lines[2], "ishikawa a")
 end
 
 T["read()"]["leaves out directives"] = function()

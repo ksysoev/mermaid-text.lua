@@ -1,13 +1,15 @@
 ---@brief The styling statements (`classDef`, `class`, `style`, `click`) in diagrams whose lines are names: treeView
---- diagrams (lua/mermaid_text/treeview.lua), kanban boards (lua/mermaid_text/kanban.lua) and timelines
---- (lua/mermaid_text/timeline.lua). Mindmaps (lua/mermaid_text/mindmap.lua) have rules of their own, and share the names of the properties. Mermaid has no such
---- statements there; this package ignores them, as it does in the other types.
+--- diagrams (lua/mermaid_text/treeview.lua), kanban boards (lua/mermaid_text/kanban.lua), Ishikawa diagrams
+--- (lua/mermaid_text/ishikawa.lua) and timelines (lua/mermaid_text/timeline.lua). Mindmaps (lua/mermaid_text/mindmap.lua) have rules of their own, and share what
+--- tells a property and a click action from a text. Mermaid has no such statements there; this package ignores them, as
+--- it does in the other types.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Text = require("mermaid_text.text")
 local util = require("mermaid_text.util")
 
 local M = {}
@@ -21,13 +23,32 @@ M.PROPERTIES = {
   "text", "transform", "transition", "visibility", "white", "width", "word",
 }
 
+---Whether `name` is a property that a style sets, not a word of a text.
+---@param name string letters and dashes
+---@return boolean
+function M.is_property(name)
+  return util.contains(M.PROPERTIES, name:match("^%a+"))
+end
+
+---Whether what a `click` does is at `pos` of `line`: a link, with or without `href`, or a call.
+---@param line string
+---@param pos integer after the name of what is clicked and the white space there
+---@return boolean
+function M.is_action(line, pos)
+  -- A link has a `/`, a `#` or a `:` in it, and only a tooltip (`"text"`) or a target (`_blank`) after it.
+  local after_link = line:match('^"[^"%s/#:]*[/#:][^"%s]*"%s*()', pos)
+  return line:find('^href%s+"', pos) ~= nil
+    or after_link ~= nil and (after_link > #line or line:find('^[";_]', after_link) ~= nil)
+    or line:find("^call%s+[%w_]+%(", pos) ~= nil
+end
+
 ---The names of the classes that the `classDef` statements of `lines` define.
 ---@param lines string[]
 ---@return table<string, boolean>
 function M.classes(lines)
   local classes = {}
   for _, line in ipairs(lines) do
-    for name in (line:match("^%s*classDef%s+([%w_,%-]+)%s+[%a%-]+%s*:[^:]") or ""):gmatch("[^,]+") do
+    for name in (Text.strip(line):match("^classDef%s+([%w_,%-]+)%s+[%a%-]+%s*:[^:]") or ""):gmatch("[^,]+") do
       classes[name] = true
     end
   end
