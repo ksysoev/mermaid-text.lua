@@ -123,6 +123,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
   message or a subgraph's title, now ends at ` %%`; text in quotes, brackets, bars or a link does not. In an Ishikawa
   diagram, as in Mermaid, only comments on a line of their own are skipped, and `accTitle` and `accDescr` are text.
+- As in Mermaid, nothing in the metadata of an agentflow (`@{ ... }`) is a comment, so one after a value is part of the
+  value. In the brackets of a mindmap's node only a line that starts with `%%` is a comment. Both hold over several lines,
+  where text after `%%` was lost.
 - A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 - The ids of a flowchart may have dashes, dots and some other signs in them, such as `my-node` and `a.b`, and a subgraph

@@ -379,8 +379,9 @@ are ignored only when they are not indented more than the root. Any other line t
 as `style guide`, is a node.
 
 As in Mermaid, an icon or a class has a line of its own: `Status:::done` is text, and `Status ::icon(done)` is a node
-`done` with a rounded border. After a shape (`id[text]:::done`) they are ignored. Unlike in Mermaid, a `%%` after a space
-starts a comment also in a text without a shape: write `["50 %% more"]` for the text.
+`done` with a rounded border. After a shape (`id[text]:::done`) they are ignored. In the brackets of a shape `%%` is text,
+also over several lines, but a line that starts with it is a comment. Unlike in Mermaid, a `%%` after a space starts a
+comment also in a text without a shape: write `["50 %% more"]` for the text.
 
 All shapes and texts of nodes are drawn: none is an error of the kind `unsupported`. The keyword needs a space or a line
 break after it, so `mindmap((root))` is not read as a mindmap.

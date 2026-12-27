@@ -217,23 +217,6 @@ function Parser:read_node()
   return read_lines(raw), SHAPES[opener]
 end
 
----Whether a line is styling. Mindmaps have no statements for it, and Mermaid reads such a line as the text of a node. So
----only what has the whole form of one is styling, and `style guide` is a node. What may as well be a text, such as
----`click the button`, is styling only where no node may be.
----@param line string
----@param outside boolean whether no node may be here: the line is not below the root
----@return boolean
-local function is_styling(line, outside)
-  local word, after = line:match("^(%a+)%s+[%w_,%-]+%s+()")
-  if word == "classDef" or word == "style" or word == "linkStyle" then
-    local property = line:match("^([%a%-]+)%s*:%s*%S", after)
-    return property ~= nil and Styling.is_property(property)
-  elseif word == "click" then
-    return Styling.is_action(line, after) or outside
-  end
-  return outside and word == "class" and Text.trim(line):find("^[%w_,%-]+%s*;?$", after) ~= nil
-end
-
 ---Add a node below the nearest one that is indented less.
 ---@param label string[]
 ---@param shape mermaid_text.mindmap.Shape
@@ -264,7 +247,7 @@ function Parser:read_statement(indent)
       return nil, errors.at_line(errors.syntax("an icon or a class without a node before it"), lnum)
     end
     return self:read_decorations()
-  elseif is_styling(line, #self.nodes > 0 and indent <= self.open[1].indent) then
+  elseif Styling.is_mindmap_statement(line, #self.nodes > 0 and indent <= self.open[1].indent) then
     self:move(self.pos + #line)
     return true
   end

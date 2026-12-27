@@ -1,9 +1,9 @@
 ---@brief The styling statements (`classDef`, `class`, `style`, `click`) in diagrams whose lines are names: treeView
 --- diagrams (lua/mermaid_text/treeview.lua), kanban boards (lua/mermaid_text/kanban.lua), Ishikawa diagrams
 --- (lua/mermaid_text/ishikawa.lua), timelines (lua/mermaid_text/timeline.lua) and user journeys
---- (lua/mermaid_text/journey.lua). Mindmaps (lua/mermaid_text/mindmap.lua) have rules of their own, and share what tells a
---- property and a click action from a text. Railroad diagrams (lua/mermaid_text/railroad_scanner.lua) use it where a rule
---- is not closed. Mermaid has no such statements there; this package ignores them, as it does in the other types.
+--- (lua/mermaid_text/journey.lua). Mindmaps (lua/mermaid_text/mindmap.lua) have rules of their own, which the reader of a
+--- source (lua/mermaid_text/source.lua) needs too. Railroad diagrams (lua/mermaid_text/railroad_scanner.lua) use it where
+--- a rule is not closed. Mermaid has no such statements there; this package ignores them, as it does in the other types.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -41,6 +41,23 @@ function M.is_action(line, pos)
   return line:find('^href%s+"', pos) ~= nil
     or after_link ~= nil and (after_link > #line or line:find('^[";_]', after_link) ~= nil)
     or line:find("^call%s+[%w_]+%(", pos) ~= nil
+end
+
+---Whether a line of a mindmap is styling. Mindmaps have no statements for it, and Mermaid reads it as the text of a node. So
+---only what has the whole form of one is styling, and `style guide` is a node. What may as well be a text, such as
+---`click the button`, is styling only where no node may be.
+---@param line string without white space before it
+---@param outside boolean whether no node may be here: the line is not below the root
+---@return boolean
+function M.is_mindmap_statement(line, outside)
+  local word, after = line:match("^(%a+)%s+[%w_,%-]+%s+()")
+  if word == "classDef" or word == "style" or word == "linkStyle" then
+    local property = line:match("^([%a%-]+)%s*:%s*%S", after)
+    return property ~= nil and M.is_property(property)
+  elseif word == "click" then
+    return M.is_action(line, after) or outside
+  end
+  return outside and word == "class" and Text.trim(line):find("^[%w_,%-]+%s*;?$", after) ~= nil
 end
 
 ---The names of the classes that the `classDef` statements of `lines` define.
