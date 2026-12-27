@@ -8,8 +8,8 @@
 -- https://mermaid.js.org/syntax/sequenceDiagram.html, https://mermaid.js.org/syntax/stateDiagram.html,
 -- https://mermaid.js.org/syntax/requirementDiagram.html,
 -- https://mermaid.js.org/syntax/classDiagram.html, https://mermaid.js.org/syntax/entityRelationshipDiagram.html,
--- https://mermaid.js.org/syntax/swimlanes.html, https://mermaid.js.org/syntax/c4.html and
--- https://mermaid.js.org/syntax/agentflow.html, MIT) that use only syntax this package draws. They
+-- https://mermaid.js.org/syntax/swimlanes.html, https://mermaid.js.org/syntax/c4.html,
+-- https://mermaid.js.org/syntax/usecase.html and https://mermaid.js.org/syntax/agentflow.html, MIT) that use only syntax this package draws. They
 -- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
 -- code block. The other diagrams are our own.
 
@@ -6691,6 +6691,498 @@ C4Dynamic
 │                                                                └───────────────────┘         │
 │                                                                                              │
 └──────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "usecase example 1",
+    docs = { type = "usecase", example = 1 },
+    source = [[
+usecase
+direction LR
+actor Customer("Customer")
+systemBoundary "Order system"
+  Checkout("Place order")
+end
+Customer --> Checkout
+]],
+    drawing = [[
+               ┌─ Order system ──┐
+               │                 │
+     ○         │ ╭─────────────╮ │
+    ─┼─ ────────►( Place order ) │
+    ╱ ╲        │ ╰─────────────╯ │
+  Customer     │                 │
+               └─────────────────┘
+]],
+  },
+  {
+    name = "usecase example 2",
+    docs = { type = "usecase", example = 2 },
+    source = [[
+usecase
+Customer --> Login
+actor Customer
+actor Admin("Main administrator")
+Login("Sign in")
+Report[Generate report]
+"Reset password"
+Admin --> Report
+]],
+    drawing = [[
+          ○                  ╭─────────╮
+         ─┼─ ───────────────►( Sign in )
+         ╱ ╲                 ╰─────────╯
+       Customer
+
+          ○              ┌─────────────────┐
+         ─┼─ ───────────►│ Generate report │
+         ╱ ╲             └─────────────────┘
+  Main administrator
+
+  ╭────────────────╮
+  ( Reset password )
+  ╰────────────────╯
+]],
+  },
+  {
+    name = "usecase example 3",
+    docs = { type = "usecase", example = 3 },
+    source = [[
+usecase
+actor Normal("Normal actor")
+actor Hollow("Hollow actor")@{ type: hollow }
+actor Awesome("Awesome actor")@{ type: awesome }
+actor Icon("Registered icon")@{ icon: "fa:user" }
+actor Fallback("Missing icon fallback")@{ icon: "not-registered:user" }
+Normal --> Manage
+Hollow --> Manage
+Awesome --> Manage
+Icon --> Manage
+Fallback --> Manage
+]],
+    drawing = [[
+           ○
+          ─┼─ ────────────┐
+          ╱ ╲             │
+      Normal actor        │
+                          │
+           ○              │
+          ─┼─ ────────────┤
+          ╱ ╲             │
+      Hollow actor        │
+                          │
+            ○             │ ╭────────╮
+           ─┼─ ───────────┼►( Manage )
+           ╱ ╲            │ ╰────────╯
+      Awesome actor       │
+                          │
+            ○             │
+           ─┼─ ───────────┤
+           ╱ ╲            │
+     Registered icon      │
+                          │
+            ○             │
+           ─┼─ ───────────┘
+           ╱ ╲
+  Missing icon fallback
+]],
+  },
+  {
+    name = "usecase example 4",
+    docs = { type = "usecase", example = 4 },
+    source = [[
+usecase
+actor SalesAgent("Sales agent")@{ business: true } <<Employee>>
+actor Broker@{ type: hollow, business: true }
+Quote("Prepare quote")@{ business: true } <<Core>>
+Archive[Archive quote] <<Record>>
+SalesAgent --> Quote
+Broker --> Quote
+Quote --> Archive
+]],
+    drawing = [[
+       ○
+      ─┼─
+      ╱ ╲ ──────┐
+  «Employee»    │ ╭───────────────╮   ┌───────────────┐
+  Sales agent   ├►(    «Core»     )──►│   «Record»    │
+                │ ( Prepare quote )   │ Archive quote │
+      ○         │ ╰───────────────╯   └───────────────┘
+     ─┼─ ───────┘
+     ╱ ╲
+    Broker
+]],
+  },
+  {
+    name = "usecase example 5",
+    docs = { type = "usecase", example = 5 },
+    source = [[
+usecase
+actor Analyst(*Analyst*)
+Literal(**Literal markers**)
+Priced[Costs 19.95 EUR — VAT included!]
+Analyst -- files R&D report --> Literal
+Analyst --> Priced
+]],
+    drawing = [[
+      ○         ┌─────────────────────────────────┐
+     ─┼─ ─────┬►│ Costs 19.95 EUR — VAT included! │
+     ╱ ╲      │ └─────────────────────────────────┘
+  *Analyst*   │                                       ╭─────────────────────╮
+              └───────── files R&D report ───────────►( **Literal markers** )
+                                                      ╰─────────────────────╯
+]],
+  },
+  {
+    name = "usecase example 7",
+    docs = { type = "usecase", example = 7 },
+    source = [[
+usecase
+%% Actors are declared explicitly.
+actor User
+
+%% Each relationship is a separate statement.
+User --> Login
+Login --> Dashboard
+]],
+    drawing = [[
+   ○       ╭───────╮   ╭───────────╮
+  ─┼─ ────►( Login )──►( Dashboard )
+  ╱ ╲      ╰───────╯   ╰───────────╯
+  User
+]],
+  },
+  {
+    name = "usecase example 8",
+    docs = { type = "usecase", example = 8 },
+    source = [[
+usecase
+systemBoundary sb1["Payment service"]@{ type: package }:::system
+  actor Clerk("Payment clerk")
+  Authorize("Authorize payment")
+  Receipt[Create receipt]
+end
+Clerk --> Authorize
+Authorize --> Receipt
+classDef system stroke:#4b4b7a
+]],
+    drawing = [[
+┌─ Payment service ──────────────────────────────────────────────┐
+│                                                                │
+│         ○           ╭───────────────────╮   ┌────────────────┐ │
+│        ─┼─ ────────►( Authorize payment )──►│ Create receipt │ │
+│        ╱ ╲          ╰───────────────────╯   └────────────────┘ │
+│   Payment clerk                                                │
+│                                                                │
+└────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "usecase example 9",
+    docs = { type = "usecase", example = 9 },
+    source = [[
+usecase
+systemBoundary "Payment service"
+  actor Clerk("Payment clerk")
+  Authorize("Authorize payment")
+end
+Payment_service@{ type: package }
+Clerk --> Authorize
+]],
+    drawing = [[
+┌─ Payment service ─────────────────────────┐
+│                                           │
+│         ○           ╭───────────────────╮ │
+│        ─┼─ ────────►( Authorize payment ) │
+│        ╱ ╲          ╰───────────────────╯ │
+│   Payment clerk                           │
+│                                           │
+└───────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "usecase example 10",
+    docs = { type = "usecase", example = 10 },
+    source = [[
+usecase
+actor User
+actor Support
+Start
+Finish
+User --> Start
+Start <-- Support
+Start -- Finish
+User --o Start
+Start o-- Support
+User --x Finish
+Finish x-- Support
+]],
+    drawing = [[
+                     ┌──────────────┐
+                     │              │
+           ╭───────╮ │┌────────────┐│
+           (       )◄┘│            │└───── ○
+   ○ ─────►( Start )○─┘ ╭────────╮ └───── ─┼─
+  ─┼─ ────○(       )────( Finish )×────── ╱ ╲
+  ╱ ╲ ───┐ ╰───────╯ ┌─×(        )      Support
+  User   │           │  ╰────────╯
+         └───────────┘
+]],
+  },
+  {
+    name = "usecase example 11",
+    docs = { type = "usecase", example = 11 },
+    source = [[
+usecase
+actor User
+Login
+User -- "include account details" --> Login
+]],
+    drawing = [[
+   ○                                   ╭───────╮
+  ─┼─ ───── include account details ──►( Login )
+  ╱ ╲                                  ╰───────╯
+  User
+]],
+  },
+  {
+    name = "usecase example 12",
+    docs = { type = "usecase", example = 12 },
+    source = [[
+usecase
+actor Admin
+actor Person
+Checkout
+Payment
+ApplyCoupon
+Admin --|> Person
+Checkout ..> : include Payment
+ApplyCoupon ..> : extend Checkout
+ApplyCoupon --|> Checkout
+]],
+    drawing = [[
+       ○              ○
+      ─┼─ ─────────▷ ─┼─
+      ╱ ╲            ╱ ╲
+     Admin          Person
+
+╭─────────────╮                ╭──────────╮                 ╭─────────╮
+( ApplyCoupon )┄┄┄ «extend» ┄┄►( Checkout )┄┄┄ «include» ┄┄►( Payment )
+(             )─┐            ┌▷(          )                 ╰─────────╯
+╰─────────────╯ └────────────┘ ╰──────────╯
+]],
+  },
+  {
+    name = "usecase example 13",
+    docs = { type = "usecase", example = 13 },
+    source = [[
+usecase
+actor Customer
+Checkout
+Payment
+Customer opens@-- "starts checkout" ---> Checkout
+Checkout payment@..> : include Payment
+classDef emphasized stroke:#d33,stroke-width:3px
+class opens,payment emphasized
+style opens stroke:#06c,stroke-width:4px
+opens@{ animation: fast }
+payment@{ animate: false }
+]],
+    drawing = [[
+     ○                             ╭──────────╮                 ╭─────────╮
+    ─┼─ ─────── starts checkout ──►( Checkout )┄┄┄ «include» ┄┄►( Payment )
+    ╱ ╲                            ╰──────────╯                 ╰─────────╯
+  Customer
+]],
+  },
+  {
+    name = "usecase example 17",
+    docs = { type = "usecase", example = 17 },
+    source = [[
+---
+config:
+  theme: redux-color
+---
+usecase
+direction LR
+actor Customer
+systemBoundary Catalogue
+  Browse("Browse catalogue")
+end
+systemBoundary Payment
+  Checkout("Checkout")
+end
+Customer --> Browse
+Browse --> Checkout
+Checkout ..> : include Browse
+]],
+    drawing = [[
+               ┌─ Catalogue ──────────┐                 ┌─ Payment ────┐
+               │                      │                 │              │
+     ○         │ ╭──────────────────╮ │                 │ ╭──────────╮ │
+    ─┼─ ────────►( Browse catalogue )────────────────────►( Checkout ) │
+    ╱ ╲        │ (                  )◄┄┄┐             ┌┄┄┄(          ) │
+  Customer     │ ╰──────────────────╯ │ └┄ «include» ┄┘ │ ╰──────────╯ │
+               │                      │                 │              │
+               └──────────────────────┘                 └──────────────┘
+]],
+  },
+  {
+    name = "usecase example 18",
+    docs = { type = "usecase", example = 18 },
+    source = [[
+---
+config:
+  theme: redux-color
+  usecase:
+    colorScheme: rotate
+---
+usecase
+direction LR
+actor Customer
+actor Auditor
+Browse("Browse catalogue")
+Checkout("Checkout")
+Customer --> Browse
+Browse --> Checkout
+Auditor --> Checkout
+]],
+    drawing = [[
+                        ○
+                       ─┼─ ─────────┐
+                       ╱ ╲          │ ╭──────────╮
+                     Auditor        ├►( Checkout )
+                                    │ ╰──────────╯
+     ○         ╭──────────────────╮ │
+    ─┼─ ──────►( Browse catalogue )─┘
+    ╱ ╲        ╰──────────────────╯
+  Customer
+]],
+  },
+  {
+    name = "usecase example 19",
+    docs = { type = "usecase", example = 19 },
+    source = [[
+---
+config:
+  usecase:
+    actorFontSize: 16
+    actorFontFamily: Arial
+    actorFontWeight: bold
+    usecaseFontSize: 14
+    usecaseFontFamily: Georgia
+    usecaseFontWeight: normal
+    nodeSpacing: 60
+    rankSpacing: 70
+    diagramPadding: 24
+    colorScheme: role
+    useMaxWidth: false
+---
+usecase
+direction LR
+actor Customer
+Browse("Browse catalog")
+Customer --> Browse
+]],
+    drawing = [[
+     ○         ╭────────────────╮
+    ─┼─ ──────►( Browse catalog )
+    ╱ ╲        ╰────────────────╯
+  Customer
+]],
+  },
+  {
+    name = "usecase example 20",
+    docs = { type = "usecase", example = 20 },
+    source = [[
+usecase
+accTitle: Account access use cases
+accDescr {
+  A customer signs in and can reset a password.
+  The diagram names the actor, use cases, and associations.
+}
+actor Customer
+SignIn("Sign in")
+Reset("Reset password")
+Customer --> SignIn
+Customer --> Reset
+]],
+    drawing = [[
+                  ╭─────────╮
+             ┌───►( Sign in )
+     ○       │    ╰─────────╯
+    ─┼─ ─────┤
+    ╱ ╲      │ ╭────────────────╮
+  Customer   └►( Reset password )
+               ╰────────────────╯
+]],
+  },
+  {
+    name = "usecase relations of every kind",
+    source = [[
+usecase
+actor Clerk
+actor Manager("Shop manager")
+systemBoundary shop[Shop]
+  Sell(Sell goods)
+  Pay(Take payment) <<Core>>
+  Refund[Refund]
+end
+Manager --|> Clerk
+Clerk -- at the till --> Sell
+Manager --o Refund
+Sell ..> : include Pay
+Refund ..> : extend Sell
+note for Manager "Refunds need a signature"
+]],
+    drawing = [[
+             ○                       ○
+            ─┼─ ──────────────────▷ ─┼─ ────┐
+            ╱ ╲ ─────────────┐      ╱ ╲     └─ at the till ──┐
+        Shop manager         │     Clerk                     │
+             ┆               │                               │
+┌──────────────────────────┐ │ ┌─ Shop ──────────────────────│─────────────────────────────────────────────────┐
+│ Refunds need a signature │ │ │                             │                                                 │
+└──────────────────────────┘ │ │ ┌────────┐ ┌┄┄ «extend» ┄┄┄┐│ ╭────────────╮ ┌┄ «include» ┄┐ ╭──────────────╮ │
+                             └──○│ Refund ├┄┘               ┆└►( Sell goods )┄┘             └►(    «Core»    ) │
+                               │ └────────┘                 └┄►(            )                 ( Take payment ) │
+                               │                               ╰────────────╯                 ╰──────────────╯ │
+                               │                                                                               │
+                               └───────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "usecase top to bottom",
+    source = [[
+usecase
+direction TB
+actor Guest
+actor Member
+actor Admin
+Member --|> Guest
+Admin --|> Guest
+Guest --> Browse
+Member -- signs in --> Browse
+Member --x Archive[Old orders]
+Admin -- cleans up --- Archive
+]],
+    drawing = [[
+            ○            ○
+           ─┼─          ─┼─
+           ╱ ╲          ╱ ╲
+          Member       Admin
+    ┌─────┘ │ └────┬─────┘ └─────────────────┐
+    │       │      ▽                         │
+    │       │      ○                         │
+ signs in   │     ─┼─                    cleans up
+    │       │     ╱ ╲                        │
+    │       │    Guest                       │
+    │       └──────│──────────────┐ ┌────────┘
+    └──────────────┤              │ │
+                   ▼              × │
+               ╭────────╮   ┌───────┴────┐
+               ( Browse )   │ Old orders │
+               ╰────────╯   └────────────┘
 ]],
   },
 }
