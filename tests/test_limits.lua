@@ -1,0 +1,169 @@
+-- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
+-- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
+-- default, are in tests/test_layout.lua and tests/test_sequence.lua.
+
+local MiniTest = require("mini.test")
+
+local mermaid = require("mermaid_text")
+
+local eq = MiniTest.expect.equality
+
+local T = MiniTest.new_set()
+
+-- The limits of every type with their defaults, by name.
+local DEFAULTS = {
+  flowchart = { nodes = 100, edges = 100, subgraphs = 50 },
+  sequence = {
+    participants = 30,
+    items = 200,
+    blocks = 50,
+    block_depth = 8,
+    rows = 1000,
+    activations = 1000,
+    columns = 700,
+  },
+}
+
+T["the defaults"] = MiniTest.new_set()
+
+T["the defaults"]["are declared by the types"] = function()
+  local declared = {}
+  for _, kind in ipairs(mermaid.TYPES) do
+    declared[kind.name] = kind.limits
+  end
+  eq(declared, DEFAULTS)
+end
+
+T["the defaults"]["are the ones the README lists"] = function()
+  local listed = {}
+  for line in io.lines("README.md") do
+    local kind, name, default = line:match("^| `([%w_]+)` | `([%w_]+)` | (%d+) |")
+    if kind then
+      listed[kind] = listed[kind] or {}
+      listed[kind][name] = tonumber(default)
+    end
+  end
+  eq(listed, DEFAULTS)
+end
+
+local function participants(count)
+  local lines = { "sequenceDiagram" }
+  for index = 1, count do
+    lines[#lines + 1] = "participant P" .. index
+  end
+  return table.concat(lines, "\n")
+end
+
+local function nodes(count)
+  local lines = { "graph TD" }
+  for index = 1, count do
+    lines[#lines + 1] = "N" .. index
+  end
+  return table.concat(lines, "\n")
+end
+
+T["opts.limits"] = MiniTest.new_set()
+
+-- { type, limit, a diagram that needs `needs` of it, the message when that is too much }
+local CASES = {
+  { "flowchart", "nodes", nodes(3), 3, "3 nodes, 0 edges" },
+  { "flowchart", "nodes", "graph TD\nA -----> B", 3, "links 3 ranks longer than the shortest" },
+  { "flowchart", "edges", "graph TD\nA --> B --> C --> D", 3, "more than 2 edges" },
+  {
+    "flowchart",
+    "subgraphs",
+    "graph TD\nsubgraph S\nA\nend\nsubgraph T\nB\nend",
+    2,
+    "2 subgraphs",
+  },
+  { "sequence", "participants", participants(3), 3, "3 participants, 0 messages and notes" },
+  { "sequence", "items", "sequenceDiagram\nA->>B: x\nNote over A: y", 2, "2 participants, 2 messages and notes" },
+  { "sequence", "blocks", "sequenceDiagram\nopt\nA->>B: x\nend\nopt\nA->>B: x\nend", 2, "2 blocks" },
+  { "sequence", "block_depth", "sequenceDiagram\nopt\nopt\nA->>B: x\nend\nend", 2, "blocks nested 2 deep" },
+  { "sequence", "rows", "sequenceDiagram\nA->>B: x", 7, "7 rows" },
+  { "sequence", "activations", "sequenceDiagram\nA->>B: x\nactivate B\ndeactivate B", 2, "2 activations" },
+  { "sequence", "columns", "sequenceDiagram\nA->>B: " .. ("x"):rep(12), 20, "20 columns" },
+}
+
+for _, case in ipairs(CASES) do
+  local kind, name, source, needs, message = case[1], case[2], case[3], case[4], case[5]
+  T["opts.limits"][("lowers %s.%s for its call only: %s"):format(kind, name, message)] = function()
+    local function with(value)
+      return mermaid.render(source, { limits = { [kind] = { [name] = value } } })
+    end
+    local refused = { nil, { kind = "too_large", message = ("too large to draw (%s)"):format(message) } }
+    eq(mermaid.render(source) ~= nil, true)
+    eq({ with(needs - 1) }, refused)
+    eq(with(needs) ~= nil, true)
+    eq({ with(needs - 1) }, refused)
+    eq(mermaid.render(source) ~= nil, true)
+  end
+end
+
+T["opts.limits"]["raises a limit for its call only"] = function()
+  local cases = {
+    { nodes(101), { flowchart = { nodes = 101 } }, "101 nodes, 0 edges" },
+    { participants(31), { sequence = { participants = 31 } }, "31 participants, 0 messages and notes" },
+  }
+  for _, case in ipairs(cases) do
+    local refused = { nil, { kind = "too_large", message = ("too large to draw (%s)"):format(case[3]) } }
+    eq({ mermaid.render(case[1]) }, refused)
+    eq(mermaid.render(case[1], { limits = case[2] }) ~= nil, true)
+    eq({ mermaid.render(case[1]) }, refused)
+  end
+end
+
+T["opts.limits"]["draws many subgraphs side by side when they are raised"] = function()
+  -- Putting the frames in line takes about a round for each of them.
+  local lines = { "graph TD" }
+  for index = 1, 220 do
+    vim.list_extend(lines, { "subgraph S" .. index, ("A%d --> B%d"):format(index, index), "end" })
+  end
+  for index = 1, 219 do
+    lines[#lines + 1] = ("A%d --> A%d"):format(index, index + 1)
+  end
+  local limits = { flowchart = { nodes = 440, edges = 439, subgraphs = 220 } }
+  local diagram, err = mermaid.render(table.concat(lines, "\n"), { limits = limits })
+  assert(diagram, err and err.message)
+end
+
+T["opts.limits"]["leaves the limits it does not name at their defaults"] = function()
+  eq({ mermaid.render(nodes(101), { limits = { flowchart = { edges = 500 }, sequence = {} } }) }, {
+    nil,
+    { kind = "too_large", message = "too large to draw (101 nodes, 0 edges)" },
+  })
+end
+
+T["opts.limits"]["with an unknown name or a bad value is an error of the caller"] = function()
+  local cases = {
+    { { flowchart = { nodez = 1 } }, "opts.limits.flowchart.nodez: no such limit" },
+    { { flowchart = { rows = 1 } }, "opts.limits.flowchart.rows: no such limit" },
+    { { flowchart = { 1 } }, "opts.limits.flowchart.1: no such limit" },
+    { { pie = {} }, "opts.limits.pie: no such diagram type" },
+    -- A keyword is not the name of the type.
+    { { graph = { nodes = 1 } }, "opts.limits.graph: no such diagram type" },
+    { { { nodes = 1 } }, "opts.limits.1: no such diagram type" },
+    { { flowchart = { nodes = 0 } }, "opts.limits.flowchart.nodes must be a positive integer, not 0" },
+    { { flowchart = { nodes = -1 } }, "opts.limits.flowchart.nodes must be a positive integer, not -1" },
+    { { sequence = { rows = 1.5 } }, "opts.limits.sequence.rows must be a positive integer, not 1.5" },
+    { { sequence = { rows = "10" } }, 'opts.limits.sequence.rows must be a positive integer, not "10"' },
+    { { sequence = { rows = false } }, "opts.limits.sequence.rows must be a positive integer, not false" },
+    { { sequence = { rows = math.huge } }, "opts.limits.sequence.rows must be a positive integer, not inf" },
+    { { flowchart = 100 }, "opts.limits.flowchart must be a table of limits by name" },
+    { 100, "opts.limits must be a table of limits by diagram type" },
+    { false, "opts.limits must be a table of limits by diagram type" },
+  }
+  for _, case in ipairs(cases) do
+    -- For a bad diagram too, and where the call is: in this file.
+    for _, source in ipairs({ "graph TD\nA", "nonsense" }) do
+      local ok, err = pcall(function()
+        local diagram = mermaid.render(source, { limits = case[1] })
+        return diagram
+      end)
+      eq(ok, false)
+      eq(tostring(err):match("^.*test_limits%.lua:%d+: mermaid_text: (.*)$"), case[2])
+    end
+  end
+end
+
+return T

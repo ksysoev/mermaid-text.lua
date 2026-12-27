@@ -173,8 +173,10 @@ local M = {}
 local ORDER_ROUNDS = 6
 local PLACE_ROUNDS = 8
 -- How many times the border items of the frames may be put in line before the layout gives up:
--- far more than any diagram needs, so a layout that would not settle fails instead of hanging.
+-- far more than any diagram needs, so a layout that would not settle fails instead of hanging. Frames
+-- side by side can take a round each, so many of them are given more rounds.
 local ALIGN_ROUNDS = 200
+local ALIGN_ROUNDS_PER_FRAME = 4
 -- The blank cells between the side of a frame and what it holds.
 local FRAME_PAD = 1
 
@@ -1557,7 +1559,8 @@ end
 ---@return boolean|nil ok nil when it does not settle
 ---@return mermaid_text.Error|nil err
 local function align_frames(ranks, clusters, metrics)
-  for _ = 1, ALIGN_ROUNDS do
+  local rounds = math.max(ALIGN_ROUNDS, ALIGN_ROUNDS_PER_FRAME * #clusters)
+  for _ = 1, rounds do
     local moved = false
     ---@param vertex mermaid_text.layout.Vertex
     ---@param c integer
@@ -1590,7 +1593,7 @@ local function align_frames(ranks, clusters, metrics)
       return true
     end
   end
-  local detail = debug.traceback(("the frames did not settle in %d rounds"):format(ALIGN_ROUNDS))
+  local detail = debug.traceback(("the frames did not settle in %d rounds"):format(rounds))
   return nil, errors.internal("cannot draw the frames of the subgraphs", detail)
 end
 
