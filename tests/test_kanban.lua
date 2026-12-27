@@ -358,6 +358,18 @@ T["opts.width"]["is a limit for wide characters and the title too"] = function()
   end
 end
 
+T["opts.width"]["a long title without a long pause"] = function()
+  -- Moving the drawing once for each line would take far longer than the 3 seconds.
+  local source = "---\ntitle: " .. ("word "):rep(80000) .. "\n---\nkanban\na"
+  local start = vim.uv.hrtime()
+  local diagram = assert(mermaid.render(source, { width = 80, limits = { kanban = { rows = 6000 } } }))
+  local elapsed = (vim.uv.hrtime() - start) / 1e6
+  eq(diagram.height, 5000 + 2)
+  if elapsed > 3000 then
+    error(("rendering took %.0f ms"):format(elapsed), 0)
+  end
+end
+
 T["opts.width"]["over the limit of columns is refused at once"] = function()
   local message = "too large to draw (1000000000 columns)"
   eq({ mermaid.render("kanban\na", { width = 1e9 }) }, { nil, { kind = "too_large", message = message } })

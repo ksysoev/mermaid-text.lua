@@ -94,9 +94,7 @@ function M.draw(board, measure, width, limits, title)
       y = y + #lines + 2
     end
   end
-  for index = #above, 1, -1 do
-    canvas:title(above[index])
-  end
+  canvas:title(above)
   return canvas
 end
 

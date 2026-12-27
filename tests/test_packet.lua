@@ -280,6 +280,18 @@ T["draws"]["the title above, wrapped to the width"] = function()
   eq(vim.trim(assert(draw("---\ntitle: b\n---\npacket\ntitle" .. body))[1]), "b")
 end
 
+T["draws"]["a long title without a long pause"] = function()
+  -- Moving the drawing once for each line would take far longer than the 3 seconds.
+  local source = "---\ntitle: " .. ("word "):rep(80000) .. '\n---\npacket\n0: "a"'
+  local start = vim.uv.hrtime()
+  local diagram = assert(mermaid.render(source, { width = 80, limits = { packet = { rows = 6000 } } }))
+  local elapsed = (vim.uv.hrtime() - start) / 1e6
+  eq(diagram.height, 5000 + 4)
+  if elapsed > 3000 then
+    error(("rendering took %.0f ms"):format(elapsed), 0)
+  end
+end
+
 T["width"] = MiniTest.new_set()
 
 T["width"]["is never exceeded"] = function()
