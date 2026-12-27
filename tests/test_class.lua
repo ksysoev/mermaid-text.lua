@@ -146,6 +146,18 @@ T["class"]["may have the name of a keyword before a relation or a member"] = fun
   eq(#graph.nodes, 7)
 end
 
+T["class"]["with the name of a keyword may have what any name has before a relation or a member"] = function()
+  eq(edges_of(graph_of('link "1" --> "*" Item', "click~T~:::x <|-- style:::y", 'callback:::x "a b"..note')), {
+    check.edge_key("link", "Item", nil, "open", "normal", nil, "1", "*"),
+    check.edge_key("click", "style", "triangle", nil, "normal"),
+    check.edge_key("callback", "note", nil, nil, "dotted", nil, "a b"),
+  })
+  eq(nodes_of(graph_of("link~T~ : x", "style:::y : z()")), { "link rect link<T>", "style rect style" })
+  -- These style A, or make it clickable.
+  local ignored = { 'link A "url"', 'callback A "fn"', "style A fill:#f9f", 'click A href "x"', 'cssClass "A" x' }
+  eq(nodes_of(graph_of("class A", unpack(ignored))), { "A rect A" })
+end
+
 T["class"]["that is only a name on a line is not declared"] = function()
   eq(nodes_of(graph_of("A", "class B", "C")), { "B rect B" })
 end
@@ -184,6 +196,11 @@ T["member"]["shows its generics"] = function()
     { "List~List~? super T~~ x", "List<List<? super T>> x" },
     { "List~T~? x", "List<T>? x" },
     { "List~BR~ x", "List<BR> x" },
+    { "Map~K, List~?~~ x", "Map<K, List<?>> x" },
+    { "Vec~&str~ x", "Vec<&str> x" },
+    { "~Box~[u8]~ x", "~Box<[u8]> x" },
+    { "f(List~int~items)", "f(List<int>items)" },
+    { "a~b~c~", "a~b~c~" },
     { "a~b", "a~b" },
     { "a~ b", "a~ b" },
   }) do
@@ -243,8 +260,11 @@ for _, case in ipairs(RELATIONS) do
     for _, space in ipairs({ " ", "  " }) do
       eq(edges_of(graph_of("A" .. space .. case[1] .. space .. "B")), at_start)
     end
-    -- Turned around, so that the parent is above.
     local at_end = { check.edge_key("A", "B", nil, case[3], case[4]) }
+    for _, direction in ipairs({ "BT", "LR", "RL" }) do
+      eq(edges_of(graph_of("direction " .. direction, "A " .. case[2] .. " B")), at_end)
+    end
+    -- Turned around, so that the parent is above.
     if case[3] == "triangle" then
       at_end = { check.edge_key("B", "A", "triangle", nil, case[4]) }
     end
@@ -277,6 +297,31 @@ T["relation"]["puts a parent above its child, with the texts of the ends"] = fun
   }
   eq(draw('Animal "1" <|-- "*" Duck : is a'), expected)
   eq(draw('Duck "*" --|> "1" Animal : is a'), expected)
+end
+
+T["relation"]["to a parent is laid out as written in the other directions"] = function()
+  local expected = {
+    "┌────────┐",
+    "│ Animal │",
+    "└────────┘",
+    "    △ 1",
+    "    │",
+    "    │ *",
+    " ┌──┴───┐",
+    " │ Duck │",
+    " └──────┘",
+  }
+  -- Also when the direction comes after the relation.
+  eq(draw('Duck "*" --|> "1" Animal', "direction BT"), expected)
+  eq(draw("direction LR", "Duck --|> Animal"), {
+    "┌──────┐   ┌────────┐",
+    "│ Duck ├──▷│ Animal │",
+    "└──────┘   └────────┘",
+  })
+  eq(edges_of(graph_of("direction LR", "A <|-- B", "B --|> A")), {
+    check.edge_key("A", "B", "triangle", nil, "normal"),
+    check.edge_key("B", "A", nil, "triangle", "normal"),
+  })
 end
 
 T["relation"]["may have a head at both ends"] = function()
@@ -555,11 +600,45 @@ T["error"]["comes soon for a source that is too long to draw"] = function()
     ("A --> B : x\n"):rep(20000),
     "class A {\n" .. ("x~a~\n"):rep(50000) .. "}",
     'note "' .. ("x<br>"):rep(50000) .. '"',
+    "class A <<" .. ("x"):rep(100000),
+    "<<" .. (" "):rep(100000) .. "x",
   }
   for _, source in ipairs(sources) do
     mermaid.render("classDiagram\n" .. source, { measure = neovim })
   end
   eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
+end
+
+T["error"]["comes soon for a long line of one token, wherever a text may be"] = function()
+  local tokens = {
+    "x",
+    "x ",
+    "~",
+    "~a",
+    "~?",
+    "~? ",
+    "<",
+    "<<",
+    ">",
+    '"',
+    "`",
+    ":",
+    "::: ",
+    "#",
+    "#a",
+    "-",
+    ".",
+  }
+  local starts = { "", "class A", "class A <<", "class A {\n", "A : ", "A --> B : ", "A ", "note ", "link " }
+  local started = vim.uv.hrtime()
+  for _, token in ipairs(tokens) do
+    local long = token:rep(50000)
+    for _, start in ipairs(starts) do
+      -- Only parsed: a drawing may be as wide as the line.
+      class.parse(vim.split("classDiagram\n" .. start .. long, "\n"), neovim)
+    end
+  end
+  eq((vim.uv.hrtime() - started) / 1e9 < 10, true)
 end
 
 T["Text.generics()"] = function()

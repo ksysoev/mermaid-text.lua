@@ -107,24 +107,28 @@ function M.label_lines(raw)
   return not empty and lines or nil
 end
 
----`Type~T~` as `Type<T>`, also nested: `Map~string, List~int~~`. A tilde before a letter or a digit opens a pair, and
----so does one before a wildcard (`List~?~`, `List~? extends T~`); any other closes one, also before the `?` of
----`List~T~?`. A text with a tilde that has no partner stays as it is.
+---`Type~T~` as `Type<T>`, also nested: `Map~string, List~int~~`. A tilde outside a pair opens one. In a pair, one
+---before a letter, a digit or a wildcard (`List~?~`, `List~? extends T~`) opens another, and any other closes it. Two
+---tildes that this leaves without a partner are a pair too (`List~int~items`); a text with more stays as it is.
 ---@param text string one line
 ---@return string
 function M.generics(text)
-  local depth, balanced = 0, true
+  local depth, count = 0, 0
   local shown = text:gsub("~()", function(after)
-    local opens = text:find("^[%w_\128-\255]", after)
-      -- In a pair, a `?` may also be the mark of an optional value after the end of an inner one.
-      or (depth == 0 and text:find("^%?", after))
+    local opens = depth == 0
+      or text:find("^[%w_\128-\255]", after)
+      -- Any other `?` is the mark of an optional value, after the end of an inner pair: `Map~K, List~T~?~`.
+      or (depth == 1 and text:find("^%?~", after))
       or text:find("^%?%s+extends%s", after)
       or text:find("^%?%s+super%s", after)
     depth = depth + (opens and 1 or -1)
-    balanced = balanced and depth >= 0
+    count = count + 1
     return opens and "<" or ">"
   end)
-  return balanced and depth == 0 and shown or text
+  if depth == 0 then
+    return shown
+  end
+  return count == 2 and (text:gsub("~", "<", 1):gsub("~", ">")) or text
 end
 
 return M

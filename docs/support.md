@@ -105,9 +105,11 @@ a floating note (`note "text" as id`) draw nothing.
 | Note | A box beside its class, joined by a dashed line; a note for no class is a box of its own |
 
 The members are drawn as they are written, with their visibility (`+`, `-`, `#`, `~`) and classifiers (`*`, `$`). A
-parent is above its children (with the direction `TB`) however the relation is written: `Duck --|> Animal` is drawn as
-`Animal <|-- Duck`, where Mermaid puts `Duck` on top. A relation written twice alike is drawn once. In a diagram with the
-direction `LR` or `RL`, a note is above its class.
+relation written twice alike is drawn once.
+
+From top to bottom, a parent is above its children however the relation is written: `Duck --|> Animal` is drawn as
+`Animal <|-- Duck`, where Mermaid puts `Duck` on top. With `direction BT`, `LR` or `RL` a relation runs as it is written,
+as in Mermaid. In a diagram with the direction `LR` or `RL`, a note is above its class.
 
 As in Mermaid, a name alone on a line declares nothing, a text after a `:` ends at another `:` or a `;`, and a namespace
 holds only classes, notes and namespaces. Styles and click actions (`classDef`, `style`, `cssClass`, `:::name`, `click`,

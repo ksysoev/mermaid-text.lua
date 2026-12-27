@@ -8,8 +8,9 @@
 --- alone on a line declares nothing. A class is in the last namespace that declares it, and shows its last label and
 --- the first type parameter (`Name~T~`) given with its name.
 ---
---- A relation with a triangle at its second end only is turned around, so that a parent is above its
---- children however it is written: `Duck --|> Animal` is `Animal <|-- Duck`.
+--- From top to bottom, a relation with a triangle at its second end only is turned around, so that a parent is
+--- above its children however it is written: `Duck --|> Animal` is `Animal <|-- Duck`. In the other directions a relation
+--- is laid out as it is written, as in Mermaid.
 ---
 --- Styles, classes of styles and click actions are read and left out. Errors are returned, not thrown.
 
@@ -354,8 +355,12 @@ end
 ---@param state mermaid_text.class.State
 ---@return string|nil raw
 local function read_annotation(state)
-  local raw, after = state.text:match("^%s*<<([^<>]*%S[^<>]*)>>()", state.pos)
-  state.pos = after or state.pos
+  local raw, after = state.text:match("^%s*<<([^<>]*)>>()", state.pos)
+  -- Not in the pattern, which would take quadratic time on a long text that is not closed.
+  if not raw or not raw:find("%S") then
+    return nil
+  end
+  state.pos = after
   return raw
 end
 
@@ -660,7 +665,7 @@ local function read_relation(state, from)
   end
   ---@type "from"|"to"|nil
   local interface
-  -- In the order they are written, whichever will be above. An interface is no class.
+  -- An interface is no class.
   if tail == "lollipop" then
     interface, tail = "from", nil
   else
@@ -670,9 +675,6 @@ local function read_relation(state, from)
     interface, head = "to", nil
   else
     name_class(state, to)
-  end
-  if head == "triangle" and tail ~= "triangle" then
-    from, to, tail, head, tail_label, head_label = to, from, head, tail, head_label, tail_label
   end
   state.relations[#state.relations + 1] = {
     from = from,
@@ -712,19 +714,23 @@ end
 ---@type table<string, fun(state: mermaid_text.class.State): boolean|nil, mermaid_text.Error|nil>
 local READERS = { class = read_class, namespace = read_namespace, note = read_note, direction = read_direction }
 
----Whether the word before `after` is the name of a class, though it is a keyword: a relation or a `:` follows.
+---Whether the word before `after` is the name of a class, though it is a keyword: a relation or a `:` follows, maybe
+---after a type parameter, a class of styles and, for a relation, a multiplicity.
 ---@param state mermaid_text.class.State its position stays
 ---@param after integer
 ---@return boolean
 local function is_name(state, after)
-  if state.text:find("^%s*:", after) then
-    return true
-  end
   local start = state.pos
   state.pos = after
-  local line = read_arrow(state)
+  accept(state, "~[^~]*~")
+  skip_style(state)
+  local named = accept(state, ":")
+  if not named then
+    accept(state, '"[^"]*"')
+    named = read_arrow(state) ~= nil
+  end
   state.pos = start
-  return line ~= nil
+  return named
 end
 
 ---Read the statement at the position, which is not the end of the line.
@@ -846,12 +852,27 @@ local function add_namespaces(state, graph, floating)
   return subgraphs
 end
 
+---Turn the relations to a parent around, which are then from the parent: it is laid out above.
+---@param state mermaid_text.class.State
+local function put_parents_first(state)
+  for _, each in ipairs(state.relations) do
+    if each.head == "triangle" and each.tail ~= "triangle" then
+      each.from, each.to = each.to, each.from
+      each.tail, each.head = each.head, each.tail
+      each.tail_label, each.head_label = each.head_label, each.tail_label
+    end
+  end
+end
+
 ---The graph of what was read.
 ---@param state mermaid_text.class.State
 ---@return mermaid_text.Graph|nil
 ---@return mermaid_text.Error|nil err
 local function build(state)
   local graph = Graph.new(state.direction)
+  if state.direction == "TB" then
+    put_parents_first(state)
+  end
   -- A note for a name that is no class is one for none.
   local floating = util.filter(state.notes, function(note)
     return not state.by_id[note.target]
