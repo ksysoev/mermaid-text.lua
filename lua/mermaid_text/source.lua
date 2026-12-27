@@ -22,6 +22,8 @@
 --- In a git graph, a packet and a cynefin diagram only quotes hold text, `'` too, with escapes and over several lines.
 --- In an Ishikawa diagram, whose lines are all text, only comments on a line of their own are taken out, or right after
 --- the first word, and `accTitle` and `accDescr` are text too.
+--- In a JSON diagram nothing is taken out below the line of the keyword: its parser, which knows where the strings are,
+--- skips what is around the value.
 --- In a treeView diagram single quotes hold text too, where a word may start.
 --- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
 --- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
@@ -68,8 +70,9 @@ local CLOSERS = {
 ---of an ER diagram, among those of a C4 diagram, among those of a use case diagram or a kanban board, among those of an
 ---architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
 ---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
----graph, among those of a packet diagram, among those of a cynefin diagram, or among the lines of an Ishikawa diagram.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"causes"
+---graph, among those of a packet diagram, among those of a cynefin diagram, among the lines of an Ishikawa diagram, or among
+---those of a JSON diagram.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"causes"|"values"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
@@ -85,6 +88,7 @@ local PLACE_WORDS = {
   fields = { "packet" },
   domains = { "cynefin", "cynefin:", "cynefin-beta:" },
   causes = { "ishikawa" },
+  values = { "json" },
 }
 
 ---The words of the statements of a git graph that have texts in quotes. In a title, an apostrophe opens none.
@@ -612,8 +616,8 @@ local function find_bare_text(line, first, last)
   return title and first + title - 1, title ~= nil
 end
 
----The first thing in `line` of a git graph, a packet or a cynefin diagram that draws nothing in any type. Only quotes hold text
----there, double or single ones, with a `\` before a quote that is part of it.
+---The first thing in `line` of a git graph, a packet or a cynefin diagram that draws nothing in any type. Only quotes
+---hold text there, double or single ones, with a `\` before a quote that is part of it.
 ---@param line string
 ---@param kept string what is kept of what was before `line` on its line
 ---@param quotes mermaid_text.source.Quotes changed in place
@@ -906,6 +910,8 @@ function M.read(text, measure)
       for index = lnum, last do
         lines[index] = ""
       end
+    elseif place == "values" then
+      lines[lnum], last = raw[lnum], lnum
     else
       local err
       if place == "note" and Text.trim(raw[lnum]):lower():find("^end%s+note%f[^%w_]") then

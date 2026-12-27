@@ -25,14 +25,14 @@ local function rows()
   return found
 end
 
-T["lists the 34 types of Mermaid v13, each with a keyword and a shape"] = function()
+T["lists the 34 types of Mermaid v13, JSON and YAML as two, each with a keyword and a shape"] = function()
   local names = {}
   for _, row in ipairs(rows()) do
     names[row.name] = true
     eq({ row.name, #row.keywords > 0, row.shape ~= "" }, { row.name, true, true })
   end
-  eq(#rows(), 34)
-  eq(vim.tbl_count(names), 34)
+  eq(#rows(), 35)
+  eq(vim.tbl_count(names), 35)
 end
 
 -- `words` in order, without the `-beta` form of one of them: every type reads that without declaring it.

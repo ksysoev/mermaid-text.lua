@@ -14,10 +14,10 @@
 -- https://mermaid.js.org/syntax/treeView.html, https://mermaid.js.org/syntax/mindmap.html,
 -- https://mermaid.js.org/syntax/kanban.html, https://mermaid.js.org/syntax/gitgraph.html,
 -- https://mermaid.js.org/syntax/ishikawa.html, https://mermaid.js.org/syntax/timeline.html,
--- https://mermaid.js.org/syntax/userJourney.html, https://mermaid.js.org/syntax/packet.html and
--- https://mermaid.js.org/syntax/cynefin.html, MIT) that use only syntax this package draws. They are copied as
--- they are on the page, numbered in the page's order, without the indentation of the page's code block. The other
--- diagrams are our own.
+-- https://mermaid.js.org/syntax/userJourney.html, https://mermaid.js.org/syntax/packet.html,
+-- https://mermaid.js.org/syntax/cynefin.html and https://mermaid.js.org/syntax/json.html, MIT) that use only syntax
+-- this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of
+-- the page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -11224,6 +11224,108 @@ cynefin-beta
 
 Complex ──► Complicated: Again
 Complex ──► Clear: A shortcut that skips the analysis
+]],
+  },
+  {
+    name = "json example 1",
+    docs = { type = "json", example = 1 },
+    source = [[
+---
+title: Service Manifest
+---
+json
+direction LR
+classDef accent fill:#fef3c7,stroke:#d97706
+
+{
+  "service": "checkout",
+  "version": 3,
+  "regions": ["us-east", "eu-west"],
+  "retry": {
+    "attempts": 3,
+    "backoff": "250ms"
+  },
+  "database": {
+    "engine": "postgres",
+    "poolSize": 20
+  }
+}
+
+class retry accent
+]],
+    drawing = [[
+      Service Manifest
+├── "service": "checkout"
+├── "version": 3
+├── "regions"
+│   ├── [0]: "us-east"
+│   └── [1]: "eu-west"
+├── "retry"
+│   ├── "attempts": 3
+│   └── "backoff": "250ms"
+└── "database"
+    ├── "engine": "postgres"
+    └── "poolSize": 20
+]],
+  },
+  {
+    name = "json example 3",
+    docs = { type = "json", example = 3 },
+    source = [[
+json
+database@{ view: collapsed }
+
+{
+  "app": "billing",
+  "status": "healthy",
+  "database": {
+    "host": "db.internal",
+    "port": 5432,
+    "replicas": 3
+  }
+}
+]],
+    drawing = [[
+├── "app": "billing"
+├── "status": "healthy"
+└── "database": {…} 3 keys
+]],
+  },
+  {
+    name = "json with nested values",
+    source = [=[
+json
+%% our own
+people[1].tags@{ view: collapsed }
+{
+  "people": [
+    { "name": "Zo\u00eb \"Z\" 日本", "age": 41, "tags": [] },
+    { "name": "Bob", "tags": ["a", { "b": null }], "ok": false }
+  ],
+  "note": "50 \" %% off, a text that is so long that it does not fit in a row, however wide the row may be",
+  "empty": {},
+  "matrix": [[1, -2.5e3], [true]]
+} %% the end
+style people fill:#f96
+]=],
+    drawing = [[
+├── "people"
+│   ├── [0]
+│   │   ├── "name": "Zoë "Z" 日本"
+│   │   ├── "age": 41
+│   │   └── "tags": []
+│   └── [1]
+│       ├── "name": "Bob"
+│       ├── "tags": […] 2 items
+│       └── "ok": false
+├── "note": "50 " %% off, a text that is so long that it does not fit in a row, however wide…"
+├── "empty": {}
+└── "matrix"
+    ├── [0]
+    │   ├── [0]: 1
+    │   └── [1]: -2.5e3
+    └── [1]
+        └── [0]: true
 ]],
   },
 }

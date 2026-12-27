@@ -16,6 +16,7 @@ local M = {}
 ---@class mermaid_text.tree.Entry
 ---@field depth integer 1 for a root, else one more than its parent's
 ---@field name string one line
+---@field value? string one line, drawn after the name and a space
 ---@field description? string one line
 
 -- The columns a level takes: a connector and the space after it.
@@ -24,7 +25,7 @@ local STEP = 4
 local GAP = 2
 
 ---Draw a tree. A single root stands at the left without a connector; several have one each, as if they were the
----children of a root that is not drawn. Connectors are of the kind "edge", names "node" and descriptions "text".
+---children of a root that is not drawn. Connectors are of the kind "edge", names "node", values and descriptions "text".
 ---@param entries mermaid_text.tree.Entry[] at least one
 ---@param measure mermaid_text.Measure
 ---@param max_columns integer the widest drawing
@@ -38,9 +39,11 @@ function M.draw(entries, measure, max_columns)
   -- The connectors before an entry are one for each level, but for the one of a single root.
   local hidden = roots == 1 and 1 or 0
 
+  -- The columns up to the end of the longest name with its value, and those of the longest description.
   local names, descriptions = 0, 0
   for _, entry in ipairs(entries) do
-    names = math.max(names, (entry.depth - hidden) * STEP + measure.width(entry.name))
+    local value = entry.value and 1 + measure.width(entry.value) or 0
+    names = math.max(names, (entry.depth - hidden) * STEP + measure.width(entry.name) + value)
     descriptions = math.max(descriptions, entry.description and measure.width(entry.description) or 0)
   end
   local columns = names + (descriptions > 0 and GAP + descriptions or 0)
@@ -66,6 +69,9 @@ function M.draw(entries, measure, max_columns)
       canvas:text((level - 1) * STEP, y, open[level] and "├──" or "└──", "edge")
     end
     canvas:text(level * STEP, y, entry.name, "node")
+    if entry.value then
+      canvas:text(level * STEP + measure.width(entry.name) + 1, y, entry.value, "text")
+    end
     if entry.description then
       canvas:text(names + GAP, y, entry.description, "text")
     end

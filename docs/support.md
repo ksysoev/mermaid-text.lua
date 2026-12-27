@@ -1,15 +1,15 @@
 # Supported diagram types
 
 The 34 diagram types of Mermaid v13.0.0 and what this package does with each. A type is a page of Mermaid's
-documentation. The types that are not drawn give an error of the kind `unsupported`; for them, the last column is the
-plan, which may change until the type is drawn.
+documentation; JSON and YAML diagrams share one and have a row each. The types that are not drawn give an error of the kind
+`unsupported`; for them, the last column is the plan, which may change until the type is drawn.
 
 In Mermaid the bare keyword is the official one, and the form with `-beta`, where there is one, is an alias of it. This
 package reads a keyword of every type it draws with `-beta` too.
 
 What is the same in every type is read for all of them. The `title` of the front matter is drawn above the diagram. The
 rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments, `accTitle` and `accDescr` are skipped.
-Only an [Ishikawa diagram](#ishikawa) takes some of these for text.
+Only an [Ishikawa diagram](#ishikawa) takes some of these for text, and so do the strings of a [JSON diagram](#json).
 
 ## Flowcharts and sequence diagrams
 
@@ -319,7 +319,8 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph`, `gitGraph:` | yes | Commits as points on a lane for each branch, from left to right, down (`TB:`) or up (`BT:`). [Not drawn](#git-graphs): another name of the main branch |
 | [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | yes | Rows of 32 bits, split into fields with the numbers of their bits above; they fit in [`opts.width`](../README.md#width). [Not drawn](#packet): other lengths of a row, a descending order of the bits, rows without numbers |
 | [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | yes | A horizontal spine that ends in the effect, with the causes above and below it and their sub-causes listed along them; [styling and the title](#ishikawa) are not drawn |
-| [JSON and YAML](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta`, `yaml`, `yaml-beta` | no | A tree of keys and values |
+| [JSON](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta` | yes | A tree of keys and values downwards, not linked cards as in Mermaid. [Not drawn](#json): colors, the direction, the end of long strings |
+| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | no | A tree of keys and values |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | no | A grid: time from left to right, a lane for each kind of step |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta`, `cynefin:`, `cynefin-beta:` | yes | Four frames in a 2x2 grid, with confusion between them, items as lists and transitions as arrows, as wide as [`opts.width`](../README.md#width). [Not drawn](#cynefin): the subtitles of the domains, wavy boundaries; diagonal transitions are in a list |
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
@@ -646,6 +647,36 @@ names say the same, and the `journey` part of the `config` is ignored.
 
 Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), blank names of tasks and
 sections, and a `title` or a `section` with its text on the line below.
+
+### JSON
+
+```text
+├── "app": "billing"
+├── "regions"
+│   ├── [0]: "us-east"
+│   └── [1]: "eu-west"
+├── "database": {…} 3 keys
+└── "labels": {}
+```
+
+The entries keep the order of the source, and a key that is there twice is drawn twice. An item of an array has its index,
+from 0. The document itself has no row, unless it is a scalar or empty.
+
+Strings are drawn with their escapes decoded, in quotes, and with a space for each line break or other control character.
+Numbers are drawn as written. A string or a key wider than 80 cells is cut with a `…`.
+
+`path@{ view: collapsed }`, on a line before or after the document, draws an object or an array as `{…}` or `[…]` with the
+number of its entries. A path is `key`, `key[0].other`, `["a key"]` or `$.key`; of a key that is there twice it is the
+first. As in Mermaid, a path that leads to nothing, to a scalar or to the document itself is ignored. What is nested deeper
+than 20 levels is collapsed too, and `view: expanded` does not open it. Both numbers are [limits](../README.md#limits) that
+a host can change.
+
+The document is strict JSON (RFC 8259): a comment, a comma after the last entry or a key without quotes is an error of the
+kind `syntax` with its line and what was expected there. `%%` comments, `accTitle` and `accDescr` may be around the document,
+not in it. More than 256 levels are an error of the kind `too_large`, whatever the limits.
+
+Ignored: `direction`, `classDef`, `class`, `style`, `click` and `path:::name`, and `json.collapseDepth` in the `config` of
+the front matter.
 
 ## Charts
 
