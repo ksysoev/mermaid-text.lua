@@ -26,10 +26,10 @@ local function read_class(scanner)
     return nil
   end
   local found = text:find("[%]\\\n]", pos + 1)
-  while found and text:find("^\\", found) do
+  while found and text:find("^\\[^\n]", found) do
     found = text:find("[%]\\\n]", found + 2)
   end
-  if not found or text:find("^\n", found) then
+  if not found or not text:find("^%]", found) then
     return nil
   end
   scanner.pos, scanner.last = found + 1, found + 1

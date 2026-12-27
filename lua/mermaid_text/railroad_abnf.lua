@@ -143,7 +143,7 @@ local function read_element(scanner)
   if least and tonumber(least) > tonumber(most) then
     scanner.pos = pos
     return scanner:fail()
-  elseif range and range:find("^0*%*?0+$") then
+  elseif range and tonumber(range:match("^%d*%*(%d+)$") or range) == 0 then
     return scanner:stop(errors.unsupported("repetitions of zero times are not supported yet"), pos)
   end
   local node = read_primary(scanner)
