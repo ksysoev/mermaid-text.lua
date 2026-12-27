@@ -23,9 +23,11 @@ Mermaid's `flowchart-elk`, a flowchart with another layout, is not drawn.
 
 ### Flowcharts
 
-An id may have letters, digits, `_`, the characters `.`, `+`, `*`, `/`, `!`, `?`, `'` and `$`, and single dashes between
-them: `my-node`, `a.b`. As in Mermaid, a node's id may not start with a keyword and a sign, such as `end-1`.
-The id of a subgraph with a title may be several words: `subgraph one two[Title]`.
+An id may have letters, digits and the characters ``! # $ % & ' * + , - . / : ? \ _ ` ``: `my-node`, `a:b`, `A-`. A link
+right after an id ends it (`A-->B`), and so does the `:::` of a class. `A&B` is one node, and only an `&` with a blank on
+both sides joins two: `A & B`. As in Mermaid, a node's id may not start with a keyword and a sign, such as `end-1` or
+`end:1`. The id of a subgraph with a title may be several words, also in quotes: `subgraph one two[Title]`,
+`subgraph "one two"[Title]`. [Swimlanes](#swimlanes) and [agentflow diagrams](#agentflow) have the same ids.
 
 A subgraph with a `direction` is drawn in it, whatever the direction around it, and a subgraph without one takes the one
 around it. As in Mermaid, the `direction` of a subgraph is ignored when a link leads from something in it to something
@@ -33,7 +35,7 @@ outside. A link to or from the subgraph itself does not count.
 
 Not drawn, each an error of the kind `unsupported`:
 
-- quoted texts of several lines and markdown strings (``"`**text**`"``), in a node, a link or a title;
+- texts of several lines, quoted or not, and markdown strings (``"`**text**`"``), in a node, a link or a title;
 - a `direction` outside of any subgraph, and one that is not alone on its line, of which Mermaid leaves out all else;
 - the shapes written `@{ ... }`, flags, parallelograms, trapezoids, ellipses and double circles;
 - invisible links (`~~~`), ids of links (`e1@-->`), and a link with a head only at its start (`A <--- B`);
@@ -175,7 +177,7 @@ Not drawn, each an error of the kind `unsupported`:
 - a `direction` in a lane or a subgraph that is not the diagram's, also when a link crosses its frame, and one outside of
   any lane;
 - what is not drawn in a flowchart either: the shapes written `@{ ... }`, flags, parallelograms, trapezoids and double
-  circles, markdown strings, quoted texts of several lines, invisible links (`~~~`) and ids of links (`e1@-->`).
+  circles, markdown strings, texts of several lines, quoted or not, invisible links (`~~~`) and ids of links (`e1@-->`).
 
 ### Agentflow
 
@@ -207,7 +209,7 @@ Not drawn, each an error of the kind `unsupported`:
 - shapes of other names, double circles, ellipses, flags and trapezoids;
 - a `flow` without a name;
 - a link from a container to itself or to what is in it, unless the container is collapsed;
-- markdown strings, and quoted texts of several lines in brackets or in a link.
+- markdown strings, and texts of several lines, quoted or not, in brackets or in a link.
 
 ### C4 diagrams
 

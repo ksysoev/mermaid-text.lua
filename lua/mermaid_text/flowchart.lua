@@ -1,7 +1,7 @@
 ---@brief The parser of Mermaid flowcharts: the lines of a `flowchart` or `graph` diagram in, a
 --- mermaid_text.Graph out. It reads the part of the syntax this package draws: the header with its
 --- direction, nodes of the classic shapes (`A`, `A[Text]`, `A(Text)`, `A{Text}`, …) with quoted
---- text and entity codes, ids with a dash or a dot in them (`my-node`), links of each kind (`-->`,
+--- text and entity codes, ids with signs in them (`my-node`, `a:b`), links of each kind (`-->`,
 --- `---`, `-.->`, `==>`, longer ones, with arrowheads, circles or crosses on one end or both, alike or not, and labels), also several between two nodes and
 --- one from a node to itself, chains of them, `&` between nodes,
 --- subgraphs (`subgraph` … `end`, nested, with links to and from them and a `direction` of their own) and `;`. What draws
@@ -104,6 +104,21 @@ local function names_both(scanner, id)
   return nil, errors.at_line(err, scanner.lnum)
 end
 
+---The id `id` of a node without the `o` or `x` at its end that is the head of the link after it: `a:x-->b`. Mermaid
+---reads it so after a `:` or a `,`, and after a `&`, `#` or `*` that starts the id or follows one of these signs.
+---@param id string
+---@param text string
+---@param stop integer the position after the id in `text`
+---@return string
+local function without_head(id, text, stop)
+  local signs = id:match("^(.*[:,&#*])[ox]$")
+  if not signs or not (text:find("^%-[%-.]", stop) or text:find("^==", stop)) then
+    return id
+  end
+  local last = signs:match("^.*[:,](.*)$") or signs
+  return last:find("^[&#*]*$") and signs or id
+end
+
 ---Read a node at the scanner's position and add it to the graph, and to what the innermost open
 ---subgraph names. A class after it (`A:::name`) is skipped. The id of a subgraph is no node: it
 ---is returned as it is.
@@ -121,7 +136,8 @@ local function read_node(scanner, state)
     end
     return cannot_parse(scanner)
   end
-  local id = text:sub(scanner.pos, stop - 1)
+  local id = without_head(text:sub(scanner.pos, stop - 1), text, stop)
+  stop = scanner.pos + #id
   if RESERVED[id:match("^([%w_]+)[^%w_\128-\255]")] then
     return cannot_parse(scanner)
   end
@@ -191,6 +207,15 @@ local function link_length(line, count, head)
   return head and count - 1 or count - 2
 end
 
+---What ends the text inside a link, by its line: a pattern for what follows the closing quote of a quoted text, one for
+---the first sign that unquoted text may not have, and one for the rest of the link from that sign on.
+---@type table<mermaid_text.Line, string[]>
+local INNER_TEXT_ENDS = {
+  normal = { "%-%-", "%-%-", "%-%-+[%-xo>]" },
+  dotted = { "%-?%.", "%.", "%.+%-" },
+  thick = { "==", "=", "==+[=xo>]" },
+}
+
 ---Read the text of a link written inside it (`-- text -->`, `-. text .->`, `== text ==>`), from
 ---the scanner's position after its opening part, and the closing part.
 ---@param scanner mermaid_text.flowchart.Scanner
@@ -201,7 +226,8 @@ end
 local function read_inner_label(scanner, line)
   local text, opened = scanner.text, scanner.pos
   skip_spaces(scanner)
-  local err = Scan.quote_error(scanner, line == "thick" and "==" or line == "dotted" and "%-?%." or "%-%-")
+  local ends = INNER_TEXT_ENDS[line]
+  local err = Scan.inner_text_error(scanner, ends[1], ends[2], ends[3])
   if err then
     return nil, err
   end
@@ -328,14 +354,14 @@ end
 ---@param after integer
 ---@return boolean
 local function is_link(text, after)
-  return text:match("^%s*[%-=~<&]", after) ~= nil
+  return Scan.is_joined(text, after)
     or text:match("^%s*[ox]%-[%-.]", after) ~= nil
     or text:match("^%s*[ox]==", after) ~= nil
 end
 
 ---Read the rest of a `subgraph` statement, from the scanner's position after the keyword: an id
----(`one`), an id, which may be several words, and a title in brackets (`one [Title]`, `one two["Title"]`),
----a quoted title (`"Title"`), or a title of words (`Title with spaces`), which is then the id too.
+---(`one`), an id, which may be several words or quoted, and a title in brackets (`one [Title]`, `one two["Title"]`,
+---`"one two"[Title]`), a quoted title (`"Title"`), or a title of words (`Title with spaces`), which is then the id too.
 ---@param scanner mermaid_text.flowchart.Scanner
 ---@return string|nil id
 ---@return string[]|mermaid_text.Error|nil title the lines of the title; the error when there is no id
@@ -355,9 +381,26 @@ local function read_subgraph_header(scanner)
   id = bracket and Blanks.spaced(scanner.raw:sub(scanner.pos, bracket - 2))
   ---@type string|nil
   local raw
+  ---@type mermaid_text.Error|nil
+  local err
+  if text:sub(scanner.pos, scanner.pos) == '"' then
+    raw, err = read_text(scanner, "", NODE_TEXT)
+    if err then
+      return nil, err
+    end
+    if not raw then
+      return cannot_parse(scanner)
+    end
+    bracket = text:match("^%s*%[()", scanner.pos)
+    if bracket then
+      if raw == "" then
+        return no_text(scanner, raw, "a subgraph has no name")
+      end
+      id = raw
+    end
+  end
   if bracket then
     scanner.pos = bracket
-    local err
     raw, err = read_text(scanner, "]", NODE_TEXT)
     if err then
       return nil, err
@@ -366,16 +409,7 @@ local function read_subgraph_header(scanner)
       scanner.pos = bracket - 1
       return cannot_parse(scanner)
     end
-  elseif text:sub(scanner.pos, scanner.pos) == '"' then
-    local err
-    raw, err = read_text(scanner, "", NODE_TEXT)
-    if err then
-      return nil, err
-    end
-    if not raw then
-      return cannot_parse(scanner)
-    end
-  else
+  elseif not raw then
     -- Words up to the end of the statement: the title, and the id.
     local words_end = text:match('^[^%[%]%(%){}"|;]*()', scanner.pos)
     if words_end <= #text and text:sub(words_end, words_end) ~= ";" then

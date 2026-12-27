@@ -104,6 +104,8 @@ local KINDS = {
   { "a subgraph linked to itself", "graph TD\nsubgraph one\na\nend\none --> one", "unsupported" },
   { "a blank label", "graph TD\nA[ ]", "unsupported" },
   { "a quoted label of several lines", 'graph TD\nA["first\nsecond"]', "unsupported" },
+  { "an unquoted label of several lines", "graph TD\nA[first\nsecond]", "unsupported" },
+  { "an unquoted label that is not closed", "graph TD\nA[first\nsecond", "syntax" },
   { "a quoted label that is not closed", 'graph TD\nA["first\nsecond', "syntax" },
   { "no label", "graph TD\nA[]", "syntax" },
   { "an empty quoted label", 'graph TD\nA[""]', "syntax" },
