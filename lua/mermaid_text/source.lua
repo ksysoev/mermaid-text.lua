@@ -12,7 +12,7 @@
 --- `%%` may be text too. It starts a comment only at the start of a statement or after white space, and
 --- not in quotes, brackets, bars or the text of a link (`A -- 50 %% off --> B`) that are closed after it:
 --- `100%%` and `A[50 %% off]` stay whole. In an ER diagram only quotes hold text: its brackets, bars and dashes are
---- those of the relationships (`A ||--o{ B`), which nothing closes.
+--- those of the relationships (`A ||--o{ B`), which nothing closes. In an architecture diagram `'` quotes a text too.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -53,8 +53,14 @@ local CLOSERS = {
 ---@type string[]
 local QUOTES_ONLY = { "erDiagram" }
 
--- The characters `find_skipped()` stops at.
+---The diagrams in which `'` quotes a text as `"` does, and `\` escapes a quote: only right after a `[` and in place of an
+---icon (`service a 'text'`), as an apostrophe may be in any other text.
+---@type string[]
+local BOTH_QUOTES = { "architecture" }
+
+-- The characters `find_skipped()` stops at, and those in a diagram of BOTH_QUOTES.
 local STOPS = '["%%;#|%[%({%-=]'
+local STOPS_BOTH_QUOTES = "['" .. STOPS:sub(2)
 
 ---YAML's ways to write no value: no title.
 ---@type table<string, boolean>
@@ -123,6 +129,26 @@ local function after_closed(line, pos, opener)
   end
 end
 
+---The position after the text at `pos` in a diagram of BOTH_QUOTES, or nil when none that is closed starts there:
+---`'text'` and `"text"`, which may be all there is between brackets.
+---@param line string
+---@param pos integer
+---@return integer|nil
+local function after_text(line, pos)
+  local bracket = line:sub(pos, pos) == "["
+  local first = bracket and pos + 1 or pos
+  local quote = line:match("^[\"']", first)
+  local found = quote and line:find("[" .. quote .. "\\]", first + 1)
+  while found and line:sub(found, found) == "\\" do
+    found = line:find("[" .. quote .. "\\]", found + 2)
+  end
+  if found and (not bracket or line:sub(found + 1, found + 1) == "]") then
+    return found + (bracket and 2 or 1)
+  end
+  -- Without a quote right before its end, the text in brackets ends at the first one.
+  return bracket and line:match("^%[[^%[%]]*%]()", pos) or nil
+end
+
 ---Whether the `;` at `pos` ends an entity code (`#59;`), not a statement. Three or six hex digits after a
 ---`:` are a color (`fill:#bbf;`).
 ---@param line string
@@ -184,7 +210,12 @@ local function find_skipped(line, word)
   -- in which no statement does.
   local hashed = false
   local quotes_only = word ~= nil and M.is_keyword(word, QUOTES_ONLY)
-  local pos = line:find(STOPS, start)
+  -- The first statement may be on the line of the keyword.
+  local both_quotes = M.is_keyword(word or line:match("^[^%s;]*", start), BOTH_QUOTES)
+  local icon = both_quotes
+    and line:match("^%s*service%s+[%w_%-]+%s*()'", line:match("^architecture%S*()", start) or start)
+  local stops = both_quotes and STOPS_BOTH_QUOTES or STOPS
+  local pos = line:find(stops, start)
   while pos do
     local char = line:sub(pos, pos)
     local next_pos = pos + 1
@@ -217,16 +248,22 @@ local function find_skipped(line, word)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
-      if quotes_only and char ~= '"' then
+      if (quotes_only and char ~= '"') or (char == "'" and pos ~= icon) then
         opener = nil
       end
       if opener and not unclosed[opener] then
-        local after = after_closed(line, pos, opener)
+        local is_text = both_quotes and (char == "[" or char == '"' or char == "'")
+        local after
+        if is_text then
+          after = after_text(line, pos)
+        else
+          after = after_closed(line, pos, opener)
+        end
         unclosed[opener] = not after
         next_pos = after or next_pos
       end
     end
-    pos = line:find(STOPS, next_pos)
+    pos = line:find(stops, next_pos)
   end
 end
 

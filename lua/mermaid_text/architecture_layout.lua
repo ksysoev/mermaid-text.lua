@@ -6,8 +6,9 @@
 --- The straight pieces of the routes are put on tracks. Two pieces that touch on the same line of the lattice get
 --- tracks of their own, so two edges never share a cell but where they cross, and there one passes over the other.
 --- Only edges that meet at a junction are joined: the pieces on both sides of it are on one track, and those that
---- leave it at one side run together until their ways part. So a `┼` always is a junction. The pieces on both sides
---- of a label are on one track too, and the label is written there.
+--- leave it at one side run together until their ways part. An edge that ends at a frame has a track of its own there:
+--- where another one goes on into the group, it leaves that one before the frame. So a `┼` always is a junction. The
+--- pieces on both sides of a label are on one track too, and the label is written there.
 ---
 --- The tracks of a lane are counted from its middle, and a box is made large enough for the tracks that end at it. A
 --- channel holds, one after the other, the frames that close in it, the innermost first, the tracks between them,
@@ -53,7 +54,7 @@ local INWARD = { L = "right", R = "left", T = "down", B = "up" }
 ---A run that leaves another one, and to which side of it: -1 to the left or up, 1 to the right or down.
 ---@class mermaid_text.architecture_layout.Turn
 ---@field run mermaid_text.architecture_layout.Run
----@field way integer
+---@field way integer 0 when that is not known yet
 
 ---Straight pieces of routes that are one line on the canvas.
 ---@class mermaid_text.architecture_layout.Run
@@ -197,6 +198,67 @@ local function end_place(item, side, place)
   return place + outward / 2
 end
 
+---Where edges leave a junction at one side and go straight on, let those that end at a frame that another one passes, or
+---ends at too, step aside in the first channel: they get a leg there from one track of the lane to another.
+function Layout:step_aside()
+  ---@type table<string, { route: mermaid_text.architecture_routes.Route, backward: boolean, stub: boolean, reach: integer }[]>, string[]
+  local by_side, keys = {}, {}
+  for _, route in ipairs(self.routes) do
+    local link = route.link
+    for _, backward in ipairs({ false, true }) do
+      local from, to = link.from, link.to
+      local side = route.from_side
+      if backward then
+        from, to, side = to, from, route.to_side
+      end
+      if from.item.node and from.item.node.kind == "junction" and not from.group then
+        local leg = route.legs[backward and #route.legs or 1]
+        local axis = leg.way % 2 == 1 and "x" or "y"
+        local key = ("%d %d %s"):format(from.item.x, from.item.y, side)
+        if not by_side[key] then
+          by_side[key] = {}
+          keys[#keys + 1] = key
+        end
+        table.insert(by_side[key], {
+          route = route,
+          backward = backward,
+          stub = #route.legs == 1 and to.group ~= nil and to.group ~= false,
+          reach = math.abs(leg[axis .. "2"] - leg[axis .. "1"]),
+        })
+      end
+    end
+  end
+  for _, key in ipairs(keys) do
+    local furthest
+    for _, edge in ipairs(by_side[key]) do
+      -- One of those that reach as far as any stays on the line.
+      if not furthest or edge.reach > furthest.reach or (edge.reach == furthest.reach and not edge.stub) then
+        furthest = edge
+      end
+    end
+    for _, edge in ipairs(by_side[key]) do
+      if edge.stub and edge ~= furthest then
+        local leg = edge.route.legs[1]
+        local x, y = leg.x1, leg.y1
+        if edge.backward then
+          x, y = leg.x2, leg.y2
+        end
+        local out = (leg.way <= 2 and 1 or -1) * (edge.backward and -1 or 1)
+        if leg.way % 2 == 1 then
+          x = x + out
+        else
+          y = y + out
+        end
+        edge.route.legs = {
+          { way = leg.way, x1 = leg.x1, y1 = leg.y1, x2 = x, y2 = y },
+          { way = leg.way % 2 + 1, x1 = x, y1 = y, x2 = x, y2 = y, aside = true },
+          { way = leg.way, x1 = x, y1 = y, x2 = leg.x2, y2 = leg.y2 },
+        }
+      end
+    end
+  end
+end
+
 ---Make the runs of the legs of each route.
 function Layout:make_runs()
   for index, route in ipairs(self.routes) do
@@ -245,7 +307,10 @@ function Layout:make_runs()
       parts[number] = run
       local before = parts[number - 1]
       if before then
-        local way, way_before = leg.way <= 2 and 1 or -1, route.legs[number - 1].way <= 2 and 1 or -1
+        local leg_before = route.legs[number - 1]
+        local way, way_before = leg.way <= 2 and 1 or -1, leg_before.way <= 2 and 1 or -1
+        -- Which way a leg to another track of the lane goes is known only when the tracks are.
+        way, way_before = leg.aside and 0 or way, leg_before.aside and 0 or way_before
         table.insert(before.turns, { run = run, way = way })
         table.insert(run.turns, { run = before, way = -way_before })
       end
@@ -255,7 +320,7 @@ function Layout:make_runs()
 end
 
 ---Join the runs that meet at a junction, those on both sides of a label, and those that leave a junction at one side
----up to where their ways part.
+---up to where their ways part. The last leg to a frame is joined with none.
 function Layout:join_runs()
   ---@type table<mermaid_text.architecture_grid.Item, table<mermaid_text.architecture_grid.Axis, mermaid_text.architecture_layout.Run>>
   local through = {}
@@ -283,7 +348,10 @@ function Layout:join_runs()
           local leg = route.legs[number]
           local way = backward and (leg.way + 1) % 4 + 1 or leg.way
           key = ("%s %d/%d"):format(key, way, parts[number].zone)
-          if shared[item][key] then
+          local far_end = backward and route.link.from or route.link.to
+          if step == #parts and far_end.group then
+            break
+          elseif shared[item][key] then
             join(shared[item][key], parts[number])
           else
             shared[item][key] = parts[number]
@@ -973,6 +1041,7 @@ function M.draw(model, measure)
   }, Layout)
   layout:count_frames("x")
   layout:count_frames("y")
+  layout:step_aside()
   layout:make_runs()
   layout:join_runs()
   layout:set_tracks()

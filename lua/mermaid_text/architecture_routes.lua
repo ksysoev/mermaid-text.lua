@@ -42,6 +42,7 @@ local SIDES = { "R", "B", "L", "T" }
 ---@field y1 integer
 ---@field x2 integer
 ---@field y2 integer the same point as the start when it ends at a frame and turns at once
+---@field aside? boolean it only goes from one track of a lane to another
 
 ---@class mermaid_text.architecture_routes.Route
 ---@field link mermaid_text.architecture_grid.Link

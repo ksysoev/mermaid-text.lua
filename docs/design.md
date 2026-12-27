@@ -66,7 +66,7 @@ and a line in the table of types; the rest of `init.lua`, the source's reader an
 **Architecture diagrams have a layout of their own.** `layout.lua` has one direction for all edges, and so two sides of a
 box that edges use. An edge of an architecture diagram names the sides it is at, any of four, so `a:R -- L:b` and
 `a:B -- T:c` in one diagram ask for a row and a column at once. Its layout takes the sides as constraints on a grid, drops
-those that contradict earlier ones, and finds each edge the shortest way through the lanes and channels of the grid.
+those that contradict earlier ones, takes what edges across a frame say of the nodes in it into that group, and finds each edge the shortest way through the lanes and channels of the grid.
 
 ## API
 
@@ -206,6 +206,7 @@ Made on 2026-12-26.
 7. **Front matter:** only its `title` is used, as a line above the drawing. Its `config`, and directives, set options of
    Mermaid's own layout and look, which do not apply to text. The title is found by its line, without a YAML parser.
 8. **Comments:** `%%` ends a line after white space, except in quotes, brackets, bars or the text of a link,
-   where it may be text. In an ER diagram, whose relationships are written with brackets and bars, only quotes count.
+   where it may be text. In an ER diagram, whose relationships are written with brackets and bars, only quotes count,
+   and in an architecture diagram `'` quotes a title or a text icon too.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).

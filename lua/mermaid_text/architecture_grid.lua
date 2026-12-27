@@ -7,14 +7,19 @@
 --- A group is placed before the group it is in, and is a block of cells there. So a group holds the cells of its own
 --- members and no others, and as the blocks end up on one grid, columns and rows line up across groups. In a group,
 --- the hints are constraints on the distance of two items along an axis, which are taken in one by one. One that
---- contradicts those before it is left out: first that the two are in line, then which one comes first. Items that no
---- hint keeps apart are put one below the other when their edges leave them left and right, else side by side. Items
---- that no edge connects are placed on their own, and then packed.
+--- contradicts those before it is left out: first that the two are in line, then which one comes first. When hints put
+--- two items in one cell, the last one of those that do is left out too. As a group is placed without the ones around it,
+--- what the hints across its frame say of its members, by way of nodes outside, is found first, on a grid without
+--- groups, and taken in after its own hints. Items that no hint keeps apart are put one below the other when their
+--- edges leave them left and right, else side by side. Items that no edge connects are placed on their own, and then
+--- packed.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
+
+local util = require("mermaid_text.util")
 
 local M = {}
 
@@ -56,6 +61,7 @@ local M = {}
 ---@field x integer -1 when `from` is to the left of `to`, 1 when it is to the right, else 0
 ---@field y integer -1 when `from` is above `to`, 1 when it is below, else 0
 ---@field line? "x"|"y" the coordinate they share: "x" in a column, "y" on a row
+---@field implied? { axis: mermaid_text.architecture_grid.Axis, distance: integer } what other hints together say of the two: `to` is at least so far after `from`, or in line with it when the distance is 0
 
 ---The grid of a diagram.
 ---@class mermaid_text.architecture_grid.Grid
@@ -65,6 +71,7 @@ local M = {}
 ---@field cells mermaid_text.architecture_grid.Item[] the items without members
 ---@field groups mermaid_text.architecture_grid.Item[] a parent comes before the groups in it
 ---@field links mermaid_text.architecture_grid.Link[]
+---@field hints mermaid_text.architecture_grid.Hint[] those of all groups, the ones that count first at the start
 
 ---@alias mermaid_text.architecture_grid.Axis "x"|"y"
 
@@ -77,6 +84,10 @@ local TOWARDS = { L = { "x", 1 }, R = { "x", -1 }, T = { "y", 1 }, B = { "y", -1
 
 -- The items without edges on a row, at least.
 local SHELF = 4
+
+-- How often a group is placed again without only the hints that put two items in one cell. After that, half of them
+-- are left out each time: only a large diagram full of contradictions comes this far.
+local CAREFUL_ROUNDS = 10
 
 ---@param parent mermaid_text.architecture_grid.Item|nil
 ---@param lnum integer
@@ -187,7 +198,7 @@ local function make_items(model)
   local root = new_item(nil, 0)
   root.members = {}
   ---@type mermaid_text.architecture_grid.Grid
-  local grid = { columns = 0, rows = 0, root = root, cells = {}, groups = {}, links = {} }
+  local grid = { columns = 0, rows = 0, root = root, cells = {}, groups = {}, links = {}, hints = {} }
   ---@type table<string, mermaid_text.architecture_grid.Item>
   local by_id = {}
   for _, group in ipairs(model.groups) do
@@ -209,7 +220,7 @@ local function make_items(model)
       ---@type mermaid_text.architecture_grid.Hint
       local hint =
         { from = from, to = to, x = on_row and -1 or 0, y = on_row and 0 or -1, line = on_row and "y" or "x" }
-      table.insert(common(from, to).hints, hint)
+      grid.hints[#grid.hints + 1] = hint
     end
   end
   ---@type mermaid_text.architecture_grid.Hint[], string[][]
@@ -258,6 +269,9 @@ local function make_items(model)
   end
   choose_straight(hints, ports)
   for _, hint in ipairs(hints) do
+    grid.hints[#grid.hints + 1] = hint
+  end
+  for _, hint in ipairs(grid.hints) do
     table.insert(common(hint.from, hint.to).hints, hint)
   end
   for _, item in ipairs(grid.groups) do
@@ -268,10 +282,13 @@ local function make_items(model)
   return grid
 end
 
+---What Solver:keep() is called with.
+---@alias mermaid_text.architecture_grid.Constraint { [1]: mermaid_text.architecture_grid.Axis, [2]: mermaid_text.architecture_grid.Item, [3]: mermaid_text.architecture_grid.Item, [4]: integer, [5]: mermaid_text.architecture_grid.Hint? }
+
 ---The least distances between items along one axis, and the first places that keep them.
 ---@class mermaid_text.architecture_grid.Line
 ---@field places table<mermaid_text.architecture_grid.Item, integer>
----@field after table<mermaid_text.architecture_grid.Item, { [1]: mermaid_text.architecture_grid.Item, [2]: integer }[]> the items after an item, and how far they are at least
+---@field after table<mermaid_text.architecture_grid.Item, { [1]: mermaid_text.architecture_grid.Item, [2]: integer, [3]: mermaid_text.architecture_grid.Hint? }[]> the items after an item, how far they are at least, and the hint that may be left out for it
 
 ---The constraints on the items of a group.
 ---@class mermaid_text.architecture_grid.Solver
@@ -297,10 +314,11 @@ end
 ---@param from mermaid_text.architecture_grid.Item
 ---@param to mermaid_text.architecture_grid.Item
 ---@param distance integer may be negative
+---@param hint? mermaid_text.architecture_grid.Hint the one that says so, when it may be left out
 ---@return boolean ok false when the constraints before it do not allow it; some items are moved then
-function Solver:keep(axis, from, to, distance)
+function Solver:keep(axis, from, to, distance, hint)
   local places, after, undo = self[axis].places, self[axis].after, self.undo
-  table.insert(after[from], { to, distance })
+  table.insert(after[from], { to, distance, hint })
   undo[#undo + 1] = function()
     table.remove(after[from])
   end
@@ -335,12 +353,12 @@ function Solver:keep(axis, from, to, distance)
 end
 
 ---Take in all of `constraints`, or none of them.
----@param constraints { [1]: mermaid_text.architecture_grid.Axis, [2]: mermaid_text.architecture_grid.Item, [3]: mermaid_text.architecture_grid.Item, [4]: integer }[] the arguments of keep()
+---@param constraints mermaid_text.architecture_grid.Constraint[] the arguments of keep()
 ---@return boolean ok
 function Solver:try(constraints)
   self.undo = {}
   for _, item in ipairs(constraints) do
-    if not self:keep(item[1], item[2], item[3], item[4]) then
+    if not self:keep(item[1], item[2], item[3], item[4], item[5]) then
       for index = #self.undo, 1, -1 do
         self.undo[index]()
       end
@@ -354,7 +372,7 @@ end
 ---@param axis mermaid_text.architecture_grid.Axis
 ---@param a mermaid_text.architecture_grid.Item
 ---@param b mermaid_text.architecture_grid.Item
----@return { [1]: mermaid_text.architecture_grid.Axis, [2]: mermaid_text.architecture_grid.Item, [3]: mermaid_text.architecture_grid.Item, [4]: integer }
+---@return mermaid_text.architecture_grid.Constraint
 local function in_order(axis, a, b)
   return { axis, a, b, axis == "x" and a.w or a.h }
 end
@@ -376,10 +394,21 @@ end
 ---Take in `hint`, or what the hints before it leave of it.
 ---@param solver mermaid_text.architecture_grid.Solver
 ---@param hint mermaid_text.architecture_grid.Hint
----@param in_line boolean whether it may put the two in line
----@return boolean straight the two are in line
-local function take_hint(solver, hint, in_line)
-  local _, from, to = common(hint.from, hint.to)
+---@param in_line boolean whether it may put the two in line, and an implied one be taken in at all
+---@param from mermaid_text.architecture_grid.Item the item of the solver that is or holds the first node of the hint
+---@param to mermaid_text.architecture_grid.Item
+local function take_hint(solver, hint, in_line, from, to)
+  local implied = hint.implied
+  if implied then
+    local offset = offset_in(hint.from, from, implied.axis) - offset_in(hint.to, to, implied.axis)
+    if in_line then
+      solver:try({
+        { implied.axis, from, to, implied.distance + offset, hint },
+        implied.distance == 0 and { implied.axis, to, from, -offset, hint } or nil,
+      })
+    end
+    return
+  end
   local orders = {}
   for _, axis in ipairs({ "x", "y" }) do
     if hint[axis] ~= 0 then
@@ -388,22 +417,18 @@ local function take_hint(solver, hint, in_line)
   end
   if hint.line and in_line then
     local distance = offset_in(hint.from, from, hint.line) - offset_in(hint.to, to, hint.line)
-    local both = { { hint.line, from, to, distance }, { hint.line, to, from, -distance } }
-    if solver:try({ orders[1], both[1], both[2] }) then
-      return true
-    end
+    local both = { { hint.line, from, to, distance, hint }, { hint.line, to, from, -distance, hint } }
     -- Members of an alignment stay in line, in another order.
-    if not solver:try(orders) then
-      return solver:try(both)
+    if not solver:try({ orders[1], both[1], both[2] }) and not solver:try(orders) then
+      solver:try(both)
     end
-    return false
+    return
   end
   if not solver:try(orders) then
     for _, order in ipairs(orders) do
       solver:try({ order })
     end
   end
-  return false
 end
 
 ---Whether two items take a cell both.
@@ -419,15 +444,17 @@ end
 ---Keep the items that take a cell both apart.
 ---@param solver mermaid_text.architecture_grid.Solver
 ---@param items mermaid_text.architecture_grid.Item[]
----@return boolean ok
+---@return mermaid_text.architecture_grid.Item[][] stuck the pairs that the hints put in one cell
 local function separate(solver, items)
+  ---@type table<mermaid_text.architecture_grid.Item, table<mermaid_text.architecture_grid.Item, boolean>>, mermaid_text.architecture_grid.Item[][]
+  local known, stuck = {}, {}
   local moved = true
   while moved do
     moved = false
     for i, a in ipairs(items) do
       for j = i + 1, #items do
         local b = items[j]
-        if overlap(solver, a, b) then
+        if overlap(solver, a, b) and not (known[a] and known[a][b]) then
           local stack = a.across + b.across > a.along + b.along
           local first, second = stack and "y" or "x", stack and "x" or "y"
           if
@@ -436,14 +463,77 @@ local function separate(solver, items)
             and not solver:try({ in_order(second, a, b) })
             and not solver:try({ in_order(second, b, a) })
           then
-            return false
+            known[a] = known[a] or {}
+            known[a][b] = true
+            stuck[#stuck + 1] = { a, b }
+          else
+            moved = true
           end
-          moved = true
         end
       end
     end
   end
-  return true
+  return util.filter(stuck, function(pair)
+    return overlap(solver, pair[1], pair[2])
+  end)
+end
+
+---The hints that may be left out among those that keep `a` from being before `b` along an axis: those on the way that
+---puts `b` the furthest before `a`.
+---@param line mermaid_text.architecture_grid.Line
+---@param a mermaid_text.architecture_grid.Item
+---@param b mermaid_text.architecture_grid.Item
+---@param found table<mermaid_text.architecture_grid.Hint, boolean> gets the hints
+local function find_culprits(line, a, b, found)
+  ---@type table<mermaid_text.architecture_grid.Item, integer>, table<mermaid_text.architecture_grid.Item, { [1]: mermaid_text.architecture_grid.Item, [2]: mermaid_text.architecture_grid.Hint? }>
+  local furthest, before = { [b] = 0 }, {}
+  local queue, first = { b }, 1
+  while queue[first] do
+    local item = queue[first]
+    first = first + 1
+    for _, pair in ipairs(line.after[item]) do
+      local distance = furthest[item] + pair[2]
+      if distance > (furthest[pair[1]] or -math.huge) then
+        furthest[pair[1]], before[pair[1]] = distance, { item, pair[3] }
+        queue[#queue + 1] = pair[1]
+      end
+    end
+  end
+  local step = before[a]
+  while step do
+    if step[2] then
+      found[step[2]] = true
+    end
+    step = before[step[1]]
+  end
+end
+
+---Leave out a hint for each pair of `stuck`: the last one of those that put the two in one cell.
+---@param solver mermaid_text.architecture_grid.Solver
+---@param stuck mermaid_text.architecture_grid.Item[][]
+---@param hints mermaid_text.architecture_grid.Hint[]
+---@param dropped table<mermaid_text.architecture_grid.Hint, boolean> gets the hints
+local function drop_culprits(solver, stuck, hints, dropped)
+  for _, pair in ipairs(stuck) do
+    ---@type table<mermaid_text.architecture_grid.Hint, boolean>
+    local found = {}
+    for _, line in ipairs({ solver.x, solver.y }) do
+      find_culprits(line, pair[1], pair[2], found)
+      find_culprits(line, pair[2], pair[1], found)
+    end
+    ---@type mermaid_text.architecture_grid.Hint|nil
+    local last
+    local done = false
+    for _, hint in ipairs(hints) do
+      if found[hint] then
+        -- What is left out for another pair may do for this one.
+        done, last = done or dropped[hint], hint
+      end
+    end
+    if last and not done then
+      dropped[last] = true
+    end
+  end
 end
 
 ---Move the items that have more edges to what is after them than to what is before them as far as they can go: the
@@ -539,19 +629,32 @@ end
 ---@return integer w the columns it takes
 ---@return integer h the rows it takes
 local function place_component(items, hints)
+  ---@type table<mermaid_text.architecture_grid.Hint, boolean>
+  local dropped = {}
   local solver
-  local allowed = #hints
-  repeat
+  local round = 0
+  while true do
+    round = round + 1
     solver = new_solver(items)
-    local straight = 0
     for _, hint in ipairs(hints) do
-      if take_hint(solver, hint, straight < allowed) then
-        straight = straight + 1
+      local _, from, to = common(hint.from, hint.to)
+      take_hint(solver, hint, not dropped[hint], from, to)
+    end
+    -- Only items in line cannot be kept apart: this ends when no two of them are, at the latest.
+    local stuck = separate(solver, items)
+    if #stuck == 0 then
+      break
+    elseif round <= CAREFUL_ROUNDS then
+      drop_culprits(solver, stuck, hints, dropped)
+    else
+      local rest = util.filter(hints, function(hint)
+        return (hint.line or hint.implied) and not dropped[hint] or false
+      end)
+      for index = math.floor(#rest / 2) + 1, #rest do
+        dropped[rest[index]] = true
       end
     end
-    -- Items in line on both axes cannot be kept apart. Without any in line they can.
-    allowed = math.floor(straight / 2)
-  until separate(solver, items)
+  end
   tighten(solver, items, hints, "x")
   tighten(solver, items, hints, "y")
   local w, h = 0, 0
@@ -608,6 +711,98 @@ local function place(holder)
   end
 end
 
+---How far items are after each other at least, for those that the constraints of `line` connect.
+---@param line mermaid_text.architecture_grid.Line
+---@param items mermaid_text.architecture_grid.Item[] all of them take one cell
+---@return table<mermaid_text.architecture_grid.Item, table<mermaid_text.architecture_grid.Item, integer>> distances 0 for items in line
+local function distances_of(line, items)
+  -- Items in line are one: the constraints between the others all lead to a later place.
+  ---@type table<mermaid_text.architecture_grid.Item, mermaid_text.architecture_grid.Item[]>
+  local in_line = {}
+  for _, item in ipairs(items) do
+    in_line[item] = { item }
+  end
+  for _, item in ipairs(items) do
+    for _, pair in ipairs(line.after[item]) do
+      local a, b = in_line[item], in_line[pair[1]]
+      if pair[2] == 0 and a ~= b then
+        for _, other in ipairs(b) do
+          a[#a + 1] = other
+          in_line[other] = a
+        end
+      end
+    end
+  end
+  ---@type mermaid_text.architecture_grid.Item[]
+  local order, numbers = {}, {}
+  for index, item in ipairs(items) do
+    order[index], numbers[item] = item, index
+  end
+  table.sort(order, function(a, b)
+    if line.places[a] ~= line.places[b] then
+      return line.places[a] < line.places[b]
+    end
+    return numbers[a] < numbers[b]
+  end)
+  ---@type table<mermaid_text.architecture_grid.Item, table<mermaid_text.architecture_grid.Item, integer>>
+  local distances = {}
+  for _, start in ipairs(items) do
+    ---@type table<mermaid_text.architecture_grid.Item, integer>
+    local from_start = {}
+    for _, item in ipairs(in_line[start]) do
+      from_start[item] = 0
+    end
+    for _, item in ipairs(order) do
+      local distance = from_start[item]
+      for _, pair in ipairs(distance and line.after[item] or {}) do
+        if pair[2] > 0 and distance + pair[2] > (from_start[pair[1]] or 0) then
+          for _, other in ipairs(in_line[pair[1]]) do
+            from_start[other] = distance + pair[2]
+          end
+        end
+      end
+    end
+    distances[start] = from_start
+  end
+  return distances
+end
+
+---Add to each group what the hints across frames say of the nodes in it: where they are to each other when all hints
+---are taken in on a grid without groups.
+---@param grid mermaid_text.architecture_grid.Grid
+local function add_implied(grid)
+  local across = false
+  for _, hint in ipairs(grid.hints) do
+    across = across or hint.from.parent ~= hint.to.parent
+  end
+  if not across then
+    return
+  end
+  local solver = new_solver(grid.cells)
+  for _, hint in ipairs(grid.hints) do
+    take_hint(solver, hint, true, hint.from, hint.to)
+  end
+  for _, exact in ipairs({ true, false }) do
+    for _, axis in ipairs({ "x", "y" }) do
+      local distances = distances_of(solver[axis], grid.cells)
+      for _, from in ipairs(grid.cells) do
+        for _, to in ipairs(grid.cells) do
+          local distance = distances[from][to]
+          if from ~= to and distance and (distance == 0) == exact and from.parent ~= grid.root then
+            local scope = common(from, to)
+            if scope ~= grid.root then
+              table.insert(
+                scope.hints,
+                { from = from, to = to, x = 0, y = 0, implied = { axis = axis, distance = distance } }
+              )
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
 ---Take the columns, or the rows, without a cell out of `grid`.
 ---@param grid mermaid_text.architecture_grid.Grid
 ---@param axis mermaid_text.architecture_grid.Axis
@@ -650,6 +845,7 @@ end
 ---@return mermaid_text.architecture_grid.Grid
 function M.place(model)
   local grid = make_items(model)
+  add_implied(grid)
   place(grid.root)
   -- Places in the whole diagram. A parent comes before the groups in it.
   for _, items in ipairs({ grid.groups, grid.cells }) do

@@ -89,6 +89,9 @@ local KEYWORDS = {
 ---@type table<string, boolean>
 local STYLING = { classDef = true, class = true, style = true, linkStyle = true, click = true }
 
+-- A text that Mermaid draws as Markdown.
+local MARKDOWN = '^"`[^`]*`"$'
+
 ---The line being read, and how far it is read.
 ---@class mermaid_text.architecture.Scanner
 ---@field text string the line, its no-break spaces made spaces
@@ -197,17 +200,21 @@ local function not_closed(scanner, quote)
   return cannot_parse(scanner)
 end
 
----The lines of a quoted text, none for a blank one.
+---The lines of a text, none for a blank one. As in Mermaid, a pair of quotes around it is left out.
 ---@param scanner mermaid_text.architecture.Scanner
----@param quoted string with its quotes
+---@param text string
 ---@return string[]|nil lines nil on an error
 ---@return mermaid_text.Error|nil err
-local function quoted_lines(scanner, quoted)
-  local raw = quoted:sub(2, -2)
-  if raw:find("^`.*`$") then
+local function text_lines(scanner, text)
+  text = util.trim(text)
+  if text:find(MARKDOWN) then
     return nil, errors.not_supported("markdown strings are", scanner.lnum)
   end
-  return Text.label_lines((raw:gsub("\\([\"'\\])", "%1"))) or {}
+  local quote = text:match("^[\"']")
+  if quote and text:sub(-1) == quote then
+    text = text:sub(2, -2):gsub("\\([\"'])", "%1")
+  end
+  return Text.label_lines(text) or {}
 end
 
 ---Read a label at the scanner's position, if there is one: `[text]` or `["text"]`.
@@ -225,9 +232,9 @@ local function read_label(scanner)
   local after = quote and after_quoted(text, open + 1)
   if after and text:sub(after, after) == "]" then
     scanner.pos = after + 1
-    return quoted_lines(scanner, text:sub(open + 1, after - 1))
+    return text_lines(scanner, text:sub(open + 1, after - 1))
   end
-  -- Not closed with its quote, it is a text with a quote in it: `["a" b]`.
+  -- A quoted text without a bracket after it is any text without brackets: `["a" b]`, `["a" ]`.
   local raw = text:match("^%[([^%[%]]+)%]", open)
   if not raw then
     if quote and not after then
@@ -236,7 +243,7 @@ local function read_label(scanner)
     return cannot_parse(scanner)
   end
   scanner.pos = open + #raw + 2
-  return Text.label_lines(raw) or {}
+  return text_lines(scanner, raw)
 end
 
 ---Read the icon of a service or a group, if there is one: `(name)`, or a text in quotes for a service.
@@ -255,8 +262,12 @@ local function read_icon(scanner, with_text)
       return nil, nil, err
     end
     scanner.pos = after
-    local lines, err = quoted_lines(scanner, scanner.text:sub(first, after - 1))
-    return nil, lines, err
+    local text = scanner.text:sub(first, after - 1)
+    if text:find(MARKDOWN) then
+      return nil, nil, errors.not_supported("markdown strings are", scanner.lnum)
+    end
+    -- Unlike in a label, a `\` may escape any character here, itself too.
+    return nil, Text.label_lines((text:sub(2, -2):gsub("\\(.)", "%1")))
   end
   local icon = accept(scanner, "%([%w_:%-]+%)")
   return icon and icon:sub(2, -2)

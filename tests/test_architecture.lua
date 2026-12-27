@@ -97,6 +97,13 @@ T["declaration"]["of a service has a title, an icon and a group"] = function()
     { 'service a["a" b]', { '"a" b' }, "rect" },
     { "service a[it's]", { "it's" }, "rect" },
     { "service a[ ]", { "a" }, "rect" },
+    { 'service a[ "My title" ]', { "My title" }, "rect" },
+    { 'service a["My title" ]', { "My title" }, "rect" },
+    { "service a[ 'it\\'s' ]", { "it's" }, "rect" },
+    { "service a '50 %% off' %% a comment", { "a", "50 %% off" }, "rect" },
+    { "service a['x] %% y'] %% a comment", { "x] %% y" }, "rect" },
+    { 'service a["x\\"] %% y"]', { 'x"] %% y' }, "rect" },
+    { "service a[Bob's] %% it's a comment", { "Bob's" }, "rect" },
     { 'service a "text"[A]', { "A", "text" }, "rect" },
     { "service a 'x y'", { "a", "x y" }, "rect" },
     { "service a[50%% done] %% a comment", { "50%% done" }, "rect" },
@@ -212,6 +219,11 @@ T["statement"]["that styles or links is left out"] = function()
   eq(lines_of(table.concat(styled, "\n")), lines_of(plain))
 end
 
+T["statement"]["has the text of a label without the blanks and the quotes around it"] = function()
+  eq(edges(services("a b") .. 'a:R -[ "calls" ]- L:b'), { "a:R<calls>L:b" })
+  eq(parse('group g[ "My group" ]\nservice a in g').groups[1].title, { "My group" })
+end
+
 T["statement"]["with a mistake is an error with its line"] = function()
   -- { lines after the keyword, kind, message }
   for _, case in ipairs({
@@ -250,6 +262,8 @@ T["statement"]["with a mistake is an error with its line"] = function()
     { "service a\nservice b\nalign row a b c", "syntax", 'line 4: "c" is not a service or a junction' },
     { "service a\nservice b\nalign row a b a", "syntax", 'line 4: "a" is listed twice' },
     { 'service a["`b`"]', "unsupported", "line 2: markdown strings are not supported yet" },
+    { 'service a[ "`b`" ]', "unsupported", "line 2: markdown strings are not supported yet" },
+    { 'service a "`b`"', "unsupported", "line 2: markdown strings are not supported yet" },
     { 'service a["b\nc"]', "unsupported", "line 2: quoted texts of several lines are not supported yet" },
     { "service a 'b\nc'", "unsupported", "line 2: quoted texts of several lines are not supported yet" },
     {
@@ -307,6 +321,25 @@ T["places"]["follow the order of an alignment"] = function()
   local body = "group g\ngroup h\nservice a in g\nservice b in g\nservice c in h\nservice d in h\n"
   local places = cells(body .. "align row a b\nalign row c d\nalign column a c\nalign column b d")
   eq(places, { a = { 0, 0 }, b = { 1, 0 }, c = { 0, 1 }, d = { 1, 1 } })
+end
+
+T["places"]["in a group follow what is said of them across its frame"] = function()
+  local grid = { a = { 0, 0 }, c = { 1, 0 }, b = { 0, 1 }, d = { 1, 1 } }
+  local body = "group g\ngroup h\nservice a in g\nservice b in g\nservice c in h\nservice d in h\n"
+  eq(cells(body .. "align row a c\nalign row b d\nalign column a b"), grid)
+  -- The same by edges.
+  eq(cells(body .. "a:R -- L:c\nb:R -- L:d\nc:B -- T:d"), grid)
+  -- And by way of a node in no group.
+  body = "group g\nservice b in g\nservice a in g\nservice x\n"
+  eq(cells(body .. "a:R -- L:x\nx:R -- L:b"), { a = { 0, 0 }, x = { 2, 0 }, b = { 1, 0 } })
+end
+
+T["places"]["leave out only the hints that put two nodes in one cell"] = function()
+  local clash = "align row a c\nalign row b c\nalign column a d\nalign column b d\n"
+  local places = cells(services("a b c d e f") .. clash .. "align row d e\nalign row e f")
+  eq({ places.a[2], places.b[2] }, { places.c[2], places.c[2] })
+  eq(places.a[1], places.d[1])
+  eq({ places.e[2], places.f[2] }, { places.d[2], places.d[2] })
 end
 
 T["places"]["that contradict each other leave the earlier ones"] = function()
@@ -478,6 +511,23 @@ T["drawing"]["of groups in groups, also empty ones, has a frame for each"] = fun
     "│                  │",
     "└──────────────────┘",
   })
+end
+
+T["drawing"]["of a junction has the end at a frame apart from the line that goes on into it"] = function()
+  local body = "group g\nservice a in g\nservice c in g\nservice z\njunction j\n"
+  eq(checked_lines(body .. "z:R -- L:j\nj:R --> L:a{group}\nj:R --> L:c\nc:R -- L:a"), {
+    "              ┌─ g ───────────┐",
+    "              │               │",
+    "┌───┐         │ ┌───┐   ┌───┐ │",
+    "│ z ├──────┬───►│ c ├───┤ a │ │",
+    "└───┘      └─►│ └───┘   └───┘ │",
+    "              │               │",
+    "              └───────────────┘",
+  })
+  -- From above, and with the frame's end first.
+  checked_lines(body .. "z:B -- T:j\na{group}:T <-- B:j\nj:B --> T:c\nc:B -- T:a")
+  -- Two ends at one frame.
+  checked_lines(body .. "z:R -- L:j\nj:R -- L:a{group}\nj:R -- L:c{group}\nc:R -- L:a")
 end
 
 T["drawing"]["of a frame keeps its title whole when a line crosses there"] = function()

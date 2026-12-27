@@ -459,18 +459,11 @@ local function add_edge(maker, nodes, used)
   end
   local a, b = random_end(maker, from, from_side, to), random_end(maker, to, to_side, from)
   local a_key, b_key = "n" .. from .. a.group .. from_side, "n" .. to .. b.group .. to_side
-  -- The edges at one side of a junction leave it as one line. It cannot show that one of them ends at a frame and
-  -- another goes on into it, nor that two of them go to the same side of a node.
-  if used.pairs[a_key .. b_key] or used.framed[a_key] or used.framed[b_key] then
-    return
-  elseif
-    (a.junction and b.group ~= "" and used.sides[a_key]) or (b.junction and a.group ~= "" and used.sides[b_key])
-  then
+  -- Two edges from one side of a junction to the same side of a node are one line.
+  if used[a_key .. b_key] then
     return
   end
-  used.pairs[a_key .. b_key], used.pairs[b_key .. a_key] = true, true
-  used.sides[a_key], used.sides[b_key] = true, true
-  used.framed[a_key], used.framed[b_key] = a.junction and b.group ~= "", b.junction and a.group ~= ""
+  used[a_key .. b_key], used[b_key .. a_key] = true, true
   local label = chance(20) and "-[label]-" or chance(10) and "-[two<br>rows]-" or "--"
   local line = { " ", chance(25) and "<" or "", label, chance(50) and ">" or "", " " }
   maker.add("n", from, a.group, ":", from_side, table.concat(line), to_side, ":n", to, b.group)
@@ -484,7 +477,7 @@ function M.random(seed)
   local maker = new_maker(seed)
   local groups, nodes = maker.random(5) - 1, 1 + maker.random(8)
   add_declarations(maker, groups, nodes)
-  local used = { pairs = {}, sides = {}, framed = {} }
+  local used = {}
   for _ = 1, maker.random(10) do
     add_edge(maker, nodes, used)
   end

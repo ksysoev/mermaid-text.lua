@@ -29,6 +29,24 @@ end
 
 T["read()"] = MiniTest.new_set()
 
+T["read()"]["knows the quotes of an architecture diagram, and no apostrophe is one"] = function()
+  -- { line, what is left of it }
+  for _, case in ipairs({
+    { "service a '50 %% off' %% b", "service a '50 %% off'" },
+    { "service a['x] %% y'] %% b", "service a['x] %% y']" },
+    { "service a['it\\'s] %% y'] %% b", "service a['it\\'s] %% y']" },
+    { "service a[Bob's %% x] %% b's", "service a[Bob's %% x]" },
+    { "title Bob's %% it's", "title Bob's" },
+    { "service a '50 %% off", "service a '50" },
+  }) do
+    for _, keyword in ipairs({ "architecture", "architecture-beta" }) do
+      eq({ case[1], assert(read(keyword .. "\n" .. case[1])).lines[2] }, case)
+    end
+  end
+  -- In any other diagram an apostrophe quotes nothing.
+  eq(assert(read("graph TD\nA '50 %% off'")).lines[2], "A '50")
+end
+
 T["read()"]["gives the first word and its line"] = function()
   eq(read("\n  graph TD\nA"), { lines = { "", "  graph TD", "A" }, word = "graph", lnum = 2 })
   eq(assert(read("graph;A")).word, "graph")
