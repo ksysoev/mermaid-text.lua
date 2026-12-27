@@ -125,6 +125,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   diagram, as in Mermaid, only comments on a line of their own are skipped, and `accTitle` and `accDescr` are text.
 - A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
+- Some graphs, such as flowcharts with solid and dotted links between the same boxes or with a cycle, are drawn much
+  narrower: their boxes no longer move apart for nothing. This goes for every type made of nodes and edges.
 - The ids of a flowchart may have dashes, dots and some other signs in them, such as `my-node` and `a.b`, and a subgraph
   with a title may have an id of several words: `subgraph one two[Title]`.
 - Quoted texts of several lines in flowcharts and half arrows (`A-|\B: text`) in sequence diagrams are `unsupported`
