@@ -1276,6 +1276,28 @@ local function flow_problem(graph, boxes, frames)
   return nil
 end
 
+-- Whether the box or frame `b` comes after `a` in `direction`.
+function M.follows(a, b, direction)
+  if direction == "BT" or direction == "RL" then
+    a, b = b, a
+  end
+  local _, _, along, length = cross_axes(direction)
+  return a[along] + a[length] <= b[along]
+end
+
+-- The boxes and the frames of the drawing of `graph`, by id.
+function M.places(graph)
+  local canvas, boxes, frames = layout.draw(graph, neovim)
+  assert(canvas and frames, boxes)
+  local by_id = {}
+  for _, list in ipairs({ boxes, frames }) do
+    for _, item in ipairs(list) do
+      by_id[item.id] = item
+    end
+  end
+  return by_id
+end
+
 -- What is wrong with the drawing of `graph`, or nil: two boxes that overlap, a box whose border
 -- is broken, not of its shape, or that has a line through it, a label outside its box, a row
 -- wider than the width the canvas reports, text outside the boxes other than the labels of the

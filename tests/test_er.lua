@@ -368,6 +368,66 @@ T["subgraph"]["has the crow's feet at its frame"] = function()
   })
 end
 
+T["subgraph"]["is drawn in its own direction, with crow's feet at its frame"] = function()
+  local directions = { "TB", "BT", "LR", "RL" }
+  for _, outer in ipairs(directions) do
+    for _, inner in ipairs(directions) do
+      local body = "direction %s\nsubgraph s\ndirection %s\nA ||--o{ B : x\nend\nC }|..|| s : y\ns |o--|{ D : z"
+      local by_id = check.places(parse(body:format(outer, inner)))
+      eq({ outer, inner, check.follows(by_id.A, by_id.B, inner) }, { outer, inner, true })
+      eq({ outer, inner, check.follows(by_id.C, by_id.s, outer) }, { outer, inner, true })
+      eq({ outer, inner, check.follows(by_id.s, by_id.D, outer) }, { outer, inner, true })
+    end
+  end
+  eq(lines_of("subgraph s\ndirection LR\nA ||--|| B : x\nend\nC ||--o{ s : has"), {
+    "          ┌───┐",
+    "          │ C │",
+    "          └───┘",
+    "            ┿",
+    "            ┿",
+    "            │",
+    "            │",
+    "           has",
+    "            │",
+    "            │",
+    "            ○",
+    "            ^",
+    "┌─ s ───────────────────┐",
+    "│                       │",
+    "│ ┌───┐           ┌───┐ │",
+    "│ │ A │╂╂── x ──╂╂│ B │ │",
+    "│ └───┘           └───┘ │",
+    "│                       │",
+    "└───────────────────────┘",
+  })
+end
+
+T["subgraph"]["in one with a direction has that one, or its own"] = function()
+  local body = "subgraph s\ndirection LR\nsubgraph t\nA ||--|| B : x\nend\nsubgraph u\ndirection BT\nC ||--|| D : x\nend\n"
+    .. "t ||--|| u : y\nend\nE ||--|| s : z"
+  local by_id = check.places(parse(body))
+  eq(check.follows(by_id.A, by_id.B, "LR"), true)
+  eq(check.follows(by_id.t, by_id.u, "LR"), true)
+  eq(check.follows(by_id.C, by_id.D, "BT"), true)
+  eq(check.follows(by_id.E, by_id.s, "TB"), true)
+end
+
+T["subgraph"]["ignores its direction when a relationship crosses its frame"] = function()
+  for _, body in ipairs({
+    "subgraph s\ndirection LR\nA ||--|| B : x\nend\nC ||--o{ A : y",
+    "C ||--o{ A : y\nsubgraph s\ndirection LR\nA ||--|| B : x\nend",
+    "subgraph s\ndirection LR\nsubgraph t\ndirection RL\nA ||--|| B : x\nend\nend\nA ||--o{ C : y",
+    "subgraph s\ndirection LR\nsubgraph t\ndirection TB\nA\nend\nB\nend\nB ||--o{ C : y",
+  }) do
+    eq(lines_of(body), lines_of((body:gsub("direction %u%u\n", ""))))
+  end
+end
+
+T["subgraph"]["has the last of its directions"] = function()
+  local body = "subgraph s\n%sA ||--|| B : x\nend"
+  eq(lines_of(body:format("direction RL\ndirection LR\n")), lines_of(body:format("direction LR\n")))
+end
+
 T["subgraph"]["may have the direction of the diagram"] = function()
   local group = "subgraph s\nA ||--|| B : x\nend"
   local inside = "subgraph s\ndirection LR\nA ||--|| B : x\nend"
@@ -492,12 +552,6 @@ for _, case in ipairs({
     "subgraph s\nsubgraph t\nA\nend\nend\nt ||--|| s : x",
     "unsupported",
     "line 7: links between a subgraph and its own nodes are not supported yet",
-  },
-  {
-    "another direction in a subgraph",
-    "subgraph s\ndirection LR\nA\nend",
-    "unsupported",
-    "line 3: a direction of its own in a subgraph is not supported yet",
   },
   {
     "a subgraph of an entity with an alias",

@@ -70,8 +70,9 @@
 ---
 --- A subgraph with a direction of its own is laid out by itself, with all that is in it, and drawn on a canvas of its
 --- own. The layout around it places it as a box, with a frame and a title around that drawing (a picture). No edge
---- crosses its frame, so the edges around it end at the frame as at any other box. The rest of this module knows one
---- direction only: M.draw() takes the graph apart and puts the drawings together.
+--- crosses its frame, so the edges around it end at the frame as at any other box. The picture of a region has no frame
+--- and no title, and is all that is in the region. The rest of this module knows one direction only: M.draw() takes the
+--- graph apart and puts the drawings together.
 
 -- On macOS arm64, run this module in LuaJIT's interpreter, not compiled. The layout branches so
 -- much that LuaJIT compiles, drops and recompiles its code without end, and there that code is now
@@ -126,8 +127,8 @@ local M = {}
 
 ---A subgraph with a direction of its own, drawn by itself.
 ---@class mermaid_text.layout.Picture
----@field title string its title on one line
----@field title_width integer
+---@field title? string its title on one line; nil for a region, which has no frame either
+---@field title_width integer 0 without a title
 ---@field canvas mermaid_text.Canvas what is in its frame
 ---@field width integer the cells across of that canvas, and of the boxes on it
 ---@field height integer
@@ -1830,7 +1831,7 @@ local function size_actor(vertex, metrics, measure, direction)
   end
 end
 
----Give the box of `vertex` the size of the frame around its picture, if it has one.
+---Give the box of `vertex` the size of its picture, if it has one, with the frame around it.
 ---@param vertex mermaid_text.layout.Vertex
 ---@param metrics mermaid_text.layout.Metrics
 local function size_picture(vertex, metrics)
@@ -1838,9 +1839,12 @@ local function size_picture(vertex, metrics)
   if not picture then
     return
   end
-  -- The border, and the blank cells inside it.
-  local around = 2 * (1 + FRAME_PAD)
-  local width, height = math.max(picture.width + around, picture.title_width + 6), picture.height + around
+  local width, height = picture.width, picture.height
+  if picture.title then
+    -- The border, and the blank cells inside it.
+    local around = 2 * (1 + FRAME_PAD)
+    width, height = math.max(width + around, picture.title_width + 6), height + around
+  end
   vertex.csize = metrics.horizontal and height or width
   vertex.msize = metrics.horizontal and width or height
 end
@@ -1854,7 +1858,8 @@ end
 ---@return integer[]
 local function box_places(vertex, side, metrics, direction)
   local places = port_places(vertex.csize, vertex[side], side, metrics)
-  if #places > 0 and vertex.picture and not metrics.horizontal and (side == "up") == (direction == "TB") then
+  local titled = vertex.picture and vertex.picture.title
+  if #places > 0 and titled and not metrics.horizontal and (side == "up") == (direction == "TB") then
     -- The corner, a piece of the border on either side of the title, and the spaces around it.
     local shift = math.max(vertex.picture.title_width + 5 - places[1], 0)
     for index in ipairs(places) do
@@ -3523,14 +3528,16 @@ function Pen:actor(vertex, x, y, width, height)
   self:actor_notes(vertex, rows)
 end
 
----Draw the picture of `vertex` in its frame, in the middle of it.
+---Draw the picture of a vertex in the middle of its box, with its frame if it has one.
 ---@param picture mermaid_text.layout.Picture
 ---@param x integer
 ---@param y integer
 ---@param width integer
 ---@param height integer
 function Pen:picture(picture, x, y, width, height)
-  self.canvas:frame(x, y, width, height, picture.title)
+  if picture.title then
+    self.canvas:frame(x, y, width, height, picture.title)
+  end
   picture.x = x + math.floor((width - picture.width) / 2)
   picture.y = y + math.floor((height - picture.height) / 2)
   self.canvas:put(picture.x, picture.y, picture.canvas)
@@ -4082,10 +4089,10 @@ function M.draw(graph, measure, rounds)
       -- The sides of an actor may be blank.
       width, height = math.max(width, box.x + box.width), math.max(height, box.y + box.height)
     end
-    local title = table.concat(part.subgraph.title, " ")
+    local title = not part.subgraph.region and table.concat(part.subgraph.title, " ") or nil
     pictures[part.subgraph.id] = {
       title = title,
-      title_width = measure.width(title),
+      title_width = title and measure.width(title) or 0,
       canvas = canvas,
       width = width,
       height = height,
@@ -4109,7 +4116,9 @@ function M.draw(graph, measure, rounds)
   do
     local picture = pictures[box.id]
     if picture then
-      frames[#frames + 1] = box --[[@as mermaid_text.layout.Frame]]
+      if picture.title then
+        frames[#frames + 1] = box --[[@as mermaid_text.layout.Frame]]
+      end
       add_moved(boxes, picture.boxes, picture)
       add_moved(frames, picture.frames, picture)
       add_moved(notes, picture.notes, picture)

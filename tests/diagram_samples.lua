@@ -2477,6 +2477,49 @@ requirementDiagram
 ]],
   },
   {
+    name = "state with regions in directions of their own",
+    source = [[
+stateDiagram-v2
+    [*] --> Active
+    state Active {
+        direction LR
+        [*] --> Idle
+        Idle --> Busy : job
+        note right of Idle : waits
+        --
+        state Lamp {
+            direction BT
+            Off --> On
+        }
+    }
+    Active --> [*]
+]],
+    drawing = [[
+                 ●
+                 │
+                 ▼
+┌─ Active ─────────────────────────────────────────┐
+│                                    ┆             │
+│                                    ┆ ┌─ Lamp ──┐ │
+│                                    ┆ │         │ │
+│     ╭──────╮            ╭──────╮   ┆ │  ╭────╮ │ │
+│ ●──►│ Idle ├──── job ──►│ Busy │   ┆ │  │ On │ │ │
+│     ╰──────╯            ╰──────╯   ┆ │  ╰────╯ │ │
+│        ┆                           ┆ │    ▲    │ │
+│     ┌───────┐                      ┆ │    │    │ │
+│     │ waits │                      ┆ │ ╭──┴──╮ │ │
+│     └───────┘                      ┆ │ │ Off │ │ │
+│                                    ┆ │ ╰─────╯ │ │
+│                                    ┆ │         │ │
+│                                    ┆ └─────────┘ │
+│                                    ┆             │
+└────────────────┬─────────────────────────────────┘
+                 │
+                 ▼
+                 ◉
+]],
+  },
+  {
     name = "er example 1",
     docs = { type = "er", example = 1 },
     source = [[
@@ -3129,6 +3172,69 @@ erDiagram
 │       └────┘  │
 │               │
 └───────────────┘
+]],
+  },
+  {
+    name = "er example 18",
+    docs = { type = "er", example = 18 },
+    source = [[
+erDiagram
+    direction LR
+    subgraph TOP
+        direction TB
+        subgraph B1
+            direction RL
+            I1 ||--|| F1 : links
+        end
+        subgraph B2
+            direction BT
+            I2 ||--|| F2 : links
+        end
+    end
+    A ||--|| TOP : links
+    TOP ||--|| B : links
+    B1 ||--|| B2 : links
+]],
+    drawing = [[
+                    ┌─ TOP ───────────────────────────┐
+                    │                                 │
+                    │ ┌─ B1 ────────────────────────┐ │
+                    │ │                             │ │
+                    │ │ ┌────┐               ┌────┐ │ │
+                    │ │ │ F1 │╂╂── links ──╂╂│ I1 │ │ │
+                    │ │ └────┘               └────┘ │ │
+                    │ │                             │ │
+                    │ └─────────────────────────────┘ │
+                    │                ┿                │
+                    │                ┿                │
+                    │                │                │
+                    │                │                │
+                    │              links              │
+                    │                │                │
+                    │                │                │
+                    │                ┿                │
+                    │                ┿                │
+┌───┐               │         ┌─ B2 ────┐             │               ┌───┐
+│ A │╂╂── links ──╂╂│         │         │             │╂╂── links ──╂╂│ B │
+└───┘               │         │  ┌────┐ │             │               └───┘
+                    │         │  │ F2 │ │             │
+                    │         │  └────┘ │             │
+                    │         │    ┿    │             │
+                    │         │    ┿    │             │
+                    │         │    │    │             │
+                    │         │    │    │             │
+                    │         │  links  │             │
+                    │         │    │    │             │
+                    │         │    │    │             │
+                    │         │    ┿    │             │
+                    │         │    ┿    │             │
+                    │         │  ┌────┐ │             │
+                    │         │  │ I2 │ │             │
+                    │         │  └────┘ │             │
+                    │         │         │             │
+                    │         └─────────┘             │
+                    │                                 │
+                    └─────────────────────────────────┘
 ]],
   },
   {

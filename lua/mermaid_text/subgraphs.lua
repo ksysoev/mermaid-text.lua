@@ -24,7 +24,7 @@ local M = {}
 ---@field lnum integer the line of its `subgraph` statement
 ---@field mentioned string[] the ids its statements name, in order, once each
 ---@field seen table<string, boolean>
----@field direction? mermaid_text.directions.Statement the last `direction` in it, for those of a flowchart
+---@field direction? mermaid_text.directions.Statement the last `direction` in it
 
 ---@class mermaid_text.Subgraphs
 ---@field private graph mermaid_text.Graph

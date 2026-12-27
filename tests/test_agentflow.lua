@@ -452,6 +452,9 @@ local SAME_DIRECTION = {
   { "in a crossed container with another one", "flow f\ndirection LR\nflow g\ndirection TB\na\nend\nb\nend\nc --> b" },
   { "that a second part of the container replaces", "flow f\ndirection LR\na\nend\nflow f\ndirection TB\nb\nend" },
   { "of a collapsed container that a link crosses", "flow f@{ view: collapsed }\ndirection LR\na\nend\na --> b" },
+  { "of a collapsed container", "flow f@{ view: collapsed }\ndirection LR\na --> c\nend\nf --> b" },
+  { "in a collapsed container", "flow f@{ view: collapsed }\nflow g\ndirection LR\na --> c\nend\nend\nf --> b" },
+  { "of an empty container", "flow f\ndirection LR\nend\nf --> b" },
 }
 
 T["direction in a container"] = MiniTest.new_set()
@@ -462,10 +465,39 @@ for _, case in ipairs(SAME_DIRECTION) do
   end
 end
 
+T["direction in a container"]["is the one it is drawn in, whatever the one around it"] = function()
+  local directions = { "TB", "BT", "LR", "RL" }
+  for _, outer in ipairs(directions) do
+    for _, inner in ipairs(directions) do
+      local body = "flow o\ndirection %s\nflow f\ndirection %s\na -->|x| b\nend\nc --> f --x d\nend"
+      local by_id = check.places(parse(body:format(outer, inner)))
+      eq({ outer, inner, check.follows(by_id.a, by_id.b, inner) }, { outer, inner, true })
+      eq({ outer, inner, check.follows(by_id.c, by_id.f, outer) }, { outer, inner, true })
+      eq({ outer, inner, check.follows(by_id.f, by_id.d, outer) }, { outer, inner, true })
+    end
+  end
+end
+
+-- { name, the lines after the keyword }: `a` is on the left of `b`, in a diagram from top to bottom.
+local OWN_DIRECTION = {
+  { "with a link to the container", "flow f\ndirection LR\na --> b\nend\nc --> f" },
+  { "for a container in it without one", "flow f\ndirection LR\nflow g\na --> b\nend\nend" },
+  { "with a link to a container in it that crosses that one", "flow f\ndirection LR\nflow g\na\nend\na --> b\nend" },
+  { "from the first part of the container", "flow f\ndirection LR\na\nend\nflow f\nb\na --> b\nend" },
+  { "with a collapsed container in it", "flow f\ndirection LR\nflow b@{ view: collapsed }\nx\nend\na --> x\nend" },
+  { "with a global node named in it", "flow f\ndirection LR\na --> b\ng\nend\nglobal\ng\nend\ng --> c" },
+}
+
+for _, case in ipairs(OWN_DIRECTION) do
+  T["direction in a container"]["is drawn: one " .. case[1]] = function()
+    local by_id = check.places(parse(case[2]))
+    eq(check.follows(by_id.a, by_id.b, "LR"), true)
+  end
+end
+
 T["errors"] = MiniTest.new_set()
 
 -- { the lines after the keyword, kind, message }
-local OWN_DIRECTION = "line 3: a direction of its own in a container is not supported yet"
 local SEVERAL_LINES = "line 2: quoted texts of several lines are not supported yet"
 
 local ERRORS = {
@@ -473,11 +505,6 @@ local ERRORS = {
   { "global\ndirection TB\na\nend", "unsupported", "line 3: direction statements are not supported yet" },
   { "flow f\ndirection TB; a\nend", "unsupported", "line 3: direction statements are not supported yet" },
   { "flow f\na; direction TB\nend", "unsupported", "line 3: direction statements are not supported yet" },
-  { "flow f\ndirection LR\na\nend", "unsupported", OWN_DIRECTION },
-  { "flow f\ndirection LR\na --> b\nend\nc --> f", "unsupported", OWN_DIRECTION },
-  { "flow f\ndirection LR\nflow g\na\nend\nb --> a\nend", "unsupported", OWN_DIRECTION },
-  { "flow f\ndirection LR\na\nend\nflow f\nb\nend", "unsupported", OWN_DIRECTION },
-  { "flow f\ndirection LR\na\nend\nglobal\na\nend\na --> b", "unsupported", OWN_DIRECTION },
   { "a>flag]", "unsupported", "line 2: node shapes are not supported yet" },
   { "a[/x\\]", "unsupported", "line 2: node shapes are not supported yet" },
   { "a(((x)))", "unsupported", "line 2: node shapes are not supported yet" },

@@ -139,7 +139,7 @@ local KINDS = {
   { "a swimlane diagram without nodes", "swimlane", "unsupported" },
   { "a swimlane diagram that does not parse", "swimlane\nsubgraph L\nA -->\nend", "syntax" },
   { "a swimlane diagram of too long links", "swimlane\nA " .. ("-"):rep(200) .. "> B", "too_large" },
-  { "an agentflow with a direction in a container", "agentflow\nflow f\ndirection LR\na\nend", "unsupported" },
+  { "an agentflow with a direction outside of containers", "agentflow\na\ndirection LR", "unsupported" },
   { "an agentflow that does not parse", "agentflow\na ==> b", "syntax" },
   { "an agentflow with a container that is not closed", "agentflow\nflow f\na", "syntax" },
   { "an agentflow without nodes", "agentflow", "syntax" },
