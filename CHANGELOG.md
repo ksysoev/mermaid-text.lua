@@ -137,6 +137,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - As in Mermaid, nothing in the metadata of an agentflow (`@{ ... }`) is a comment, so one after a value is part of the
   value. In the brackets of a mindmap's node only a line that starts with `%%` is a comment. Both hold over several lines,
   where text after `%%` was lost.
+- As in Mermaid, an HTML tag with attributes in double quotes does not end a `label` in double quotes in the metadata of
+  an agentflow or a kanban board, on one line or over several: `a@{ label: "x <b c="d">y</b>" }`. The rest of the label
+  was lost.
 - A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 - Some graphs, such as flowcharts with solid and dotted links between the same boxes or with a cycle, are drawn much

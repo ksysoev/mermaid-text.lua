@@ -151,16 +151,17 @@ local function without_comment(value)
 end
 
 ---The text of the YAML scalar `value`, or false for none.
----@param value string what follows the key, with "\1" for `\\` and "\2" for `\"`
+---@param value string what follows the key, with "\1" for `\\`, "\2" for `\"` and Text.ATTRIBUTE_QUOTE
 ---@return string|false
 local function read_scalar(value)
   value = util.trim(value)
   local quoted = value:match('^"([^"]*)"')
   if quoted then
-    quoted = unescape(quoted)
+    -- As in Mermaid, which puts all attributes in single quotes. In any other text they stay as they are written.
+    quoted = unescape(quoted):gsub(Text.ATTRIBUTE_QUOTE, "'")
     return quoted ~= "" and quoted
   end
-  value = value:gsub("\1", "\\\\"):gsub("\2", '\\"')
+  value = value:gsub("\1", "\\\\"):gsub("\2", '\\"'):gsub(Text.ATTRIBUTE_QUOTE, '"')
   if value:sub(1, 1) == "'" then
     quoted = value:sub(2):gsub("''", "\1"):match("^([^']*)'")
     if quoted then
@@ -180,7 +181,7 @@ local function read_scalar(value)
 end
 
 ---Read a block of metadata from after its `@{` at the scanner's position to its `}`. Quoted text may hold a
----`}`, and may go on over lines.
+---`}`, and may go on over lines. The double quotes around the attributes of an HTML tag in it do not end it.
 ---@param scanner mermaid_text.metadata.Scanner
 ---@return string[]|nil rows its text, by line; a quoted text of several lines is on one, with `<br>` in it
 ---@return mermaid_text.Error|nil err
@@ -193,8 +194,9 @@ local function read_rows(scanner)
   local pieces = {}
   local quoted = false
   while true do
-    local found = text:find(quoted and '"' or '["}]', pos)
-    if found and text:sub(found, found) == "}" then
+    local found = text:find(quoted and '["<]' or '["}]', pos)
+    local char = found and text:sub(found, found)
+    if found and char == "}" then
       pieces[#pieces + 1] = text:sub(pos, found - 1)
       rows[#rows + 1] = table.concat(pieces)
       if lnum > scanner.lnum then
@@ -205,7 +207,15 @@ local function read_rows(scanner)
       return rows
     end
     pieces[#pieces + 1] = text:sub(pos, found)
-    if found then
+    if found and char == "<" then
+      pos = found + 1
+      local tag, last, after = Text.open_tag(text, found, scanner.lines, lnum, scanner.comments ~= nil)
+      local marked = tag and Text.mark_attributes(tag)
+      if marked then
+        pieces[#pieces + 1] = marked:sub(2):gsub("\n", "<br>")
+        text, pos, lnum = last > lnum and scanner.lines[last] or text, after, last
+      end
+    elseif found then
       pos = found + 1
       quoted = not quoted
     else

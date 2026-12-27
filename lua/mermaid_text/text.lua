@@ -286,6 +286,73 @@ function M.quote_attributes(text)
   end))
 end
 
+---What stands for the double quotes around an attribute in metadata, see mark_attributes().
+M.ATTRIBUTE_QUOTE = "\3"
+
+---The HTML tag that starts at `pos` of `line` and may go on over the lines below. It ends at the first `>`, and has no
+---`<` in it.
+---@param line string line `lnum`, or what is kept of it
+---@param pos integer where a `<` is
+---@param lines string[]
+---@param lnum integer
+---@param comments? boolean whether lines that start with `%%` are left out
+---@return string|nil tag with its line breaks; nil when there is none
+---@return integer lnum the line it ends on
+---@return integer after the position after it there
+function M.open_tag(line, pos, lines, lnum, comments)
+  local pieces = {}
+  local from = pos + 1
+  if not line:find("^%w", from) then
+    return nil, lnum, pos
+  end
+  while line do
+    local stop = line:find("[<>]", from)
+    pieces[#pieces + 1] = line:sub(from, stop)
+    if stop then
+      if line:sub(stop, stop) == "<" then
+        break
+      end
+      return "<" .. table.concat(pieces, "\n"), lnum, stop + 1
+    end
+    repeat
+      lnum = lnum + 1
+      line = lines[lnum]
+    until not (comments and line and line:find("^%s*%%%%"))
+    from = 1
+  end
+  return nil, lnum, pos
+end
+
+---Whether `value`, what is between two double quotes in metadata, goes from the end of a text to the start of one in a
+---later item: it has the `}` that ends the metadata, and what opens a text at its end.
+---@param value string
+---@return boolean
+local function leaves_metadata(value)
+  local depth = 0
+  for brace, after in value:gmatch("([{}])()") do
+    depth = depth + (brace == "{" and 1 or -1)
+    if depth < 0 then
+      return value:find("%S", after) ~= nil and value:find("[%s%[%({:,|%-]$") ~= nil
+    end
+  end
+  return false
+end
+
+---`tag`, one that starts in a text in double quotes in metadata, with ATTRIBUTE_QUOTE for the double quotes around its
+---attributes: they do not end that text. It stays as long as it was.
+---@param tag string as open_tag() gives it
+---@return string|nil marked nil when a quote in it ends the text, so that it is no tag
+function M.mark_attributes(tag)
+  local whole = true
+  local marked = tag:gsub('="([^"]*)"', function(value)
+    whole = whole and not leaves_metadata(value)
+    return "=" .. M.ATTRIBUTE_QUOTE .. value .. M.ATTRIBUTE_QUOTE
+  end)
+  if whole and not marked:gsub('\\"', ""):find('"', 1, true) then
+    return marked
+  end
+end
+
 ---`text`, cut to the longest piece of source an error quotes.
 ---@param text string
 ---@param measure mermaid_text.Measure
