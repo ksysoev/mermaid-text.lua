@@ -177,6 +177,9 @@ local REFUSES = {
   { "a colon after the keyword and a space", ": clear", 'line 2: cannot parse ": clear"' },
   { "an item that is not closed", 'clear\n"a"\n"b\nclear', 'line 4: cannot parse ""b"' },
   { "a label that is not closed", "clear --> complex : 'b\nclear", 'line 2: cannot parse "clear --> complex : …"' },
+  { "a line that is not closed by another `---`", "clear\n---\ncomplex", 'line 3: cannot parse "---"' },
+  -- It takes minutes when the start of the line is not looked for in linear time.
+  { "a mistake below a very long line", 'clear "' .. ("a"):rep(300000) .. '"\nb', 'line 3: cannot parse "b"' },
   { "a mistake after a text of several lines", 'clear "a\nb"\nc', 'line 4: cannot parse "c"' },
 }
 
@@ -184,6 +187,13 @@ for _, case in ipairs(REFUSES) do
   T["refuses"][case[1]] = function()
     local diagram, err = render("cynefin\n" .. case[2])
     eq({ diagram, err }, { nil, { kind = "syntax", message = case[3] } })
+  end
+end
+
+T["refuses"]["a block between `---`, which Mermaid skips"] = function()
+  for body, lnum in pairs({ ["---\na: it's\n---\nclear"] = 2, ['clear "a"\n--- \n---'] = 3, ["clear ---\n---\n"] = 2 }) do
+    local message = ("line %d: blocks between `---` in a diagram are not supported yet"):format(lnum)
+    eq({ render("cynefin\n" .. body) }, { nil, { kind = "unsupported", message = message } })
   end
 end
 

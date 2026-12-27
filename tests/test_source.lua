@@ -61,6 +61,8 @@ T["read()"]["knows the quotes of a cynefin diagram, and that a title has none"] 
     { "clear:::my-title 'a %% b'", "clear:::my-title 'a %% b'" },
     { "clear ::icon(a title b) 'a %% b'", "clear ::icon(a title b) 'a %% b'" },
     { "clear:::a title It's %% b", "clear:::a title It's" },
+    { "clear ::icon(it's) 'a %% b' %% c", "clear ::icon(it's) 'a %% b'" },
+    { ":::x style clear fill:'red %% a", ":::x style clear fill:'red" },
     { "accTitle: a", "" },
     { "complex 'accTitle: a' accTitle: it's", "complex 'accTitle: a'" },
   }) do

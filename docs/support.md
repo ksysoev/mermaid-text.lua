@@ -578,8 +578,9 @@ Not drawn: the subtitles of the domains ("Probe → Sense → Respond", "Emergen
 cliff between clear and chaotic. The `cynefin` part of the `config` is ignored: `width`, `height`, `padding`,
 `showDomainDescriptions`, `boundaryAmplitude` and `seed`. Mermaid has no styling in cynefin diagrams. Here `classDef`,
 `class`, `style`, `linkStyle`, `click`, `link` and `links` at the start of a line are ignored, and so are a class
-(`:::name`) and an icon (`::icon(...)`) after a domain, an item or a transition. All the syntax of Mermaid 13 is read, so
-nothing is an error of the kind `unsupported`.
+(`:::name`) and an icon (`::icon(...)`) after a domain, an item or a transition.
+
+A block between two lines `---` below the keyword, which Mermaid skips, is an error of the kind `unsupported`.
 
 ### Timelines
 

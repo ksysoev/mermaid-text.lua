@@ -211,6 +211,7 @@ local KINDS = {
   { "a packet of too many fields", "packet" .. ('\n+1: "a"'):rep(501), "too_large" },
   { "a packet of too many rows", 'packet\n+99999: "a"', "too_large" },
   { "a cynefin diagram that does not parse", "cynefin\ncomplex a", "syntax" },
+  { "a cynefin diagram with a block of YAML in it", "cynefin\n---\na: b\n---\nclear", "unsupported" },
   { "a cynefin diagram with an item of no domain", 'cynefin\n"a"', "syntax" },
   { "a cynefin diagram of too many items", "cynefin\nclear" .. (' "a"'):rep(201), "too_large" },
   { "a cynefin diagram of too many transitions", "cynefin" .. ("\nclear --> complex"):rep(101), "too_large" },

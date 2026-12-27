@@ -39,7 +39,7 @@ local DOMAINS = { "complex", "complicated", "clear", "chaotic", "confusion" }
 local function cannot_parse(text, pos, measure)
   local before = text:sub(1, pos - 1)
   local _, breaks = before:gsub("\n", "")
-  local line = before:match("[^\n]*$") .. text:match("^[^\n]*", pos)
+  local line = text:match("^[^\n]*", before:match("^.*\n()") or 1)
   return errors.cannot_parse(Text.strip(line), measure, breaks + 1)
 end
 
@@ -152,6 +152,11 @@ function M.parse(lines, measure)
     local word_end = start + #word
     local blank_after = word_end > #text or Text.skip_blanks(text, word_end) > word_end
     local domain, domain_end = read_domain(text, start)
+    local opener_end = text:match("^%-%-%-[ \t\r]*()\n", start)
+    if opener_end and text:find("\n---", opener_end, true) then
+      local _, breaks = text:sub(1, start):gsub("\n", "")
+      return nil, errors.not_supported("blocks between `---` in a diagram are", breaks + 1)
+    end
     if at_start and blank_after and Text.STYLING_WORDS[word] then
       pos = text:find("\n", start, true) or #text + 1
     elseif blank_after and word == "title" then

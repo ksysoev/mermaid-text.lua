@@ -588,13 +588,6 @@ local function after_header(text, place)
   return text:match("^[LTB][RBT]%s*:%s*()", start) or start
 end
 
----Spaces, as many as `text` has bytes.
----@param text string
----@return string
-local function blanks(text)
-  return (" "):rep(#text)
-end
-
 ---The first text without quotes in a part of a line of a cynefin diagram: a title, or a text for screen readers. It goes
 ---on to the end of the line, and may come after the items of a domain.
 ---@param line string
@@ -603,8 +596,7 @@ end
 ---@return integer|nil pos
 ---@return boolean is_title
 local function find_bare_text(line, first, last)
-  -- Without the names of classes and icons, which may be the same words.
-  local part = line:sub(first, last):gsub(":::[%w_%-]+", blanks):gsub("::icon%([^)]*%)", blanks)
+  local part = line:sub(first, last)
   local title = part:match("()title%f[%z%s\194\227]")
   local pos = part:match("()acc[TD]%l%l%l%l%f[%A]")
   while pos and pos < (title or math.huge) do
@@ -614,6 +606,26 @@ local function find_bare_text(line, first, last)
     pos = part:match("()acc[TD]%l%l%l%l%f[%A]", pos + 1)
   end
   return title and first + title - 1, title ~= nil
+end
+
+---The first classes and icons in a part of a line of a cynefin diagram. Their names may have an apostrophe or the word of
+---a title in them.
+---@param line string
+---@param first integer
+---@param last integer
+---@return integer|nil pos
+---@return integer|nil after the position after them and the white space there
+local function find_decoration(line, first, last)
+  local part = line:sub(first, last)
+  local pos = part:find("::", 1, true)
+  while pos do
+    local start = first + pos - 1
+    local after = Text.skip_decorations(line, start)
+    if after > start then
+      return start, after
+    end
+    pos = part:find("::", pos + 1, true)
+  end
 end
 
 ---The first thing in `line` of a git graph, a packet or a cynefin diagram that draws nothing in any type. Only quotes
@@ -641,46 +653,52 @@ local function find_skipped_after_quotes(line, kept, quotes, place)
       -- Those that start with a number have a label. In a title, an apostrophe opens none.
       quotes.allowed = line:find("^[%d%+]", statement) ~= nil
     elseif place == "domains" then
-      quotes.allowed = not Text.STYLING_WORDS[line:match("^%a*", statement)]
+      quotes.allowed = not Text.STYLING_WORDS[line:match("^%a*", (Text.skip_decorations(line, statement)))]
     else
       quotes.allowed = COMMIT_WORDS[line:match("^[%w_%-]+", statement)] or false
     end
   end
   local pos = 1
   while true do
-    local found
+    ---@type integer|nil, integer|nil, integer|nil
+    local found, decoration, after_decoration
     if quotes.open then
       found = line:find(quotes.open == '"' and '["\\]' or "['\\]", pos)
     else
       found = line:find(quotes.allowed and "[\"'%%]" or "%%", pos)
       if place == "domains" and quotes.allowed then
-        local text, is_title = find_bare_text(line, pos, (found or #line + 1) - 1)
+        local last = (found or #line + 1) - 1
+        decoration, after_decoration = find_decoration(line, pos, last)
+        local text, is_title = find_bare_text(line, pos, decoration and decoration - 1 or last)
         if text and not is_title then
           local what, after = accessibility(line, text)
           return what, text, after
         elseif text then
           -- An apostrophe in a title opens nothing.
           quotes.allowed = false
-          found = line:find("%", text, true)
+          found, after_decoration = line:find("%", text, true), nil
         end
       end
     end
-    if not found then
+    if after_decoration then
+      pos = after_decoration
+    elseif not found then
       return nil
-    end
-    local char = line:sub(found, found)
-    pos = found + 1
-    if char == "\\" then
-      pos = found + 2
-    elseif quotes.open then
-      quotes.open = nil
-    elseif char ~= "%" then
-      quotes.open = char
-    elseif line:sub(found + 1, found + 1) == "%" then
-      if line:sub(found + 2, found + 2) == "{" then
-        return "directive", found, found + 3
+    else
+      local char = line:sub(found, found)
+      pos = found + 1
+      if char == "\\" then
+        pos = found + 2
+      elseif quotes.open then
+        quotes.open = nil
+      elseif char ~= "%" then
+        quotes.open = char
+      elseif line:sub(found + 1, found + 1) == "%" then
+        if line:sub(found + 2, found + 2) == "{" then
+          return "directive", found, found + 3
+        end
+        return "line", found
       end
-      return "line", found
     end
   end
 end
