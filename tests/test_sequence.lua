@@ -13,6 +13,9 @@ local sequence = require("mermaid_text.sequence")
 
 local eq = MiniTest.expect.equality
 
+-- The default limits.
+local LIMITS = mermaid.TYPES[2].limits
+
 local T = MiniTest.new_set()
 
 -- render() with Neovim's measure.
@@ -1818,11 +1821,11 @@ local function large(participants, messages, span)
 end
 
 T["render()"]["does not draw a diagram of too many participants, messages or notes"] = function()
-  eq({ render(large(mermaid.MAX_PARTICIPANTS + 1, 1, 1)) }, {
+  eq({ render(large(LIMITS.participants + 1, 1, 1)) }, {
     nil,
     { kind = "too_large", message = "too large to draw (31 participants, 1 messages and notes)" },
   })
-  local source = large(2, mermaid.MAX_SEQUENCE_ITEMS, 1)
+  local source = large(2, LIMITS.items, 1)
   eq(render(source) ~= nil, true)
   eq({ render(source .. "\nNote over P1: One more") }, {
     nil,
@@ -1832,16 +1835,16 @@ end
 
 T["render()"]["does not draw a diagram of too many blocks, or of blocks nested too deep"] = function()
   local lines = { "sequenceDiagram" }
-  for _ = 1, mermaid.MAX_BLOCKS + 1 do
+  for _ = 1, LIMITS.blocks + 1 do
     vim.list_extend(lines, { "opt", "A->>B: x", "end" })
   end
   eq({ render(table.concat(lines, "\n")) }, { nil, { kind = "too_large", message = "too large to draw (51 blocks)" } })
   local function nested(depth)
     return "sequenceDiagram\n" .. ("loop\n"):rep(depth) .. "A->>B: x\n" .. ("end\n"):rep(depth)
   end
-  eq(render(nested(mermaid.MAX_BLOCK_DEPTH)) ~= nil, true)
+  eq(render(nested(LIMITS.block_depth)) ~= nil, true)
   eq(
-    { render(nested(mermaid.MAX_BLOCK_DEPTH + 1)) },
+    { render(nested(LIMITS.block_depth + 1)) },
     { nil, { kind = "too_large", message = "too large to draw (blocks nested 9 deep)" } }
   )
 end
@@ -1863,7 +1866,7 @@ T["render()"]["does not draw a diagram of too many rows"] = function()
   eq({ render_in_time(parts) }, { nil, { kind = "too_large", message = "too large to draw (10010 rows)" } })
   local text = "sequenceDiagram\nA->>B: x" .. ("<br>x"):rep(5000)
   eq({ render_in_time(text) }, { nil, { kind = "too_large", message = "too large to draw (5007 rows)" } })
-  local messages = "sequenceDiagram" .. ("\nA->>B: x" .. ("<br>x"):rep(500)):rep(mermaid.MAX_SEQUENCE_ITEMS)
+  local messages = "sequenceDiagram" .. ("\nA->>B: x" .. ("<br>x"):rep(500)):rep(LIMITS.items)
   eq({ render_in_time(messages) }, { nil, { kind = "too_large", message = "too large to draw (100405 rows)" } })
   local notes = "sequenceDiagram\nNote over A: x" .. ("<br>x"):rep(5000)
   eq({ render_in_time(notes) }, { nil, { kind = "too_large", message = "too large to draw (5009 rows)" } })
@@ -1881,7 +1884,7 @@ T["render()"]["does not draw a diagram of too many columns"] = function()
   local function wide(columns)
     return "sequenceDiagram\nA->>B: " .. ("x"):rep(columns - 8)
   end
-  local limit = mermaid.MAX_SEQUENCE_COLUMNS
+  local limit = LIMITS.columns
   eq(assert(render_in_time(wide(limit))).width, limit)
   eq(
     { render_in_time(wide(limit + 1)) },
@@ -1915,7 +1918,7 @@ T["render()"]["does not draw a diagram of too many columns"] = function()
   end
   -- As many rows as are drawn, each as wide as a diagram may be.
   local rows = { "sequenceDiagram\nA->>B: " .. ("x"):rep(60000) }
-  for _ = 2, mermaid.MAX_SEQUENCE_ITEMS do
+  for _ = 2, LIMITS.items do
     rows[#rows + 1] = "A->>B: x" .. ("<br>x"):rep(2)
   end
   eq(
@@ -1965,7 +1968,7 @@ T["render()"]["counts at least the rows a diagram is drawn on"] = function()
       local lines = rows - assert(render(source)).height - 1
       return render(source .. "\nA->>B: " .. ("x<br>"):rep(lines - 1) .. "x")
     end
-    local limit = mermaid.MAX_SEQUENCE_ROWS
+    local limit = LIMITS.rows
     eq({ source, assert(filled(limit - 10)).height }, { source, limit - 10 })
     for rows = limit - 9, limit do
       local diagram = filled(rows)
@@ -1981,49 +1984,49 @@ T["render()"]["draws the largest diagrams it accepts without a long pause"] = fu
   -- second for the widest one, full of text. The bound leaves
   -- room for a slow CI runner, and still fails for a layout that takes seconds.
   local blocks = { "sequenceDiagram" }
-  for index = 1, mermaid.MAX_PARTICIPANTS do
+  for index = 1, LIMITS.participants do
     blocks[#blocks + 1] = ("participant P%d as Participant %d"):format(index, index)
   end
   local open = 0
-  for index = 1, mermaid.MAX_BLOCKS do
-    if open == mermaid.MAX_BLOCK_DEPTH then
+  for index = 1, LIMITS.blocks do
+    if open == LIMITS.block_depth then
       vim.list_extend(blocks, vim.split(("end "):rep(open), " ", { trimempty = true }))
       open = 0
     end
-    local own = index % mermaid.MAX_PARTICIPANTS + 1
+    local own = index % LIMITS.participants + 1
     vim.list_extend(blocks, {
       "alt Case " .. index,
-      ("P1->>+P%d: Over every lifeline"):format(mermaid.MAX_PARTICIPANTS),
+      ("P1->>+P%d: Over every lifeline"):format(LIMITS.participants),
       "else",
-      ("Note over P1,P%d: Over every lifeline"):format(mermaid.MAX_PARTICIPANTS),
-      ("P%d-->>-P1: Back"):format(mermaid.MAX_PARTICIPANTS),
+      ("Note over P1,P%d: Over every lifeline"):format(LIMITS.participants),
+      ("P%d-->>-P1: Back"):format(LIMITS.participants),
       ("P%d->>P%d: To itself"):format(own, own),
     })
     open = open + 1
   end
   vim.list_extend(blocks, vim.split(("end "):rep(open), " ", { trimempty = true }))
   -- As many rows as are drawn, of messages over all the columns, each with its participants active.
-  local rows = { large(mermaid.MAX_PARTICIPANTS, 0, 1) }
-  local count = mermaid.MAX_SEQUENCE_ITEMS
+  local rows = { large(LIMITS.participants, 0, 1) }
+  local count = LIMITS.items
   -- The rows of the boxes, of the blank ones around the messages, and of a line for each message.
-  local lines = mermaid.MAX_SEQUENCE_ROWS - 5 - count
+  local lines = LIMITS.rows - 5 - count
   for index = 1, count do
     local text = ("Line<br>"):rep(math.floor(lines / count) + (index <= lines % count and 1 or 0) - 1)
-    rows[#rows + 1] = ("P1->>+P%d: %sLine"):format(mermaid.MAX_PARTICIPANTS, text)
+    rows[#rows + 1] = ("P1->>+P%d: %sLine"):format(LIMITS.participants, text)
   end
   -- The same rows, as wide as a diagram may be: a text over all the columns on each.
-  local columns = mermaid.MAX_SEQUENCE_COLUMNS
+  local columns = LIMITS.columns
   local wide = { "sequenceDiagram" }
   -- A note over two participants is four cells wider than its text; ten rows and a blank one each.
   local note = ("x"):rep(columns - 4)
-  for _ = 1, math.floor((mermaid.MAX_SEQUENCE_ROWS - 5) / 11) do
+  for _ = 1, math.floor((LIMITS.rows - 5) / 11) do
     wide[#wide + 1] = "Note over A,B: " .. (note .. "<br>"):rep(7) .. note
   end
   local cases = {
     table.concat(rows, "\n"),
     table.concat(wide, "\n"),
-    large(mermaid.MAX_PARTICIPANTS, mermaid.MAX_SEQUENCE_ITEMS, 1),
-    large(mermaid.MAX_PARTICIPANTS, mermaid.MAX_SEQUENCE_ITEMS, mermaid.MAX_PARTICIPANTS - 1),
+    large(LIMITS.participants, LIMITS.items, 1),
+    large(LIMITS.participants, LIMITS.items, LIMITS.participants - 1),
     table.concat(blocks, "\n"),
   }
   for index, source in ipairs(cases) do
@@ -2032,9 +2035,9 @@ T["render()"]["draws the largest diagrams it accepts without a long pause"] = fu
     local elapsed = (vim.uv.hrtime() - start) / 1e6
     assert(diagram, err and err.message)
     eq(#diagram.lines, diagram.height)
-    eq({ index, diagram.height }, { index, index == 1 and mermaid.MAX_SEQUENCE_ROWS or diagram.height })
+    eq({ index, diagram.height }, { index, index == 1 and LIMITS.rows or diagram.height })
     eq({ index, diagram.width }, { index, index == 2 and columns or diagram.width })
-    eq({ index, diagram.width <= columns, diagram.height <= mermaid.MAX_SEQUENCE_ROWS }, { index, true, true })
+    eq({ index, diagram.width <= columns, diagram.height <= LIMITS.rows }, { index, true, true })
     if elapsed > 1000 then
       error(("drawing the large diagram %d took %.0f ms"):format(index, elapsed), 0)
     end

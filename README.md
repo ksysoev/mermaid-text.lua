@@ -54,6 +54,29 @@ local diagram, err = require("mermaid_text").render(source, { measure = measure 
 Make the table once, not for each call: a drawing is remembered for the functions that measured it. A `measure`
 without both functions is a mistake in the host's code, and `render` throws an error.
 
+`render` works at once, while the host waits, so each diagram type limits the size of what it draws. A larger diagram
+gives an error of the kind `"too_large"`. A host changes the limits for a call with `opts.limits`:
+
+```lua
+local diagram, err = require("mermaid_text").render(source, { limits = { flowchart = { nodes = 200, edges = 300 } } })
+```
+
+| Type | Limit | Default | The most |
+| --- | --- | --- | --- |
+| `flowchart` | `nodes` | 100 | nodes; also the ranks that all long links together may add |
+| `flowchart` | `edges` | 100 | links |
+| `flowchart` | `subgraphs` | 50 | subgraphs |
+| `sequence` | `participants` | 30 | participants |
+| `sequence` | `items` | 200 | messages and notes together |
+| `sequence` | `blocks` | 50 | blocks (`loop`, `alt`, ...) |
+| `sequence` | `block_depth` | 8 | blocks nested in each other |
+| `sequence` | `rows` | 1000 | rows of the drawing |
+| `sequence` | `activations` | 1000 | `activate` and `deactivate` statements |
+| `sequence` | `columns` | 700 | columns of the drawing |
+
+The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
+limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.
+
 A drawn `diagram` has:
 
 - `lines`: its rows, as strings.
@@ -67,7 +90,7 @@ fit to show to a user, and a `kind`:
 | --- | --- |
 | `"unsupported"` | Mermaid knows the diagram type or the syntax, but it is not drawn yet; also any unknown type |
 | `"syntax"` | The source cannot be parsed, or has nothing to draw; Mermaid syntax the parser does not recognize gives this too |
-| `"too_large"` | The diagram exceeds a size limit |
+| `"too_large"` | The diagram exceeds a size limit of its type (`opts.limits`) |
 | `"glyph_width"` | The box characters are not one cell wide by `opts.measure`, as with Neovim's when `'ambiwidth'` is `double` |
 | `"internal"` | A bug in a parser or a layout; `detail` has the original error and its traceback, to log |
 

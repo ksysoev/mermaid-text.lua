@@ -15,6 +15,9 @@ local check = require("tests.check")
 
 local eq = MiniTest.expect.equality
 
+-- The default limits.
+local LIMITS = mermaid.TYPES[1].limits
+
 local T = MiniTest.new_set()
 
 -- render() with Neovim's measure.
@@ -2644,10 +2647,10 @@ local function long_edges(direction, nodes, edges, back, labeled)
 end
 
 T["render()"]["does not draw a graph with too many nodes or edges"] = function()
-  eq(mermaid.MAX_NODES, 100)
-  eq(mermaid.MAX_EDGES, 100)
+  eq(LIMITS.nodes, 100)
+  eq(LIMITS.edges, 100)
   local nodes = { "graph TD" }
-  for index = 1, mermaid.MAX_NODES do
+  for index = 1, LIMITS.nodes do
     nodes[#nodes + 1] = "N" .. index
   end
   local diagram = render(table.concat(nodes, "\n"))
@@ -2658,15 +2661,15 @@ T["render()"]["does not draw a graph with too many nodes or edges"] = function()
     { nil, { kind = "too_large", message = "too large to draw (101 nodes, 0 edges)" } }
   )
   -- 30 nodes: enough pairs for more than 100 edges.
-  eq(render(long_edges("LR", 30, mermaid.MAX_EDGES)) ~= nil, true)
-  local source = long_edges("LR", 30, mermaid.MAX_EDGES + 1)
+  eq(render(long_edges("LR", 30, LIMITS.edges)) ~= nil, true)
+  local source = long_edges("LR", 30, LIMITS.edges + 1)
   -- The parse stops at the edge past the limit.
   eq({ render(source) }, { nil, { kind = "too_large", message = "too large to draw (more than 100 edges)" } })
   eq({ render(source) }, { nil, { kind = "too_large", message = "too large to draw (more than 100 edges)" } })
 end
 
 T["render()"]["does not draw a graph with too many subgraphs"] = function()
-  eq(mermaid.MAX_SUBGRAPHS, 50)
+  eq(LIMITS.subgraphs, 50)
   -- Nested around one link: each frame adds its sides to every rank it spans.
   local function nested(count)
     local lines = { "graph TD" }
@@ -2679,10 +2682,10 @@ T["render()"]["does not draw a graph with too many subgraphs"] = function()
     end
     return table.concat(lines, "\n")
   end
-  local diagram, err = render(nested(mermaid.MAX_SUBGRAPHS))
+  local diagram, err = render(nested(LIMITS.subgraphs))
   assert(diagram, err and err.message)
   eq(
-    { render(nested(mermaid.MAX_SUBGRAPHS + 1)) },
+    { render(nested(LIMITS.subgraphs + 1)) },
     { nil, { kind = "too_large", message = "too large to draw (51 subgraphs)" } }
   )
   eq({ render(nested(400)) }, { nil, { kind = "too_large", message = "too large to draw (400 subgraphs)" } })
@@ -2694,9 +2697,9 @@ T["render()"]["does not draw a graph whose links cross too many ranks"] = functi
   local function source(dashes)
     return ("graph TD\nA -->|text| B\nB %s> C"):format(("-"):rep(dashes))
   end
-  local diagram, err = render(source(mermaid.MAX_NODES + 1))
+  local diagram, err = render(source(LIMITS.nodes + 1))
   assert(diagram, err and err.message)
-  eq({ render(source(mermaid.MAX_NODES + 2)) }, {
+  eq({ render(source(LIMITS.nodes + 2)) }, {
     nil,
     { kind = "too_large", message = "too large to draw (links 101 ranks longer than the shortest)" },
   })
@@ -2719,19 +2722,19 @@ T["render()"]["draws the largest graphs it accepts without a long pause"] = func
     { "TD", 40, true },
     { "LR", 30, true },
     { "LR", 60, false },
-    { "TD", mermaid.MAX_NODES, false },
+    { "TD", LIMITS.nodes, false },
     { "TD", 40, true, true },
     { "LR", 60, false, true },
   }
   for _, case in ipairs(cases) do
-    local source = long_edges(case[1], case[2], mermaid.MAX_EDGES, case[3], case[4])
+    local source = long_edges(case[1], case[2], LIMITS.edges, case[3], case[4])
     local start = vim.uv.hrtime()
     local diagram, err = render(source)
     local elapsed = (vim.uv.hrtime() - start) / 1e6
     assert(diagram, err and err.message)
     eq(#diagram.lines, diagram.height)
     if elapsed > 3000 then
-      error(("drawing %d nodes and %d edges took %.0f ms"):format(case[2], mermaid.MAX_EDGES, elapsed), 0)
+      error(("drawing %d nodes and %d edges took %.0f ms"):format(case[2], LIMITS.edges, elapsed), 0)
     end
   end
 end
@@ -2741,7 +2744,7 @@ T["render()"]["draws the largest graphs with subgraphs it accepts without a long
   -- them: about 250 ms each on a developer's machine, and up to 560 ms with labels. The bound is
   -- the same as above.
   local function source(direction, nodes, labeled)
-    local lines = vim.split(long_edges(direction, nodes, mermaid.MAX_EDGES, false, labeled), "\n", { plain = true })
+    local lines = vim.split(long_edges(direction, nodes, LIMITS.edges, false, labeled), "\n", { plain = true })
     local header = table.remove(lines, 1)
     local groups = { header }
     for group = 0, math.ceil(nodes / 5) - 1 do
@@ -2759,8 +2762,7 @@ T["render()"]["draws the largest graphs with subgraphs it accepts without a long
     end
     return table.concat(vim.list_extend(groups, lines), "\n")
   end
-  local cases =
-    { { "TD", mermaid.MAX_NODES }, { "LR", 60 }, { "TD", 40, true }, { "LR", 30, true }, { "BT", 50, true } }
+  local cases = { { "TD", LIMITS.nodes }, { "LR", 60 }, { "TD", 40, true }, { "LR", 30, true }, { "BT", 50, true } }
   for _, case in ipairs(cases) do
     local start = vim.uv.hrtime()
     local diagram, err = render(source(case[1], case[2], case[3]))
