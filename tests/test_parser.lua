@@ -291,17 +291,16 @@ T["edges"]["take o and x before a line as a node when a space follows"] = functi
   eq(parse("graph TD\no --> x\nx --o o").edges, { "o>x", "x>o head=circle" })
 end
 
-T["edges"]["may have different heads at their ends, or one at the start only"] = function()
+T["edges"]["may have different heads at their ends, but none at the start only"] = function()
   eq(parse("graph TD\nA <--o B o==x C x-.-> D").edges, {
     "A>B head=circle tail=arrow",
     "B>C line=thick head=cross tail=circle",
     "C>D line=dotted tail=cross",
   })
   eq(parse("graph TD\nA o-- text --> B").edges, { "A>B tail=circle label=text" })
-  eq(parse("graph TD\nA <---|text| B o--- C").edges, {
-    "A>B head=none tail=arrow label=text",
-    "B>C head=none tail=circle",
-  })
+  for _, link in ipairs({ "<---", "o---", "x-.-", "<---|text|", "o-- text ---" }) do
+    eq(err_of("graph TD\nA " .. link .. " B"), ('line 2: cannot parse "%s B"'):format(link))
+  end
 end
 
 T["edges"]["need a whole line after the head at their start"] = function()

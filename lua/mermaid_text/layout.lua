@@ -1336,8 +1336,9 @@ local function size_loops(vertex, metrics, measure, direction)
       if direction == "RL" then
         left, right = right, left
       end
-      loop.msize = math.max(loop.msize, left > 0 and left + TEXT_STEP + 2 or 0)
-      after[index] = right > 0 and right + TEXT_STEP or 0
+      -- Two blanks after a text, so it reads as the one of the line before it (LOOP_GAP is another).
+      loop.msize = math.max(loop.msize, left > 0 and left + TEXT_STEP + 3 or 0)
+      after[index] = right > 0 and right + TEXT_STEP + 1 or 0
       loop.label_m = math.floor((loop.msize - 2 - (label_m + 2)) / 2)
     elseif texts and #label > 0 then
       loop.label_m = 1

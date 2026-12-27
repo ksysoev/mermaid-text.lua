@@ -481,9 +481,11 @@ local function read_link(scanner)
       end
     end
   end
-  if not link then
+  if not link or (tail and not link.head) then
+    -- A head only at the start of a link: Mermaid accepts it and draws a line without a head. (It also
+    -- leaves out a start that differs from the end, which this package draws as it is written.)
     scanner.pos = start
-    return cannot_parse(scanner, blank)
+    return cannot_parse(scanner, link ~= nil or blank)
   end
   link.tail = tail
   skip_spaces(scanner)

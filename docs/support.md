@@ -19,7 +19,8 @@ Mermaid's `flowchart-elk`, a flowchart with another layout, is not drawn.
 
 What the ends of the lines between boxes look like, here at a box to the right (`─►│`). A pointed one turns with its
 line. Flowcharts have arrows, circles and crosses, on either end or on both, alike or not; the others are for the class
-and ER diagrams to come.
+and ER diagrams to come. A flowchart's link with different ends, such as `A o--> B`, is drawn as it is written, where
+Mermaid leaves out the end at its start.
 
 | End | Drawn | Up, down, left | Meaning |
 | --- | --- | --- | --- |
