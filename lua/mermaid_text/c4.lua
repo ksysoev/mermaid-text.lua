@@ -176,12 +176,23 @@ local function cannot_parse(state)
   return nil, errors.cannot_parse(rest ~= "" and rest or state.text, state.measure, state.lnum)
 end
 
+---Move after white space. A no-break space is one between arguments.
+---@param state mermaid_text.c4.State
+local function skip_spaces(state)
+  local pos = state.pos
+  repeat
+    state.pos = pos
+    pos = state.text:match("^%s+()", pos) or state.text:match("^" .. Text.NBSP .. "()", pos)
+  until not pos
+end
+
 ---Move after `pattern` when it is next, after white space.
 ---@param state mermaid_text.c4.State
 ---@param pattern string without captures
 ---@return boolean
 local function accept(state, pattern)
-  local after = state.text:match("^%s*" .. pattern .. "()", state.pos)
+  skip_spaces(state)
+  local after = state.text:match("^" .. pattern .. "()", state.pos)
   state.pos = after or state.pos
   return after ~= nil
 end
@@ -190,7 +201,8 @@ end
 ---@param state mermaid_text.c4.State
 ---@return boolean
 local function at_end(state)
-  return not state.text:find("%S", state.pos)
+  skip_spaces(state)
+  return state.pos > #state.text
 end
 
 ---The lines of an argument. A written `\n` breaks a line too.
@@ -276,7 +288,7 @@ local function read_arguments(state, slots)
       if name then
         values[name] = value
       end
-      if not accept(state, ",") and not state.text:find("^%s*%)", state.pos) then
+      if not accept(state, ",") and not state.text:find("^%)", state.pos) then
         if state.pos > #state.text then
           return fail(state, "a macro has no `)`")
         end
@@ -387,19 +399,43 @@ local function read_macro(state, macro)
   return true
 end
 
+---Skip a macro that only styles the diagram: to after its last `)`, or to the end of the line when it has none.
+---@param state mermaid_text.c4.State
+---@param pos integer of its `(`
+local function skip_macro(state, pos)
+  local depth = 0
+  ---@type integer|nil
+  local next_pos = pos
+  while next_pos do
+    local at = state.text:find('[%(%)"]', next_pos)
+    local char = at and state.text:sub(at, at)
+    if char == '"' then
+      at = state.text:find('"', at + 1, true)
+    elseif at then
+      depth = depth + (char == "(" and 1 or -1)
+      if depth == 0 then
+        state.pos = at + 1
+        return
+      end
+    end
+    next_pos = at and at + 1
+  end
+  state.pos = #state.text + 1
+end
+
 ---Read one statement that starts with a word.
 ---@param state mermaid_text.c4.State
 ---@return boolean|nil ok
 ---@return mermaid_text.Error|nil err
 local function read_statement(state)
   local text = state.text
-  local word, after = text:match("^%s*([%a_]+)()", state.pos)
+  local word, after = text:match("^([%a_]+)()", state.pos)
   if not word then
     return cannot_parse(state)
   end
   if text:sub(after, after) == "(" then
     if STYLE_MACROS[word] then
-      state.pos = #text + 1
+      skip_macro(state, after)
       return true
     elseif MACROS[word] then
       state.pos = after

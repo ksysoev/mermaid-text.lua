@@ -172,6 +172,10 @@ T["arguments"]["break lines at <br> and at a written line break"] = function()
   eq(box('System(a, "A<br/>B", "c\\nd <br> e")'), { { "A", "B", "[Software System]" }, { "c", "d", "e" } })
 end
 
+T["arguments"]["may follow a no-break space"] = function()
+  eq(box('System(a,\194\160"A, b"\194\160, "c")\194\160'), { { "A, b", "[Software System]" }, { "c" } })
+end
+
 T["arguments"]["keep a no-break space"] = function()
   local text = ("x"):rep(30) .. " " .. ("y"):rep(8) .. "\194\160zz"
   eq(box(('System(a, A, "%s")'):format(text))[2], { ("x"):rep(30), ("y"):rep(8) .. "\194\160zz" })
@@ -315,6 +319,13 @@ click a href "https://example.com" _blank
 link a "https://example.com"
 accDescription A description of the diagram]]
   eq(lines_of(styled), plain)
+end
+
+T["styling"]["may have the end of a boundary after it"] = function()
+  for _, macro in ipairs({ 'UpdateElementStyle(a, "red)", $shape=RoundedBoxShape())', "UpdateLayoutConfig(3)" }) do
+    eq(#parse("Boundary(b, B) {\nSystem(a, A)\n" .. macro .. " }\nSystem(c, C)").nodes, 2)
+  end
+  eq(#parse("System(a, A)\nUpdateElementStyle(a").nodes, 1)
 end
 
 T["title"] = MiniTest.new_set()

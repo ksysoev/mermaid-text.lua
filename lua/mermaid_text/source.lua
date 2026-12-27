@@ -15,6 +15,7 @@
 --- it starts one anywhere but in quotes and in the text after a `:`; in a note of several lines, whose lines are
 --- all text, only at the start of a line. In ER and class diagrams only quotes hold text:
 --- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
+--- In a C4 diagram the brackets of a macro hold text too, but not the braces of a boundary.
 --- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
 --- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
 
@@ -55,14 +56,15 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of an ER diagram, among those of a class diagram, on a line that starts in the braces of a class, among those of a
+---of an ER diagram, among those of a C4 diagram, among those of a class diagram, on a line that starts in the braces of a class, among those of a
 ---state diagram, or in a note of several lines of one.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"classes"|"members"|"states"|"note"
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"classes"|"members"|"states"|"note"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
 local PLACE_WORDS = {
   quotes = { "erDiagram" },
+  macros = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment" },
   classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
 }
@@ -71,7 +73,7 @@ local PLACE_WORDS = {
 local STOPS = '["%%;#|%[%({%-=]'
 -- The ones of a place that has its own.
 ---@type table<mermaid_text.source.Place, string>
-local PLACE_STOPS = { classes = '["`%%;#{]' }
+local PLACE_STOPS = { classes = '["`%%;#{]', macros = '["%%;#%(]' }
 -- Those before the text of a statement in a state diagram.
 local STATE_STOPS = '["%%;#:]'
 
