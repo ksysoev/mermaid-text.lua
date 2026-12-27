@@ -80,6 +80,14 @@ local TREES = {
     'mindmap\na(\n  b\n  c\n)\n d["e\n\n f"]\n  g',
     { "round b|c", "  rect e||f", "    plain g" },
   },
+  { "wide spaces", "mindmap\na\n\227\128\128b\n\227\128\128\227\128\128c", { "plain a", "  plain b", "    plain c" } },
+  { "lines that end with CR LF", "mindmap\r\n a\r\n  [b\r\n c]\r\n   d\r", { "plain a", "  rect b|c", "    plain d" } },
+  {
+    "HTML tags with attributes",
+    'mindmap\na["<i class="x y">b</i>"]\n ["`*<i class="x">c</i>*`"]',
+    { "rect <i class='x y'>b</i>", "  rect <i class='x'>c</i>" },
+  },
+  { "a quoted `%%`", 'mindmap\n["50 %% more"]\n 50 %% more', { "rect 50 %% more", "  plain 50" } },
   { "a blank text", "mindmap\na\n b[ ]", { "plain a", "  rect " } },
   {
     "markdown strings",
@@ -117,7 +125,11 @@ local IGNORED = {
   '    click a "https://example.com" "tip"',
   '  click a href "https://example.com" _blank',
   "  click a call open()",
-  "  class a,b urgent;",
+  "  class a,b urgent; ",
+  "    classDef big width:100px",
+  "    classDef hidden display:none",
+  '  click a open "tip"',
+  '  click a "tip"',
   "  click a open",
 }
 
@@ -137,6 +149,7 @@ T["the parser"]["takes text that only looks like styling for a node"] = function
     "style guide rules: keep it short",
     "class A shares",
     "click the button",
+    'click Save "twice"',
     "classDef",
     "Status:::done",
     ":x",
@@ -160,6 +173,7 @@ local ERRORS = {
   { 'a\n b["c]\n d', "line 3: a quoted text is not closed" },
   { 'a\n b["`c"]', "line 3: a markdown string is not closed" },
   { "a\n b{c}", 'line 3: cannot parse "b{c}"' },
+  { "a\n b{c}  \r", 'line 3: cannot parse "b{c}"' },
   { "a\n b}", 'line 3: cannot parse "b}"' },
   { "a\n b[]", 'line 3: cannot parse "b[]"' },
   { 'a\n b[""]', 'line 3: cannot parse "b[""]"' },
@@ -338,6 +352,18 @@ T["the drawing"]["joins every node to its parent, in a tree of any form"] = func
 end
 
 T["limits"] = MiniTest.new_set()
+
+T["limits"]["take a long line no longer to read than a short one, for its length"] = function()
+  local long = ("a"):rep(200000)
+  local blank = (" "):rep(200000)
+  local lines = { "style a " .. long, "class a b" .. blank .. "x", "click a " .. long, "::icon(a)" .. blank .. ":::a" }
+  for _, line in ipairs(lines) do
+    local start = os.clock()
+    render("mindmap\na\n" .. line)
+    -- Milliseconds; minutes if the time grew with the square of the length.
+    eq({ line:sub(1, 8), os.clock() - start < 5 }, { line:sub(1, 8), true })
+  end
+end
 
 -- { name, source, message }
 local LARGE = {

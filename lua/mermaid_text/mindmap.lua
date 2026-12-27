@@ -59,8 +59,16 @@ local SHAPES = {
 }
 
 -- The first words of the properties a style sets (`stroke-width`).
-local PROPERTIES =
-  { "fill", "stroke", "color", "background", "font", "opacity", "border", "text", "padding", "rx", "ry" }
+-- stylua: ignore
+local PROPERTIES = {
+  "align", "animation", "background", "border", "box", "color", "cursor", "display", "fill", "filter", "font", "height",
+  "letter", "line", "margin", "max", "min", "opacity", "outline", "overflow", "padding", "rx", "ry", "shadow", "stroke",
+  "text", "transform", "transition", "visibility", "white", "width", "word",
+}
+
+-- White space of several bytes, which Lua's `%s` does not know: a no-break space, and the wide space of Chinese and
+-- Japanese (U+3000).
+local WIDE_BLANKS = { Text.NBSP, "\227\128\128" }
 
 ---The first of `marks` that is in `text` at `pos`.
 ---@param text string
@@ -179,11 +187,13 @@ function Parser:skip_blank()
     if char then
       indent = char == "\n" and 0 or indent + 1
       self:move(self.pos + 1)
-    elseif self.text:sub(self.pos, self.pos + #Text.NBSP - 1) == Text.NBSP then
-      indent = indent + 1
-      self:move(self.pos + #Text.NBSP)
     else
-      return indent
+      local blank = mark_at(self.text, self.pos, WIDE_BLANKS)
+      if not blank then
+        return indent
+      end
+      indent = indent + 1
+      self:move(self.pos + #blank)
     end
   end
 end
@@ -249,7 +259,7 @@ function Parser:read_node()
   local opener = mark_at(self.text, self.pos, OPENERS)
   if not opener then
     if self:rest() ~= "" then
-      return nil, nil, errors.cannot_parse(rest, self.measure, lnum)
+      return nil, nil, errors.cannot_parse(Text.trim(rest), self.measure, lnum)
     end
     return read_lines(id), "plain"
   end
@@ -262,7 +272,7 @@ function Parser:read_node()
   if self.pos > #self.text then
     return nil, nil, errors.at_line(errors.syntax("the shape of a node is not closed"), lnum)
   elseif not raw or not closer then
-    return nil, nil, errors.cannot_parse(rest, self.measure, lnum)
+    return nil, nil, errors.cannot_parse(Text.trim(rest), self.measure, lnum)
   end
   self:move(self.pos + #closer)
   if markdown then
@@ -273,21 +283,24 @@ function Parser:read_node()
 end
 
 ---Whether a line is styling. Mindmaps have no statements for it, and Mermaid reads such a line as the text of a node. So
----only what has the whole form of one is styling, and `style guide` is a node.
+---only what has the whole form of one is styling, and `style guide` is a node. What may as well be a text, such as
+---`click the button`, is styling only where no node may be.
 ---@param line string
 ---@param outside boolean whether no node may be here: the line is not below the root
 ---@return boolean
 local function is_styling(line, outside)
   local word, after = line:match("^(%a+)%s+[%w_,%-]+%s+()")
   if word == "classDef" or word == "style" or word == "linkStyle" then
-    local property = line:match("^(%a+)[%a%-]*%s*:%s*%S", after)
-    return property ~= nil and util.contains(PROPERTIES, property)
-  elseif word == "click" and (line:find('^href%s+"', after) or line:find('^"', after)) then
-    return true
-  elseif word == "click" and line:find("^call%s+[%w_]+%(", after) then
-    return true
+    local property = line:match("^([%a%-]+)%s*:%s*%S", after)
+    return property ~= nil and util.contains(PROPERTIES, property:match("^%a+"))
+  elseif word == "click" then
+    -- A link has a `/`, a `#` or a `:` in it.
+    return line:find('^href%s+"', after) ~= nil
+      or line:find('^"[^"%s/#:]*[/#:][^"%s]*"', after) ~= nil
+      or line:find("^call%s+[%w_]+%(", after) ~= nil
+      or outside
   end
-  return outside and (word == "class" or word == "click") and line:find("^[%w_,%-]+%s*;?%s*$", after) ~= nil
+  return outside and word == "class" and Text.trim(line):find("^[%w_,%-]+%s*;?$", after) ~= nil
 end
 
 ---Add a node below the nearest one that is indented less.
@@ -341,7 +354,10 @@ end
 ---@return mermaid_text.mindmap.Diagram|nil
 ---@return mermaid_text.Error|nil err
 function M.parse(lines, measure)
-  local text = table.concat(lines, "\n")
+  -- As in Mermaid, the attributes of an HTML tag have single quotes: double ones would end the text the tag is in.
+  local text = table.concat(lines, "\n"):gsub("<%w[^<>\n]*>", function(tag)
+    return (tag:gsub('="([^"]*)"', "='%1'"))
+  end)
   local parser = setmetatable({ text = text, pos = 1, lnum = 1, measure = measure, nodes = {}, open = {} }, Parser)
   parser:skip_blank()
   -- The keyword. The root may be on its line.
