@@ -5,7 +5,8 @@
 -- Neovim's. A text the two measure differently does not belong here: see tests/measure_samples.lua.
 --
 -- The examples are those of Mermaid's documentation (https://mermaid.js.org/syntax/flowchart.html,
--- https://mermaid.js.org/syntax/sequenceDiagram.html, https://mermaid.js.org/syntax/requirementDiagram.html,
+-- https://mermaid.js.org/syntax/sequenceDiagram.html, https://mermaid.js.org/syntax/stateDiagram.html,
+-- https://mermaid.js.org/syntax/requirementDiagram.html,
 -- https://mermaid.js.org/syntax/entityRelationshipDiagram.html, https://mermaid.js.org/syntax/swimlanes.html and
 -- https://mermaid.js.org/syntax/agentflow.html, MIT) that use only syntax this package draws. They
 -- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
@@ -4100,6 +4101,790 @@ agentflow BT
 │ └───────────────────┘ │
 │                       │
 └───────────────────────┘
+]],
+  },
+  {
+    name = "state example 1",
+    docs = { type = "state", example = 1 },
+    source = [[
+---
+title: Simple sample
+---
+stateDiagram
+    [*] --> Still
+    Still --> [*]
+
+    Still --> Moving
+    Moving --> Still
+    Moving --> Crash
+    Crash --> [*]
+]],
+    drawing = [[
+ Simple sample
+    ●
+    │
+    ▼
+╭───────╮
+│ Still │
+╰─────┬─╯
+    ▲ │
+    │ ├───────┐
+    └─│─┐     │
+      ▼ │     │
+  ╭─────┴──╮  │
+  │ Moving │  │
+  ╰───┬────╯  │
+      │       │
+      ▼       │
+  ╭───────╮   │
+  │ Crash │   │
+  ╰───┬───╯   │
+      ├───────┘
+      ▼
+      ◉
+]],
+  },
+  {
+    name = "state example 2",
+    docs = { type = "state", example = 2 },
+    source = [[
+stateDiagram
+    stateId
+]],
+    drawing = [[
+╭─────────╮
+│ stateId │
+╰─────────╯
+]],
+  },
+  {
+    name = "state example 3",
+    docs = { type = "state", example = 3 },
+    source = [[
+stateDiagram
+    state "This is a state description" as s2
+]],
+    drawing = [[
+╭─────────────────────────────╮
+│ This is a state description │
+╰─────────────────────────────╯
+]],
+  },
+  {
+    name = "state example 4",
+    docs = { type = "state", example = 4 },
+    source = [[
+stateDiagram
+    s2 : This is a state description
+]],
+    drawing = [[
+╭─────────────────────────────╮
+│ This is a state description │
+╰─────────────────────────────╯
+]],
+  },
+  {
+    name = "state example 5",
+    docs = { type = "state", example = 5 },
+    source = [[
+stateDiagram
+    s1 --> s2
+]],
+    drawing = [[
+╭────╮
+│ s1 │
+╰─┬──╯
+  │
+  ▼
+╭────╮
+│ s2 │
+╰────╯
+]],
+  },
+  {
+    name = "state example 6",
+    docs = { type = "state", example = 6 },
+    source = [[
+stateDiagram
+    s1 --> s2: A transition
+]],
+    drawing = [[
+    ╭────╮
+    │ s1 │
+    ╰─┬──╯
+      │
+      │
+ A transition
+      │
+      ▼
+    ╭────╮
+    │ s2 │
+    ╰────╯
+]],
+  },
+  {
+    name = "state example 7",
+    docs = { type = "state", example = 7 },
+    source = [[
+stateDiagram
+    [*] --> s1
+    s1 --> [*]
+]],
+    drawing = [[
+  ●
+  │
+  ▼
+╭────╮
+│ s1 │
+╰─┬──╯
+  │
+  ▼
+  ◉
+]],
+  },
+  {
+    name = "state example 8",
+    docs = { type = "state", example = 8 },
+    source = [[
+stateDiagram
+    [*] --> First
+    state First {
+        [*] --> second
+        second --> [*]
+    }
+
+    [*] --> NamedComposite
+    NamedComposite: Another Composite
+    state NamedComposite {
+        [*] --> namedSimple
+        namedSimple --> [*]
+        namedSimple: Another simple
+    }
+]],
+    drawing = [[
+                  ●
+      ┌───────────┴───────────┐
+      ▼                       ▼
+┌─────── First ─┐   ┌─────────── Another Composite ─┐
+│               │   │                               │
+│     ●         │   │         ●                     │
+│     │         │   │         │                     │
+│     ▼         │   │         ▼                     │
+│ ╭────────╮    │   │ ╭────────────────╮            │
+│ │ second │    │   │ │ Another simple │            │
+│ ╰───┬────╯    │   │ ╰───────┬────────╯            │
+│     │         │   │         │                     │
+│     ▼         │   │         ▼                     │
+│     ◉         │   │         ◉                     │
+│               │   │                               │
+└───────────────┘   └───────────────────────────────┘
+]],
+  },
+  {
+    name = "state example 9",
+    docs = { type = "state", example = 9 },
+    source = [[
+stateDiagram
+    [*] --> First
+
+    state First {
+        [*] --> Second
+
+        state Second {
+            [*] --> second
+            second --> Third
+
+            state Third {
+                [*] --> third
+                third --> [*]
+            }
+        }
+    }
+]],
+    drawing = [[
+        ●
+        │
+        ▼
+┌───────── First ───────┐
+│                       │
+│       ●               │
+│       │               │
+│       ▼               │
+│ ┌─────── Second ────┐ │
+│ │                   │ │
+│ │     ●             │ │
+│ │     │             │ │
+│ │     ▼             │ │
+│ │ ╭────────╮        │ │
+│ │ │ second │        │ │
+│ │ ╰───┬────╯        │ │
+│ │     └─┐           │ │
+│ │       ▼           │ │
+│ │ ┌─────── Third ─┐ │ │
+│ │ │               │ │ │
+│ │ │     ●         │ │ │
+│ │ │     │         │ │ │
+│ │ │     ▼         │ │ │
+│ │ │ ╭───────╮     │ │ │
+│ │ │ │ third │     │ │ │
+│ │ │ ╰───┬───╯     │ │ │
+│ │ │     │         │ │ │
+│ │ │     ▼         │ │ │
+│ │ │     ◉         │ │ │
+│ │ │               │ │ │
+│ │ └───────────────┘ │ │
+│ │                   │ │
+│ └───────────────────┘ │
+│                       │
+└───────────────────────┘
+]],
+  },
+  {
+    name = "state example 10",
+    docs = { type = "state", example = 10 },
+    source = [[
+stateDiagram
+    [*] --> First
+    First --> Second
+    First --> Third
+
+    state First {
+        [*] --> fir
+        fir --> [*]
+    }
+    state Second {
+        [*] --> sec
+        sec --> [*]
+    }
+    state Third {
+        [*] --> thi
+        thi --> [*]
+    }
+]],
+    drawing = [[
+            ●
+            │
+            ▼
+       ┌────── First ─┐
+       │              │
+       │    ●         │
+       │    │         │
+       │    ▼         │
+       │ ╭─────╮      │
+       │ │ fir │      │
+       │ ╰──┬──╯      │
+       │    │         │
+       │    ▼         │
+       │    ◉         │
+       │              │
+       └────┬─────────┘
+     ┌──────┴────────────┐
+     ▼                   ▼
+┌────── Second ─┐   ┌────── Third ─┐
+│               │   │              │
+│    ●          │   │    ●         │
+│    │          │   │    │         │
+│    ▼          │   │    ▼         │
+│ ╭─────╮       │   │ ╭─────╮      │
+│ │ sec │       │   │ │ thi │      │
+│ ╰──┬──╯       │   │ ╰──┬──╯      │
+│    │          │   │    │         │
+│    ▼          │   │    ▼         │
+│    ◉          │   │    ◉         │
+│               │   │              │
+└───────────────┘   └──────────────┘
+]],
+  },
+  {
+    name = "state example 11",
+    docs = { type = "state", example = 11 },
+    source = [[
+stateDiagram
+    state if_state <<choice>>
+    [*] --> IsPositive
+    IsPositive --> if_state
+    if_state --> False: if n < 0
+    if_state --> True : if n >= 0
+]],
+    drawing = [[
+          ●
+          │
+          ▼
+    ╭────────────╮
+    │ IsPositive │
+    ╰─────┬──────╯
+          │
+          ▼
+        ╱───╲
+        <   >
+        ╲─┬─╱
+    ┌─────┴──────┐
+    │            │
+ if n < 0    if n >= 0
+    │            │
+    ▼            ▼
+╭───────╮     ╭──────╮
+│ False │     │ True │
+╰───────╯     ╰──────╯
+]],
+  },
+  {
+    name = "state example 12",
+    docs = { type = "state", example = 12 },
+    source = [[
+stateDiagram
+ state fork_state <<fork>>
+   [*] --> fork_state
+   fork_state --> State2
+   fork_state --> State3
+
+   state join_state <<join>>
+   State2 --> join_state
+   State3 --> join_state
+   join_state --> State4
+   State4 --> [*]
+]],
+    drawing = [[
+          ●
+          │
+          ▼
+       ━━━━━━━
+    ┌─────┴──────┐
+    ▼            ▼
+╭────────╮   ╭────────╮
+│ State2 │   │ State3 │
+╰───┬────╯   ╰───┬────╯
+    └─────┬──────┘
+          ▼
+       ━━━━━━━
+          │
+          ▼
+      ╭────────╮
+      │ State4 │
+      ╰───┬────╯
+          │
+          ▼
+          ◉
+]],
+  },
+  {
+    name = "state example 13",
+    docs = { type = "state", example = 13 },
+    source = [[
+stateDiagram
+    State1: The state with a note
+    note right of State1
+        Important information! You can write
+        notes.
+    end note
+    State1 --> State2
+    note left of State2 : This is the note to the left.
+]],
+    drawing = [[
+                           ╭───────────────────────╮  ┌──────────────────────────────────────┐
+                           │ The state with a note │┄┄│ Important information! You can write │
+                           ╰───────────┬───────────╯  │ notes.                               │
+                                       │              └──────────────────────────────────────┘
+                                       │
+                                       ▼
+┌───────────────────────────────┐  ╭────────╮
+│ This is the note to the left. │┄┄│ State2 │
+└───────────────────────────────┘  ╰────────╯
+]],
+  },
+  {
+    name = "state example 14",
+    docs = { type = "state", example = 14 },
+    source = [[
+stateDiagram
+    [*] --> Active
+
+    state Active {
+        [*] --> NumLockOff
+        NumLockOff --> NumLockOn : EvNumLockPressed
+        NumLockOn --> NumLockOff : EvNumLockPressed
+        --
+        [*] --> CapsLockOff
+        CapsLockOff --> CapsLockOn : EvCapsLockPressed
+        CapsLockOn --> CapsLockOff : EvCapsLockPressed
+        --
+        [*] --> ScrollLockOff
+        ScrollLockOff --> ScrollLockOn : EvScrollLockPressed
+        ScrollLockOn --> ScrollLockOff : EvScrollLockPressed
+    }
+]],
+    drawing = [[
+        ●
+        │
+        ▼
+┌───────── Active ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                        ┆                                          ┆                                              │
+│       ●                                ┆        ●                                 ┆         ●                                    │
+│       │                                ┆        │                                 ┆         │                                    │
+│       ▼                                ┆        ▼                                 ┆         ▼                                    │
+│ ╭────────────╮                         ┆ ╭─────────────╮                          ┆ ╭───────────────╮                            │
+│ │ NumLockOff │                         ┆ │ CapsLockOff │                          ┆ │ ScrollLockOff │                            │
+│ ╰─────┬──────╯                         ┆ ╰──────┬──────╯                          ┆ ╰───────┬───────╯                            │
+│       │ ▲                              ┆        │ ▲                               ┆         │ ▲                                  │
+│       │ └───────────────────┐          ┆        │ └────────────────────┐          ┆         │ └──────────────────────┐           │
+│       └─┐                   │          ┆        └─┐                    │          ┆         └─┐                      │           │
+│         │                   │          ┆          │                    │          ┆           │                      │           │
+│  EvNumLockPressed    EvNumLockPressed  ┆  EvCapsLockPressed    EvCapsLockPressed  ┆  EvScrollLockPressed    EvScrollLockPressed  │
+│         │                   │          ┆          │                    │          ┆           │                      │           │
+│       ┌─┘                   │          ┆        ┌─┘                    │          ┆         ┌─┘                      │           │
+│       │ ┌───────────────────┘          ┆        │ ┌────────────────────┘          ┆         │ ┌──────────────────────┘           │
+│       ▼ │                              ┆        ▼ │                               ┆         ▼ │                                  │
+│ ╭───────┴───╮                          ┆  ╭───────┴────╮                          ┆  ╭────────┴─────╮                            │
+│ │ NumLockOn │                          ┆  │ CapsLockOn │                          ┆  │ ScrollLockOn │                            │
+│ ╰───────────╯                          ┆  ╰────────────╯                          ┆  ╰──────────────╯                            │
+│                                        ┆                                          ┆                                              │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "state example 15",
+    docs = { type = "state", example = 15 },
+    source = [[
+stateDiagram
+    direction LR
+    [*] --> A
+    A --> B
+    B --> C
+    state B {
+      direction LR
+      a --> b
+    }
+    B --> D
+]],
+    drawing = [[
+            ┌─ B ───────────┐   ╭───╮
+            │               │ ┌►│ C │
+    ╭───╮   │ ╭───╮   ╭───╮ │ │ ╰───╯
+●──►│ A ├──►│ │ a ├──►│ b │ ├─┤
+    ╰───╯   │ ╰───╯   ╰───╯ │ │ ╭───╮
+            │               │ └►│ D │
+            └───────────────┘   ╰───╯
+]],
+  },
+  {
+    name = "state example 16",
+    docs = { type = "state", example = 16 },
+    source = [[
+stateDiagram
+    [*] --> Still
+    Still --> [*]
+%% this is a comment
+    Still --> Moving
+    Moving --> Still %% another comment
+    Moving --> Crash
+    Crash --> [*]
+]],
+    drawing = [[
+    ●
+    │
+    ▼
+╭───────╮
+│ Still │
+╰─────┬─╯
+    ▲ │
+    │ ├───────┐
+    └─│─┐     │
+      ▼ │     │
+  ╭─────┴──╮  │
+  │ Moving │  │
+  ╰───┬────╯  │
+      │       │
+      ▼       │
+  ╭───────╮   │
+  │ Crash │   │
+  ╰───┬───╯   │
+      ├───────┘
+      ▼
+      ◉
+]],
+  },
+  {
+    name = "state example 17",
+    docs = { type = "state", example = 17 },
+    source = [[
+stateDiagram
+direction TB
+
+accTitle: This is the accessible title
+accDescr: This is an accessible description
+
+classDef notMoving fill:white
+classDef movement font-style:italic
+classDef badBadEvent fill:#f00,color:white,font-weight:bold,stroke-width:2px,stroke:yellow
+
+[*]--> Still
+Still --> [*]
+Still --> Moving
+Moving --> Still
+Moving --> Crash
+Crash --> [*]
+
+class Still notMoving
+class Moving, Crash movement
+class Crash badBadEvent
+]],
+    drawing = [[
+    ●
+    │
+    ▼
+╭───────╮
+│ Still │
+╰─────┬─╯
+    ▲ │
+    │ ├───────┐
+    └─│─┐     │
+      ▼ │     │
+  ╭─────┴──╮  │
+  │ Moving │  │
+  ╰───┬────╯  │
+      │       │
+      ▼       │
+  ╭───────╮   │
+  │ Crash │   │
+  ╰───┬───╯   │
+      ├───────┘
+      ▼
+      ◉
+]],
+  },
+  {
+    name = "state example 18",
+    docs = { type = "state", example = 18 },
+    source = [[
+stateDiagram
+   direction TB
+
+   accTitle: This is the accessible title
+   accDescr: This is an accessible description
+
+   classDef notMoving fill:white
+   classDef movement font-style:italic;
+   classDef badBadEvent fill:#f00,color:white,font-weight:bold,stroke-width:2px,stroke:yellow
+
+   [*] --> Still:::notMoving
+   Still --> [*]
+   Still --> Moving:::movement
+   Moving --> Still
+   Moving --> Crash:::movement
+   Crash:::badBadEvent --> [*]
+]],
+    drawing = [[
+    ●
+    │
+    ▼
+╭───────╮
+│ Still │
+╰─────┬─╯
+    ▲ │
+    │ ├───────┐
+    └─│─┐     │
+      ▼ │     │
+  ╭─────┴──╮  │
+  │ Moving │  │
+  ╰───┬────╯  │
+      │       │
+      ▼       │
+  ╭───────╮   │
+  │ Crash │   │
+  ╰───┬───╯   │
+      ├───────┘
+      ▼
+      ◉
+]],
+  },
+  {
+    name = "state example 19",
+    docs = { type = "state", example = 19 },
+    source = [[
+stateDiagram
+    classDef yourState font-style:italic,font-weight:bold,fill:white
+
+    yswsii: Your state with spaces in it
+    [*] --> yswsii:::yourState
+    [*] --> SomeOtherState
+    SomeOtherState --> YetAnotherState
+    yswsii --> YetAnotherState
+    YetAnotherState --> [*]
+]],
+    drawing = [[
+                             ●
+               ┌─────────────┴─────────────┐
+               ▼                           ▼
+╭──────────────────────────────╮   ╭────────────────╮
+│ Your state with spaces in it │   │ SomeOtherState │
+╰──────────────┬───────────────╯   ╰───────┬────────╯
+               └─────────────┬─────────────┘
+                             ▼
+                    ╭─────────────────╮
+                    │ YetAnotherState │
+                    ╰────────┬────────╯
+                             │
+                             ▼
+                             ◉
+]],
+  },
+  {
+    name = "state diagram with a self-transition and a labelled one",
+    source = [[
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Idle : tick
+    Idle --> Running : start
+    Running --> Done
+    Done --> [*]
+]],
+    drawing = [[
+     ●
+     │
+     ▼
+  ╭──────╮
+  │      ├──┐
+  │ Idle │ tick
+  │      │◄─┘
+  ╰──┬───╯
+     │
+     │
+   start
+     │
+     ▼
+╭─────────╮
+│ Running │
+╰────┬────╯
+     │
+     ▼
+  ╭──────╮
+  │ Done │
+  ╰──┬───╯
+     │
+     ▼
+     ◉
+]],
+  },
+  {
+    name = "state diagram with a transition into a composite state nested two deep",
+    source = [[
+stateDiagram-v2
+    [*] --> Off
+    Off --> Warm
+    state On {
+        [*] --> Heating
+        state Heating {
+            [*] --> Cold
+            Cold --> Warm
+            Warm --> [*]
+        }
+        Heating --> [*]
+    }
+]],
+    drawing = [[
+          ┌─ On ───────────────┐
+          │                    │
+   ●      │      ●             │
+   │      │      │             │
+   │      │      ▼             │
+   │      │ ┌────── Heating ─┐ │
+   ▼      │ │                │ │
+╭─────╮   │ │                │ │
+│ Off │   │ │    ●           │ │
+╰──┬──╯   │ │    │           │ │
+   │      │ │    │           │ │
+   │      │ │    ▼           │ │
+   │      │ │ ╭──────╮       │ │
+   │      │ │ │ Cold │       │ │
+   │      │ │ ╰──┬───╯       │ │
+   └─────────────┤           │ │
+          │ │    ▼           │ │
+          │ │ ╭──────╮       │ │
+          │ │ │ Warm │       │ │
+          │ │ ╰──┬───╯       │ │
+          │ │    │           │ │
+          │ │    ▼           │ │
+          │ │    ◉           │ │
+          │ │                │ │
+          │ └────┬───────────┘ │
+          │      │             │
+          │      ▼             │
+          │      ◉             │
+          │                    │
+          └────────────────────┘
+]],
+  },
+  {
+    name = "state diagram from left to right with notes and a fork",
+    source = [[
+stateDiagram-v2
+    direction LR
+    [*] --> A
+    A --> A : again
+    A --> B
+    note left of A : on the left
+    note right of A
+        on the right,
+        two lines
+    end note
+    note left of B : beside B
+    state f <<fork>>
+    B --> f
+    f --> C
+    f --> D
+]],
+    drawing = [[
+     ┌─────────────┐    ┌──────────┐
+     │ on the left │    │ beside B │
+     └─────────────┘    └──────────┘       ╭───╮
+            ┆                ┆           ┌►│ C │
+       ╭─────────╮         ╭───╮       ┃ │ ╰───╯
+●─────►│    A    ├────────►│ B ├──────►┃─┤
+       ╰┬────────╯         ╰───╯       ┃ │ ╭───╮
+        │       ▲                        └►│ D │
+        └ again ┘                          ╰───╯
+
+    ┌───────────────┐
+    │ on the right, │
+    │ two lines     │
+    └───────────────┘
+]],
+  },
+  {
+    name = "state diagram from left to right with regions and a choice",
+    source = [[
+stateDiagram-v2
+    direction LR
+    state Work {
+        [*] --> Read
+        Read --> [*]
+        --
+        [*] --> Write
+        Write --> [*]
+    }
+    Work --> Check
+    state Check <<choice>>
+    Check --> Good : ok
+    Check --> Bad : not ok
+    Bad --> Read
+]],
+    drawing = [[
+┌─ Work ────────────┐
+│                   │                      ╭──────╮
+│     ╭──────╮      │         ┌─── ok ────►│ Good │
+│ ●──►│ Read ├───►◉ ├─┐ ╱───╲ │            ╰──────╯
+│     │      │◄─┐   │ └►<   >─┤
+│     ╰──────╯  │   │   ╲───╱ │            ╭─────╮
+│               │   │         └─ not ok ──►│ Bad │
+│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄│                    ┌─┤     │
+│               │   │ ┌──────────────────┘ ╰─────╯
+│     ╭───────╮ │   │ │
+│ ●──►│ Write ├──►◉ │ │
+│     ╰───────╯ │   │ │
+│               │   │ │
+└───────────────│───┘ │
+                │     │
+                └─────┘
 ]],
   },
 }

@@ -15,6 +15,7 @@ local neovim = require("tests.neovim_measure")
 local read = require("mermaid_text.source").read
 local requirement = require("mermaid_text.requirement")
 local samples = require("tests.diagram_samples")
+local state = require("mermaid_text.state")
 
 local eq = MiniTest.expect.equality
 
@@ -32,6 +33,10 @@ local CHECKS = {
   -- The invariants of tests/check.lua.
   flowchart = function(source)
     local graph = assert(flowchart.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
+  state = function(source)
+    local graph = assert(state.parse(assert(read(source, neovim)).lines, neovim))
     eq(check.problem(graph), nil)
   end,
   er = function(source)

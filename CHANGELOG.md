@@ -5,6 +5,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 
 ## Unreleased
 
+- Draws state diagrams (`stateDiagram-v2`, `stateDiagram`): states, transitions, starts and ends, composite states with
+  concurrent regions, choices, forks, joins and notes. The [support matrix](docs/support.md#state-diagrams) says what is
+  not drawn. Their size limits are in `opts.limits.state`.
 - Draws entity relationship diagrams (`erDiagram`), with the limits `nodes`, `edges` and `node_rows` in
   `opts.limits.er`.
 - Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in

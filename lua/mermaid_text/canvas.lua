@@ -33,7 +33,7 @@ local M = {}
 ---@alias mermaid_text.canvas.Direction "up"|"down"|"left"|"right"
 
 ---The outline of a box (see mermaid_text.Shape).
----@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"
+---@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"bar"
 
 ---A side of a cell, as the bit that stands for it in a cell's mask.
 ---@alias mermaid_text.canvas.Side 1|2|4|8
@@ -134,7 +134,8 @@ local CROWS_FEET = {
   zero_or_more = { "toes", "circle" },
 }
 
----The fixed glyphs of the shapes of boxes: rounded corners, round and pointed sides, slants.
+---The fixed glyphs of the shapes of boxes: rounded corners, round and pointed sides, slants, the
+---line through a mark, and the cells of a bar.
 ---@type table<string, string>
 local SHAPE_GLYPHS = {
   top_left = "╭",
@@ -147,10 +148,18 @@ local SHAPE_GLYPHS = {
   point_right = ">",
   rise = "╱",
   fall = "╲",
+  line_across = "─",
+  line_down = "│",
+  bar_across = "━",
+  bar_down = "┃",
 }
 
+---The marks of the start and the end of a state diagram.
+---@type table<string, string>
+local MARK_GLYPHS = { start = "●", ["end"] = "◉" }
+
 ---Whether every glyph a canvas draws lines, corners and the heads of flowcharts and sequence diagrams
----with takes one screen cell. The other heads count only where one is drawn (see Canvas:fits()).
+---with takes one screen cell. The other heads, and the marks, count only where one is drawn (see Canvas:fits()).
 ---In Neovim they take two with 'ambiwidth' set to "double", and may with |setcellwidths()|: a
 ---drawing made of them would be torn apart.
 ---@param measure mermaid_text.Measure
@@ -190,7 +199,7 @@ end
 ---@field private ends table<integer, integer> by y: the x of the row's last cell
 ---@field private last_row integer the y of the last row with a cell, -1 when there is none
 ---@field private measure mermaid_text.Measure
----@field private torn boolean whether a head was drawn with a glyph that is not one cell wide
+---@field private torn boolean whether a head or a mark was drawn with a glyph that is not one cell wide
 local Canvas = {}
 Canvas.__index = Canvas
 
@@ -235,9 +244,10 @@ end
 function Canvas:connect(x, y, side, kind, group, style)
   local cell = self:cell(x, y, kind)
   if group and cell.group and cell.group ~= group then
-    -- A line of another group is there: this one passes over it.
+    -- A line of another group is there: this one passes over it. A part of a shape stays one, also where
+    -- lines end on it from both sides.
     cell.mask = 0
-    cell.kind = kind
+    cell.kind = (cell.glyph and cell.kind == "node") and "node" or kind
   end
   cell.group = group or cell.group
   cell.style = style ~= "normal" and style or nil
@@ -312,10 +322,28 @@ end
 ---@private
 ---@param x integer
 ---@param y integer
----@param name string a key of SHAPE_GLYPHS
+---@param name string a key of SHAPE_GLYPHS or MARK_GLYPHS
 function Canvas:fixed(x, y, name)
   local cell = self:cell(x, y, "node")
-  cell.kind, cell.glyph = "node", SHAPE_GLYPHS[name]
+  cell.kind, cell.glyph = "node", SHAPE_GLYPHS[name] or MARK_GLYPHS[name]
+  self.torn = self.torn or (MARK_GLYPHS[name] ~= nil and self.measure.width(cell.glyph) ~= 1)
+end
+
+---Fill the cells between two corners, both included, with the fixed glyphs of a line or a bar, along the
+---longer side.
+---@private
+---@param x1 integer
+---@param y1 integer
+---@param x2 integer
+---@param y2 integer
+---@param name "line"|"bar"
+function Canvas:strip(x1, y1, x2, y2, name)
+  local glyph = name .. (x2 - x1 >= y2 - y1 and "_across" or "_down")
+  for y = y1, y2 do
+    for x = x1, x2 do
+      self:fixed(x, y, glyph)
+    end
+  end
 end
 
 ---Draw the border of a box whose top left corner is at `x`, `y`. Its straight sides are lines, so
@@ -330,14 +358,26 @@ end
 ---
 ---A circle and a hexagon leave their four corner cells blank. A rhombus and a hexagon have their
 ---points on the middle row, or the two middle rows, and straight sides above and below them.
+---
+---A start (`●`) and an end (`◉`) are one cell. A longer one, a single row or column, has a line through it
+---for the edges that meet it: `──◉──`. A bar is a single row or column of thick line. Both stay whole where a
+---line ends on them.
 ---@param x integer
 ---@param y integer
----@param width integer in cells, the border included; at least 2, at least 5 for a circle or a hexagon
----@param height integer in cells, the border included; at least 2, at least 3 for a cylinder
+---@param width integer in cells, the border included; at least 2, at least 5 for a circle or a hexagon, at least 1 for a mark or a bar
+---@param height integer in cells, the border included; at least 2, at least 3 for a cylinder, at least 1 for a mark or a bar
 ---@param shape? mermaid_text.canvas.Shape default "rect"
 function Canvas:box(x, y, width, height, shape)
   local right, bottom = x + width - 1, y + height - 1
   shape = shape or "rect"
+  if shape == "start" or shape == "end" then
+    self:strip(x, y, right, bottom, "line")
+    self:fixed(x + math.floor((width - 1) / 2), y + math.floor((height - 1) / 2), shape)
+    return
+  elseif shape == "bar" then
+    self:strip(x, y, right, bottom, "bar")
+    return
+  end
   if shape == "rect" or shape == "subroutine" then
     self:line(x, y, right, y, "node")
     self:line(x, bottom, right, bottom, "node")
@@ -436,7 +476,7 @@ function Canvas:mark(x, y, glyph)
   self.torn = self.torn or self.measure.width(glyph) ~= 1
 end
 
----Whether every head drawn takes one screen cell for each of its glyphs. The other glyphs are the ones
+---Whether every head and mark drawn takes one screen cell for each of its glyphs. The other glyphs are the ones
 ---`single_width()` checks.
 ---@return boolean
 function Canvas:fits()

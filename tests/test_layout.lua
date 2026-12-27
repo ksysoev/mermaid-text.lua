@@ -3088,8 +3088,8 @@ T["render()"]["draws the largest graphs with subgraphs it accepts without a long
 end
 
 T["render()"]["lists the diagram types it draws"] = function()
-  -- The sequence diagrams are in tests/test_mermaid_sequence.lua.
-  eq(#mermaid.TYPES, 6)
+  -- The other types have specs of their own.
+  eq(#mermaid.TYPES, 7)
   eq(mermaid.TYPES[1].name, "flowchart")
   eq(mermaid.TYPES[1].keywords, { "flowchart", "graph" })
 end

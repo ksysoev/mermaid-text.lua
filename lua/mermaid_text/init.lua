@@ -38,6 +38,7 @@ M.TYPES = {
   -- In parentheses: Lua 5.4's require() returns the path of the module's file too.
   (require("mermaid_text.types.flowchart")),
   (require("mermaid_text.types.sequence")),
+  (require("mermaid_text.types.state")),
   (require("mermaid_text.types.requirement")),
   (require("mermaid_text.types.swimlane")),
   (require("mermaid_text.types.er")),

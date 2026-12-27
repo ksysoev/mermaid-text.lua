@@ -35,6 +35,7 @@ Mermaid's own layout.
 text ─► source ─► init ─► types/* ─► parser ─► model ─► layout ─► canvas ─► diagram
         (lines,   (type)  (limits)   flowchart    graph    layout           lines, chunks
          title)                      requirement  graph    layout
+                                     state        graph    layout
                                      er           graph    layout
                                      agentflow    graph    layout
                                      sequence              sequence_layout
@@ -43,13 +44,14 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
+| `state.lua` | new | Parser of state diagrams, to the model of a flowchart |
 | `requirement.lua`, `er.lua` | new | Parsers of requirement and ER diagrams, to the model of a flowchart |
 | `agentflow.lua` | new | Parser of agentflow diagrams, to the model of a flowchart |
 | `flow_scanner.lua` | `flowchart.lua`, in part | What the parsers of flowcharts and agentflow diagrams share: header, texts in brackets, chains of links, styling |
-| `graph.lua` | same | Model of a flowchart, a requirement diagram, an ER diagram and an agentflow diagram: nodes, with or without compartments, edges with a head and a text at each end, and subgraphs, which may be lanes |
+| `graph.lua` | same | Model of a flowchart, a state diagram, a requirement diagram, an ER diagram and an agentflow diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |

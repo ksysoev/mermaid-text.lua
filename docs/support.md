@@ -52,7 +52,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
-| [State](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2`, `stateDiagram` | no | Rounded boxes; `●` and `◉` for start and end; composite states are frames |
+| [State](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2`, `stateDiagram` | yes | Rounded boxes; `●` and `◉` for start and end; composite states are frames, with a dashed rule between concurrent regions. [Not drawn](#state-diagrams): some transitions and notes of composite states, history states |
 | [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram`, `classDiagram-v2` | no | Boxes with compartments for attributes and methods; UML line ends |
 | [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | yes | Boxes with a table of attributes; crow's-foot line ends |
 | [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation |
@@ -73,6 +73,24 @@ Not drawn in a requirement diagram: markdown strings (``"`**text**`"``) and quot
 an error of the kind `unsupported`. The marks of `**bold**` and `*italic*` in other texts are drawn as written. Every
 relation is a solid arrow, also those that Mermaid dashes. As in Mermaid, a relation to a name that is not defined is
 left out.
+
+### State diagrams
+
+A left note is drawn on the left of its state and a right one on its right. In a diagram with the direction `LR` or
+`RL`, where the transitions leave on those sides, a left note is above its state and a right one below it, and
+concurrent regions are one above the other.
+
+Not drawn, an error of the kind `unsupported`:
+
+- a `direction` in a composite state that is not the diagram's;
+- a transition from a composite state to itself, or between it and a state in it;
+- a note beside a composite state;
+- history states (`[H]`), and `state id <<...>>` with another word than `choice`, `fork` or `join`;
+- a transition from a fork or a join to itself, and a description of a fork, a join or `[*]`;
+- markdown strings, embedded diagrams (`mermaid id { ... }`) and collapsed views (`@{ view: collapsed }`).
+
+Styles, classes and links (`classDef`, `class`, `style`, `:::`, `click`) are ignored. As in Mermaid, `state id` alone and
+a floating note (`note "text" as id`) draw nothing.
 
 ### Swimlanes
 

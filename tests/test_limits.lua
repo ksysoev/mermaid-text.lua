@@ -1,6 +1,6 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
--- default, are in tests/test_layout.lua and tests/test_sequence.lua.
+-- default, are in tests/test_layout.lua, tests/test_sequence.lua and tests/test_state.lua.
 
 local MiniTest = require("mini.test")
 
@@ -22,6 +22,7 @@ local DEFAULTS = {
     activations = 1000,
     columns = 700,
   },
+  state = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
   requirement = { nodes = 100, edges = 100, node_rows = 100 },
   swimlane = { nodes = 100, edges = 100, subgraphs = 50 },
   er = { nodes = 100, edges = 100, node_rows = 100 },
@@ -95,6 +96,17 @@ local CASES = {
   { "sequence", "rows", "sequenceDiagram\nA->>B: x", 7, "7 rows" },
   { "sequence", "activations", "sequenceDiagram\nA->>B: x\nactivate B\ndeactivate B", 2, "2 activations" },
   { "sequence", "columns", "sequenceDiagram\nA->>B: " .. ("x"):rep(12), 20, "20 columns" },
+  { "state", "nodes", "stateDiagram\n[*] --> A\nA --> [*]", 3, "3 nodes, 2 edges" },
+  { "state", "edges", "stateDiagram\nA --> B\nB --> A", 2, "more than 1 transitions" },
+  {
+    "state",
+    "subgraphs",
+    "stateDiagram\nstate A {\na\n--\nb\n}",
+    3,
+    "more than 2 composite states and regions",
+  },
+  { "state", "notes", "stateDiagram\nnote left of A : x\nnote left of A : y", 2, "more than 1 notes" },
+  { "state", "node_rows", "stateDiagram\nnote left of A : x<br>y", 2, "2 rows in a note" },
   { "requirement", "nodes", ELEMENTS, 3, "3 nodes, 0 edges" },
   {
     "requirement",
