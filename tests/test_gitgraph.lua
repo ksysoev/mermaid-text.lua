@@ -187,6 +187,15 @@ T["the parser"]["reads quoted texts and comments on the line of the keyword"] = 
     eq(outline(header .. " title Don't %% x\ncommit %% y\n"), { "main N #1" })
   end
   eq(outline("gitGraph %% x\ncommit"), { "main N #1" })
+  -- With directives around the keyword.
+  for _, header in ipairs({
+    "%%{init: {}}%% gitGraph",
+    "%%{init: {\n}}%%gitGraph TB:",
+    "gitGraph %%{init: {}}%%",
+    "gitGraph BT: %%{a}%% %%{b}%%",
+  }) do
+    eq(outline(header .. " commit id: 'a %% b\nc %% d' %% e"), { "main N a %% b|c %% d" })
+  end
 end
 
 T["the parser"]["sorts the branches by their order, then as they are made"] = function()

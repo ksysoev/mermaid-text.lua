@@ -522,25 +522,32 @@ local function find_skipped_in_use_cases(line, at_start)
   end
 end
 
+---Where the first statement may be in `text`, the start of a line of a git graph: after its white space, and after the
+---keyword and the direction on the line that has them.
+---@param text string
+---@return integer
+local function after_header(text)
+  local start = skip_spaces(text, 1)
+  start = text:match("^gitGraph[%w%-]*%s*:?%s*()", start) or start
+  return text:match("^[LTB][RBT]%s*:%s*()", start) or start
+end
+
 ---The first thing in `line` of a git graph that draws nothing in any type. Only quotes hold text there, double or single
 ---ones, with a `\` before a quote that is part of it.
 ---@param line string
----@param at_start boolean whether nothing is kept of what was before `line` on its line
+---@param kept string what is kept of what was before `line` on its line
 ---@param quotes mermaid_text.source.Quotes changed in place
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after for a directive and a block: the position after its opening part
-local function find_skipped_in_commits(line, at_start, quotes)
-  if at_start and not quotes.open then
+local function find_skipped_in_commits(line, kept, quotes)
+  if not quotes.open and after_header(kept) > #kept then
     local start = skip_spaces(line, 1)
     local what, after = accessibility(line, start)
     if what then
       return what, start, after
     end
-    -- The first statement may be on the line of the keyword, after the direction.
-    start = line:match("^gitGraph[%w%-]*%s*:?%s*()", start) or start
-    start = line:match("^[LTB][RBT]%s*:%s*()", start) or start
-    quotes.allowed = COMMIT_WORDS[line:match("^[%w_%-]+", start) or ""] or false
+    quotes.allowed = COMMIT_WORDS[line:match("^[%w_%-]+", after_header(line))] or false
   end
   local pos = 1
   while true do
@@ -664,10 +671,14 @@ local function read_line(raw, lines, lnum, place, quotes)
   while true do
     ---@type mermaid_text.source.Skipped|nil, integer|nil, integer|nil
     local what, first, after
+    -- The keyword of a git graph may come after a directive, and a statement after the keyword.
+    if place == "header" and M.is_keyword((kept .. Text.trim(rest)):match("^[^%s;]*"), PLACE_WORDS.commits) then
+      place = "commits"
+    end
     if place == "usecases" then
       what, first, after = find_skipped_in_use_cases(rest, kept == "")
     elseif place == "commits" then
-      what, first, after = find_skipped_in_commits(rest, kept == "", quotes)
+      what, first, after = find_skipped_in_commits(rest, kept, quotes)
     else
       what, first, after = find_skipped(rest, place)
     end
@@ -743,9 +754,6 @@ function M.read(text, measure)
       end
     else
       local err
-      if place == "header" and M.is_keyword(Text.trim(raw[lnum]):match("^[^%s;]*"), PLACE_WORDS.commits) then
-        place = "commits"
-      end
       if place == "note" and Text.trim(raw[lnum]):lower():find("^end%s+note%f[^%w_]") then
         place = "states"
       end
