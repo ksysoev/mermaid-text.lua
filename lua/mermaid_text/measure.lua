@@ -93,11 +93,15 @@ local function is_skin_tone(code)
   return code >= 0x1F3FB and code <= 0x1F3FF
 end
 
----Whether `code` is an emoji that a ZWJ joins with: not a digit, `#` or `*`, nor half a flag.
+---Whether `code` is an emoji that a ZWJ joins with: not a digit, `#` or `*`, nor half a flag
+---or a skin tone.
 ---@param code integer|nil
 ---@return boolean
 local function is_pictograph(code)
-  return code ~= nil and code >= 0x80 and not is_regional(code) and within(unicode.emoji, code)
+  if code == nil or code < 0x80 or is_regional(code) or is_skin_tone(code) then
+    return false
+  end
+  return within(unicode.emoji, code)
 end
 
 ---The cells of a code point on its own.
@@ -147,7 +151,7 @@ local function character(text, from)
       return after, width
     elseif code == EMOJI_STYLE and previous and within(unicode.emoji, previous) then
       width = 2
-    elseif code == ZWJ and pictograph then
+    elseif code == ZWJ and pictograph and previous ~= ZWJ then
       local joined, after_joined = decode(text, after_code)
       if is_pictograph(joined) then
         code, after_code, width = joined, after_joined, 2

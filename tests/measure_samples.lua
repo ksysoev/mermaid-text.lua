@@ -93,6 +93,8 @@ return {
     width = 2,
     neovim = { width = 1, reason = FIRST_ONLY },
   },
+  { name = "a ZWJ after a skin tone alone", chars = { LIGHT .. ZWJ, FIRE }, width = 4 },
+  { name = "two ZWJ in a row", chars = { WOMAN .. ZWJ .. ZWJ, MAN }, width = 4 },
   { name = "a ZWJ between letters", chars = { "a" .. ZWJ, "b" }, width = 2 },
   { name = "a ZWJ at the end", chars = { FIRE .. ZWJ }, width = 2 },
   { name = "a flag", chars = { U .. A, "x" }, width = 3 },
