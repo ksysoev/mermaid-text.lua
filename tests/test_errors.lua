@@ -9,6 +9,7 @@ local architecture_layout = require("mermaid_text.architecture_layout")
 local block = require("mermaid_text.block")
 local block_layout = require("mermaid_text.block_layout")
 local c4 = require("mermaid_text.c4")
+local c4_beta = require("mermaid_text.c4_beta")
 local class = require("mermaid_text.class")
 local cynefin = require("mermaid_text.cynefin")
 local cynefin_layout = require("mermaid_text.cynefin_layout")
@@ -180,6 +181,13 @@ local KINDS = {
   { "a boundary that is not closed", "C4Context\nBoundary(a, b) {\nPerson(c, d)", "syntax" },
   { "a C4 diagram without elements", "C4Context", "syntax" },
   { "an element of too many rows", 'C4Context\nPerson(a, b, "' .. ("x<br>"):rep(100) .. 'x")', "too_large" },
+  { "a c4-beta diagram with a markdown name", 'c4-beta\nperson a "`a`"', "unsupported" },
+  { "a c4-beta diagram that does not parse", "c4-beta\nperson a", "syntax" },
+  { "a c4-beta relation to nothing", 'c4-beta\nperson a "A"\na --> b', "syntax" },
+  { "a c4-beta id declared twice", 'c4-beta\nperson a "A"\nperson a "A"', "syntax" },
+  { "a body that is not closed", 'c4-beta\ngroup a "A" {\nperson b "B"', "syntax" },
+  { "a c4-beta diagram without elements", "c4-beta", "syntax" },
+  { "a c4-beta element of too many rows", 'c4-beta\nperson a "' .. ("x<br>"):rep(100) .. 'x"', "too_large" },
   { "a use case diagram with a JSON table", "usecase\njson a@{}", "unsupported" },
   { "a use case diagram that does not parse", "usecase\nactor A -> B", "syntax" },
   { "a system boundary that is not closed", "usecase\nsystemBoundary a\nb", "syntax" },
@@ -385,6 +393,7 @@ local THROWS = {
   { "the requirement parser", requirement, "parse", "requirementDiagram\nelement a {\n}" },
   { "the class parser", class, "parse", "classDiagram\nclass A" },
   { "the C4 parser", c4, "parse", "C4Context\nPerson(a, b)" },
+  { "the c4-beta parser", c4_beta, "parse", 'c4-beta\nperson a "A"' },
   { "the use case parser", usecase, "parse", "usecase\nactor A" },
   { "the treeView parser", treeview, "parse", "treeView\na" },
   { "the kanban parser", kanban, "parse", "kanban\na" },

@@ -1,5 +1,6 @@
 ---@brief The parser of Mermaid C4 diagrams: the lines of a `C4Context`, `C4Container`, `C4Component`, `C4Dynamic` or
---- `C4Deployment` diagram in, a mermaid_text.Graph out. A statement is a macro with its arguments in brackets, as in
+--- `C4Deployment` diagram in, a mermaid_text.Graph out (lua/mermaid_text/c4_graph.lua). `c4-beta` diagrams have a parser
+--- of their own (lua/mermaid_text/c4_beta.lua). A statement is a macro with its arguments in brackets, as in
 --- C4-PlantUML. An element (`Person`, `SystemDb`, …) is a node: its name and its type in the label, its description in
 --- a compartment. A boundary or a deployment node is a subgraph, and a relation is an edge with its label and its
 --- technology. The syntax is the one of Mermaid 13: keywords are case-sensitive, an argument is quoted, unquoted up to
@@ -17,7 +18,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
-local Graph = require("mermaid_text.graph")
+local C4Graph = require("mermaid_text.c4_graph")
 local Source = require("mermaid_text.source")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
@@ -27,10 +28,6 @@ local M = {}
 ---The words a C4 diagram may start with.
 ---@type string[]
 M.KEYWORDS = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment" }
-
----The cells a text wraps at: the widest a box is inside.
----@type integer
-local TEXT_WIDTH = 40
 
 ---What a macro makes, and the names of its arguments in their order.
 ---@class mermaid_text.c4.Macro
@@ -127,23 +124,9 @@ local IGNORED = {
 local DIRECTIONS = { TB = "TB", BT = "BT", LR = "LR", RL = "RL" }
 
 ---An element or a boundary, as its macros say.
----@class mermaid_text.c4.Record
----@field id string its id in the graph
----@field macro mermaid_text.c4.Macro
----@field name string[]
----@field type string[] a boundary's; empty for none
+---@class mermaid_text.c4.Record: mermaid_text.c4.Element
 ---@field techn string[]
----@field descr string[]
 ---@field parent? mermaid_text.c4.Record the boundary it is in
----@field filled? boolean whether a boundary holds something
-
----@class mermaid_text.c4.Relation
----@field macro mermaid_text.c4.Macro
----@field from string the alias of what it leaves
----@field to string
----@field label string[]
----@field techn string[]
----@field lnum integer
 
 ---What the parser keeps while it reads.
 ---@class mermaid_text.c4.State
@@ -207,13 +190,6 @@ end
 local function at_end(state)
   skip_spaces(state)
   return state.pos > #state.text
-end
-
----The lines of a text. A written `\n` breaks a line too.
----@param raw? string
----@return string[] lines none for a blank text
-local function lines_of(raw)
-  return raw and Text.label_lines((Text.keep_nbsp(raw):gsub("\\n", "<br>"))) or {}
 end
 
 ---The error for a quote that nothing on its line closes. Mermaid lets a quoted text go on over the lines below, up to
@@ -313,20 +289,6 @@ local function read_arguments(state, slots)
   end
 end
 
----Whether `record` is `boundary` or in it.
----@param record? mermaid_text.c4.Record
----@param boundary mermaid_text.c4.Record
----@return boolean
-local function within(record, boundary)
-  while record do
-    if record == boundary then
-      return true
-    end
-    record = record.parent
-  end
-  return false
-end
-
 ---Add an element or a boundary, or change the one that has its alias: its name and its place are the new ones, and so
 ---are the technology and the description, when the macro has them.
 ---@param state mermaid_text.c4.State
@@ -337,19 +299,25 @@ local function add_record(state, macro, values)
   local id = macro.role .. ":" .. (values.alias or "")
   local record = state.by_id[id]
   if not record then
-    record = { id = id, macro = macro, name = {}, type = {}, techn = {}, descr = {} }
+    record = { id = id, name = {}, techn = {}, descr = {} }
     state.by_id[id] = record
     state.records[#state.records + 1] = record
   end
-  record.macro = macro
-  record.name = lines_of(values.label)
-  record.type = macro.role == "boundary" and lines_of(values.type or macro.type) or {}
-  record.techn = values.techn and lines_of(values.techn) or record.techn
-  record.descr = values.descr and lines_of(values.descr) or record.descr
+  record.name = C4Graph.lines_of(values.label)
+  record.techn = values.techn and C4Graph.lines_of(values.techn) or record.techn
+  record.descr = values.descr and C4Graph.lines_of(values.descr) or record.descr
+  record.mark, record.shape = macro.mark, macro.shape
+  if macro.role == "boundary" then
+    record.type = C4Graph.bracketed(C4Graph.lines_of(values.type or macro.type))
+  else
+    -- A person has a mark that says so.
+    record.type = C4Graph.bracketed(record.techn, macro.type .. ": ")
+      or (macro.type ~= "Person" and C4Graph.bracketed({ macro.type }) or nil)
+  end
   local open = state.open[#state.open]
   local parent = open and open.record
   -- A boundary with the alias of one it is in stays where it is.
-  if not (parent and within(parent, record)) then
+  if not (parent and C4Graph.within(parent, record)) then
     record.parent = parent
   end
   return record
@@ -381,11 +349,14 @@ local function read_macro(state, macro)
   -- As in Mermaid, a relation is left out when it has no argument for its label. An empty one will do.
   if count >= (macro.slots[1] == "index" and 4 or 3) then
     state.relations[#state.relations + 1] = {
-      macro = macro,
       from = values.from or "",
       to = values.to or "",
-      label = lines_of(values.label),
-      techn = lines_of(values.techn),
+      back = macro.back,
+      head = "arrow",
+      tail = macro.both and "arrow" or nil,
+      number = state.numbered and tostring(#state.relations + 1) or nil,
+      label = C4Graph.lines_of(values.label),
+      techn = C4Graph.lines_of(values.techn),
       lnum = state.lnum,
     }
   end
@@ -451,7 +422,7 @@ local function read_statement(state)
     if raw:find('^"`[^`]*`"$') then
       return nil, errors.not_supported("markdown strings are", state.lnum)
     end
-    state.title = table.concat(lines_of(raw), " ")
+    state.title = table.concat(C4Graph.lines_of(raw), " ")
     state.pos = #text + 1
     return true
   elseif word == "direction" then
@@ -487,7 +458,7 @@ local function read_line(state)
       local most = state.limits.subgraphs
       if most and #state.open > most + 1 then
         -- All but the last hold another one.
-        return nil, errors.too_large(("too large to draw (more than %d subgraphs)"):format(most))
+        return nil, C4Graph.too_many_frames(most)
       end
       ended = false
     elseif accept(state, "}") then
@@ -509,116 +480,6 @@ local function read_line(state)
   return true
 end
 
----Add `more` to `lines`, wrapped.
----@param state mermaid_text.c4.State
----@param lines string[]
----@param more string[]
-local function append(state, lines, more)
-  for _, line in ipairs(Text.wrap(more, TEXT_WIDTH, state.measure)) do
-    lines[#lines + 1] = line
-  end
-end
-
----The lines of `text` as one in square brackets.
----@param text string[]
----@param before? string what is before the text in the brackets
----@return string[] none when there is no text
-local function bracketed(text, before)
-  return #text > 0 and { "[" .. (before or "") .. table.concat(text, " ") .. "]" } or {}
-end
-
----Add an element, or a boundary that holds nothing, to the graph as a box.
----@param state mermaid_text.c4.State
----@param graph mermaid_text.Graph
----@param record mermaid_text.c4.Record
----@return mermaid_text.Error|nil
-local function add_box(state, graph, record)
-  local macro = record.macro
-  local label = { macro.mark }
-  append(state, label, record.name)
-  if macro.role == "boundary" then
-    append(state, label, bracketed(record.type))
-  elseif #record.techn > 0 then
-    append(state, label, bracketed(record.techn, macro.type .. ": "))
-  elseif macro.type ~= "Person" then
-    -- A person has a mark that says so.
-    append(state, label, bracketed({ macro.type }))
-  end
-  if #label == 0 then
-    label[1] = " "
-  end
-  local rows = {}
-  for _, line in ipairs(Text.wrap(record.descr, TEXT_WIDTH, state.measure)) do
-    rows[#rows + 1] = { line }
-  end
-  -- Here, as the check of the graph counts the rows of the compartments only.
-  if #label + #rows > (state.limits.node_rows or math.huge) then
-    return errors.too_large(("too large to draw (%d rows in a node)"):format(#label + #rows))
-  end
-  graph:add_node(record.id, label, macro.shape, #rows > 0 and { { rows = rows } } or nil)
-end
-
----Add the subgraph of a boundary, after those it is in.
----@param graph mermaid_text.Graph
----@param record mermaid_text.c4.Record
----@return mermaid_text.Subgraph
-local function add_frame(graph, record)
-  local frame = graph:subgraph(record.id)
-  if not frame then
-    local parent = record.parent and add_frame(graph, record.parent)
-    -- One line on the border, which does not wrap.
-    local title = table.concat(record.name, " ")
-    local type_name = bracketed(record.type)[1]
-    title = type_name and title ~= "" and title .. " " .. type_name or type_name or title
-    frame = graph:add_subgraph(record.id, { title }, parent) --[[@as mermaid_text.Subgraph]]
-  end
-  return frame
-end
-
----Add the relations to the graph, now that every alias is known.
----@param state mermaid_text.c4.State
----@param graph mermaid_text.Graph
----@return mermaid_text.Error|nil
-local function add_relations(state, graph)
-  for index, relation in ipairs(state.relations) do
-    local ends = {}
-    for at, alias in ipairs({ relation.from, relation.to }) do
-      ends[at] = state.by_id["element:" .. alias] or state.by_id["boundary:" .. alias]
-      if not ends[at] then
-        local quoted = Text.clip(alias, state.measure)
-        return errors.at_line(errors.syntax(('no element or boundary is named "%s"'):format(quoted)), relation.lnum)
-      end
-    end
-    local from, to = ends[1], ends[2]
-    if (graph:subgraph(from.id) and within(to, from)) or (graph:subgraph(to.id) and within(from, to)) then
-      local what = from == to and "relations of a boundary with itself are"
-        or "relations between a boundary and what is in it are"
-      return errors.not_supported(what, relation.lnum)
-    end
-    if relation.macro.back then
-      from, to = to, from
-    end
-    local texts = relation.label
-    if state.numbered then
-      texts[1] = texts[1] and ("%d: %s"):format(index, texts[1]) or ("%d:"):format(index)
-    end
-    local label = {}
-    append(state, label, texts)
-    append(state, label, bracketed(relation.techn))
-    graph:add_edge(from.id, to.id, {
-      head = "arrow",
-      tail = relation.macro.both and "arrow" or nil,
-      label = #label > 0 and label or nil,
-      lnum = relation.lnum,
-    })
-    -- Looked at for each: the graph compares an edge with the others between its nodes.
-    local most = state.limits.edges
-    if most and #graph.edges > most then
-      return errors.too_large(("too large to draw (more than %d relations)"):format(most))
-    end
-  end
-end
-
 ---The graph of what was read.
 ---@param state mermaid_text.c4.State
 ---@return mermaid_text.Graph|nil
@@ -629,39 +490,14 @@ local function build(state)
       return nil, errors.not_supported("a direction of its own in a boundary is", inner.lnum)
     end
   end
-  for _, record in ipairs(state.records) do
-    if record.parent then
-      record.parent.filled = true
-    end
-  end
-  local frames = 0
-  for _, record in ipairs(state.records) do
-    frames = frames + (record.filled and 1 or 0)
-  end
-  local most = state.limits.subgraphs
-  if most and frames > most then
-    -- Before they are added, as each looks for the one it is in.
-    return nil, errors.too_large(("too large to draw (more than %d subgraphs)"):format(most))
-  end
-  local graph = Graph.new(state.direction)
-  for _, record in ipairs(state.records) do
-    if record.filled then
-      add_frame(graph, record)
-    else
-      local err = add_box(state, graph, record)
-      if err then
-        return nil, err
-      end
-      if record.parent then
-        graph:add_member(add_frame(graph, record.parent), record.id)
-      end
-    end
-  end
-  local err = add_relations(state, graph)
-  if err then
-    return nil, err
-  end
-  return graph
+  return C4Graph.build({
+    direction = state.direction,
+    elements = state.records,
+    relations = state.relations,
+    find = function(alias)
+      return state.by_id["element:" .. alias] or state.by_id["boundary:" .. alias]
+    end,
+  }, state.measure, state.limits)
 end
 
 ---Parse a C4 diagram.

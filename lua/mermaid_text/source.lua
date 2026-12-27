@@ -28,7 +28,7 @@
 --- the first word, and `accTitle` and `accDescr` are text too.
 --- In a JSON or a YAML diagram nothing is taken out below the line of the keyword: its parser, which knows where the
 --- strings are, skips what is around the value. In an event modeling, a railroad and a ZenUML diagram, an XY and a radar
---- chart, a wardley map and a Venn diagram nothing is taken out after the keyword.
+--- chart, a wardley map, a Venn and a `c4-beta` diagram nothing is taken out after the keyword.
 --- In a treeView diagram single quotes hold text too, where a word may start.
 --- In an agentflow all in metadata, `@{ … }`, is text, and in a mindmap all in the brackets of a node, quoted or not, but
 --- a line that starts with `%%`: both may go on over several lines. Directives are taken out there too.
@@ -84,7 +84,7 @@ local CLOSERS = {
 ---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
 ---graph, among those of a packet diagram, among those of a cynefin diagram, among those of a pie chart, among those
 ---of a quadrant chart, among those of a treemap, among the lines of an Ishikawa diagram, or among those of a JSON, a YAML,
----an event modeling, a railroad or a ZenUML diagram, an XY or a radar chart, a wardley map or a Venn diagram.
+---an event modeling, a railroad or a ZenUML diagram, an XY or a radar chart, a wardley map, a Venn or a `c4-beta` diagram.
 ---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"slices"|"points"|"tiles"|"causes"|"values"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
@@ -117,6 +117,7 @@ local PLACE_WORDS = {
     "radar",
     "wardley",
     "venn",
+    "c4-beta",
   },
 }
 
@@ -137,6 +138,7 @@ local WHOLE_LINE_WORDS = {
   "radar",
   "wardley",
   "venn",
+  "c4-beta",
 }
 
 ---The words of the statements of a git graph that have texts in quotes. In a title, an apostrophe opens none.
@@ -194,6 +196,7 @@ local function first_word(text)
     or text:match("^(pie[%w%-]*)%%%%")
     or text:match("^(quadrantChart[%w%-]*)%%%%")
     or text:match("^(xychart[%w%-]*)%%%%")
+    or text:match("^(c4%-beta[%w%-]*)%%%%")
     or text:match("^(radar[%w%-]*)%%%%")
     or text:match("^(radar[%w%-]*)[:\194\227]")
     or text:match("^(wardley[%w%-]*)%%%%")
