@@ -15,9 +15,10 @@
 -- https://mermaid.js.org/syntax/kanban.html, https://mermaid.js.org/syntax/gitgraph.html,
 -- https://mermaid.js.org/syntax/ishikawa.html, https://mermaid.js.org/syntax/timeline.html,
 -- https://mermaid.js.org/syntax/userJourney.html, https://mermaid.js.org/syntax/packet.html,
--- https://mermaid.js.org/syntax/cynefin.html and https://mermaid.js.org/syntax/json.html, MIT) that use only syntax
--- this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of
--- the page's code block. The other diagrams are our own.
+-- https://mermaid.js.org/syntax/cynefin.html, https://mermaid.js.org/syntax/json.html and
+-- https://mermaid.js.org/syntax/eventmodeling.html, MIT) that use only syntax this package draws. They are copied as they
+-- are on the page, numbered in the page's order, without the indentation of the page's code block. The other diagrams
+-- are our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -11326,6 +11327,745 @@ style people fill:#f96
     │   └── [1]: -2.5e3
     └── [1]
         └── [0]: true
+]],
+  },
+  {
+    name = "eventmodeling example 1",
+    docs = { type = "eventmodeling", example = 1 },
+    source = [[
+eventmodeling
+
+tf 01 ui CartUI
+tf 02 cmd AddItem
+tf 03 evt ItemAdded
+]],
+    drawing = [[
+              │ ┌─────────┐
+UI/Automation │ │ 01 ui   │
+              │ │ CartUI  │
+              │ └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │       ┌─────────┐
+Command/Read  │      └──────►│ 02 cmd  │
+Model         │              │ AddItem │
+              │              └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                   │       ┌───────────┐
+Events        │                   └──────►│ 03 evt    │
+              │                           │ ItemAdded │
+              │                           └───────────┘
+]],
+  },
+  {
+    name = "eventmodeling example 2",
+    docs = { type = "eventmodeling", example = 2 },
+    source = [[
+eventmodeling
+
+tf 01 ui CartUI
+tf 02 cmd AddItem { description: string }
+tf 03 evt ItemAdded { description: string }
+]],
+    drawing = [[
+              │ ┌─────────┐
+UI/Automation │ │ 01 ui   │
+              │ │ CartUI  │
+              │ └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │       ┌─────────────────────┐
+Command/Read  │      └──────►│ 02 cmd              │
+Model         │              │ AddItem             │
+              │              ├─────────────────────┤
+              │              │ description: string │
+              │              └──────────┬──────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                         │             ┌─────────────────────┐
+Events        │                         └────────────►│ 03 evt              │
+              │                                       │ ItemAdded           │
+              │                                       ├─────────────────────┤
+              │                                       │ description: string │
+              │                                       └─────────────────────┘
+]],
+  },
+  {
+    name = "eventmodeling example 3",
+    docs = { type = "eventmodeling", example = 3 },
+    source = [[
+eventmodeling
+
+timeframe 01 ui CartUI
+timeframe 02 command AddItem { description: string }
+timeframe 03 event ItemAdded { description: string }
+]],
+    drawing = [[
+              │ ┌─────────┐
+UI/Automation │ │ 01 ui   │
+              │ │ CartUI  │
+              │ └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │       ┌─────────────────────┐
+Command/Read  │      └──────►│ 02 cmd              │
+Model         │              │ AddItem             │
+              │              ├─────────────────────┤
+              │              │ description: string │
+              │              └──────────┬──────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                         │             ┌─────────────────────┐
+Events        │                         └────────────►│ 03 evt              │
+              │                                       │ ItemAdded           │
+              │                                       ├─────────────────────┤
+              │                                       │ description: string │
+              │                                       └─────────────────────┘
+]],
+  },
+  {
+    name = "eventmodeling example 4",
+    docs = { type = "eventmodeling", example = 4 },
+    source = [=[
+eventmodeling
+
+tf 01 ui CartUI
+tf 02 cmd AddItem [[AddItem01]]
+tf 03 evt ItemAdded [[ItemAdded]]
+tf 04 cmd AddItem [[AddItem02]]
+tf 05 evt ItemAdded [[ItemAdded]]
+
+data AddItem01 {
+  description: 'john'
+  image: 'avatar_john'
+  price: 20.4
+}
+
+data AddItem02 {
+  description: 'jack'
+  image: 'avatar_jack'
+  price: 12.5
+}
+
+data ItemAdded {
+  description: string
+  image: string
+  price: number
+}
+]=],
+    drawing = [[
+              │ ┌─────────┐
+UI/Automation │ │ 01 ui   │
+              │ │ CartUI  │
+              │ └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │       ┌──────────────────────┐
+Command/Read  │      └──────►│ 02 cmd               │
+Model         │              │ AddItem              │
+              │              ├──────────────────────┤
+              │              │ description: 'john'  │
+              │              │ image: 'avatar_john' │
+              │              │ price: 20.4          │
+              │              └──────────┬───────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                         │              ┌─────────────────────┐
+Events        │                         └─────────────►│ 03 evt              │
+              │                                        │ ItemAdded           │
+              │                                        ├─────────────────────┤
+              │                                        │ description: string │
+              │                                        │ image: string       │
+              │                                        │ price: number       │
+              │                                        └──────────┬──────────┘
+              │                                                   └► 04
+
+UI/Automation │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │         03 ┐
+              │            ▼
+              │ ┌──────────────────────┐
+Command/Read  │ │ 04 cmd               │
+Model         │ │ AddItem              │
+              │ ├──────────────────────┤
+              │ │ description: 'jack'  │
+              │ │ image: 'avatar_jack' │
+              │ │ price: 12.5          │
+              │ └──────────┬───────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │            │              ┌─────────────────────┐
+Events        │            └─────────────►│ 05 evt              │
+              │                           │ ItemAdded           │
+              │                           ├─────────────────────┤
+              │                           │ description: string │
+              │                           │ image: string       │
+              │                           │ price: number       │
+              │                           └─────────────────────┘
+]],
+  },
+  {
+    name = "eventmodeling example 5",
+    docs = { type = "eventmodeling", example = 5 },
+    source = [=[
+eventmodeling
+
+timeframe 01 ui CartUI
+timeframe 02 command AddItem [[AddItem01]]
+timeframe 03 event ItemAdded [[ItemAdded]]
+timeframe 04 command AddItem [[AddItem02]]
+timeframe 05 event ItemAdded [[ItemAdded]]
+
+data AddItem01 {
+  description: 'john'
+  image: 'avatar_john'
+  price: 20.4
+}
+
+data AddItem02 {
+  description: 'jack'
+  image: 'avatar_jack'
+  price: 12.5
+}
+
+data ItemAdded {
+  description: string
+  image: string
+  price: number
+}
+]=],
+    drawing = [[
+              │ ┌─────────┐
+UI/Automation │ │ 01 ui   │
+              │ │ CartUI  │
+              │ └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │       ┌──────────────────────┐
+Command/Read  │      └──────►│ 02 cmd               │
+Model         │              │ AddItem              │
+              │              ├──────────────────────┤
+              │              │ description: 'john'  │
+              │              │ image: 'avatar_john' │
+              │              │ price: 20.4          │
+              │              └──────────┬───────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                         │              ┌─────────────────────┐
+Events        │                         └─────────────►│ 03 evt              │
+              │                                        │ ItemAdded           │
+              │                                        ├─────────────────────┤
+              │                                        │ description: string │
+              │                                        │ image: string       │
+              │                                        │ price: number       │
+              │                                        └──────────┬──────────┘
+              │                                                   └► 04
+
+UI/Automation │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │         03 ┐
+              │            ▼
+              │ ┌──────────────────────┐
+Command/Read  │ │ 04 cmd               │
+Model         │ │ AddItem              │
+              │ ├──────────────────────┤
+              │ │ description: 'jack'  │
+              │ │ image: 'avatar_jack' │
+              │ │ price: 12.5          │
+              │ └──────────┬───────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │            │              ┌─────────────────────┐
+Events        │            └─────────────►│ 05 evt              │
+              │                           │ ItemAdded           │
+              │                           ├─────────────────────┤
+              │                           │ description: string │
+              │                           │ image: string       │
+              │                           │ price: number       │
+              │                           └─────────────────────┘
+]],
+  },
+  {
+    name = "eventmodeling example 6",
+    docs = { type = "eventmodeling", example = 6 },
+    source = [[
+eventmodeling
+
+tf 01 ui CartUI
+tf 02 cmd AddItem
+tf 03 evt ItemAdded
+
+rf 04 evt External.InventoryChanged
+tf 05 pcr InventoryProcessor
+tf 06 cmd ChangeInventory
+tf 07 evt Cart.InventoryChanged
+]],
+    drawing = [[
+              │ ┌─────────┐
+UI/Automation │ │ 01 ui   │
+              │ │ CartUI  │
+              │ └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │       ┌─────────┐
+Command/Read  │      └──────►│ 02 cmd  │
+Model         │              │ AddItem │
+              │              └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                   │       ┌───────────┐
+Events        │                   └──────►│ 03 evt    │
+              │                           │ ItemAdded │
+              │                           └───────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                                          ┌──────────────────┐
+Stream:       │                                          │ 04 evt           │
+External      │                                          │ InventoryChanged │
+              │                                          └────────┬─────────┘
+              │                                                   └► 05
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream: Cart  │
+
+              │        04 ┐
+              │           ▼
+              │ ┌────────────────────┐
+UI/Automation │ │ 05 pcr             │
+              │ │ InventoryProcessor │
+              │ └─────────┬──────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │           │             ┌─────────────────┐
+Command/Read  │           └────────────►│ 06 cmd          │
+Model         │                         │ ChangeInventory │
+              │                         └────────┬────────┘
+              │                                  └► 07
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Events        │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream:       │
+External      │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream: Cart  │
+
+UI/Automation │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Command/Read  │
+Model         │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Events        │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream:       │
+External      │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │       06 ┐
+              │          ▼
+              │ ┌──────────────────┐
+Stream: Cart  │ │ 07 evt           │
+              │ │ InventoryChanged │
+              │ └──────────────────┘
+]],
+  },
+  {
+    name = "eventmodeling example 7",
+    docs = { type = "eventmodeling", example = 7 },
+    source = [[
+eventmodeling
+
+timeframe 01 ui CartUI
+timeframe 02 command AddItem
+timeframe 03 event ItemAdded
+
+resetframe 04 event External.InventoryChanged
+timeframe 05 processor InventoryProcessor
+timeframe 06 command ChangeInventory
+timeframe 07 event Cart.InventoryChanged
+]],
+    drawing = [[
+              │ ┌─────────┐
+UI/Automation │ │ 01 ui   │
+              │ │ CartUI  │
+              │ └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │       ┌─────────┐
+Command/Read  │      └──────►│ 02 cmd  │
+Model         │              │ AddItem │
+              │              └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                   │       ┌───────────┐
+Events        │                   └──────►│ 03 evt    │
+              │                           │ ItemAdded │
+              │                           └───────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                                          ┌──────────────────┐
+Stream:       │                                          │ 04 evt           │
+External      │                                          │ InventoryChanged │
+              │                                          └────────┬─────────┘
+              │                                                   └► 05
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream: Cart  │
+
+              │        04 ┐
+              │           ▼
+              │ ┌────────────────────┐
+UI/Automation │ │ 05 pcr             │
+              │ │ InventoryProcessor │
+              │ └─────────┬──────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │           │             ┌─────────────────┐
+Command/Read  │           └────────────►│ 06 cmd          │
+Model         │                         │ ChangeInventory │
+              │                         └────────┬────────┘
+              │                                  └► 07
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Events        │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream:       │
+External      │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream: Cart  │
+
+UI/Automation │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Command/Read  │
+Model         │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Events        │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream:       │
+External      │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │       06 ┐
+              │          ▼
+              │ ┌──────────────────┐
+Stream: Cart  │ │ 07 evt           │
+              │ │ InventoryChanged │
+              │ └──────────────────┘
+]],
+  },
+  {
+    name = "eventmodeling example 8",
+    docs = { type = "eventmodeling", example = 8 },
+    source = [[
+eventmodeling
+
+tf 01 evt ItemAdded
+tf 02 ui OtherUI
+rf 03 rmo CartItems ->> 01
+]],
+    drawing = [[
+              │                ┌─────────┐
+UI/Automation │      ┌────────►│ 02 ui   │
+              │      │         │ OtherUI │
+              │      │         └─────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │                      ┌───────────┐
+Command/Read  │      │ ┌───────────────────►│ 03 rmo    │
+Model         │      │ │                    │ CartItems │
+              │      │ │                    └───────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │ ┌────┴─┴────┐
+Events        │ │ 01 evt    │
+              │ │ ItemAdded │
+              │ └───────────┘
+]],
+  },
+  {
+    name = "eventmodeling example 9",
+    docs = { type = "eventmodeling", example = 9 },
+    source = [[
+eventmodeling
+
+rf 02 evt CartCreated
+rf 03 evt ItemAdded
+rf 04 evt ItemRemoved
+rf 05 evt CartCleared
+tf 01 rmo CartUI ->> 02 ->> 03 ->> 04 ->> 05
+]],
+    drawing = [[
+Command/Read │
+Model        │
+┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+             │ ┌─────────────┐  ┌───────────┐  ┌─────────────┐  ┌─────────────┐
+Events       │ │ 02 evt      │  │ 03 evt    │  │ 04 evt      │  │ 05 evt      │
+             │ │ CartCreated │  │ ItemAdded │  │ ItemRemoved │  │ CartCleared │
+             │ └──────┬──────┘  └─────┬─────┘  └──────┬──────┘  └──────┬──────┘
+             │        └► 01           └► 01           └► 01            └► 01
+
+             │   02 ┐
+             │   03 ┤
+             │   04 ┤
+             │   05 ┤
+             │      ▼
+             │ ┌─────────┐
+Command/Read │ │ 01 rmo  │
+Model        │ │ CartUI  │
+             │ └─────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Events       │
+]],
+  },
+  {
+    name = "eventmodeling example 11",
+    docs = { type = "eventmodeling", example = 11 },
+    source = [[
+eventmodeling
+
+tf 03 evt ItemAdded
+tf 02 rmo CartItems
+tf 04 ui CartUI
+]],
+    drawing = [[
+              │                               ┌─────────┐
+UI/Automation │                      ┌───────►│ 04 ui   │
+              │                      │        │ CartUI  │
+              │                      │        └─────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                ┌─────┴─────┐
+Command/Read  │       ┌───────►│ 02 rmo    │
+Model         │       │        │ CartItems │
+              │       │        └───────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │ ┌─────┴─────┐
+Events        │ │ 03 evt    │
+              │ │ ItemAdded │
+              │ └───────────┘
+]],
+  },
+  {
+    name = "eventmodeling example 12",
+    docs = { type = "eventmodeling", example = 12 },
+    source = [[
+eventmodeling
+
+tf 03 evt External.InventoryChanged
+tf 02 pcr InventoryProcessor
+tf 04 cmd ChangeInventory
+tf 05 evt Cart.InventoryChanged
+]],
+    drawing = [[
+              │                       ┌────────────────────┐
+UI/Automation │          ┌───────────►│ 02 pcr             │
+              │          │            │ InventoryProcessor │
+              │          │            └─────────┬──────────┘
+              │          │                      └► 04
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Command/Read  │          │
+Model         │          │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │ ┌────────┴─────────┐
+Stream:       │ │ 03 evt           │
+External      │ │ InventoryChanged │
+              │ └──────────────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream: Cart  │
+
+UI/Automation │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │       02 ┐
+              │          ▼
+              │ ┌─────────────────┐
+Command/Read  │ │ 04 cmd          │
+Model         │ │ ChangeInventory │
+              │ └────────┬────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream:       │          │
+External      │          │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │          │           ┌──────────────────┐
+Stream: Cart  │          └──────────►│ 05 evt           │
+              │                      │ InventoryChanged │
+              │                      └──────────────────┘
+]],
+  },
+  {
+    name = "eventmodeling example 13",
+    docs = { type = "eventmodeling", example = 13 },
+    source = [[
+eventmodeling
+
+rf 01 evt Inventory.InventoryChanged
+rf 02 evt External.InventoryChanged
+]],
+    drawing = [[
+          │ ┌──────────────────┐
+Stream:   │ │ 01 evt           │
+Inventory │ │ InventoryChanged │
+          │ └──────────────────┘
+┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+          │                       ┌──────────────────┐
+Stream:   │                       │ 02 evt           │
+External  │                       │ InventoryChanged │
+          │                       └──────────────────┘
+]],
+  },
+  {
+    name = "eventmodeling example 15",
+    docs = { type = "eventmodeling", example = 15 },
+    source = [[
+---
+config:
+  layout: swimlane
+---
+eventmodeling
+
+tf 01 ui CartUI
+tf 02 cmd AddItem { description: string }
+tf 03 evt ItemAdded { description: string }
+]],
+    drawing = [[
+              │ ┌─────────┐
+UI/Automation │ │ 01 ui   │
+              │ │ CartUI  │
+              │ └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │       ┌─────────────────────┐
+Command/Read  │      └──────►│ 02 cmd              │
+Model         │              │ AddItem             │
+              │              ├─────────────────────┤
+              │              │ description: string │
+              │              └──────────┬──────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                         │             ┌─────────────────────┐
+Events        │                         └────────────►│ 03 evt              │
+              │                                       │ ItemAdded           │
+              │                                       ├─────────────────────┤
+              │                                       │ description: string │
+              │                                       └─────────────────────┘
+]],
+  },
+  {
+    name = "eventmodeling in two bands",
+    source = [[
+eventmodeling
+  tf 01 ui Cart
+  tf 02 cmd AddItem
+  tf 03 evt ItemAdded
+  tf 04 rmo CartItems
+  tf 05 ui Checkout
+  tf 06 cmd PlaceOrder
+  tf 07 evt OrderPlaced
+  tf 08 rmo Orders
+  tf 09 ui PayForm
+  tf 10 cmd Pay
+  tf 11 evt Paid
+  tf 12 rmo Receipts
+]],
+    drawing = [[
+              │ ┌─────────┐
+UI/Automation │ │ 01 ui   │
+              │ │ Cart    │
+              │ └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │       ┌─────────┐                 ┌───────────┐
+Command/Read  │      └──────►│ 02 cmd  │        ┌───────►│ 04 rmo    │
+Model         │              │ AddItem │        │        │ CartItems │
+              │              └────┬────┘        │        └─────┬─────┘
+              │                   │             │              └► 05
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                   │       ┌─────┴─────┐
+Events        │                   └──────►│ 03 evt    │
+              │                           │ ItemAdded │
+              │                           └───────────┘
+
+              │   04 ┐
+              │      ▼
+              │ ┌──────────┐
+UI/Automation │ │ 05 ui    │
+              │ │ Checkout │
+              │ └────┬─────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │        ┌────────────┐                   ┌─────────┐
+Command/Read  │      └───────►│ 06 cmd     │         ┌────────►│ 08 rmo  │
+Model         │               │ PlaceOrder │         │         │ Orders  │
+              │               └─────┬──────┘         │         └────┬────┘
+              │                     │                │              └► 09
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                     │         ┌──────┴──────┐
+Events        │                     └────────►│ 07 evt      │
+              │                               │ OrderPlaced │
+              │                               └─────────────┘
+
+              │   08 ┐
+              │      ▼
+              │ ┌─────────┐
+UI/Automation │ │ 09 ui   │
+              │ │ PayForm │
+              │ └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │       ┌─────────┐               ┌──────────┐
+Command/Read  │      └──────►│ 10 cmd  │       ┌──────►│ 12 rmo   │
+Model         │              │ Pay     │       │       │ Receipts │
+              │              └────┬────┘       │       └──────────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                   │       ┌────┴────┐
+Events        │                   └──────►│ 11 evt  │
+              │                           │ Paid    │
+              │                           └─────────┘
+]],
+  },
+  {
+    name = "eventmodeling with wide characters in 40 cells",
+    width = 40,
+    source = [=[
+---
+title: 注文の流れ
+---
+eventmodeling
+  tf 01 ui Shop.Cart "カートに商品を入れます"
+  tf 02 cmd Add { id: 1, name: "a name that wraps" }
+  tf 03 evt Shop.Added [[Added]]
+  tf 04 evt Shop.Counted ->> 01 ->> 02
+  data Added {
+    item:
+      id: 1
+      名前: 本
+}
+]=],
+    drawing = [[
+              注文の流れ
+             │ ┌──────────────────────┐
+UI/A: Shop   │ │ 01 ui                │
+             │ │ Cart                 │
+             │ ├──────────────────────┤
+             │ │ カートに商品を入れま │
+             │ │ す                   │
+             │ └──────────┬───────────┘
+             │            └► 02, 04
+┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Command/Read │
+Model        │
+┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream: Shop │
+
+UI/A: Shop   │
+┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+             │         01 ┐
+             │            ▼
+             │ ┌──────────────────────┐
+Command/Read │ │ 02 cmd               │
+Model        │ │ Add                  │
+             │ ├──────────────────────┤
+             │ │ id: 1, name: "a name │
+             │ │ that wraps"          │
+             │ └──────────┬───────────┘
+             │            └► 03, 04
+┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Stream: Shop │
+
+UI/A: Shop   │
+┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Command/Read │
+Model        │
+┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+             │    02 ┐
+             │       ▼
+             │ ┌────────────┐
+Stream: Shop │ │ 03 evt     │
+             │ │ Added      │
+             │ ├────────────┤
+             │ │ item:      │
+             │ │   id: 1    │
+             │ │   名前: 本 │
+             │ └────────────┘
+
+UI/A: Shop   │
+┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+Command/Read │
+Model        │
+┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+             │   01 ┐
+             │   02 ┤
+             │      ▼
+             │ ┌─────────┐
+Stream: Shop │ │ 04 evt  │
+             │ │ Counted │
+             │ └─────────┘
 ]],
   },
 }

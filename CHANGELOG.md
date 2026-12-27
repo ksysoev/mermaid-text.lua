@@ -45,7 +45,7 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
-  packet and cynefin diagrams, timelines and user journeys are such types; the others ignore it.
+  packet and cynefin diagrams, timelines, user journeys and event models are such types; the others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
@@ -69,6 +69,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   mistake in it is a `syntax` error with its line. The limits are `depth`, `nodes`, `text` and `columns` in
   `opts.limits.json`; the first and the third shorten the drawing instead of giving an error. The
   [support matrix](docs/support.md#json) says what is ignored.
+- Draws event modeling diagrams (`eventmodeling`): a grid with a column for each frame and a lane for each kind and
+  namespace, the data of the frames, and arrows between them. What does not fit in `opts.width` goes on in another band
+  below. The limits are `frames`, `links`, `rows` and `columns` in `opts.limits.eventmodeling`. The
+  [support matrix](docs/support.md#event-modeling) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's

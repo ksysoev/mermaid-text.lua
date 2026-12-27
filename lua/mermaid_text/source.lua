@@ -23,7 +23,7 @@
 --- In an Ishikawa diagram, whose lines are all text, only comments on a line of their own are taken out, or right after
 --- the first word, and `accTitle` and `accDescr` are text too.
 --- In a JSON diagram nothing is taken out below the line of the keyword: its parser, which knows where the strings are,
---- skips what is around the value.
+--- skips what is around the value. In an event modeling diagram nothing is taken out after the keyword.
 --- In a treeView diagram single quotes hold text too, where a word may start.
 --- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
 --- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
@@ -71,7 +71,7 @@ local CLOSERS = {
 ---architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
 ---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
 ---graph, among those of a packet diagram, among those of a cynefin diagram, among the lines of an Ishikawa diagram, or among
----those of a JSON diagram.
+---those of a JSON or an event modeling diagram.
 ---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"causes"|"values"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
@@ -88,7 +88,7 @@ local PLACE_WORDS = {
   fields = { "packet" },
   domains = { "cynefin", "cynefin:", "cynefin-beta:" },
   causes = { "ishikawa" },
-  values = { "json" },
+  values = { "json", "eventmodeling" },
 }
 
 ---The words of the statements of a git graph that have texts in quotes. In a title, an apostrophe opens none.
@@ -832,6 +832,11 @@ local function read_line(raw, lines, lnum, place, quotes)
     -- The keyword of a type with quoted places may come after a directive, and a statement after the keyword.
     if place == "header" then
       local word = first_word(kept .. Text.trim(rest)) or ""
+      if M.is_keyword(word, { "eventmodeling" }) then
+        -- Its first statement may be on this line.
+        lines[lnum] = kept .. rest
+        return lnum
+      end
       for _, name in ipairs(QUOTED_PLACES) do
         place = M.is_keyword(word, PLACE_WORDS[name]) and name or place
       end
