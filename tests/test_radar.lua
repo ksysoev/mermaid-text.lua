@@ -99,6 +99,13 @@ local READS = {
   },
   { "a title", 'title It\'s "a" {1} %% x\naxis a\ncurve x{1}', "a", { "x=1" }, { title = 'It\'s "a" {1}' } },
   { "a title around a directive", "title a %%{x\n}%% b\naxis a\ncurve x{1}", "a", { "x=1" }, { title = "a b" } },
+  {
+    "a directive right after a word of a title",
+    "title a%%{x}%% b%%{y}%%c\naxis a\ncurve x{1}",
+    "a",
+    { "x=1" },
+    { title = "a bc" },
+  },
   { "the last title", "title a\naxis a\n\ttitle\tb<br>c\ncurve x{1}", "a", { "x=1" }, { title = "b c" } },
   { "a title without a text", "title a\ntitle\naxis a\ncurve x{1}", "a", { "x=1" } },
   {
@@ -142,6 +149,9 @@ T["reads"]["a statement on the line of the keyword"] = function()
     "radar-beta:",
     "radar-beta :",
     "\n  radar\t",
+    "radar\194\160",
+    "radar-beta\227\128\128",
+    "radar\227\128\128\n",
     "%%{init: {}}%% radar",
     "radar %%{init: {}}%%",
     "radar%% a\n",

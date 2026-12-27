@@ -166,7 +166,7 @@ local function first_word(text)
     or text:match("^(quadrantChart[%w%-]*)%%%%")
     or text:match("^(xychart[%w%-]*)%%%%")
     or text:match("^(radar[%w%-]*)%%%%")
-    or text:match("^(radar[%w%-]*):")
+    or text:match("^(radar[%w%-]*)[:\194\227]")
     or text:match("^[^%s;]+")
 end
 
