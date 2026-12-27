@@ -19,8 +19,8 @@
 -- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html,
 -- https://mermaid.js.org/syntax/zenuml.html, https://mermaid.js.org/syntax/pie.html,
 -- https://mermaid.js.org/syntax/gantt.html, https://mermaid.js.org/syntax/xyChart.html,
--- https://mermaid.js.org/syntax/radar.html and https://mermaid.js.org/syntax/wardley.html, MIT) that use only syntax this
--- package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
+-- https://mermaid.js.org/syntax/radar.html, https://mermaid.js.org/syntax/wardley.html and
+-- https://mermaid.js.org/syntax/venn.html, MIT) that use only syntax this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
 -- page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
@@ -412,8 +412,29 @@ flowchart TB
 ]],
   },
   {
-    name = "flowchart example 88",
-    docs = { type = "flowchart", example = 88 },
+    name = "flowchart example 86",
+    docs = { type = "flowchart", example = 86 },
+    source = [[
+flowchart TB
+    A --> C
+    A --> D
+    B --> C
+    B --> D
+]],
+    drawing = [[
+┌───┐   ┌───┐
+│ A │   │ B │
+└─┬─┘   └─┬─┘
+  ├───────┤
+  ▼       ▼
+┌───┐   ┌───┐
+│ C │   │ D │
+└───┘   └───┘
+]],
+  },
+  {
+    name = "flowchart example 93",
+    docs = { type = "flowchart", example = 93 },
     source = [[
 flowchart LR
     A --o B
@@ -425,8 +446,8 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 89",
-    docs = { type = "flowchart", example = 89 },
+    name = "flowchart example 94",
+    docs = { type = "flowchart", example = 94 },
     source = [[
 flowchart LR
     A --x B
@@ -438,8 +459,8 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 90",
-    docs = { type = "flowchart", example = 90 },
+    name = "flowchart example 95",
+    docs = { type = "flowchart", example = 95 },
     source = [[
 flowchart LR
     A o--o B
@@ -453,8 +474,8 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 91",
-    docs = { type = "flowchart", example = 91 },
+    name = "flowchart example 96",
+    docs = { type = "flowchart", example = 96 },
     source = [[
 flowchart TD
     A[Start] --> B{Is it?}
@@ -491,8 +512,8 @@ flowchart TD
 ]],
   },
   {
-    name = "flowchart example 92",
-    docs = { type = "flowchart", example = 92 },
+    name = "flowchart example 97",
+    docs = { type = "flowchart", example = 97 },
     source = [[
 flowchart TD
     A[Start] --> B{Is it?}
@@ -529,8 +550,8 @@ flowchart TD
 ]],
   },
   {
-    name = "flowchart example 93",
-    docs = { type = "flowchart", example = 93 },
+    name = "flowchart example 98",
+    docs = { type = "flowchart", example = 98 },
     source = [[
 flowchart LR
     id1["This is the (text) in the box"]
@@ -542,8 +563,8 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 94",
-    docs = { type = "flowchart", example = 94 },
+    name = "flowchart example 99",
+    docs = { type = "flowchart", example = 99 },
     source = [[
 flowchart LR
     A["A double quote:#quot;"] --> B["A dec char:#9829;"]
@@ -555,8 +576,8 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 96",
-    docs = { type = "flowchart", example = 96 },
+    name = "flowchart example 100",
+    docs = { type = "flowchart", example = 100 },
     source = [[
 flowchart TB
     c1-->a2
@@ -586,8 +607,8 @@ flowchart TB
 ]],
   },
   {
-    name = "flowchart example 97",
-    docs = { type = "flowchart", example = 97 },
+    name = "flowchart example 101",
+    docs = { type = "flowchart", example = 101 },
     source = [[
 flowchart TB
     c1-->a2
@@ -611,8 +632,8 @@ flowchart TB
 ]],
   },
   {
-    name = "flowchart example 98",
-    docs = { type = "flowchart", example = 98 },
+    name = "flowchart example 102",
+    docs = { type = "flowchart", example = 102 },
     source = [[
 flowchart TB
     c1-->a2
@@ -660,8 +681,8 @@ flowchart TB
 ]],
   },
   {
-    name = "flowchart example 106",
-    docs = { type = "flowchart", example = 106 },
+    name = "flowchart example 107",
+    docs = { type = "flowchart", example = 107 },
     source = [[
 flowchart LR
     A-->B
@@ -679,8 +700,8 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 107",
-    docs = { type = "flowchart", example = 107 },
+    name = "flowchart example 108",
+    docs = { type = "flowchart", example = 108 },
     source = [[
 flowchart LR
     A-->B
@@ -699,8 +720,22 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 112",
-    docs = { type = "flowchart", example = 112 },
+    name = "flowchart example 109",
+    docs = { type = "flowchart", example = 109 },
+    source = [[
+flowchart LR
+%% this is a comment A -- text --> B{node}
+   A -- text --> B -- text2 --> C
+]],
+    drawing = [[
+┌───┐            ┌───┐             ┌───┐
+│ A ├─── text ──►│ B ├─── text2 ──►│ C │
+└───┘            └───┘             └───┘
+]],
+  },
+  {
+    name = "flowchart example 111",
+    docs = { type = "flowchart", example = 111 },
     source = [[
 flowchart LR
     id1(Start)-->id2(Stop)
@@ -714,8 +749,8 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 117",
-    docs = { type = "flowchart", example = 117 },
+    name = "flowchart example 112",
+    docs = { type = "flowchart", example = 112 },
     source = [[
 flowchart LR
     A:::someclass --> B
@@ -728,8 +763,8 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 118",
-    docs = { type = "flowchart", example = 118 },
+    name = "flowchart example 113",
+    docs = { type = "flowchart", example = 113 },
     source = [[
 flowchart LR
     A:::foo & B:::bar --> C:::foobar
@@ -748,8 +783,8 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 119",
-    docs = { type = "flowchart", example = 119 },
+    name = "flowchart example 114",
+    docs = { type = "flowchart", example = 114 },
     source = [[
 flowchart LR
     A:::myStyle --> B
@@ -762,8 +797,47 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 87",
-    docs = { type = "flowchart", example = 87 },
+    name = "flowchart example 115",
+    docs = { type = "flowchart", example = 115 },
+    source = [[
+flowchart TD
+    B["fa:fa-twitter for peace"]
+    B-->C[fa:fa-ban forbidden]
+    B-->D(fa:fa-spinner)
+    B-->E(A fa:fa-camera-retro perhaps?)
+]],
+    drawing = [[
+                     ┌─────────────────────────┐
+                     │ fa:fa-twitter for peace │
+                     └────────────┬────────────┘
+           ┌──────────────────────┼───────────────────────────┐
+           ▼                      ▼                           ▼
+┌─────────────────────┐   ╭───────────────╮   ╭───────────────────────────────╮
+│ fa:fa-ban forbidden │   │ fa:fa-spinner │   │ A fa:fa-camera-retro perhaps? │
+└─────────────────────┘   ╰───────────────╯   ╰───────────────────────────────╯
+]],
+  },
+  {
+    name = "flowchart example 116",
+    docs = { type = "flowchart", example = 116 },
+    source = [[
+flowchart TD
+    B["fa:fa-twitter for peace"]
+    B-->C["fab:fa-truck-bold a custom icon"]
+]],
+    drawing = [[
+    ┌─────────────────────────┐
+    │ fa:fa-twitter for peace │
+    └────────────┬────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────┐
+│ fab:fa-truck-bold a custom icon │
+└─────────────────────────────────┘
+]],
+  },
+  {
+    name = "flowchart with a title in front matter",
     source = [[
 ---
 title: Node
@@ -779,8 +853,7 @@ flowchart LR
 ]],
   },
   {
-    name = "flowchart example 123",
-    docs = { type = "flowchart", example = 123 },
+    name = "flowchart of icons with comments after them",
     source = [[
 flowchart TD
     B[fa:fa-twitter] %% standard icon
@@ -16120,6 +16193,152 @@ title 売上
 1  Overseas
 2  Postcards of all kinds: 30
 3  Stamps: 20
+]],
+  },
+  {
+    name = "venn example 1",
+    docs = { type = "venn", example = 1 },
+    source = [[
+venn
+  title "Team overlap"
+  set Frontend
+  set Backend
+  union Frontend,Backend["APIs"]
+]],
+    drawing = [[
+ Team overlap
+ ┌ Frontend ─────────────────┐
+ ├ Backend ──────────────────┤
+ ├ Frontend ∩ Backend: APIs ─┤
+ └───────────────────────────┘
+]],
+  },
+  {
+    name = "venn example 2",
+    docs = { type = "venn", example = 2 },
+    source = [[
+venn
+  set A["Alpha"]
+  set B["Beta"]
+  union A,B["AB"]
+]],
+    drawing = [[
+ ┌ Alpha ────────────┐
+ ├ Beta ─────────────┤
+ ├ Alpha ∩ Beta: AB ─┤
+ └───────────────────┘
+]],
+  },
+  {
+    name = "venn example 3",
+    docs = { type = "venn", example = 3 },
+    source = [[
+venn
+  set Desirable
+  set Feasible
+  set Viable
+  union Desirable,Feasible,Viable["Innovation"]
+]],
+    drawing = [[
+ ┌ Desirable ─────────────────────────────────┐
+ ├ Feasible ──────────────────────────────────┤
+ ├ Viable ────────────────────────────────────┤
+ ├ Desirable ∩ Feasible ∩ Viable: Innovation ─┤
+ └────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "venn example 4",
+    docs = { type = "venn", example = 4 },
+    source = [[
+venn
+  set A["Alpha"]:20
+  set B["Beta"]:12
+  union A,B["AB"]:3
+]],
+    drawing = [[
+ ┌ Alpha (20) ───────────┐
+ ├ Beta (12) ────────────┤
+ ├ Alpha ∩ Beta: AB (3) ─┤
+ └───────────────────────┘
+]],
+  },
+  {
+    name = "venn example 5",
+    docs = { type = "venn", example = 5 },
+    source = [[
+venn
+  set A["Frontend"]
+    text A1["React"]
+    text A2["Design Systems"]
+  set B["Backend"]
+    text B1["API"]
+  union A,B["Shared"]
+    text AB1["OpenAPI"]
+]],
+    drawing = [[
+ ┌ Frontend ───────────────────┐
+ │ React, Design Systems       │
+ ├ Backend ────────────────────┤
+ │ API                         │
+ ├ Frontend ∩ Backend: Shared ─┤
+ │ OpenAPI                     │
+ └─────────────────────────────┘
+]],
+  },
+  {
+    name = "venn example 6",
+    docs = { type = "venn", example = 6 },
+    source = [[
+venn
+  set A["Alpha"]:20
+    text A1["React"]
+    text A2["Design Systems"]
+  set B["Beta"]:12
+  union A,B["AB"]:3
+  style A fill:#ff6b6b
+  style A,B color:#333
+  style A1 color:red
+]],
+    drawing = [[
+ ┌ Alpha (20) ───────────┐
+ │ React, Design Systems │
+ ├ Beta (12) ────────────┤
+ ├ Alpha ∩ Beta: AB (3) ─┤
+ └───────────────────────┘
+]],
+  },
+  {
+    name = "venn at a width of 40",
+    width = 40,
+    source = [[
+venn
+  title Skills of a product team that has a long name
+  set F["Frontend"]
+    text F1["React"]
+    text F2["Design Systems"]
+    text F3["Accessibility"]
+  set B["Backend"]:12
+    text B1["API"]
+  set D["Data"]
+  union F,B["Shared"]:3
+    text FB1["OpenAPI"]
+  union F,B,D["Everything together"]
+]],
+    drawing = [[
+ Skills of a product team that has a
+ long name
+ ┌ Frontend ───────────────────────┐
+ │ React, Design Systems,          │
+ │ Accessibility                   │
+ ├ Backend (12) ───────────────────┤
+ │ API                             │
+ ├ Data ───────────────────────────┤
+ ├ Frontend ∩ Backend: Shared (3) ─┤
+ │ OpenAPI                         │
+ ├ Frontend ∩ Backend ∩ Data: ─────┤
+ │ Everything together             │
+ └─────────────────────────────────┘
 ]],
   },
 }

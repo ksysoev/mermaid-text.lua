@@ -73,6 +73,7 @@ M.TYPES = {
   (require("mermaid_text.types.radar")),
   (require("mermaid_text.types.wardley")),
   (require("mermaid_text.types.treemap")),
+  (require("mermaid_text.types.venn")),
 }
 
 ---The type of a diagram that starts with `word`.

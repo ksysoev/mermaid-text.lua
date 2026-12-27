@@ -83,7 +83,10 @@ Styling (`classDef`, `style`, `click`, ...) is read and ignored, without an erro
   - One that is drawn goes into `tests/diagram_samples.lua` with its drawing (see [Tests](#tests)) and
     `docs = { type = "<name>", example = <number> }`. One that repeats another may be left out.
   - Any other goes into the list that `tests/docs/<name>.lua` returns, as `{ "<number>", { <its lines> }, "<message>" }`,
-    where the message is the whole one of the error. The file must exist, also when the list is empty.
+    where the message is the whole one of the error. The file must exist, also when the list is empty. `<number>` may
+    also be a range or a list, as in `23-71` and `5, 106`.
+  - With the page's number of examples in `TOTALS` of `tests/test_docs.lua`, the spec also fails when an example is in
+    neither place, or is there twice. None may be left out then.
 
 **The documentation:** the type's row in `docs/support.md`, its limits in the README, its modules in `docs/design.md`,
 and a line in `CHANGELOG.md` (see [Documentation](#documentation)).
