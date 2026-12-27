@@ -212,6 +212,10 @@ local function icon_place(line, start, place)
   if place ~= "services" then
     return nil
   end
+  if line:find(Text.NBSP, 1, true) then
+    -- As long as the line, so that the positions are the same.
+    line = line:gsub(Text.NBSP, "  ")
+  end
   local after = line:match("^%s*service%s+[%w_][%w_%-]*()", line:match("^architecture%S*()", start) or start)
   return after and skip_spaces(line, line:match("^%s*:::%s*[%w_%-,]+()", after) or after)
 end

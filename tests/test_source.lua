@@ -40,6 +40,8 @@ T["read()"]["knows the quotes of an architecture diagram, and no apostrophe is o
     { "service a '50 %% off", "service a '50" },
     { "service a:::big '50 %% off' %% b", "service a:::big '50 %% off'" },
     { "service a::: one,two  '50 %% off' %% b's", "service a::: one,two  '50 %% off'" },
+    { "service\194\160a '50 %% off' %% b", "service\194\160a '50 %% off'" },
+    { "\194\160service a\194\160:::x\194\160'50 %% off'", "\194\160service a\194\160:::x\194\160'50 %% off'" },
     { "a:R -- L:b %% x -- y", "a:R -- L:b" },
     { "a:R -- L:b %% x -- y; accDescr { z", "a:R -- L:b" },
     { "a:R -[50 %% off]- L:b %% x -- y", "a:R -[50 %% off]- L:b" },

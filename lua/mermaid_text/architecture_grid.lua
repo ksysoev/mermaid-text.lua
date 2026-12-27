@@ -11,10 +11,10 @@
 --- two items in one cell, the last one of those that do is left out too, an alignment after all others. As a group is
 --- placed without the ones around it, what the hints across its frame say of its members, by way of nodes outside, is
 --- found first, on a grid without groups, and taken in after its own hints. Such a hint orders the nodes, and only
---- then, if that fits in, the blocks they are in. When a hint is broken that the grid without groups keeps, all is
---- placed once more, with the nodes of each group in the order they have on that grid. Items that no hint keeps apart
---- are put one below the other when their edges leave them left and right, else side by side. Items that no edge
---- connects are placed on their own, and then packed.
+--- then, if that fits in, the blocks they are in. When the hints all fit together on the grid without groups, but not
+--- with groups placed so, the nodes are placed there instead, and groups are only kept apart from each other and from
+--- the nodes that are not in them. Items that no hint keeps apart are put one below the other when their edges leave
+--- them left and right, else side by side. Items that no edge connects are placed on their own, and then packed.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -96,6 +96,9 @@ local MOST_STEPS = 1000000
 
 -- For how many pairs of items in one cell a hint is looked for each time. The others often are apart after it.
 local CAREFUL_PAIRS = 20
+
+-- How often places that keep all hints are looked for, when there are any without the groups.
+local MOST_TRIES = 20
 
 ---@param parent mermaid_text.architecture_grid.Item|nil
 ---@param lnum integer
@@ -899,10 +902,9 @@ end
 ---Add to each group what the hints across frames say of the nodes in it: where they are to each other when all hints
 ---are taken in on a grid without groups.
 ---@param grid mermaid_text.architecture_grid.Grid
----@param all boolean whether to add the order of nodes that no hint connects too, as it is on that grid
 ---@param work mermaid_text.architecture_grid.Work
 ---@return boolean fit whether that grid keeps all hints
-local function add_implied(grid, all, work)
+local function add_implied(grid, work)
   local solver = new_solver(grid.cells, work)
   for _, hint in ipairs(grid.hints) do
     take_hint(solver, hint, true, hint.from, hint.to)
@@ -940,20 +942,159 @@ local function add_implied(grid, all, work)
   end
   add(true)
   add(false)
-  local stuck = separate(solver, grid.cells, 1)
-  if all then
-    for axis, distances in pairs(known) do
-      local places = solver[axis].places
-      for _, from in ipairs(grid.cells) do
-        distances[from] = {}
-        for _, to in ipairs(grid.cells) do
-          distances[from][to] = places[to] > places[from] and places[to] - places[from] or nil
+  return count_broken(grid.hints, solver.x.places, solver.y.places) == 0
+end
+
+---A node, a label or a group on the grid without groups, and what stands for its two ends there: itself, or for a group
+---an item before all in it and one after them.
+---@class mermaid_text.architecture_grid.Block
+---@field item mermaid_text.architecture_grid.Item
+---@field holder? mermaid_text.architecture_grid.Block the group it is in
+---@field first mermaid_text.architecture_grid.Item
+---@field last mermaid_text.architecture_grid.Item
+---@field left integer
+---@field right integer
+---@field top integer
+---@field bottom integer
+
+---Whether `item` is `holder` or in it.
+---@param item mermaid_text.architecture_grid.Item|nil
+---@param holder mermaid_text.architecture_grid.Item
+---@return boolean
+local function is_in(item, holder)
+  while item and item ~= holder do
+    item = item.parent
+  end
+  return item == holder
+end
+
+---How far what is after `block` is from its last item: that of a group is after all in it already.
+---@param block mermaid_text.architecture_grid.Block
+---@return integer
+local function length_of(block)
+  return block.item.members and 0 or 1
+end
+
+---Set the cells that `blocks` cover.
+---@param solver mermaid_text.architecture_grid.Solver
+---@param blocks mermaid_text.architecture_grid.Block[] a group before what is in it
+local function cover(solver, blocks)
+  local xs, ys = solver.x.places, solver.y.places
+  for _, block in ipairs(blocks) do
+    if block.item.members then
+      block.left, block.right, block.top, block.bottom = math.huge, 0, math.huge, 0
+    else
+      local x, y = xs[block.item], ys[block.item]
+      block.left, block.right, block.top, block.bottom = x, x, y, y
+    end
+  end
+  for index = #blocks, 1, -1 do
+    local block = blocks[index]
+    local holder = block.holder
+    if holder then
+      holder.left, holder.right = math.min(holder.left, block.left), math.max(holder.right, block.right)
+      holder.top, holder.bottom = math.min(holder.top, block.top), math.max(holder.bottom, block.bottom)
+    end
+  end
+  solver.work.steps = solver.work.steps + #blocks
+end
+
+---Keep two blocks apart that cover a cell both, by the way that moves them the least.
+---@param solver mermaid_text.architecture_grid.Solver
+---@param a mermaid_text.architecture_grid.Block
+---@param b mermaid_text.architecture_grid.Block
+---@return boolean ok false when the hints do not allow it
+local function part(solver, a, b)
+  local stack = a.item.across + b.item.across > a.item.along + b.item.along
+  local x, y = stack and 0.5 or 0, stack and 0 or 0.5
+  local ways = {
+    { "x", a, b, a.right - b.left + x },
+    { "x", b, a, b.right - a.left + x + 0.1 },
+    { "y", a, b, a.bottom - b.top + y },
+    { "y", b, a, b.bottom - a.top + y + 0.1 },
+  }
+  table.sort(ways, function(one, other)
+    return one[4] < other[4]
+  end)
+  for _, way in ipairs(ways) do
+    if solver:try({ { way[1], way[2].last, way[3].first, length_of(way[2]) } }) then
+      return true
+    end
+  end
+  return false
+end
+
+---Place the nodes and labels as all hints say, on a grid where the groups are only what holds their members, and as large
+---as it takes. place() makes compact groups, but each on its own, so hints across several frames may not fit together.
+---@param grid mermaid_text.architecture_grid.Grid not placed yet
+---@param work mermaid_text.architecture_grid.Work
+---@param early integer[][] the pairs of blocks to keep apart first, by their numbers
+---@return integer[]|nil stuck two blocks that the hints and the pairs before them leave no way to keep apart
+local function stretch(grid, work, early)
+  local items = util.extend({}, grid.cells)
+  ---@type mermaid_text.architecture_grid.Block[], table<mermaid_text.architecture_grid.Item, mermaid_text.architecture_grid.Block>
+  local blocks, by_item = {}, {}
+  -- The groups first: a node finds a place between them more easily than they do around it.
+  for _, list in ipairs({ grid.groups, grid.cells }) do
+    for _, item in ipairs(list) do
+      local first, last = item, item
+      if item.members then
+        first, last = new_item(nil, 0), new_item(nil, 0)
+        util.extend(items, { first, last })
+      end
+      local holder = item.parent and by_item[item.parent]
+      local block =
+        { item = item, holder = holder, first = first, last = last, left = 0, right = 0, top = 0, bottom = 0 }
+      blocks[#blocks + 1], by_item[item] = block, block
+    end
+  end
+  local solver = new_solver(items, work)
+  for _, hint in ipairs(grid.hints) do
+    take_hint(solver, hint, true, hint.from, hint.to)
+  end
+  for _, block in ipairs(blocks) do
+    if block.holder then
+      for _, axis in ipairs({ "x", "y" }) do
+        solver:keep(axis, block.holder.first, block.first, 0)
+        solver:keep(axis, block.last, block.holder.last, length_of(block))
+      end
+    end
+  end
+  cover(solver, blocks)
+  for _, pair in ipairs(early) do
+    if not part(solver, blocks[pair[1]], blocks[pair[2]]) then
+      return pair
+    end
+    cover(solver, blocks)
+  end
+  local moved = true
+  while moved do
+    moved = false
+    for i, a in ipairs(blocks) do
+      work.steps = work.steps + #blocks - i
+      for j = i + 1, #blocks do
+        local b = blocks[j]
+        if
+          a.left <= b.right
+          and b.left <= a.right
+          and a.top <= b.bottom
+          and b.top <= a.bottom
+          and not is_in(a.item, b.item)
+          and not is_in(b.item, a.item)
+        then
+          if not part(solver, a, b) then
+            return { i, j }
+          end
+          cover(solver, blocks)
+          moved = true
         end
       end
     end
-    add(false)
   end
-  return #stuck == 0 and count_broken(grid.hints, solver.x.places, solver.y.places) == 0
+  for _, cell in ipairs(grid.cells) do
+    cell.x, cell.y = solver.x.places[cell], solver.y.places[cell]
+    grid.root.w, grid.root.h = math.max(grid.root.w, cell.x + 1), math.max(grid.root.h, cell.y + 1)
+  end
 end
 
 ---Take the columns, or the rows, without a cell out of `grid`.
@@ -1005,37 +1146,51 @@ local function has_hints_across(grid)
   return false
 end
 
+---The grid of `model` with all hints kept, or nil when none is found.
+---@param model mermaid_text.architecture.Model
+---@param work mermaid_text.architecture_grid.Work
+---@return mermaid_text.architecture_grid.Grid|nil
+local function stretched(model, work)
+  ---@type integer[][]
+  local early = {}
+  for _ = 1, MOST_TRIES do
+    local grid = make_items(model)
+    local stuck = stretch(grid, work, early)
+    if not stuck then
+      return grid
+    elseif work.steps > MOST_STEPS then
+      return nil
+    end
+    -- What was left to the end had no way any more: it goes first the next time.
+    early = util.filter(early, function(pair)
+      return pair[1] ~= stuck[1] or pair[2] ~= stuck[2]
+    end)
+    table.insert(early, 1, stuck)
+  end
+end
+
 ---Place the nodes and the labels of `model` on a grid.
 ---@param model mermaid_text.architecture.Model
 ---@return mermaid_text.architecture_grid.Grid
 function M.place(model)
   ---@type mermaid_text.architecture_grid.Work
   local work = { steps = 0 }
-  ---@param all boolean see add_implied()
-  ---@return mermaid_text.architecture_grid.Grid
-  ---@return integer broken the hints it does not keep, when all of them can be kept without groups
-  local function attempt(all)
-    local grid = make_items(model)
-    local fit = has_hints_across(grid) and add_implied(grid, all, work)
-    place(grid.root, work)
-    -- Places in the whole diagram. A parent comes before the groups in it.
-    for _, items in ipairs({ grid.groups, grid.cells }) do
-      for _, item in ipairs(items) do
-        item.x, item.y = item.x + item.parent.x, item.y + item.parent.y
-      end
+  local grid = make_items(model)
+  local fit = has_hints_across(grid) and add_implied(grid, work)
+  place(grid.root, work)
+  -- Places in the whole diagram. A parent comes before the groups in it.
+  for _, items in ipairs({ grid.groups, grid.cells }) do
+    for _, item in ipairs(items) do
+      item.x, item.y = item.x + item.parent.x, item.y + item.parent.y
     end
-    ---@type table<mermaid_text.architecture_grid.Item, integer>, table<mermaid_text.architecture_grid.Item, integer>
-    local xs, ys = {}, {}
-    for _, cell in ipairs(grid.cells) do
-      xs[cell], ys[cell] = cell.x, cell.y
-    end
-    return grid, fit and count_broken(grid.hints, xs, ys) or 0
   end
-  local grid, broken = attempt(false)
-  if broken > 0 then
-    -- Groups may have put nodes that nothing orders in orders that do not fit together: give them one for all.
-    local other, other_broken = attempt(true)
-    grid = other_broken < broken and other or grid
+  ---@type table<mermaid_text.architecture_grid.Item, integer>, table<mermaid_text.architecture_grid.Item, integer>
+  local xs, ys = {}, {}
+  for _, cell in ipairs(grid.cells) do
+    xs[cell], ys[cell] = cell.x, cell.y
+  end
+  if fit and count_broken(grid.hints, xs, ys) > 0 then
+    grid = stretched(model, work) or grid
   end
   grid.columns, grid.rows = close_up(grid, "x"), close_up(grid, "y")
   grid.root.w, grid.root.h = grid.columns, grid.rows

@@ -150,7 +150,7 @@ local function accept_word(scanner, word)
   return true
 end
 
----Skip the classes at the scanner's position, if there are any: `:::one,two`.
+---Skip the classes at the scanner's position, if there are any: `:::one,two`. They may be after each part of a statement.
 ---@param scanner mermaid_text.architecture.Scanner
 local function skip_classes(scanner)
   accept(scanner, ":::%s*[%w_][%w_%-,]*")
@@ -294,10 +294,12 @@ local function read_group(scanner, model)
     return err
   end
   read_icon(scanner, false)
+  skip_classes(scanner)
   title, err = read_label(scanner)
   if not title then
     return err
   end
+  skip_classes(scanner)
   parent, err = read_parent(scanner)
   if err then
     return err
@@ -320,10 +322,12 @@ local function read_service(scanner, model)
   if err then
     return err
   end
+  skip_classes(scanner)
   label, err = read_label(scanner)
   if not label then
     return err
   end
+  skip_classes(scanner)
   parent, err = read_parent(scanner)
   if err then
     return err

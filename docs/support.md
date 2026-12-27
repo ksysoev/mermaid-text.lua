@@ -212,9 +212,8 @@ of a deployment node that is a frame.
 Mermaid places these diagrams with a force-directed layout. Here they are placed on a grid, so a drawing has the same
 sides and lines but other places: `a:R -- L:b` puts `a` and `b` on a row, `a:B -- T:b` in a column, and `a:T -- L:b` puts
 `b` above `a` and to the right of it. `align row` and `align column` count first. Where these contradict each other, the
-earlier one holds, and the line of the other goes around. A group is placed by itself: alignments and edges across its
-frame order its nodes too, but where nothing says which of two nodes in it comes first, an alignment with nodes of other
-groups may not hold, mostly with three groups or more. Aligning the two as well settles it.
+earlier one holds, and the line of the other goes around. The search for places has a bound, so in a large diagram with
+many groups a line may go around although places that keep all of these exist.
 
 A service is a box with its title, or its id without one. Below it is the name of a built-in icon, such as `(server)`,
 or its text icon; a `database` is a cylinder. A junction has no box: its lines meet there (`┼`), and any other two lines

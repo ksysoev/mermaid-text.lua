@@ -219,6 +219,13 @@ T["statement"]["that styles or links is left out"] = function()
   eq(lines_of(table.concat(styled, "\n")), lines_of(plain))
 end
 
+T["statement"]["may have classes after each of its parts"] = function()
+  local plain = 'group o\ngroup g[G] in o\nservice a(server)[A] in g\nservice b "50"[B] in g\njunction j in g'
+  local styled = "group o:::x\ngroup g:::x(cloud):::x[G]:::hot in o:::x\nservice a:::x(server):::x,y[A]:::x in g:::x\n"
+    .. 'service b:::x "50":::x[B]:::x in g\njunction j:::x in g:::x'
+  eq(lines_of(styled), lines_of(plain))
+end
+
 T["statement"]["has the text of a label without the blanks and the quotes around it"] = function()
   eq(edges(services("a b") .. 'a:R -[ "calls" ]- L:b'), { "a:R<calls>L:b" })
   eq(parse('group g[ "My group" ]\nservice a in g').groups[1].title, { "My group" })
@@ -342,7 +349,12 @@ end
 
 T["places"]["keep the order of all edges that are true of one grid, with groups on it"] = function()
   local count = 0
+  -- The last ones need groups that are wider than their nodes alone would make them.
+  local seeds = { 6744, 18059, 35086, 37258, 45533, 50612, 51577 }
   for seed = 1, RANDOM_DIAGRAMS do
+    table.insert(seeds, seed, seed)
+  end
+  for _, seed in ipairs(seeds) do
     local source, orders = architecture_check.consistent(seed)
     local places = #orders > 0 and cells((source:gsub("^architecture\n", ""))) or {}
     for _, order in ipairs(orders) do
@@ -356,6 +368,23 @@ T["places"]["keep the order of all edges that are true of one grid, with groups 
     end
   end
   eq(count > RANDOM_DIAGRAMS, true)
+end
+
+T["places"]["leave room in a group for the edges of others, when only that keeps them all"] = function()
+  local declared = "group left\ngroup right\nservice hub\nservice a in left\nservice b in left\n"
+    .. "service c in right\nservice d in right\n"
+  local body = declared .. "d:L -- T:a\nhub:B -- T:b\nc:R -- L:hub"
+  local places = cells(body)
+  eq({ places.c[1] < places.hub[1], places.c[2] }, { true, places.hub[2] })
+  eq({ places.hub[2] < places.b[2], places.hub[1] }, { true, places.b[1] })
+  eq({ places.a[1] < places.d[1], places.d[2] < places.a[2] }, { true, true })
+  checked_lines(body)
+  -- Two columns through two groups that declare their nodes in different orders.
+  places = cells(
+    "group o\ngroup g in o\ngroup h in o\nservice b in g\nservice a in g\nservice c in h\nservice d in h\n"
+      .. "align column a c\nalign column b d"
+  )
+  eq({ places.a[1], places.b[1] }, { places.c[1], places.d[1] })
 end
 
 T["places"]["leave out only the hints that put two nodes in one cell"] = function()
