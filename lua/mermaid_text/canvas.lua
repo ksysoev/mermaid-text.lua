@@ -1,8 +1,8 @@
 ---@brief A drawing canvas for text diagrams: a grid of cells that boxes, lines, arrowheads and
 --- text are drawn on, and that is read back as lines of text. A line is not stored as glyphs but
 --- as the directions each of its cells connects to, so lines that meet, cross or leave a box
---- become the right corner or junction (`┌ ┬ ┼ …`) whatever the order they were drawn in. Lines
---- can be told apart by a group: a line drawn across a line of another group does not join it but
+--- become the right corner or junction (`┌ ┬ ┼ …`) whatever the order they were drawn in. A corner
+--- can be rounded (`╭`). Lines can be told apart by a group: a line drawn across a line of another group does not join it but
 --- passes over it, so a `┼` always is a junction. A line is normal (`─`), dotted (`┄`) or thick
 --- (`━`). Boxes come in shapes: their straight sides are lines, so a line that leaves a box joins
 --- its border, and their rounded or slanted parts fixed glyphs. A frame around a group of boxes
@@ -32,8 +32,9 @@ local M = {}
 ---Where a head points.
 ---@alias mermaid_text.canvas.Direction "up"|"down"|"left"|"right"
 
----The outline of a box (see mermaid_text.Shape).
----@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"bar"|"actor"
+---The outline of a box (see mermaid_text.Shape), or a mark: the start and the end of a state diagram, the bar of a
+---fork, a commit that is reverted or highlighted.
+---@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"reverse"|"highlight"|"bar"|"actor"
 
 ---A side of a cell, as the bit that stands for it in a cell's mask.
 ---@alias mermaid_text.canvas.Side 1|2|4|8
@@ -63,6 +64,10 @@ local LINE_GLYPHS = {
   [13] = "┴",
   [15] = "┼",
 }
+
+---The corners of a line that is rounded there (see Canvas:round()), by the sides they connect to.
+---@type table<integer, string>
+local ROUND_GLYPHS = { [10] = "╭", [6] = "╮", [9] = "╰", [5] = "╯" }
 
 ---The glyph of a cell of a thick line, by the sides it connects to.
 ---@type table<integer, string>
@@ -156,9 +161,10 @@ local SHAPE_GLYPHS = {
   shoulders = "┼",
 }
 
----The marks of the start and the end of a state diagram.
+---The marks of one cell: the start and the end of a state diagram, and the commits of a git graph, where a normal one is
+---a start.
 ---@type table<string, string>
-local MARK_GLYPHS = { start = "●", ["end"] = "◉" }
+local MARK_GLYPHS = { start = "●", ["end"] = "◉", reverse = "✖", highlight = "■" }
 
 ---Whether every glyph a canvas draws lines, corners and the heads of flowcharts and sequence diagrams
 ---with takes one screen cell. The other heads, and the marks, count only where one is drawn (see Canvas:fits()).
@@ -191,6 +197,7 @@ end
 ---@field mask integer the sides a line cell connects to, a sum of UP, DOWN, LEFT and RIGHT
 ---@field group? integer the group of the line drawn there last
 ---@field style? mermaid_text.canvas.Style the style of the line drawn there last; nil for a normal one
+---@field round? boolean whether the line has a round corner there, if it has a corner
 ---@field glyph? string a fixed glyph: text, a head or a part of a shape; "" for the second cell of a wide character
 
 ---A run of cells of one kind on a row; the kind is nil for blank cells.
@@ -235,14 +242,14 @@ function Canvas:cell(x, y, kind)
   return cell
 end
 
----Connect the cell at `x`, `y` to its neighbour on `side`.
----@private
+---Connect the cell at `x`, `y` to its neighbour on `side`. The neighbour does not change: `line()` and `join()` connect
+---both.
 ---@param x integer
 ---@param y integer
 ---@param side mermaid_text.canvas.Side
 ---@param kind mermaid_text.canvas.Kind
----@param group? integer
----@param style? mermaid_text.canvas.Style
+---@param group? integer nil to join whatever line is there
+---@param style? mermaid_text.canvas.Style default "normal"
 function Canvas:connect(x, y, side, kind, group, style)
   local cell = self:cell(x, y, kind)
   if group and cell.group and cell.group ~= group then
@@ -299,6 +306,14 @@ function Canvas:join(x1, y1, x2, y2)
       cell.mask = cell.mask + item[3]
     end
   end
+end
+
+---Round the corner that a line has at `x`, `y` (`╭` for `┌`). A cell that is no corner in the end, but a junction, stays
+---as it is, and so does a thick line.
+---@param x integer
+---@param y integer
+function Canvas:round(x, y)
+  self:cell(x, y, "edge").round = true
 end
 
 ---Draw the frame of a group of boxes: a rectangle whose top left corner is at `x`, `y`, with
@@ -361,7 +376,7 @@ end
 ---A circle and a hexagon leave their four corner cells blank. A rhombus and a hexagon have their
 ---points on the middle row, or the two middle rows, and straight sides above and below them.
 ---
----A start (`●`) and an end (`◉`) are one cell. A longer one, a single row or column, has a line through it
+---A start (`●`), an end (`◉`), a reverse (`✖`) and a highlight (`■`) are one cell. A longer one, a single row or column, has a line through it
 ---for the edges that meet it: `──◉──`. A bar is a single row or column of thick line. Both stay whole where a
 ---line ends on them.
 ---
@@ -378,7 +393,7 @@ end
 function Canvas:box(x, y, width, height, shape)
   local right, bottom = x + width - 1, y + height - 1
   shape = shape or "rect"
-  if shape == "start" or shape == "end" then
+  if MARK_GLYPHS[shape] then
     self:strip(x, y, right, bottom, "line")
     self:fixed(x + math.floor((width - 1) / 2), y + math.floor((height - 1) / 2), shape)
     return
@@ -527,6 +542,9 @@ local function line_glyph(cell)
     elseif cell.style == "dotted" and DOTTED_GLYPHS[cell.mask] then
       return DOTTED_GLYPHS[cell.mask]
     end
+  end
+  if cell.round and ROUND_GLYPHS[cell.mask] then
+    return ROUND_GLYPHS[cell.mask]
   end
   return LINE_GLYPHS[cell.mask]
 end

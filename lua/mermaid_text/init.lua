@@ -49,6 +49,7 @@ M.TYPES = {
   (require("mermaid_text.types.block")),
   (require("mermaid_text.types.treeview")),
   (require("mermaid_text.types.mindmap")),
+  (require("mermaid_text.types.gitgraph")),
 }
 
 ---The type of a diagram that starts with `word`.

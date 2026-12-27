@@ -10,6 +10,8 @@ local c4 = require("mermaid_text.c4")
 local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
+local gitgraph = require("mermaid_text.gitgraph")
+local gitgraph_layout = require("mermaid_text.gitgraph_layout")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
@@ -162,6 +164,14 @@ local KINDS = {
   { "a mindmap with two roots", "mindmap\na\nb", "syntax" },
   { "a mindmap without nodes", "mindmap", "syntax" },
   { "a mindmap of too many rows", "mindmap\na" .. ("\n b"):rep(999) .. "\n c<br>d", "too_large" },
+  { "a git graph that does not parse", "gitGraph\ncommit x", "syntax" },
+  { "a git graph with an unknown branch", "gitGraph\ncheckout b", "syntax" },
+  {
+    "a git graph with another main branch",
+    "%%{init: {'mainBranchName': 'b'}}%%\ngitGraph\ncheckout b",
+    "unsupported",
+  },
+  { "a git graph of too many commits", "gitGraph" .. ("\ncommit"):rep(501), "too_large" },
   { "an entity of too many attributes", "erDiagram\na {\n" .. ("int x\n"):rep(101) .. "}", "too_large" },
 }
 
@@ -204,6 +214,8 @@ local THROWS = {
   { "the block layout", block_layout, "draw", "block\na" },
   { "the mindmap parser", mindmap, "parse", "mindmap\na" },
   { "the mindmap layout", mindmap_layout, "draw", "mindmap\na" },
+  { "the git graph parser", gitgraph, "parse", "gitGraph\ncommit" },
+  { "the git graph layout", gitgraph_layout, "draw", "gitGraph\ncommit" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -276,7 +288,7 @@ local UNTYPED = {
 
 for _, case in ipairs(UNTYPED) do
   T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
-    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow, block, mindmap }) do
+    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow, block, mindmap, gitgraph }) do
       replace(parser, "parse", function()
         error("called")
       end)

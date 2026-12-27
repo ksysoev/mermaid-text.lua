@@ -36,6 +36,7 @@ local M = {}
 ---The source of a diagram, read.
 ---@class mermaid_text.Source
 ---@field lines string[] its lines, as many as were given; what every type skips is blank
+---@field raw string[] its lines as they were given
 ---@field title? string the `title` of its front matter, on one line
 ---@field word string the word it starts with, as it is written
 ---@field lnum integer the line of that word
@@ -626,7 +627,7 @@ function M.read(text, measure)
   if not word then
     return nil, errors.syntax("the diagram is empty")
   end
-  return { lines = lines, title = title, word = word, lnum = word_lnum }
+  return { lines = lines, raw = raw, title = title, word = word, lnum = word_lnum }
 end
 
 return M
