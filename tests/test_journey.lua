@@ -75,7 +75,7 @@ local READS = {
     "styling",
     "a: 1\nclassDef b fill:#f9f,stroke:#333;\nclassDef b stroke-width:2\nclass a b\nstyle a fill:#f9f\n"
       .. 'style a stroke-width:4\nlinkStyle 0 stroke:#f00\nclick a "https://b.c"\nclick a href "https://b.c"\n'
-      .. 'style a opacity:1\nstyle a opacity:0;\nclick a b\nclick a b "c d"\nclick a call b()\nlink a: b @ https://c.d\nlinks a: {"b": "https://c.d"}\n:::b\n::icon(fa:tea)',
+      .. 'style a opacity:1\nstyle a opacity:0;\nstyle a stroke-width:4 # b\nstyle a opacity:0 # b\nclick a b\nclick a b "c: d"\nclick a call b()\nlink a: b @ https://c.d\nlinks a: {"b": "https://c.d"}\n:::b\n::icon(fa:tea)',
     { false, { false, "a = 1: " } },
   },
   {
@@ -87,6 +87,11 @@ local READS = {
     "wide spaces",
     "title\227\128\128a\nsection\227\128\128b\nc:\227\128\1285\227\128\128: d",
     { "a", { "b", "c = 5: d" } },
+  },
+  {
+    "wide spaces in a name",
+    "a\227\128\128b: 1: c\227\128\128d",
+    { false, { false, "a\227\128\128b = 1: c\227\128\128d" } },
   },
   { "line breaks around an actor", "a: 1: <br>b<br><br>c<br>", { false, { false, "a = 1: b c" } } },
   {
@@ -131,6 +136,13 @@ local REFUSED = {
     "syntax",
     'the score "6" is not a number from 1 to 5',
   },
+  {
+    "a word after a word of styling",
+    "style guide review: good: Me",
+    "syntax",
+    'the score "good" is not a number from 1 to 5',
+  },
+  { "a sentence that starts like styling", "click the big button", "syntax", 'cannot parse "click the big button"' },
   { "a score that is no number", "a: b", "syntax", 'the score "b" is not a number from 1 to 5' },
   { "a score in another notation", "a: nan", "syntax", 'the score "nan" is not a number from 1 to 5' },
   { "a task without a score", "a:", "syntax", "a task has no score" },

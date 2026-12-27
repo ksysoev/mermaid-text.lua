@@ -41,11 +41,27 @@ local HIDDEN, SHOWN_ENTITY = "\1([%w_]+)\2", "#%1;"
 -- U+3000, the space of Chinese and Japanese input methods, in UTF-8: white space to Mermaid.
 local IDEOGRAPHIC_SPACE = "\227\128\128"
 
+---`text` without the white space around it, wide spaces included.
+---@param text string
+---@return string
+local function trim(text)
+  while true do
+    text = Text.trim(text)
+    if text:sub(1, #IDEOGRAPHIC_SPACE) == IDEOGRAPHIC_SPACE then
+      text = text:sub(#IDEOGRAPHIC_SPACE + 1)
+    elseif text:sub(-#IDEOGRAPHIC_SPACE) == IDEOGRAPHIC_SPACE then
+      text = text:sub(1, -#IDEOGRAPHIC_SPACE - 1)
+    else
+      return text
+    end
+  end
+end
+
 ---`text` without the comment that a `#` starts, and with its entity codes hidden.
 ---@param text string
 ---@return string
 local function without_comment(text)
-  return Text.trim((text:gsub(ENTITY, HIDDEN_ENTITY):gsub("#.*$", "")))
+  return trim((text:gsub(ENTITY, HIDDEN_ENTITY):gsub("#.*$", "")))
 end
 
 ---`text` as the source has it, with its entity codes.
@@ -64,7 +80,9 @@ local function after_keyword(text, word)
     return nil
   end
   local rest = text:sub(#word + 1)
-  return (rest == "" or rest:find("^%s") or rest:sub(1, #Text.NBSP) == Text.NBSP) and Text.trim(rest) or nil
+  local value = trim(rest)
+  -- White space, of any kind, is between the two.
+  return (rest == "" or rest:sub(1, 1) ~= value:sub(1, 1)) and value or nil
 end
 
 ---The score that `text` is, or nil when it is none.
@@ -86,7 +104,7 @@ local function split_task(text)
     return nil, "", ""
   end
   local score, rest = data:match("^([^:]*):?(.*)$")
-  return Text.trim(name), Text.trim(score), rest:match("^[^:]*")
+  return trim(name), trim(score), rest:match("^[^:]*")
 end
 
 ---Whether `text`, a line, is a statement that styles something or makes it clickable. To Mermaid a line with a number
@@ -98,18 +116,21 @@ local function is_styling(text)
   if text:find("^classDef%s+%S+%s+%S") or text:find("^linkStyle%s+%S+%s+%S") then
     return true
   end
-  local property = text:match("^style%s+%S+%s+(%a+)%-[%a%-]+%s*:%s*[%d%.]+;?$")
-    or text:match("^style%s+%S+%s+(%a+):[%d%.]+;?$")
-  if property and util.contains(Styling.PROPERTIES, property) then
+  local bare = without_comment(text)
+  local property = text:match("^style%s+%S+%s+(%a+)")
+  if property and not util.contains(Styling.PROPERTIES, property) then
+    return false
+  elseif bare:find("^style%s+%S+%s+%a+%-[%a%-]+%s*:%s*[%d%.]+;?$") or bare:find("^style%s+%S+%s+%a+:[%d%.]+;?$") then
     return true
   end
-  local _, score = split_task(without_comment(text))
+  local _, score = split_task(bare)
   if score:find("^%-?%d+%.?%d*$") then
     return false
   end
   return Styling.is_statement(text, {})
     or text:find("^class%s+%S+%s+[%w_%-]+;?$") ~= nil
-    or text:find("^click%s+%S+%s+[^:]+$") ~= nil
+    or bare:find("^click%s+%S+%s+[%w_%.]+;?$") ~= nil
+    or bare:find('^click%s+%S+%s+[%w_%.]+%s+"[^"]*";?$') ~= nil
     or text:find('^link%s+%S+%s+"') ~= nil
     or text:find("^link%s+[^:]+:[^@]*@%s*%S") ~= nil
     or text:find("^links%s+[^:]+:%s*{") ~= nil
@@ -121,7 +142,7 @@ end
 ---@return string[]|nil lines nil also when there is no text
 ---@return mermaid_text.Error|nil err
 local function read_label(raw, lnum)
-  raw = Text.trim(with_entities(raw))
+  raw = trim(with_entities(raw))
   if raw:find('^"`.*`"$') then
     return nil, errors.not_supported("markdown strings are", lnum)
   end
@@ -211,7 +232,7 @@ local function read_statement(journey, line, measure, lnum)
   end
 
   -- Classes and icons.
-  text = Text.trim((text:gsub(":::[%a_][%w_%-]*", ""):gsub("::icon%b()", "")))
+  text = trim((text:gsub(":::[%a_][%w_%-]*", ""):gsub("::icon%b()", "")))
   if text == "" then
     return nil
   end
@@ -249,10 +270,10 @@ end
 ---@return mermaid_text.Error|nil err
 function M.parse(source, measure)
   local first = 1
-  while source[first] and Text.trim(source[first]) == "" do
+  while source[first] and trim(source[first]) == "" do
     first = first + 1
   end
-  local header = Text.trim(source[first] or "")
+  local header = trim(source[first] or "")
   local word = header:match("^%S*")
   if not Source.is_keyword(word, { "journey" }) then
     return nil, errors.cannot_parse(header, measure, first)
@@ -263,7 +284,7 @@ function M.parse(source, measure)
   for lnum = first, #source do
     -- The first statement may be on the line of the keyword.
     local line = lnum == first and header:sub(#word + 1) or source[lnum]
-    line = Text.trim((line:gsub(IDEOGRAPHIC_SPACE, " ")))
+    line = trim(line)
     if line ~= "" then
       local err = read_statement(journey, line, measure, lnum)
       if err then
