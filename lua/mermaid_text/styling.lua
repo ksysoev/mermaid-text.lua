@@ -43,8 +43,8 @@ end
 ---@param text string a line without white space around it
 ---@return string|nil
 local function definition(text)
-  local names, property = text:match("^classDef%s+([%w_,%-]+)%s+([%a%-]+)%s*:[^:]")
-  return names and M.is_property(property) and names or nil
+  -- With any property: no text starts with this word.
+  return text:match("^classDef%s+([%w_,%-]+)%s+[%a%-]+%s*:[^:]")
 end
 
 ---The names of the classes that the `classDef` statements of `lines` define.
@@ -60,9 +60,9 @@ function M.defined_classes(lines)
   return classes
 end
 
----Whether `text`, a line, is a styling statement. Only a line with all the parts of one is, with a known property or a
----click action: `style guide`, `style of work: calm` and `class notes` are texts, and the `:::` of a class is no `:` of
----a style.
+---Whether `text`, a line, is a styling statement. Only a line with all the parts of one is, a `style` with a known
+---property and a `click` with an action: `style guide`, `style of work: calm` and `class notes` are texts, and the `:::`
+---of a class is no `:` of a style.
 ---@param text string without white space around it
 ---@param classes table<string, boolean> the classes that are defined
 ---@return boolean

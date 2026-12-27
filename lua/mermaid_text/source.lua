@@ -670,7 +670,7 @@ local function read_line(raw, lines, lnum, place)
     if place == "header" and kept == "" then
       local start = skip_spaces(rest, 1)
       if place_on_line(rest, start, place) == "causes" then
-        local word = rest:match("^[^%s;]*", start)
+        local word = rest:match("^[^%s;]*;?", start)
         -- `rest` is the end of the line.
         return read_causes(raw, lines, lnum, #raw[lnum] - #rest + start + #word, word)
       end

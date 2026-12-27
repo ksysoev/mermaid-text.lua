@@ -56,7 +56,7 @@ local function strip_decorations(text)
     end
     if not after then
       first, last = nil, nil
-    elseif not first or text:match("^%s*()", last) ~= found then
+    elseif not first or not last or Text.skip_blanks(text, last) ~= found then
       first = found
     end
     last = after
@@ -75,6 +75,10 @@ end
 local function read_label(text, measure)
   text = Text.keep_nbsp(text)
   local markdown = text:match('^"`(.*)`"$')
+  if markdown and markdown:find('`"', 1, true) then
+    -- Two of them, with a text between.
+    markdown = nil
+  end
   local lines = Text.label_lines(markdown and Text.strip_markers(markdown) or text) or { "" }
   return Text.wrap(lines, Text.NOTE_WIDTH, measure)
 end
@@ -93,7 +97,8 @@ local function read_header(lines, measure)
       if not Source.is_keyword(word, { "ishikawa" }) then
         return nil, lnum, errors.cannot_parse(header, measure, lnum)
       end
-      return header:sub(#word + 1), lnum
+      -- A `;` may end the keyword, as in the other types.
+      return header:match("^;?(.*)", #word + 1), lnum
     end
   end
   return nil, 1, errors.syntax("the diagram is empty")

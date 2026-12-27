@@ -256,7 +256,7 @@ draws("annotations", {
   },
   {
     "of styling statements draw nothing among connectors",
-    "├── a\n└── b\nclassDef hot fill:#f00\nclass a hot",
+    "├── a\n└── b\nclassDef hot flex:1\nclass a hot",
     { "├── a", "└── b" },
   },
   {
