@@ -19,6 +19,33 @@ rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments,
 
 Mermaid's `flowchart-elk`, a flowchart with another layout, is not drawn.
 
+### Line ends
+
+What the ends of the lines between boxes look like, here at a box to the right (`─►│`). A pointed one turns with its
+line. Flowcharts have arrows, circles and crosses, on either end or on both, alike or not; the others are for the class
+and ER diagrams to come. A flowchart's link with different ends, such as `A o--> B`, is drawn as it is written, where
+Mermaid leaves out the end at its start.
+
+| End | Drawn | Up, down, left | Meaning |
+| --- | --- | --- | --- |
+| Arrow | `─►` | `▲` `▼` `◄` | Direction |
+| Circle | `─○` | the same | A flowchart's `--o` |
+| Cross | `─×` | the same | A flowchart's `--x` |
+| Open arrow | `─>` | `^` `v` `<` | Association, dependency (dashed line) |
+| Hollow triangle | `─▷` | `△` `▽` `◁` | Inheritance, realization (dashed line) |
+| Filled diamond | `─◆` | the same | Composition |
+| Hollow diamond | `─◇` | the same | Aggregation |
+| Two bars | `─╂╂` | `┿` on lines up and down | Exactly one |
+| Circle and bar | `─○╂` | `┿` on lines up and down | Zero or one |
+| Bar and toes | `─╂<` | toes `v` `^` `>`, bar `┿` on lines up and down | One or more |
+| Circle and toes | `─○<` | toes `v` `^` `>` | Zero or more |
+
+The last four are the crow's feet of ER diagrams. The sign next to the box is the most there may be, one (a bar) or many
+(toes that spread towards the box); the one behind it is the least, none (a circle) or one (a bar).
+
+An end may also have a text, such as `1` or `0..*`: to the right of a line that runs up or down, and on a line that runs
+left or right. A dashed line, solid line or thick line goes with every end.
+
 ## Graph family
 
 Boxes joined by lines, placed as in a flowchart unless the row says otherwise.

@@ -12,6 +12,7 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
   message or a subgraph's title, now ends at ` %%`; text in quotes, brackets, bars or a link does not.
 - A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
+- A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 
 ## 0.1.0
 

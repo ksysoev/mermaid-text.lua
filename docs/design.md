@@ -45,7 +45,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own) |
 | `requirement.lua` | new | Parser of requirement diagrams, to the model of a flowchart |
-| `graph.lua` | same | Model of a flowchart and of a requirement diagram: nodes, with or without compartments, edges and subgraphs |
+| `graph.lua` | same | Model of a flowchart and of a requirement diagram: nodes, with or without compartments, edges with a head and a text at each end, and subgraphs |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
@@ -109,7 +109,8 @@ many cells each character takes.
 
   Where it differs from Neovim, and why, is in `tests/measure_samples.lua`.
 - **Box characters must be one cell wide.** `render()` checks them with the given `width` and returns `glyph_width`
-  when they are not, as with `'ambiwidth'` set to `double`.
+  when they are not, as with `'ambiwidth'` set to `double`. The heads of UML and ER lines count only in a drawing that
+  has them.
 
 ## Portability
 

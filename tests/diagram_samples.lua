@@ -2226,6 +2226,56 @@ requirementDiagram
   └───────────────┘
 ]],
   },
+  {
+    name = "links with other heads at either end, top down",
+    source = [[
+flowchart TD
+  A o--> B
+  A x-- no --o C
+  B <-.-o D
+  C o==x D
+]],
+    drawing = [[
+┌─────┐
+│  A  │
+└─────┘
+   ○ ×
+   │ └───┐
+   ▼     │
+ ┌───┐   │
+ │ B │   no
+ └───┘   │
+   ▲     │
+   ┆    ┌┘
+   ┆    ○
+   ┆  ┌───┐
+   ┆  │ C │
+   ┆  └───┘
+   ┆    ○
+   └┄┄┐ ┃
+      ○ ×
+   ┌─────┐
+   │  D  │
+   └─────┘
+]],
+  },
+  {
+    name = "links with other heads at either end, left to right",
+    source = [[
+flowchart LR
+  A o--> B
+  A x-- no --o C
+  C <---x D
+]],
+    drawing = [[
+┌───┐   ┌───┐
+│ A │○─►│ B │
+│   │×┐ └───┘
+└───┘ │         ┌───┐       ┌───┐
+      └─ no ───○│ C │◄─────×│ D │
+                └───┘       └───┘
+]],
+  },
 }
 
 -- Each text above ends with a line break, so that its closing bracket has a line of its own.

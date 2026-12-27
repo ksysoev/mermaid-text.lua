@@ -25,8 +25,10 @@ local M = {}
 ---How the line of an edge is drawn.
 ---@alias mermaid_text.Line "normal"|"dotted"|"thick"
 
----What an end of an edge has on it: an arrowhead, a circle or a cross.
----@alias mermaid_text.Head "arrow"|"circle"|"cross"
+---What an end of an edge has on it: an arrowhead, a circle or a cross; of UML, an open arrowhead, a
+---hollow triangle (inheritance), a filled diamond (composition) or a hollow one (aggregation); or how
+---many there are at that end, as a crow's foot.
+---@alias mermaid_text.Head "arrow"|"circle"|"cross"|"open"|"triangle"|"diamond"|"hollow_diamond"|"one"|"zero_or_one"|"one_or_more"|"zero_or_more"
 
 ---A compartment of a node: rows of text under its title, below a rule.
 ---@class mermaid_text.Section
@@ -47,6 +49,8 @@ local M = {}
 ---@field tail? mermaid_text.Head what the end at `from` has; nil for none
 ---@field length integer the least number of ranks the edge spans, from 1
 ---@field label? string[] the lines of the edge's text
+---@field head_label? string the text next to the end at `to`, one line, such as `0..*`; nil for none
+---@field tail_label? string the text next to the end at `from`
 
 ---What an edge looks like, for `add_edge()`. A field left out is the one of a `-->` link,
 ---except the heads: with options, an end without a head has none.
@@ -56,6 +60,8 @@ local M = {}
 ---@field tail? mermaid_text.Head
 ---@field length? integer default 1
 ---@field label? string[]
+---@field head_label? string an empty one is none
+---@field tail_label? string
 
 ---A group of nodes drawn in a frame with a title. Its own nodes are its direct members; the nodes
 ---of the subgraphs nested in it are inside its frame too.
@@ -136,6 +142,8 @@ local function same_look(a, b)
     and a.head == b.head
     and a.tail == b.tail
     and a.length == b.length
+    and a.head_label == b.head_label
+    and a.tail_label == b.tail_label
     and util.same_list(a.label, b.label)
 end
 
@@ -164,6 +172,8 @@ function Graph:add_edge(from, to, opts)
       tail = opts.tail,
       length = opts.length or 1,
       label = opts.label,
+      head_label = opts.head_label ~= "" and opts.head_label or nil,
+      tail_label = opts.tail_label ~= "" and opts.tail_label or nil,
     }
   else
     edge = { from = from, to = to, line = "normal", head = "arrow", length = 1 }
