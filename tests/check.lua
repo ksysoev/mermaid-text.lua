@@ -173,7 +173,7 @@ end
 -- heads it ends in and the borders of the boxes it joins. The style is that of the glyphs passed:
 -- "corners" for a line that is only corners and junctions. The label is the one the way to an end
 -- passed through. An end that is neither a head nor a border is reported as an edge to "?", and
--- so is a way through two labels. The frames of subgraphs (`frames`, optional) are ends too: a
+-- so is a way through two labels, or a second way from one line to the same end. The frames of subgraphs (`frames`, optional) are ends too: a
 -- line that joins the border of a frame, or a head next to it that points at it, is an edge to
 -- or from the subgraph; a line that crosses a border passes over it. A line without a junction that
 -- comes back to the side of the box it left is a self-loop.
@@ -231,9 +231,26 @@ function M.read_edges(canvas, boxes, frames)
       end
     end
   end
+  -- Whether the line through `x`, `y` passes over something there: the border of a frame, or a line
+  -- that goes on at either side of it.
+  local function crosses(x, y, glyph)
+    for _, frame in ipairs(frames or {}) do
+      if on_border(frame, x, y) then
+        return true
+      end
+    end
+    for side, step in pairs(STEP) do
+      local next_glyph, kind = canvas:get(x + step[1], y + step[2])
+      if not connects(glyph, side) and kind == "edge" and connects(next_glyph, BACK[side]) then
+        return true
+      end
+    end
+    return false
+  end
   -- Follow the line that starts next to `box` on `side` as a self-loop: around its corners, back to
   -- `box` on the same side. Returns what it ends in there, or nil for another line: one with a
-  -- junction, through two labels, or that ends elsewhere.
+  -- junction, through two labels, that crosses a line or a frame, or that ends elsewhere: a loop has
+  -- room of its own.
   local function read_loop(box, x, y, out)
     local side, styles, label, head = out, {}, nil, nil
     -- A line of so many cells goes round in a circle.
@@ -262,13 +279,15 @@ function M.read_edges(canvas, boxes, frames)
       elseif kind ~= "edge" then
         return nil
       elseif connects(glyph, BACK[side]) then
-        if #SIDES[glyph] ~= 2 then
+        if #SIDES[glyph] ~= 2 or crosses(x, y, glyph) then
           return nil
         end
         if STYLES[glyph] then
           styles[STYLES[glyph]] = true
         end
         side = SIDES[glyph][1] == BACK[side] and SIDES[glyph][2] or SIDES[glyph][1]
+      else
+        return nil
       end
       x, y = x + STEP[side][1], y + STEP[side][2]
     end
@@ -295,9 +314,13 @@ function M.read_edges(canvas, boxes, frames)
     local walk = { ends = {}, seen = {}, styles = {} }
     follow(x, y, side, side, walk)
     local line = style_of(vim.tbl_keys(walk.styles))
+    local reached = {}
     for _, item in ipairs(walk.ends) do
       local to, head, label = item[1], item[2], item[3]
-      if to == "?" then
+      -- Two ways to one end: two edges between the same nodes that share a part of their lines.
+      local shared = reached[to]
+      reached[to] = true
+      if to == "?" or shared then
         add(box.id .. ">?")
       elseif tail then
         -- From a head: what joins the box at the other end points at this one.
