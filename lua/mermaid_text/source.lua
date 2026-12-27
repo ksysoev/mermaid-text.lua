@@ -843,8 +843,9 @@ local function find_skipped_in_tiles(line, kept, quotes)
   while true do
     ---@type integer|nil
     local found
-    if quotes.open then
-      found = line:find(quotes.open == ";" and "[;%%]" or quotes.open, pos)
+    local closer = quotes.open
+    if closer then
+      found = line:find(closer == ";" and "[;%%]" or closer, pos)
     else
       found = line:find(quotes.allowed and "[\"'%%:%a]" or "%%", pos)
     end
