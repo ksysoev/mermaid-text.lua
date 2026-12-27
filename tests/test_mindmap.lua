@@ -114,6 +114,11 @@ local TREES = {
   { "a `%%` in a markdown string", 'mindmap\n["`a\n5 %% **b**`"]', { "rect a|5 %% b" } },
   { "a `%%` after a tag", 'mindmap ["<b class="x">a\n5 %% b"]', { "rect <b class='x'>a|5 %% b" } },
   { "a comment after a link", 'mindmap\na\nclick a "/x(y"\n b %% c\n d[e]', { "plain a", "  plain b", "  rect e" } },
+  {
+    "a comment below a click that is no node",
+    'mindmap\n root\n click a f "See (a"\n  b %% c\n  click d f "(e\n5 %% f)',
+    { "plain root", "  plain b", "  round e|5 %% f" },
+  },
   { "a comment after a quoted text", 'mindmap\na["b" %% c\n]\n d["e\n5 %% f"]', { "rect b", "  rect e|5 %% f" } },
   { "a blank text", "mindmap\na\n b[ ]", { "plain a", "  rect " } },
   {

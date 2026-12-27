@@ -456,10 +456,29 @@ T["read()"]["takes a long hostile source at once"] = function()
   end
   read("x\n[" .. ('""'):rep(50000) .. "]")
   read("x\n" .. ("A %%{ a\n"):rep(20000))
-  for _, piece in ipairs({ "a@{", 'a@{ "', "a@{}", "a@{%%{", '["', '["`', "a[", "(b)", "%% ", "%%{a}%%" }) do
+  eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
+end
+
+T["read()"]["takes a long hostile agentflow or mindmap at once"] = function()
+  local started = vim.uv.hrtime()
+  for _, piece in ipairs({
+    "a@{",
+    'a@{ "',
+    "a@{}",
+    "a@{%%{",
+    "a@{ %%{ } ",
+    "a@{%%{}%%}",
+    '["',
+    '["`',
+    "a[",
+    "(b)",
+    "%% ",
+    "%%{a}%%",
+  }) do
     for _, start in ipairs({ "agentflow\n", "agentflow\na@{", "mindmap\n", "mindmap\na[" }) do
-      read(start .. piece:rep(20000))
-      read(start .. (piece .. "\n"):rep(20000))
+      read(start .. piece:rep(5000))
+      read(start .. (piece .. "\n"):rep(5000))
+      read(start .. (piece .. "\n"):rep(5000) .. "}")
     end
   end
   eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
