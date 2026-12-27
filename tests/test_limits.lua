@@ -2,7 +2,7 @@
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
 -- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua,
--- tests/test_cynefin.lua and tests/test_pie.lua.
+-- tests/test_cynefin.lua, tests/test_railroad.lua and tests/test_pie.lua.
 
 local MiniTest = require("mini.test")
 
@@ -46,6 +46,7 @@ local DEFAULTS = {
   json = { depth = 20, nodes = 500, text = 80, columns = 700 },
   yaml = { depth = 20, nodes = 500, text = 80, columns = 700 },
   eventmodeling = { frames = 200, links = 400, rows = 1000, columns = 700 },
+  railroad = { items = 1000, depth = 30, rows = 1000, columns = 700 },
   pie = { slices = 500, rows = 1000, columns = 700 },
 }
 
@@ -266,6 +267,12 @@ local CASES = {
   { "eventmodeling", "links", "eventmodeling tf 1 ui A tf 2 cmd B tf 3 evt C ->> 1 ->> 2", 3, "3 links" },
   { "eventmodeling", "rows", "eventmodeling title T\ntf 1 ui A { b }", 7, "7 rows" },
   { "eventmodeling", "columns", "eventmodeling tf 1 evt A", 20, "20 columns" },
+  { "railroad", "items", 'railroad-ebnf\na = b "c" ;\nd = ? e ? ;', 3, "3 items" },
+  { "railroad", "depth", "railroad-ebnf\na = b?* ;", 2, "nested 2 deep" },
+  { "railroad", "depth", "railroad-ebnf\na = ((b)) ;", 2, "nested 2 deep" },
+  { "railroad", "rows", "railroad-ebnf\ntitle T\na = b* ;\nc = d ;", 10, "10 rows" },
+  { "railroad", "columns", 'railroad-ebnf\na = "b" ;', 13, "13 columns" },
+  { "railroad", "columns", 'railroad-ebnf\ntitle abcdefghijklmn\na = "b" ;', 14, "14 columns" },
 }
 
 for _, case in ipairs(CASES) do

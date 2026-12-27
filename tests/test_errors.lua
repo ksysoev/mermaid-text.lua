@@ -35,6 +35,9 @@ local packet = require("mermaid_text.packet")
 local packet_layout = require("mermaid_text.packet_layout")
 local pie = require("mermaid_text.pie")
 local pie_layout = require("mermaid_text.pie_layout")
+local railroad = require("mermaid_text.railroad")
+local railroad_ebnf = require("mermaid_text.railroad_ebnf")
+local railroad_layout = require("mermaid_text.railroad_layout")
 local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
@@ -249,6 +252,11 @@ local KINDS = {
     "eventmodeling" .. ("\ndata A {\n%s}\ntf 1 ui A [[A]]"):format(("a\n"):rep(999)),
     "too_large",
   },
+  { "a railroad diagram in ABNF", "railroad-abnf\na = b ;", "unsupported" },
+  { "a railroad diagram in PEG", "railroad-peg\na <- b ;", "unsupported" },
+  { "a rule without its `;`", "railroad-ebnf\na = b", "syntax" },
+  { "a railroad diagram without rules", "railroad", "syntax" },
+  { "a railroad diagram of too many columns", "railroad-ebnf\na = " .. ("b "):rep(200) .. ";", "too_large" },
   { "an entity of too many attributes", "erDiagram\na {\n" .. ("int x\n"):rep(101) .. "}", "too_large" },
   { "an architecture diagram with a markdown title", 'architecture\nservice a["`b`"]', "unsupported" },
   { "an architecture diagram that does not parse", "architecture\nservice a b", "syntax" },
@@ -320,6 +328,9 @@ local THROWS = {
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
   { "the event modeling layout", eventmodeling_layout, "draw", "eventmodeling\ntf 1 ui A" },
+  { "the railroad parser", railroad, "parse", 'railroad\na = terminal("b") ;' },
+  { "the EBNF parser", railroad_ebnf, "parse", "railroad-ebnf\na = b ;" },
+  { "the railroad layout", railroad_layout, "draw", "railroad-ebnf\na = b ;" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -409,6 +420,8 @@ for _, case in ipairs(UNTYPED) do
       pie,
       journey,
       eventmodeling,
+      railroad,
+      railroad_ebnf,
     }) do
       replace(parser, "parse", function()
         error("called")
