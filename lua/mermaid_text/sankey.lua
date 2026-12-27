@@ -17,7 +17,7 @@ local errors = require("mermaid_text.errors")
 local M = {}
 
 ---@class mermaid_text.sankey.Node
----@field label string one line; may be empty
+---@field label string one line, not empty
 ---@field inflow number the sum of the values that flow into it
 ---@field outflow number the sum of those that flow out of it
 
@@ -40,6 +40,19 @@ local M = {}
 ---@field text string without the white space around it, and with `""` read as `"`
 ---@field quoted boolean
 ---@field first integer the position of its text, or of the quote before it
+
+-- The label of a node with a blank name: without one, a flow from it would look like one of the source above.
+local BLANK = '""'
+
+---`text` with the attributes of its HTML tags in single quotes (`<b class='c'>`), as Mermaid reads it. The doubled quotes of
+---CSV stay, and so do quotes with a comma or a line break between them, which may be of two fields.
+---@param text string
+---@return string
+local function quote_attributes(text)
+  return (text:gsub("<%w[^<>]*>", function(tag)
+    return (tag:gsub('="([^",\n]+)"', "='%1'"))
+  end))
+end
 
 ---Read the field at `pos`, in quotes or up to the next comma or the end of the line.
 ---@param text string
@@ -72,9 +85,12 @@ end
 ---@param name string
 ---@return string
 local function without_decorations(name)
+  -- An icon after the last `)` is not closed. It is not tried, as each one would be read up to the end of the name.
+  local last_close = name:match("^.*()%)") or 0
   local found = name:find("::", 1, true)
   while found do
-    local after = Text.skip_decorations(name, found)
+    local open_icon = found > last_close and name:find("^::icon%(", found)
+    local after = open_icon and found or Text.skip_decorations(name, found)
     if after > #name then
       return (Text.strip(name:sub(1, found - 1)))
     end
@@ -88,11 +104,9 @@ end
 ---@param quoted boolean
 ---@return string label one line
 local function label_of(name, quoted)
-  if quoted then
-    return Text.quoted_line(name)
-  end
-  local label = table.concat(Text.label_lines(name) or {}, " "):gsub(" +", " ")
-  return (Text.strip(label))
+  local label = quoted and Text.quoted_line(name) or table.concat(Text.label_lines(name) or {}, " "):gsub(" +", " ")
+  label = Text.strip(label)
+  return label ~= "" and label or BLANK
 end
 
 ---Read a value: the whole of `text` must be a number, where Mermaid leaves out what comes after one.
@@ -117,8 +131,8 @@ local function read_value(text, measure)
   return value
 end
 
----Whether `line` styles something, as in the other types. To Mermaid it is a row, so one that may be a row with a mistake
----is none: `class action,Power plant`.
+---Whether `line`, which is no flow, styles something, as in the other types. One that may be a flow with a mistake does not:
+---`class action,Power plant`.
 ---@param line string without white space around it
 ---@param classes table<string, boolean> the classes that are defined
 ---@return boolean
@@ -135,6 +149,15 @@ local function is_styling(line, classes)
     return line:find("^%a+%s+%S+%s+%S") ~= nil
   end
   return Styling.is_statement(line, classes) or line:find("^links%s+[^%s:]+%s*:%s*{") ~= nil
+end
+
+---The number of line breaks from `first` up to `last`.
+---@param text string
+---@param first integer
+---@param last integer
+---@return integer
+local function breaks_in(text, first, last)
+  return select(2, text:sub(first, last):gsub("\n", ""))
 end
 
 ---Read the row at `pos`.
@@ -171,6 +194,28 @@ local function read_row(text, pos)
   return names, value, stop
 end
 
+---Read the flow at `pos`.
+---@param text string
+---@param pos integer
+---@param lnum integer the line that `pos` is on
+---@param measure mermaid_text.Measure
+---@return mermaid_text.sankey.Field[]|nil names of the source and the target; nil when there is no flow
+---@return number value
+---@return integer stop the end of the line that it ends on
+---@return mermaid_text.Error|nil err
+local function read_flow(text, pos, lnum, measure)
+  local names, field, stop = read_row(text, pos)
+  if not names or not field then
+    local line = Text.strip(text:sub(pos, Text.line_end(text, pos) - 1))
+    return nil, 0, pos, errors.cannot_parse(line, measure, lnum)
+  end
+  local value, err = read_value(field.text, measure)
+  if not value then
+    return nil, 0, pos, err and errors.at_line(err, lnum + breaks_in(text, pos, field.first))
+  end
+  return names, value, stop
+end
+
 ---Read the source of a sankey diagram.
 ---@param lines string[] as `read()` of lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure
@@ -178,7 +223,7 @@ end
 ---@return mermaid_text.Error|nil err
 function M.parse(lines, measure)
   -- In one text, as a name may be on several lines.
-  local text = Text.quote_attributes(table.concat(lines, "\n"))
+  local text = quote_attributes(table.concat(lines, "\n"))
   local classes = Styling.classes(lines)
   ---@type mermaid_text.Sankey
   local chart = { nodes = {}, groups = {}, flows = 0 }
@@ -198,42 +243,47 @@ function M.parse(lines, measure)
     return node
   end
 
-  local pos, started = 1, false
+  ---@param names mermaid_text.sankey.Field[]
+  ---@param value number
+  ---@return boolean fits whether the totals are not too large for a number
+  local function add(names, value)
+    local source, target = node_of(names[1]), node_of(names[2])
+    source.outflow, target.inflow = source.outflow + value, target.inflow + value
+    local group = groups[source]
+    if not group then
+      group = { source = source, flows = {} }
+      groups[source] = group
+      chart.groups[#chart.groups + 1] = group
+    end
+    group.flows[#group.flows + 1] = { target = target, value = value }
+    chart.flows = chart.flows + 1
+    return math.max(source.outflow, target.inflow) < math.huge
+  end
+
+  local pos, lnum, started = 1, 1, false
   while pos <= #text do
     local stop = Text.line_end(text, pos)
     local line = Text.strip(text:sub(pos, stop - 1))
     if not started and line ~= "" then
       if not Source.is_keyword(line, { "sankey" }) then
-        return nil, errors.cannot_parse(line, measure, Text.line_of(text, pos))
+        return nil, errors.cannot_parse(line, measure, lnum)
       end
       started = true
-    elseif Text.skip_decorations(line, 1) <= #line and not is_styling(line, classes) then
+    elseif Text.skip_decorations(line, 1) <= #line then
       if Text.opens_block(text, Text.skip_blanks(text, pos)) then
-        return nil, errors.not_supported("blocks between `---` in a diagram are", Text.line_of(text, pos))
+        return nil, errors.not_supported("blocks between `---` in a diagram are", lnum)
       end
-      local names, field, after = read_row(text, pos)
-      if not names or not field then
-        return nil, errors.cannot_parse(line, measure, Text.line_of(text, pos))
+      local names, value, after, err = read_flow(text, pos, lnum, measure)
+      if names then
+        if not add(names, value) then
+          return nil, errors.at_line(errors.too_large("too large to draw (a total too large for a number)"), lnum)
+        end
+        stop = after
+      elseif not is_styling(line, classes) then
+        return nil, err
       end
-      local value, err = read_value(field.text, measure)
-      if not value then
-        return nil, err and errors.at_line(err, Text.line_of(text, field.first))
-      end
-      local source, target = node_of(names[1]), node_of(names[2])
-      source.outflow, target.inflow = source.outflow + value, target.inflow + value
-      if math.max(source.outflow, target.inflow) == math.huge then
-        local too_large = errors.too_large("too large to draw (a total too large for a number)")
-        return nil, errors.at_line(too_large, Text.line_of(text, field.first))
-      end
-      local group = groups[source]
-      if not group then
-        group = { source = source, flows = {} }
-        groups[source] = group
-        chart.groups[#chart.groups + 1] = group
-      end
-      group.flows[#group.flows + 1] = { target = target, value = value }
-      chart.flows, stop = chart.flows + 1, after
     end
+    lnum = lnum + breaks_in(text, pos, stop)
     pos = stop + 1
   end
   if not started then

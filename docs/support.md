@@ -1309,6 +1309,8 @@ around in a circle. The value must be a number as a whole, such as `12.5` or `1.
 one and so reads `"1,000"` as 1. A negative one, which Mermaid draws as 0, is an error of the kind `syntax`, like a missing
 one. A value or a total too large for a number (from about 1.8 * 10^308 on) is an error of the kind `too_large`.
 
+A blank name is shown as `""`.
+
 A comment is a line that starts with `%%`, or follows a value. In a name `%%` is text.
 
 The title of the front matter is drawn above the flows. Mermaid does not show it.

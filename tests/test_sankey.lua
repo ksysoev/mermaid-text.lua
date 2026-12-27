@@ -50,11 +50,13 @@ local READS = {
   { "white space around quotes", 'a, "b, c" , "1" \n "d" ,e,2', { "a>b, c=1", "d>e=2" } },
   { "a name over several lines", 'a,"b\n\n c, d",1\ne,f,2', { "a>b c, d=1", "e>f=2" } },
   { "the same name with and without quotes", 'a,b,1\n" a ","c",2', { "a>b=1", "a>c=2" } },
-  { "a blank name", "a, ,1", { "a>=1" } },
+  { "a blank name", "a, ,1", { 'a>""=1' } },
   { "characters beyond ASCII", "café,日本,1", { "café>日本=1" } },
   { "line breaks and entity codes", 'a<br><br/>b,"c #35;1",1', { "a b>c #1=1" } },
   { "a markdown string, in quotes only", '"`**a**`",`b`,1', { "a>`b`=1" } },
   { "a tag with an attribute in quotes", 'a <b class="c">d</b>,e,1', { "a <b class='c'>d</b>>e=1" } },
+  { "doubled quotes in a tag", '"<b class=""c"">d</b>",e,1', { '<b class="c">d</b>>e=1' } },
+  { "a `<` and a `>` in two rows", 'a <b,"x=""1""",2\nc>d,e,3', { 'a <b>x="1"=2', "c>d>e=3" } },
   {
     "numbers of every form",
     "a,b,0\na,b,007\na,b,+1.50\na,b,.5\na,b,2.\na,b,1.5e2\na,b,5E-1",
@@ -79,15 +81,23 @@ local READS = {
   {
     "styling",
     "classDef hot fill:#f00,stroke:#333,color:#fff\na:::hot,b ::icon(fa:x),1\nclass a,b hot\nclass a cold\n"
-      .. "style a fill:#f00,stroke:#333\nstyle a stroke-dasharray:5,5,5\nlinkStyle 0,1 stroke:red,color:blue\n"
+      .. "style a fill:#f00,stroke:#333\nstyle a stroke-dasharray:5 5,fill:#f00\nlinkStyle 0,1 stroke:red,color:blue\n"
       .. 'click a "https://x.y" "b, c"\nclick a callback "d"\nlink a: c @ https://x.y\nlinks a: {"b": "c", "d": "e"}\n'
       .. '::icon(fa:x)\n:::hot\na,"c":::hot,2 :::hot ::icon(fa:x)\n',
     { "a>b=1", "a>c=2" },
   },
   {
     "names that start with a word of styling",
-    "class action,Fees,1\nstyle guide: a,b,2\nclick rate,c,3\nlink a: b,c,4\nclass,d,5",
-    { "class action>Fees=1", "style guide: a>b=2", "click rate>c=3", "link a: b>c=4", "class>d=5" },
+    "class action,Fees,1\nstyle guide: a,b,2\nclick rate,c,3\nlink a: b,c,4\nclass,d,5\nstyle color: red,e,6\nclassDef a,f,7",
+    {
+      "class action>Fees=1",
+      "style guide: a>b=2",
+      "click rate>c=3",
+      "link a: b>c=4",
+      "class>d=5",
+      "style color: red>e=6",
+      "classDef a>f=7",
+    },
   },
   { "colons in a name", "a::b,::c :: d,1", { "a::b>::c :: d=1" } },
 }
@@ -256,6 +266,26 @@ T["draws"]["no bar for zero, and the thinnest one for little"] = function()
     "   ──► d               0",
   })
   eq(assert(draw("sankey\na,b,0", 24))[1], " a ──► b               0")
+end
+
+T["draws"]["less than the smallest number for one that is far smaller"] = function()
+  -- LuaJIT writes other digits for these.
+  for _, value in ipairs({ "5e-324", "1e-300" }) do
+    eq(assert(draw("sankey\na,b," .. value, 24))[1], " a ──► b  ███████ <0.001")
+  end
+end
+
+T["draws"]["a blank name in quotes, so that its flows are not those of the source above"] = function()
+  eq(vim.list_slice(assert(draw('sankey\na, ,1\n" ",c,2', 24)), 1, 2), {
+    ' a  ──► ""  █████      1',
+    ' "" ──► c   ██████████ 2',
+  })
+end
+
+T["reads"]["many icons that are not closed in little time"] = function()
+  local start = vim.uv.hrtime()
+  outline("sankey\n" .. ("::icon(x"):rep(20000) .. ",b,1")
+  eq((vim.uv.hrtime() - start) / 1e9 < 2, true)
 end
 
 T["draws"]["the title of the front matter above, wrapped to the width"] = function()
