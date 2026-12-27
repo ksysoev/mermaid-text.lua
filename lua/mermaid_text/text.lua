@@ -1,8 +1,8 @@
 ---@brief The text of Mermaid diagrams, as every diagram type reads it: the lines of a label
 --- (`<br>` starts a new one, entity codes such as `#quot;` and `#9829;` become their characters),
 --- a line without the white space around it, no-break spaces included, the type parameters of a
---- line (`List~T~`), a quoted text with escapes, a markdown string without its marks, lines wrapped to a width, and a
---- piece of the source cut short for an error message. The parsers of the diagram types
+--- line (`List~T~`), a quoted text with escapes, a markdown string without its marks, the styling after a statement,
+--- lines wrapped to a width, and a piece of the source cut short for an error message. The parsers of the diagram types
 --- (lua/mermaid_text/flowchart.lua, lua/mermaid_text/sequence.lua) share it, so a label
 --- reads the same in each of them.
 
@@ -35,6 +35,12 @@ M.WIDE_SPACE = "\227\128\128"
 
 ---The cells the text of a note wraps at, in state and class diagrams.
 M.NOTE_WIDTH = 40
+
+---The first words of the statements that style a diagram, in packet and cynefin diagrams: Mermaid has none there, and
+---no other statement of theirs starts with these.
+---@type table<string, boolean>
+M.STYLING_WORDS =
+  { classDef = true, class = true, style = true, linkStyle = true, click = true, link = true, links = true }
 
 -- The characters of scripts written without spaces between words, as the first and last code points of ranges:
 -- Chinese and Japanese, their punctuation and full-width forms, and Yi. Not Hangul: Korean has spaces.
@@ -128,12 +134,13 @@ function M.strip(text)
 end
 
 ---The text in double or single quotes at `pos`, which may be on several lines, in the types where `\` escapes a
----character in it: git graphs and packet diagrams.
+---character in it: git graphs, packet, cynefin and railroad diagrams.
 ---@param text string
 ---@param pos integer
+---@param escapes? table<string, string> what escaped characters stand for, when not for themselves; default ESCAPES
 ---@return string|nil quoted nil when no text starts there, or nothing closes it
 ---@return integer after the position after the closing quote; `pos` without one
-function M.read_quoted(text, pos)
+function M.read_quoted(text, pos, escapes)
   local quote = text:match("^[\"']", pos)
   if not quote then
     return nil, pos
@@ -152,7 +159,7 @@ function M.read_quoted(text, pos)
       return table.concat(parts), found + 1
     end
     local escaped = text:sub(found + 1, found + 1)
-    parts[#parts + 1] = ESCAPES[escaped] or escaped
+    parts[#parts + 1] = (escapes or ESCAPES)[escaped] or escaped
     from = found + 2
   end
 end
@@ -286,6 +293,46 @@ function M.strip_markers(text)
     end
   end
   return table.concat(kept)
+end
+
+---The lines of `raw`, what was in the quotes of a label. As in Mermaid, only a text that is a markdown string as a whole
+---(in backticks) is read as one.
+---@param raw string
+---@return string[]|nil lines nil when the label has no text
+function M.quoted_lines(raw)
+  local markdown = raw:match("^`(.*)`$")
+  return M.label_lines(markdown and M.strip_markers(markdown) or raw)
+end
+
+---The same as one line.
+---@param raw string
+---@return string line may be empty
+function M.quoted_line(raw)
+  local lines = {}
+  for _, line in ipairs(M.quoted_lines(raw) or {}) do
+    if line ~= "" then
+      lines[#lines + 1] = line
+    end
+  end
+  return table.concat(lines, " ")
+end
+
+---The position after the classes (`:::name`) and icons (`::icon(name)`) at `pos` of `text`, and the white space there.
+---@param text string
+---@param pos integer
+---@return integer
+function M.skip_decorations(text, pos)
+  while true do
+    pos = M.skip_blanks(text, pos)
+    -- The dashes of an arrow are not part of the name before it.
+    local after = text:match("^:::[%w_%-]-()%-%->", pos)
+      or text:match("^:::[%w_%-]+()", pos)
+      or text:match("^::icon%([^)\n]*%)()", pos)
+    if not after then
+      return pos
+    end
+    pos = after
+  end
 end
 
 ---Whether `char` is of a script without spaces: a line may break before and after it.

@@ -45,7 +45,7 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
-  packet diagrams, timelines, user journeys and event models are such types; the others ignore it.
+  packet and cynefin diagrams, timelines, user journeys and event models are such types; the others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
@@ -55,6 +55,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws packet diagrams (`packet`): rows of 32 bits, split into fields with the numbers of their bits above, where every
   bit is equally wide and the rows fit in `opts.width`. The limits are `fields`, `rows` and `columns` in
   `opts.limits.packet`. The [support matrix](docs/support.md#packet) says what is ignored.
+- Draws cynefin diagrams (`cynefin`): the framework's grid of four frames with confusion between them, the items as lists,
+  and the transitions as arrows between the frames, or in a list below where there is no room for one. The drawing is as
+  wide as `opts.width`. The limits are `items`, `transitions`, `rows` and `columns` in `opts.limits.cynefin`. The
+  [support matrix](docs/support.md#cynefin) says what is not drawn.
 - Draws timelines (`timeline`): a list down a line, with a point for each time period, its events beside it, and the names
   of the sections above their periods. The [support matrix](docs/support.md#timelines) says what is not drawn. The limits
   are `periods`, `events`, `rows` and `columns` in `opts.limits.timeline`.
@@ -72,6 +76,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   namespace, the data of the frames, and arrows between them. What does not fit in `opts.width` goes on in another band
   below. The limits are `frames`, `links`, `rows` and `columns` in `opts.limits.eventmodeling`. The
   [support matrix](docs/support.md#event-modeling) says what is not drawn.
+- Draws railroad diagrams of grammars in EBNF (`railroad-ebnf`) and in Mermaid's intermediate form (`railroad`): a track
+  for each rule, with branches, lines past what is optional and lines back from what is repeated. Grammars in ABNF and
+  PEG (`railroad-abnf`, `railroad-peg`) are not drawn. The limits are `items`, `depth`, `rows` and `columns` in
+  `opts.limits.railroad`. The [support matrix](docs/support.md#railroad) says how each expression is drawn.
 - Draws ZenUML diagrams (`zenuml`) as sequence diagrams: calls with their activations and replies, async messages,
   creations, `if`, loops, `opt`, `par` and `try` as frames, annotators as marks (`«actor»`) and comments as notes. The
   limits are `participants`, `items`, `blocks`, `block_depth`, `rows` and `columns` in `opts.limits.zenuml`. The
