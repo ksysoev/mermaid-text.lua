@@ -189,7 +189,8 @@ collapsed container ends at the container. Mermaid's names of the shapes above, 
 Mermaid, a node in the brackets of another shape, such as `([A])`, is a task. Of the metadata (`@{ ... }`), `shape`
 and `label` of a node and `view` of a container are used and all else is ignored, `connectorRef` included. As in
 Mermaid, `view` belongs on the line of the `flow` or after its `end`. A `flow` without a title shows its id. A
-node may be named `connectors`, which Mermaid leaves out.
+node may be named `connectors`, which Mermaid leaves out. Nothing in the metadata is a `%%` comment, also on a line of its
+own: `#` starts one there.
 
 Not drawn, each an error of the kind `unsupported`:
 
@@ -382,8 +383,9 @@ are ignored only when they are not indented more than the root. Any other line t
 as `style guide`, is a node.
 
 As in Mermaid, an icon or a class has a line of its own: `Status:::done` is text, and `Status ::icon(done)` is a node
-`done` with a rounded border. After a shape (`id[text]:::done`) they are ignored. Unlike in Mermaid, a `%%` after a space
-starts a comment also in a text without a shape: write `["50 %% more"]` for the text.
+`done` with a rounded border. After a shape (`id[text]:::done`) they are ignored. In the brackets of a shape `%%` is text,
+also over several lines, but a line that starts with it is a comment. Unlike in Mermaid, a `%%` after a space starts a
+comment also in a text without a shape: write `["50 %% more"]` for the text.
 
 All shapes and texts of nodes are drawn: none is an error of the kind `unsupported`. The keyword needs a space or a line
 break after it, so `mindmap((root))` is not read as a mindmap.

@@ -316,6 +316,9 @@ Made on 2026-12-26.
    In git graphs, packet and cynefin diagrams and pie charts only quotes hold text, `'` too, and any other `%%` starts a
    comment. In a quadrant chart double quotes hold text over several lines too, but not in a title. In a
    treemap quotes of both kinds do, without escapes.
+   In an agentflow nothing in metadata (`@{ ... }`) is a comment, quoted or not. In a mindmap `%%` in the brackets of a
+   node is text, quoted or not, unless its line starts with it. Both hold over several lines, where `accTitle` and
+   `accDescr` are text too, but not in a text that nothing closes.
    In a JSON diagram comments are around the document only, as JSON has none. In a YAML diagram they are before the document
    only, as in it `%%` is text.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
