@@ -307,6 +307,8 @@ T["subgraph"]["is no entity, wherever its name is"] = function()
     eq(edges(graph), { "a b one normal zero_or_more B: has" })
     eq({ graph:node("a b"), #graph.nodes }, { nil, 2 })
   end
+  -- As in Mermaid, the spaces at the ends of a name are a part of an entity's only.
+  eq(parse('subgraph " s "\nA\nend\n" s " ||--|| B : x').nodes[2].id, " s ")
   -- Its title names nothing.
   eq(#parse(group .. "\nT").nodes, 2)
 end

@@ -183,7 +183,7 @@ local CASES = {
   { "er", "nodes", "erDiagram\na\nb\nc", 3, "3 nodes, 0 edges" },
   { "er", "nodes", ER_PAIR, 3, "links 3 ranks longer than the shortest" },
   { "er", "edges", ER_PAIR, 3, "more than 2 edges" },
-  { "er", "subgraphs", "erDiagram\nsubgraph s\na\nend\nsubgraph t\nb\nend", 2, "2 subgraphs" },
+  { "er", "subgraphs", "erDiagram\nsubgraph s\na\nend\nsubgraph t\nb\nend", 2, "more than 1 subgraphs" },
   { "architecture", "nodes", "architecture\nservice a\nservice b\njunction c", 3, "3 nodes, 0 edges" },
   {
     "architecture",
@@ -357,14 +357,19 @@ T["opts.limits"]["raises a limit for its call only"] = function()
 end
 
 T["opts.limits"]["refuse thousands of nested subgraphs as too large"] = function()
-  for _, keyword in ipairs({ "flowchart TB", "erDiagram" }) do
-    local lines = { keyword }
+  -- { keyword, statements after them, message }
+  for _, case in ipairs({
+    { "flowchart TB", "", "too large to draw (20000 subgraphs)" },
+    { "erDiagram", "", "too large to draw (more than 50 subgraphs)" },
+    { "erDiagram", "\nsubgraph t\ns1\nend", "too large to draw (more than 50 subgraphs)" },
+  }) do
+    local lines = { case[1] }
     for index = 1, 20000 do
       lines[#lines + 1] = "subgraph s" .. index
     end
-    lines[#lines + 1] = "A" .. ("\nend"):rep(20000)
+    lines[#lines + 1] = "A" .. ("\nend"):rep(20000) .. case[2]
     local _, err = mermaid.render(table.concat(lines, "\n"))
-    eq({ keyword, err }, { keyword, { kind = "too_large", message = "too large to draw (20000 subgraphs)" } })
+    eq({ case[1], err }, { case[1], { kind = "too_large", message = case[3] } })
   end
 end
 

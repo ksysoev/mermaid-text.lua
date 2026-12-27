@@ -141,6 +141,7 @@ local DIRECTIONS = { tb = "TB", bt = "BT", lr = "LR", rl = "RL" }
 ---@field directions { direction: mermaid_text.Direction, lnum: integer }[] those in groups
 ---@field measure mermaid_text.Measure
 ---@field max_edges? integer
+---@field max_subgraphs? integer
 ---@field open? mermaid_text.er.Entity the entity whose attributes are being read
 ---@field open_lnum integer the line of the `{` of `open`
 
@@ -712,8 +713,13 @@ local function open_group(scanner, state)
   if not line_end then
     return nil, err
   end
+  -- Mermaid trims the name of a group, but not the one of an entity: `" s "` elsewhere is an entity, not the group `s`.
   local id = util.trim(name.text)
   state.groups[#state.groups + 1] = { name = id, lnum = scanner.lnum }
+  -- Stop at once: the time to nest groups that others name grows faster than their number.
+  if state.max_subgraphs and #state.groups > state.max_subgraphs then
+    return nil, errors.too_large(("too large to draw (more than %d subgraphs)"):format(state.max_subgraphs))
+  end
   return state.subgraphs:start(id, title, scanner.lnum)
 end
 
@@ -859,9 +865,10 @@ end
 ---@param measure mermaid_text.Measure
 ---@param max_edges? integer the most relationships to read: the parse stops at one more, with the reason
 ---"too large to draw (more than … edges)"; nil for no limit
+---@param max_subgraphs? integer the same for the groups
 ---@return mermaid_text.Graph|nil graph
 ---@return mermaid_text.Error|nil err a short reason, with the line it is about when there is one
-function M.parse(lines, measure, max_edges)
+function M.parse(lines, measure, max_edges, max_subgraphs)
   ---@type mermaid_text.er.State|nil
   local state
   for lnum, line in ipairs(lines) do
@@ -885,6 +892,7 @@ function M.parse(lines, measure, max_edges)
         open_lnum = 0,
         measure = measure,
         max_edges = max_edges,
+        max_subgraphs = max_subgraphs,
       }
     end
     if state then
