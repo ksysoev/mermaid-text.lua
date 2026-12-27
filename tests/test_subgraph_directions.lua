@@ -271,7 +271,7 @@ end
 T["the shared check"] = MiniTest.new_set()
 
 T["the shared check"]["looks at each subgraph in its own direction"] = function()
-  local graph = parse("graph LR\nsubgraph one\ndirection TB\na --> b\nend\nx --> one")
+  local graph = parse("graph LR\nsubgraph one\ndirection TB\na --> b\nend\nx --> one\none --> x")
   eq(check.problem(graph), nil)
   -- The same drawing, checked against a graph that asks for other directions.
   local draw = layout.draw

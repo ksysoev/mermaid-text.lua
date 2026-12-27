@@ -1216,16 +1216,29 @@ local function flow_problem(graph, boxes, frames)
     end
     return ids
   end
-  local leaving = {}
-  for _, edge in ipairs(graph.edges) do
-    for _, from in ipairs(members(edge.from)) do
-      leaving[from] = vim.list_extend(leaving[from] or {}, members(edge.to))
+  local function around(id)
+    local subgraph = graph:subgraph(id)
+    if subgraph then
+      return subgraph.parent
     end
+    return graph:subgraph_of(id)
   end
-  -- Whether a path leads from `from` to `to`. An edge at a subgraph is taken as one at each node in it.
-  local function reaches(from, to)
-    local stack, seen = members(from), {}
-    local targets = {}
+  -- Whether a path leads from `from` to `to` in the part of the graph that is laid out with `scope`: a subgraph with a
+  -- direction of its own is laid out without the edges outside of it. An edge at a subgraph is taken as one at each
+  -- node in it.
+  local function reaches(from, to, scope)
+    while scope and not scope.direction do
+      scope = scope.parent
+    end
+    local leaving = {}
+    for _, edge in ipairs(graph.edges) do
+      if not scope or (Graph.within(around(edge.from), scope) and Graph.within(around(edge.to), scope)) then
+        for _, id in ipairs(members(edge.from)) do
+          leaving[id] = vim.list_extend(leaving[id] or {}, members(edge.to))
+        end
+      end
+    end
+    local stack, seen, targets = members(from), {}, {}
     for _, id in ipairs(members(to)) do
       targets[id] = true
     end
@@ -1241,13 +1254,6 @@ local function flow_problem(graph, boxes, frames)
     end
     return false
   end
-  local function around(id)
-    local subgraph = graph:subgraph(id)
-    if subgraph then
-      return subgraph.parent
-    end
-    return graph:subgraph_of(id)
-  end
   for _, edge in ipairs(graph.edges) do
     if edge.from ~= edge.to then
       local scope = around(edge.from)
@@ -1262,7 +1268,7 @@ local function flow_problem(graph, boxes, frames)
       end
       local after = first[along] + first[length] <= last[along]
       local before = last[along] + last[length] <= first[along]
-      if not after and not (before and reaches(edge.to, edge.from)) then
+      if not after and not (before and reaches(edge.to, edge.from, scope)) then
         return ("the edge from %s to %s does not run %s"):format(edge.from, edge.to, direction)
       end
     end
