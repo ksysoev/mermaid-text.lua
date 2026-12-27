@@ -374,13 +374,13 @@ T["read()"]["keeps the metadata of an agentflow whole, but directives"] = functi
     'g i" }',
   })
   eq(lines_after("agentflow", 'a@{ x: 1,\n y: 2 } %%{c\n}%% --> b["%%{c "\n}%%d"]'), {
-    "",
-    "",
     "a@{ x: 1,",
+    "",
+    "",
     ' y: 2 }  --> b["d"]',
   })
   -- A line that is like the one before the directive is another one.
-  eq(lines_after("agentflow", "a@{\nx: 1\n} %%{c\n}%% ; b@{\ny: 2\n}"), { "", "a@{", "x: 1", "}  ; b@{", "y: 2", "}" })
+  eq(lines_after("agentflow", "a@{\nx: 1\n} %%{c\n}%% ; b@{\ny: 2\n}"), { "a@{", "x: 1", "", "}  ; b@{", "y: 2", "}" })
   -- Other types have no such text.
   eq(lines_of('a@{ x: "b\n c %% d" }'), { 'a@{ x: "b', " c" })
 end
@@ -442,7 +442,12 @@ T["read()"]["joins the statement around a directive of several lines on the last
     -- What follows a text for screen readers is a statement of its own.
     { "A; accDescr {\na } B", { "A;", " B" } },
     { "A %%{a\n}%% B; accDescr {\na } C", { "", "A  B;", " C" } },
-    { "A; %%{a\n}%% accDescr {\na } C", { "A;", "", " C" } },
+    { "A; %%{a\n}%% accDescr {\na } C", { "", "A;", " C" } },
+    -- What is read of the text after it is what is read without it.
+    { 'A["50 %% off %%{a\n}%% b"] --> B', { "", 'A["50 %% off  b"] --> B' } },
+    { "A: hi (x %%{a\n}%%%% c", { "A: hi (x", "" } },
+    { "%% a %%{b\n}%% c\nA", { "", "", "A" } },
+    { "accTitle: a %%{b\n}%% c\nA", { "", "", "A" } },
   }) do
     eq({ case[1], lines_of(case[1]) }, case)
   end
@@ -462,12 +467,12 @@ T["read()"]["joins what is around a directive of several lines in every kind of 
         "",
         "",
         'commit id: "a',
-        "b",
+        "b ",
         'c"  tag: "d"',
       },
     },
     { 'kanban\na["b\nc %%{a\n}%% d"]\ne', { "kanban", "", 'a["b', 'c  d"]', "e" } },
-    { "kanban\na[b\nc %%{a\n}%%\nd]", { "kanban", "", "a[b", "c", "d]" } },
+    { "kanban\na[b\nc %%{a\n}%%\nd]", { "kanban", "", "a[b", "c ", "d]" } },
     { "kanban\na[b]\nc[d %%{a\n}%% e]", { "kanban", "a[b]", "", "c[d  e]" } },
     { 'packet\n0-1: %%{a\n}%% "a %% b"', { "packet", "", '0-1:  "a %% b"' } },
     { 'packet\n0-1: "a %%{"a":\n1}%% %% b" %% c', { "packet", "", '0-1: "a  %% b"' } },
@@ -479,6 +484,14 @@ T["read()"]["joins what is around a directive of several lines in every kind of 
     { "cynefin\ncomplex 'a %%{'a':\n1}%% b'", { "cynefin", "", "complex 'a  b'" } },
     { 'gitGraph\ncommit id: "a %%{"a":\n1}%% b"', { "gitGraph", "", 'commit id: "a  b"' } },
     { "stateDiagram-v2\na --> %%{a\n}%% b", { "stateDiagram-v2", "", "a -->  b" } },
+    { "stateDiagram-v2\na --> b : c %%{a\n}%% 100%% d", { "stateDiagram-v2", "", "a --> b : c  100%% d" } },
+    { "architecture\nservice a 'x %%{a\n}%% 5 %% z'[T]", { "architecture", "", "service a 'x  5 %% z'[T]" } },
+    -- The parsers of some types read their directives.
+    { "xychart\ntitle a %%{b\n}%% c", { "xychart", "title a %%{b", "}%% c" } },
+    { "%%{a\n}%% json\n{}", { "", " json", "{}" } },
+    -- Front matter is looked for before.
+    { "---%%{a\n}%%\ntitle: b\n---\nx", { "---", "", "title: b", "---", "x" } },
+    { "---\ntitle: b\n---\nx %%{a\n}%% c", { "", "", "", "", "x  c" } },
     { "classDiagram\nclass A {\n+x %%{a\n}%% y }\nB %% c", { "classDiagram", "class A {", "", "+x  y }", "B" } },
     { "erDiagram\nA ||--o{ %%{a\n}%% B : c", { "erDiagram", "", "A ||--o{  B : c" } },
     { "sequenceDiagram\nA->>B: %%{a\n}%% c", { "sequenceDiagram", "", "A->>B:  c" } },
@@ -589,6 +602,32 @@ T["read()"]["takes a long hostile source at once"] = function()
   read("x\n[" .. ('""'):rep(50000) .. "]")
   read("x\n" .. ("A %%{ a\n"):rep(20000))
   eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
+end
+
+T["read()"]["takes a long text of many directives of several lines at once"] = function()
+  local started = vim.uv.hrtime()
+  for _, start in ipairs({
+    'gitGraph\ncommit id: "',
+    'kanban\na["',
+    'treemap\n"',
+    'mindmap\na["',
+    'agentflow\na@{ x: "',
+    "flowchart\n",
+  }) do
+    for _, piece in ipairs({ "a %%{\n}%% b\n", "a %%{\n}%% ", "%%{\n}%%", "%%{\n" }) do
+      read(start .. piece:rep(10000))
+    end
+  end
+  eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
+end
+
+T["read()"]["numbers the errors in joined lines"] = function()
+  local function error_of(source)
+    local _, err = read(source)
+    return err and err.message
+  end
+  eq(error_of("graph TD\nA %%{a\n}%%\nB\naccDescr {"), "line 5: `accDescr` is not closed")
+  eq(error_of("graph TD\nA; %%{a\n}%% accDescr {"), "line 3: `accDescr` is not closed")
 end
 
 T["read()"]["takes a long hostile agentflow or mindmap at once"] = function()
