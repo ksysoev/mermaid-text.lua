@@ -141,8 +141,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 - Some graphs, such as flowcharts with solid and dotted links between the same boxes or with a cycle, are drawn much
   narrower: their boxes no longer move apart for nothing. This goes for every type made of nodes and edges.
-- From top to bottom and bottom to top, diagrams made of nodes and edges may be up to two columns wider when that puts
-  their boxes better in line, so that fewer lines bend. Subgraphs with a direction of their own stay as they were.
+- From top to bottom and bottom to top, diagrams made of nodes and edges may be up to two columns wider, which can keep
+  a line straight that had a bend. Subgraphs with a direction of their own stay as they were.
 - Boxes without any relation no longer stand in one long row: from top to bottom and bottom to top, those of a frame, and
   those outside all frames, are put in rows of at most 120 columns. This goes for every type made of nodes and edges but
   swimlanes. Boxes that fit in one such row are drawn as before.
