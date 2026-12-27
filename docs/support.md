@@ -899,6 +899,8 @@ values from 1 on, and each line goes over all of it. Bars beside a series with a
 `unsupported`. Categories with the same name are drawn beside each other, where Mermaid draws them over each other, and an
 `x-axis` holds for the series before it too.
 
+A number beyond 10^300 is an error of the kind `too_large`.
+
 Text without quotes is, as in Mermaid, words of ASCII letters, digits and the signs `+ = * # _ . & -`, which no keyword such
 as `line` or `title` may be among; any other text needs double quotes. After `x-axis` and `y-axis`, a digit starts a range.
 Unlike in Mermaid, a list in brackets may be on several lines.

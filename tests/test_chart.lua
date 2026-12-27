@@ -179,6 +179,7 @@ T["the ticks of an axis"]["are round numbers in its range"] = function()
 end
 
 T["the ticks of an axis"]["are few in a range of any size"] = function()
+  eq(chart.ticks(1e17, 1e17 + 16, 9), {})
   for _, range in ipairs({ { -1e308, 1e308 }, { 1e17, 1e17 + 16 }, { 1e-300, 2e-300 }, { -1e-300, 1e300 } }) do
     eq(#chart.ticks(range[1], range[2], 8) <= 9, true)
   end

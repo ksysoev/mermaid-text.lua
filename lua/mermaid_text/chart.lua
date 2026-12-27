@@ -66,6 +66,9 @@ end
 function M.ticks(low, high, count)
   -- In parts, as the difference may be too large for a number.
   local least = high / count - low / count
+  if least <= 0 then
+    return {}, 1
+  end
   local power = 10 ^ math.floor(math.log(least) / math.log(10))
   local step = 10 * power
   for _, factor in ipairs({ 5, 2, 1 }) do

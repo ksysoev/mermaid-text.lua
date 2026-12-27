@@ -200,6 +200,8 @@ T["refuses"]["a value too large for a number"] = function()
   local digits = ("9"):rep(400)
   local err = { kind = "too_large", message = "line 2: too large to draw (a value of " .. ("9"):rep(20) .. "…)" }
   eq({ draw("xychart\nbar [" .. digits .. "]") }, { nil, err })
+  eq({ draw("xychart\nbar [-1.7" .. ("0"):rep(400) .. "]") ~= nil }, { true })
+  eq(select(2, draw("xychart\nline [2" .. ("0"):rep(300) .. "]")).kind, "too_large")
   eq({ draw("xychart\ny-axis 0 --> " .. digits .. "\nbar [1]") }, { nil, err })
 end
 
@@ -417,10 +419,15 @@ T["draws"]["a line of fewer values over the whole range"] = function()
 end
 
 T["draws"]["no number that is none in a range as large as there is"] = function()
-  local value = "17" .. ("0"):rep(307)
+  local value = "9" .. ("0"):rep(299)
   for height = 2, 9 do
-    local lines = assert(draw(("xychart\nline [-%s, %s]"):format(value, value), 40, { height = height }))
-    eq({ height, table.concat(lines):find("nan") or table.concat(lines):find("inf") }, { height, nil })
+    for _, body in ipairs({ "line [-%s, %s]", "x-axis -%s --> %s\nline [1, 2]" }) do
+      for _, orientation in ipairs({ "", " horizontal" }) do
+        local source = "xychart" .. orientation .. "\n" .. body:format(value, value)
+        local text = table.concat(assert(draw(source, 80, { height = height })))
+        eq({ height, body, text:find("nan") or text:find("inf") }, { height, body, nil })
+      end
+    end
   end
 end
 
@@ -431,7 +438,11 @@ T["draws"]["values of any size"] = function()
     "5",
     "-5, -5",
     "0.00000001, 0.00000002",
-    "1" .. ("0"):rep(308) .. ", -1" .. ("0"):rep(308),
+    "1" .. ("0"):rep(300) .. ", -1" .. ("0"):rep(300),
+    "1" .. ("0"):rep(300),
+    "3, 3.0000000000000004",
+    "12, 12.000000000000002",
+    "7, 7.000000000001, 7.00000000001",
     "0." .. ("0"):rep(310) .. "1, 1",
     "0." .. ("0"):rep(310) .. "1",
     "100000000000000000, 100000000000000016",
@@ -450,6 +461,15 @@ end
 T["draws"]["one value alone in the middle of a line chart"] = function()
   local lines = assert(draw("xychart\nline [5]", 20, { height = 4 }))
   eq(lines[3]:find("●", 1, true) ~= nil, true)
+end
+
+T["draws"]["a range whose ends differ by rounding only as one of one value"] = function()
+  for _, range in ipairs({ "7 --> 7.000000000000001", "100000000000000000 --> 100000000000000016" }) do
+    for height = 2, 20 do
+      local lines = assert(draw("xychart\ny-axis " .. range .. "\nline [1, 2]", 60, { height = height }))
+      eq({ height, table.concat(lines):find("nan") }, { height, nil })
+    end
+  end
 end
 
 T["draws"]["the titles, that of the diagram before the one of the front matter"] = function()

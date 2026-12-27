@@ -60,8 +60,9 @@ local KEYWORDS = {
 -- No keyword is longer, with the character after it.
 local KEYWORD_LENGTH = 16
 
--- The least size of a number that is told from 0: one with less precision than others is of no use on a scale.
-local LEAST = 1e-300
+-- The least size of a number that is told from 0, and the largest one that is drawn. What is laid out by them, such as the
+-- difference of two, is then a number of full precision too.
+local LEAST, MOST = 1e-300, 1e300
 
 ---The end of the line that `pos` is on.
 ---@param text string
@@ -190,7 +191,7 @@ local function read_number(reader, pos)
   end
   -- No integer, whose sums may overflow in Lua 5.4.
   local value = tonumber((digits:gsub("^%+", ""))) + 0.0
-  if math.abs(value) == math.huge then
+  if math.abs(value) > MOST then
     local message = ("too large to draw (a value of %s)"):format(Text.clip(digits, reader.measure))
     return nil, pos, errors.at_line(errors.too_large(message), line_of(reader, pos))
   end

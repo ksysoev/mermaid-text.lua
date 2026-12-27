@@ -31,6 +31,10 @@ local MIN_PLOT = 8
 local LABEL_PART = 3
 -- The rows and the columns a tick of the axis of the values needs at least.
 local TICK_ROWS, TICK_COLUMNS = 2, 4
+-- The least difference between the ends of a range, as a part of the larger one: closer ones differ by rounding only.
+local MIN_RANGE = 1e-12
+-- No horizontal chart needs a width of more: the numbers below it and a third of the width for the labels are far less.
+local MOST_NEEDED = 1000
 -- A width over any limit, and still one that every Lua counts with exactly.
 local MAX_WIDTH = 2 ^ 31
 
@@ -74,7 +78,7 @@ local function range_of(chart, count, has_bars)
       end
     end
   end
-  if from ~= to then
+  if math.abs(to - from) > math.max(math.abs(from), math.abs(to)) * MIN_RANGE then
     return from, to
   elseif from == 0 then
     return 0, 1
@@ -483,7 +487,7 @@ function M.draw(chart, measure, width, limits, title)
       local needed = width
       repeat
         needed = needed + 1
-      until fit_plot(needed)
+      until fit_plot(needed) or needed >= MOST_NEEDED
       return nil, too_narrow(needed)
     end
   else
