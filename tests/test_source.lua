@@ -46,6 +46,40 @@ T["read()"]["knows the quotes of a packet diagram, and that a title has none"] =
   eq(assert(read("packet\n" .. body)).lines, { "packet", '0: "a %% b', "%% c", 'accTitle: d"' })
 end
 
+T["read()"]["knows the quotes of a cynefin diagram, and that a title has none"] = function()
+  -- { line, what is left of it }
+  for _, case in ipairs({
+    { "complex 'a %% b' %% c", "complex 'a %% b'" },
+    { [[complex"a \" %% b"%% c]], [[complex"a \" %% b"]] },
+    { "'a %% b'%% c", "'a %% b'" },
+    { "complex%% it's", "complex" },
+    { 'complex --> clear : "a %% b" %% c', 'complex --> clear : "a %% b"' },
+    { "title It's 50%% it's", "title It's 50" },
+    { "complex 'title a' 'b %% c' title It's %% d", "complex 'title a' 'b %% c' title It's" },
+    { "style clear fill:'#f00 %% a'", "style clear fill:'#f00" },
+    { "accTitle: a", "" },
+    { "complex 'accTitle: a' accTitle: it's", "complex 'accTitle: a'" },
+  }) do
+    eq(assert(read("cynefin\n" .. case[1])).lines, { "cynefin", case[2] })
+    eq(assert(read("cynefin: " .. case[1])).lines, { case[2] == "" and "cynefin:" or "cynefin: " .. case[2] })
+  end
+  -- An item goes on over the lines below.
+  local body = 'complex "a %% b\n%% c\ntitle d" %% e\naccDescr {\nf\n}'
+  eq(assert(read("cynefin\n" .. body)).lines, { "cynefin", 'complex "a %% b', "%% c", 'title d"', "", "", "" })
+end
+
+T["read()"]["ends the keyword of a cynefin diagram with its colon, and before a comment"] = function()
+  for text, word in pairs({
+    ['cynefin:clear "a"'] = "cynefin:",
+    ['cynefin-beta:"a"'] = "cynefin-beta:",
+    ["cynefin%% a"] = "cynefin",
+    ["cynefin-beta"] = "cynefin-beta",
+    ["cynefins:"] = "cynefins:",
+  }) do
+    eq(assert(read(text)).word, word)
+  end
+end
+
 T["read()"]["knows the quotes of an architecture diagram, and no apostrophe is one"] = function()
   -- { line, what is left of it }
   for _, case in ipairs({

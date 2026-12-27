@@ -19,7 +19,7 @@
 --- In an architecture diagram quotes, `'` too, and brackets hold text, but not its lines (`a:R -- L:b`).
 --- In a use case diagram and a kanban board only comments on a line of their own are taken out: their parsers, which
 --- know where a statement ends and what is a label, a stereotype or metadata, skip those after a statement.
---- In a git graph and a packet diagram only quotes hold text, `'` too, with escapes and over several lines.
+--- In a git graph, a packet and a cynefin diagram only quotes hold text, `'` too, with escapes and over several lines.
 --- In an Ishikawa diagram, whose lines are all text, only comments on a line of their own are taken out, or right after
 --- the first word, and `accTitle` and `accDescr` are text too.
 --- In a treeView diagram single quotes hold text too, where a word may start.
@@ -68,8 +68,8 @@ local CLOSERS = {
 ---of an ER diagram, among those of a C4 diagram, among those of a use case diagram or a kanban board, among those of an
 ---architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
 ---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
----graph, among those of a packet diagram, or among the lines of an Ishikawa diagram.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"causes"
+---graph, among those of a packet diagram, among those of a cynefin diagram, or among the lines of an Ishikawa diagram.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"causes"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
@@ -83,6 +83,7 @@ local PLACE_WORDS = {
   states = { "stateDiagram", "stateDiagram-v2" },
   commits = { "gitGraph", "gitGraph:" },
   fields = { "packet" },
+  domains = { "cynefin", "cynefin:", "cynefin-beta:" },
   causes = { "ishikawa" },
 }
 
@@ -91,9 +92,14 @@ local PLACE_WORDS = {
 local COMMIT_WORDS =
   { commit = true, branch = true, checkout = true, switch = true, merge = true, ["cherry-pick"] = true }
 
----Where the reading of a git graph or a packet diagram is, whose quoted texts may be on several lines.
+---The places where only quotes hold text, which may be on several lines, and where a statement may be on the line of the
+---first word.
+---@type mermaid_text.source.Place[]
+local QUOTED_PLACES = { "commits", "fields", "domains" }
+
+---Where the reading of a git graph, a packet or a cynefin diagram is, whose quoted texts may be on several lines.
 ---@class mermaid_text.source.Quotes
----@field allowed boolean whether a quote opens a text in the statement being read
+---@field allowed boolean whether a quote opens a text in what is being read: a statement, or in a cynefin diagram a line
 ---@field open? string the quote that opened the text being read
 
 -- The characters `find_skipped()` stops at.
@@ -120,6 +126,13 @@ local NO_TITLE = { ["~"] = true, null = true, ["false"] = true }
 ---@return boolean
 function M.is_keyword(word, keywords)
   return util.contains(keywords, word) or util.contains(keywords, (word:gsub("%-beta$", "")))
+end
+
+---The first word in `text`. The keyword of a cynefin diagram ends with its `:`, and before a comment.
+---@param text string without white space before it
+---@return string|nil
+local function first_word(text)
+  return text:match("^cynefin[%w%-]*:") or text:match("^(cynefin[%w%-]*)%%%%") or text:match("^[^%s;]+")
 end
 
 ---The position of the first character at `pos` or after it that is no white space, no-break spaces
@@ -552,8 +565,8 @@ local function find_skipped_in_causes(line, at_start)
   end
 end
 
----Where the first statement may be in `text`, the start of a line of a git graph or a packet diagram: after its white
----space, and after the keyword and, in a git graph, the direction on the line that has them.
+---Where the first statement may be in `text`, the start of a line of a git graph, a packet or a cynefin diagram: after its
+---white space, and after the keyword and, in a git graph, the direction on the line that has them.
 ---@param text string
 ---@param place mermaid_text.source.Place
 ---@return integer
@@ -562,13 +575,36 @@ local function after_header(text, place)
     local first = Text.skip_blanks(text, 1)
     local after = text:match("^packet[%w%-]*%s*;()", first) or text:match("^packet[%w%-]*()", first)
     return (Text.skip_blanks(text, after or first))
+  elseif place == "domains" then
+    local first = Text.skip_blanks(text, 1)
+    return (Text.skip_blanks(text, text:match("^cynefin[%w%-]*:?()", first) or first))
   end
   local start = skip_spaces(text, 1)
   start = text:match("^gitGraph[%w%-]*%s*:?%s*()", start) or start
   return text:match("^[LTB][RBT]%s*:%s*()", start) or start
 end
 
----The first thing in `line` of a git graph or a packet diagram that draws nothing in any type. Only quotes hold text
+---The first text without quotes in a part of a line of a cynefin diagram: a title, or a text for screen readers. It goes
+---on to the end of the line, and may come after the items of a domain.
+---@param line string
+---@param first integer
+---@param last integer
+---@return integer|nil pos
+---@return boolean is_title
+local function find_bare_text(line, first, last)
+  local part = line:sub(first, last)
+  local title = part:match("()title%f[%z%s\194\227]")
+  local pos = part:match("()acc[TD]%l%l%l%l%f[%A]")
+  while pos and pos < (title or math.huge) do
+    if accessibility(line, first + pos - 1) then
+      return first + pos - 1, false
+    end
+    pos = part:match("()acc[TD]%l%l%l%l%f[%A]", pos + 1)
+  end
+  return title and first + title - 1, title ~= nil
+end
+
+---The first thing in `line` of a git graph, a packet or a cynefin diagram that draws nothing in any type. Only quotes hold text
 ---there, double or single ones, with a `\` before a quote that is part of it.
 ---@param line string
 ---@param kept string what is kept of what was before `line` on its line
@@ -578,13 +614,13 @@ end
 ---@return integer|nil first
 ---@return integer|nil after for a directive and a block: the position after its opening part
 local function find_skipped_after_quotes(line, kept, quotes, place)
-  if place == "fields" then
+  if place ~= "commits" then
     -- As the parser reads it.
     line = Text.quote_attributes(line)
   end
   if not quotes.open and after_header(kept, place) > #kept then
     local statement = after_header(line, place)
-    local start = place == "fields" and statement or skip_spaces(line, 1)
+    local start = place ~= "commits" and statement or skip_spaces(line, 1)
     local what, after = accessibility(line, start)
     if what then
       return what, start, after
@@ -592,6 +628,8 @@ local function find_skipped_after_quotes(line, kept, quotes, place)
     if place == "fields" then
       -- Those that start with a number have a label. In a title, an apostrophe opens none.
       quotes.allowed = line:find("^[%d%+]", statement) ~= nil
+    elseif place == "domains" then
+      quotes.allowed = not Text.STYLING_WORDS[line:match("^%a*", statement)]
     else
       quotes.allowed = COMMIT_WORDS[line:match("^[%w_%-]+", statement)] or false
     end
@@ -603,6 +641,17 @@ local function find_skipped_after_quotes(line, kept, quotes, place)
       found = line:find(quotes.open == '"' and '["\\]' or "['\\]", pos)
     else
       found = line:find(quotes.allowed and "[\"'%%]" or "%%", pos)
+      if place == "domains" and quotes.allowed then
+        local text, is_title = find_bare_text(line, pos, (found or #line + 1) - 1)
+        if text and not is_title then
+          local what, after = accessibility(line, text)
+          return what, text, after
+        elseif text then
+          -- An apostrophe in a title opens nothing.
+          quotes.allowed = false
+          found = line:find("%", text, true)
+        end
+      end
     end
     if not found then
       return nil
@@ -745,7 +794,7 @@ end
 ---@param lines string[] gets a line for each line read
 ---@param lnum integer
 ---@param place mermaid_text.source.Place
----@param quotes mermaid_text.source.Quotes of a git graph or a packet diagram, changed in place
+---@param quotes mermaid_text.source.Quotes of a git graph, a packet or a cynefin diagram, changed in place
 ---@return integer|nil last the last line read
 ---@return mermaid_text.Error|nil err
 local function read_line(raw, lines, lnum, place, quotes)
@@ -765,16 +814,16 @@ local function read_line(raw, lines, lnum, place, quotes)
     end
     ---@type mermaid_text.source.Skipped|nil, integer|nil, integer|nil
     local what, first, after
-    -- The keyword of a git graph or a packet diagram may come after a directive, and a statement after the keyword.
+    -- The keyword of a type with quoted places may come after a directive, and a statement after the keyword.
     if place == "header" then
-      local word = (kept .. Text.trim(rest)):match("^[^%s;]*")
-      place = M.is_keyword(word, PLACE_WORDS.commits) and "commits"
-        or M.is_keyword(word, PLACE_WORDS.fields) and "fields"
-        or place
+      local word = first_word(kept .. Text.trim(rest)) or ""
+      for _, name in ipairs(QUOTED_PLACES) do
+        place = M.is_keyword(word, PLACE_WORDS[name]) and name or place
+      end
     end
     if place == "usecases" then
       what, first, after = find_skipped_in_use_cases(rest, kept == "")
-    elseif place == "commits" or place == "fields" then
+    elseif util.contains(QUOTED_PLACES, place) then
       what, first, after = find_skipped_after_quotes(rest, kept, quotes, place)
     else
       what, first, after = find_skipped(rest, place)
@@ -872,7 +921,7 @@ function M.read(text, measure)
     for index = lnum, last do
       local kept = word and "" or Text.trim(lines[index])
       if kept ~= "" then
-        word, word_lnum = kept:match("^[^%s;]+"), index
+        word, word_lnum = first_word(kept), index
         if not word then
           return nil, errors.cannot_parse(kept, measure, index)
         end
