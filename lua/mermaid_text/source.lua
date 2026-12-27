@@ -140,14 +140,15 @@ function M.is_keyword(word, keywords)
   return util.contains(keywords, word) or util.contains(keywords, (word:gsub("%-beta$", "")))
 end
 
----The first word in `text`. The keyword of a cynefin diagram ends with its `:`, and before a comment, as that of a pie
----chart does.
+---The first word in `text`. The keyword of a cynefin diagram ends with its `:`, and before a comment, as those of a pie
+---and an XY chart do.
 ---@param text string without white space before it
 ---@return string|nil
 local function first_word(text)
   return text:match("^cynefin[%w%-]*:")
     or text:match("^(cynefin[%w%-]*)%%%%")
     or text:match("^(pie[%w%-]*)%%%%")
+    or text:match("^(xychart[%w%-]*)%%%%")
     or text:match("^[^%s;]+")
 end
 

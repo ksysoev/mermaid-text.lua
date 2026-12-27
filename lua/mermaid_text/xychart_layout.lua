@@ -186,15 +186,20 @@ local function slot_labels(chart, count)
   if chart.x.categories then
     return chart.x.categories
   end
-  local from, to = chart.x.from or 1, chart.x.to or count
+  -- As in Mermaid, the first series numbers the axis, and the others go over the same range.
+  local from, to = chart.x.from or 1, chart.x.to or #chart.series[1].values
   local step = count > 1 and to / (count - 1) - from / (count - 1) or 0
+  -- The numbers have the decimals of both ends too, which may be no multiples of the step.
+  local shown_step = math.abs(step)
+  for _, value in ipairs({ from, to }) do
+    local decimals = Chart.exact(value):match("%.(%d+)$") or ""
+    shown_step = math.min(shown_step, 2 * 10 ^ -#decimals)
+  end
   ---@type string[]
   local labels = {}
   for index = 1, count do
-    -- The same number in every slot when the range has only one. As the first one may be no round number, all have two
-    -- decimals at least.
-    labels[index] = step == 0 and Chart.number(from)
-      or Chart.tick_label(from + (index - 1) * step, math.min(math.abs(step), 0.1))
+    -- The same number in every slot when the range has only one.
+    labels[index] = step == 0 and Chart.exact(from) or Chart.tick_label(from + (index - 1) * step, shown_step)
   end
   return labels
 end

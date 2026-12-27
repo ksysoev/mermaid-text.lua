@@ -50,6 +50,22 @@ function M.number(value, decimals)
   return value > 0 and "<" .. least or ">-" .. least
 end
 
+---`value` with all its digits: the shortest text that is read as the same number.
+---@param value number
+---@return string
+function M.exact(value)
+  local size = math.abs(value)
+  -- With fewer digits than it has before its point, a number would have an exponent.
+  local first = size >= 1 and size < 1e16 and math.floor(math.log(size) / math.log(10)) + 2 or 1
+  for digits = first, 17 do
+    local text = ("%." .. digits .. "g"):format(value)
+    if tonumber(text) == value then
+      return text
+    end
+  end
+  return ("%.17g"):format(value)
+end
+
 ---`share`, a part of 1, as a percentage with at most one decimal.
 ---@param share number
 ---@return string

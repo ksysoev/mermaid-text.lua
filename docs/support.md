@@ -894,8 +894,8 @@ the axis goes from half of that number to one and a half of it, or from 0 to 1. 
 start at 0, and those below it go the other way. Unicode has fewer blocks for these: they are exact to about a third of a
 cell. In any other range bars start at its first number, and one whose value is not beyond that has no length.
 
-As in Mermaid, values without a category are left out. Without categories, the x axis has a range, or the numbers of the
-values from 1 on, and each line goes over all of it. Bars beside a series with another number of values are then
+As in Mermaid, values without a category are left out. Without categories, the x axis has a range, or goes from 1 to the
+number of values of the first series, and each line goes over all of it. Bars beside a series with another number of values are then
 `unsupported`. Categories with the same name are drawn beside each other, where Mermaid draws them over each other, and an
 `x-axis` holds for the series before it too.
 

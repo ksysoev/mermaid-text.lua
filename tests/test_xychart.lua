@@ -130,6 +130,8 @@ T["reads"]["the keyword and the orientation"] = function()
     { "xychart-beta HORIZONTAL %% x\nbar [1]", true },
     { "xychart vertical\nbar [1]", false },
     { "xychart;bar [1]", false },
+    { "xychart%% a\nbar [1]", false },
+    { "xychart-beta%% a\nbar [1]", false },
     { "xychart horizontal bar [1]", true },
     { "%%{init: {}}%% xychart horizontal\nbar [1]", true },
     { "---\ntitle: a\n---\n\nxychart %%{init: {}}%% horizontal\nbar [1]", true },
@@ -368,6 +370,30 @@ T["draws"]["the numbers of a range with their decimals, and never cut"] = functi
   local source = "xychart horizontal\nx-axis 1000000 --> 2000000\nbar [1, 2, 3]"
   eq({ draw(source, 17) }, { nil, { kind = "too_large", message = "too large to draw (needs a width of 18)" } })
   eq(assert(draw(source, 18))[2], " 1000000 ┤██▋")
+end
+
+T["draws"]["the ends of a range as they are written"] = function()
+  -- { x axis, values, the numbers }
+  for _, case in ipairs({
+    { "0.125 --> 2.125", "1, 2, 3", "0.125 1.125 2.125" },
+    { "0.001 --> 2.001", "1, 2, 3", "0.001 1.001 2.001" },
+    { "0 --> 0.25", "1, 2, 3", "0 0.125 0.25" },
+    { "0 --> 1", "1, 2, 3, 4", "0 0.33 0.67 1" },
+    { "-0.3 --> 0.3", "1, 2, 3", "-0.3 0 0.3" },
+    { "3 --> 1", "1, 2, 3", "3 2 1" },
+    { "0.001 --> 0.005", "1", "0.001" },
+    { "1000 --> 2000", "1", "1000" },
+    { "1000000000000001 --> 1000000000000003", "1", "1000000000000001" },
+    { "1000000000000001 --> 1000000000000003", "1, 2, 3", "1000000000000001 1000000000000002 1000000000000003" },
+  }) do
+    local lines = assert(draw(("xychart\nx-axis %s\nbar [%s]"):format(case[1], case[2]), 80))
+    eq({ case[1], (vim.trim(lines[#lines]):gsub("%s+", " ")) }, { case[1], case[3] })
+  end
+end
+
+T["draws"]["the numbers of the first series without a range"] = function()
+  local lines = assert(draw("xychart\nline first [1, 2, 3]\nline second [5, 4, 3, 2, 1]", 60))
+  eq((vim.trim(lines[#lines - 1]):gsub("%s+", " ")), "1 1.5 2 2.5 3")
 end
 
 T["draws"]["a horizontal chart only with room for two numbers of its scale"] = function()
