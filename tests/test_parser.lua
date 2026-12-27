@@ -368,13 +368,19 @@ T["edges"]["take o and x before a line as a node when a space follows"] = functi
   eq(parse("graph TD\no --> x\nx --o o").edges, { "o>x", "x>o head=circle" })
 end
 
-T["edges"]["take o and x before a line as a head right after a colon or a comma"] = function()
+T["edges"]["take o and x before a line as a head right after some signs"] = function()
   eq(parse("graph TD\na:x-->b\nc,o==ob\n:x-.->b").edges, {
     "a:>b tail=cross",
     "c,>b line=thick head=circle tail=circle",
     ":>b line=dotted tail=cross",
   })
-  eq(parse("graph TD\na:bx-->b\na&x-->b\na:x --> b").edges, { "a:bx>b", "a&x>b", "a:x>b" })
+  for _, id in ipairs({ "&", "#", "*", "a:&", "a,#", "&*" }) do
+    eq(parse("graph TD\n" .. id .. "x-->b").edges, { id .. ">b tail=cross" })
+  end
+  for _, id in ipairs({ "a:bx", "a&x", "a#x", "a*x", "a:b&x", "-x", "%x" }) do
+    eq(parse("graph TD\n" .. id .. "-->b").edges, { id .. ">b" })
+  end
+  eq(parse("graph TD\na:x --> b").edges, { "a:x>b" })
 end
 
 T["edges"]["may have different heads at their ends, but none at the start only"] = function()

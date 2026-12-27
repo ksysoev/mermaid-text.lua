@@ -104,6 +104,21 @@ local function names_both(scanner, id)
   return nil, errors.at_line(err, scanner.lnum)
 end
 
+---The id `id` of a node without the `o` or `x` at its end that is the head of the link after it: `a:x-->b`. Mermaid
+---reads it so after a `:` or a `,`, and after a `&`, `#` or `*` that starts the id or follows one of these signs.
+---@param id string
+---@param text string
+---@param stop integer the position after the id in `text`
+---@return string
+local function without_head(id, text, stop)
+  local signs = id:match("^(.*[:,&#*])[ox]$")
+  if not signs or not (text:find("^%-[%-.]", stop) or text:find("^==", stop)) then
+    return id
+  end
+  local last = signs:match("^.*[:,](.*)$") or signs
+  return last:find("^[&#*]*$") and signs or id
+end
+
 ---Read a node at the scanner's position and add it to the graph, and to what the innermost open
 ---subgraph names. A class after it (`A:::name`) is skipped. The id of a subgraph is no node: it
 ---is returned as it is.
@@ -121,11 +136,8 @@ local function read_node(scanner, state)
     end
     return cannot_parse(scanner)
   end
-  -- Right after a `:` or a `,`, Mermaid takes the `o` or `x` before a line as the head of the link: `a:x-->b`.
-  if stop - 2 >= scanner.pos and (text:find("^[:,][ox]%-[%-.]", stop - 2) or text:find("^[:,][ox]==", stop - 2)) then
-    stop = stop - 1
-  end
-  local id = text:sub(scanner.pos, stop - 1)
+  local id = without_head(text:sub(scanner.pos, stop - 1), text, stop)
+  stop = scanner.pos + #id
   if RESERVED[id:match("^([%w_]+)[^%w_\128-\255]")] then
     return cannot_parse(scanner)
   end
