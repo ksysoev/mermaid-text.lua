@@ -18,6 +18,8 @@ local kanban = require("mermaid_text.kanban")
 local kanban_layout = require("mermaid_text.kanban_layout")
 local gitgraph = require("mermaid_text.gitgraph")
 local gitgraph_layout = require("mermaid_text.gitgraph_layout")
+local journey = require("mermaid_text.journey")
+local journey_layout = require("mermaid_text.journey_layout")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
@@ -199,6 +201,10 @@ local KINDS = {
   { "a packet without fields", "packet", "syntax" },
   { "a packet of too many fields", "packet" .. ('\n+1: "a"'):rep(501), "too_large" },
   { "a packet of too many rows", 'packet\n+99999: "a"', "too_large" },
+  { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
+  { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
+  { "a journey without tasks", "journey", "syntax" },
+  { "a journey of too many tasks", "journey" .. ("\na: 1"):rep(501), "too_large" },
   { "an entity of too many attributes", "erDiagram\na {\n" .. ("int x\n"):rep(101) .. "}", "too_large" },
   { "an architecture diagram with a markdown title", 'architecture\nservice a["`b`"]', "unsupported" },
   { "an architecture diagram that does not parse", "architecture\nservice a b", "syntax" },
@@ -258,6 +264,8 @@ local THROWS = {
   { "the Ishikawa layout", ishikawa_layout, "draw", "ishikawa\na" },
   { "the packet parser", packet, "parse", 'packet\n0: "a"' },
   { "the packet layout", packet_layout, "draw", 'packet\n0: "a"' },
+  { "the journey parser", journey, "parse", "journey\na: 1" },
+  { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -343,6 +351,7 @@ for _, case in ipairs(UNTYPED) do
       gitgraph,
       ishikawa,
       packet,
+      journey,
     }) do
       replace(parser, "parse", function()
         error("called")
