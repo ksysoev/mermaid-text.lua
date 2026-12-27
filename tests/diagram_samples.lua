@@ -13370,6 +13370,297 @@ zenuml
 │      │          │         │
 ]],
   },
+  {
+    name = "quadrant example 1",
+    docs = { type = "quadrant", example = 1 },
+    source = [[
+quadrantChart
+    title Reach and engagement of campaigns
+    x-axis Low Reach --> High Reach
+    y-axis Low Engagement --> High Engagement
+    quadrant-1 We should expand
+    quadrant-2 Need to promote
+    quadrant-3 Re-evaluate
+    quadrant-4 May be improved
+    Campaign A: [0.3, 0.6]
+    Campaign B: [0.45, 0.23]
+    Campaign C: [0.57, 0.69]
+    Campaign D: [0.78, 0.34]
+    Campaign E: [0.40, 0.34]
+    Campaign F: [0.35, 0.78]
+]],
+    drawing = [[
+                       Reach and engagement of campaigns
+      High ┌─────────────────────────────────┬─────────────────────────────────┐
+Engagement │         Need to promote         │        We should expand         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │            Campaign F ●         │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │    ● Campaign C                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                    ● Campaign A │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           ├─────────────────────────────────┼─────────────────────────────────┤
+           │           Re-evaluate           │         May be improved         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │               Campaign E ●      │                  ● Campaign D   │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                   Campaign B ●  │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+       Low │                                 │                                 │
+Engagement └─────────────────────────────────┴─────────────────────────────────┘
+           Low Reach                                                  High Reach
+]],
+  },
+  {
+    name = "quadrant example 2",
+    docs = { type = "quadrant", example = 2 },
+    source = [[
+quadrantChart
+    title This is a sample example
+]],
+    drawing = [[
+                            This is a sample example
+┌──────────────────────────────────────┬──────────────────────────────────────┐
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+├──────────────────────────────────────┼──────────────────────────────────────┤
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+└──────────────────────────────────────┴──────────────────────────────────────┘
+]],
+  },
+  {
+    name = "quadrant example 3",
+    docs = { type = "quadrant", example = 3 },
+    source = [[
+---
+config:
+  quadrantChart:
+    chartWidth: 400
+    chartHeight: 400
+  themeVariables:
+    quadrant1TextFill: "ff0000"
+---
+quadrantChart
+  x-axis Urgent --> Not Urgent
+  y-axis Not Important --> "Important ❤"
+  quadrant-1 Plan
+  quadrant-2 Do
+  quadrant-3 Delegate
+  quadrant-4 Delete
+]],
+    drawing = [[
+Important ┌─────────────────────────────────┬─────────────────────────────────┐
+        ❤ │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │               Do                │              Plan               │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          ├─────────────────────────────────┼─────────────────────────────────┤
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │            Delegate             │             Delete              │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+      Not │                                 │                                 │
+Important └─────────────────────────────────┴─────────────────────────────────┘
+          Urgent                                                     Not Urgent
+]],
+  },
+  {
+    name = "quadrant example 4",
+    docs = { type = "quadrant", example = 4 },
+    source = [[
+quadrantChart
+  title Reach and engagement of campaigns
+  x-axis Low Reach --> High Reach
+  y-axis Low Engagement --> High Engagement
+  quadrant-1 We should expand
+  quadrant-2 Need to promote
+  quadrant-3 Re-evaluate
+  quadrant-4 May be improved
+  Campaign A: [0.9, 0.0] radius: 12
+  Campaign B:::class1: [0.8, 0.1] color: #ff3300, radius: 10
+  Campaign C: [0.7, 0.2] radius: 25, color: #00ff33, stroke-color: #10f0f0
+  Campaign D: [0.6, 0.3] radius: 15, stroke-color: #00ff0f, stroke-width: 5px ,color: #ff33f0
+  Campaign E:::class2: [0.5, 0.4]
+  Campaign F:::class3: [0.4, 0.5] color: #0000ff
+  classDef class1 color: #109060
+  classDef class2 color: #908342, radius : 10, stroke-color: #310085, stroke-width: 10px
+  classDef class3 color: #f00fff, radius : 10
+]],
+    drawing = [[
+                       Reach and engagement of campaigns
+      High ┌─────────────────────────────────┬─────────────────────────────────┐
+Engagement │         Need to promote         │        We should expand         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           ├────────────── Campaign F ●──────┼─────────────────────────────────┤
+           │           Re-evaluate           │         May be improved         │
+           │                                 │                                 │
+           │                                 ● Campaign E                      │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │      ● Campaign D               │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │            ● Campaign C         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                   ● Campaign B  │
+           │                                 │                                 │
+           │                                 │                                 │
+       Low │                                 │               Campaign A ●      │
+Engagement └─────────────────────────────────┴─────────────────────────────────┘
+           Low Reach                                                  High Reach
+]],
+  },
+  {
+    name = "a quadrant chart with points close to each other",
+    source = [[
+---
+title: 優先順位
+---
+quadrantChart
+    x-axis Cheap
+    y-axis Useless --> Useful
+    quadrant-1 "Later<br>(maybe)"
+    quadrant-2 "`**Now**`"
+    Same cell: [0.2, 0.7]
+    Same cell too: [0.201, 0.7]
+    Above the title: [0.7, 1]
+    On the line: [0.6, 0.5]
+    Beside it: [0.64, 0.5]
+    "検索: 改善": [0.7, 0.1]
+]],
+    drawing = [[
+                                    優先順位
+ Useful ┌──────────────────────────────────┬──────────────────────────────────┐
+        │               Now                │             ● Above the title    │
+        │                                  │              Later               │
+        │                                  │             (maybe)              │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │             ●1                   │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        ├──────────────────────────── On the line ●──● Beside it ─────────────┤
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │             ● 検索: 改善         │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+Useless └──────────────────────────────────┴──────────────────────────────────┘
+        Cheap
+
+1  Same cell [0.2, 0.7]
+   Same cell too [0.2, 0.7]
+]],
+  },
 }
 
 -- Each text above ends with a line break, so that its closing bracket has a line of its own.

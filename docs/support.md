@@ -929,13 +929,71 @@ faithful shape in text, so a substitute shows their data, or will: pie, radar, v
 | --- | --- | --- | --- |
 | [Gantt](https://mermaid.js.org/syntax/gantt.html) | `gantt` | no | A row for each task, with a bar on an axis of dates |
 | [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart`, `xychart-beta` | no | Bars and lines between two axes |
-| [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | no | A frame split in four, with the points at their places |
+| [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | yes | A frame split in four, with the points at their places, as wide as [`opts.width`](../README.md#width). [Not drawn](#quadrant): the styles of points, the colors, the places of the axes |
 | [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap`, `treemap-beta` | no | Nested boxes with areas proportional to their values |
 | [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | no | Components at their places in a frame: visibility up, evolution to the right |
 | [Pie](https://mermaid.js.org/syntax/pie.html) | `pie`, `pie-beta` | yes | Substitute: a bar for each slice, with its percentage, as wide as [`opts.width`](../README.md#width). [Not drawn](#pie): the circle and its hole, the colors, a highlighted slice |
 | [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | no | Substitute: a group of bars for each axis, one bar for each curve |
 | [Venn](https://mermaid.js.org/syntax/venn.html) | `venn`, `venn-beta` | no | Substitute: a list of the regions, each with its sets and its text |
 | [Sankey](https://mermaid.js.org/syntax/sankey.html) | `sankey`, `sankey-beta` | no | Substitute: a list of the flows by source, with bars proportional to their values |
+
+### Quadrant
+
+```text
+             Reach and engagement of campaigns
+      High ┌───────────────────────┬───────────────────────┐
+Engagement │    Need to promote    │   We should expand    │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+           │     Campaign F ●      │                       │
+           │                       │                       │
+           │                       │  ● Campaign C         │
+           │                       │                       │
+           │   Campaign A ●        │                       │
+           │                       │                       │
+           ├───────────────────────┼───────────────────────┤
+           │      Re-evaluate      │    May be improved    │
+           │                       │                       │
+           │                       │                       │
+           │       Campaign E ●    │ Campaign D ●          │
+           │                       │                       │
+           │          Campaign B ● │                       │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+       Low │                       │                       │
+Engagement └───────────────────────┴───────────────────────┘
+           Low Reach                              High Reach
+```
+
+The frame takes the whole width that the labels of the y-axis leave, and is half as high as it is wide in cells, so that
+it looks square in a terminal. The labels of the x-axis are below it and those of the y-axis at its left, each at its end
+of the axis: the first one of the y-axis is at the bottom. The labels wrap, those of the y-axis to at most a quarter of
+the width. As in Mermaid, an arrow without a label after it (`x-axis Low -->`) is drawn as `⟶`.
+
+A point is a `●` on the cell of its coordinates. It is always inside the frame, and on a line in the middle only when a
+coordinate is exactly 0.5. Its name is beside it, at the right or at the left. A name that would overlap another one, a
+point or a title, or that does not fit in the frame, is a number instead, and is in a list below the chart with the
+coordinates, rounded to two decimals. Points on the same cell share a number. Where points are so close that a number has
+no room either, it is left out, and the coordinates tell which point it is.
+
+The title of a quadrant is in the first of its rows without a point, or in its middle when the chart has no points. In a
+crowded quadrant it may share its rows with points. One without room is in the list below (`Top right: ...`). The last
+`title` of the diagram is drawn above it, rather than the one of the front matter.
+
+As in Mermaid, a text with a `:` or a bracket needs double quotes: `"a: (b)"`. In a markdown string (``"`**text**`"``) the
+marks of bold and italic text are left out. The numbers `1.0` and `.5`, which Mermaid does not read, are coordinates too.
+One under 0 or over 1 is an error of the kind `syntax`.
+
+Not drawn: the styles of points (`radius`, `color`, `stroke-color`, `stroke-width`), direct ones and those of a
+`classDef`; they are not checked either. The `quadrantChart` part of the `config` is ignored: the sizes, and the places of
+the axes (`xAxisPosition`, `yAxisPosition`). Mermaid has no other styling in quadrant charts. Here a line that starts with
+`class`, `style`, `linkStyle`, `click`, `link` or `links` is ignored unless it is a point (`style guide: [0.1, 0.2]`), and
+so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a statement. No syntax of Mermaid's quadrant charts is
+an error of the kind `unsupported`.
 
 ### Pie
 

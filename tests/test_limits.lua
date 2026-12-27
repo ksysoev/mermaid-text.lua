@@ -2,7 +2,8 @@
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
 -- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua,
--- tests/test_cynefin.lua, tests/test_railroad.lua and tests/test_pie.lua.
+-- tests/test_cynefin.lua, tests/test_railroad.lua, tests/test_pie.lua and
+-- tests/test_quadrant.lua.
 
 local MiniTest = require("mini.test")
 
@@ -49,6 +50,7 @@ local DEFAULTS = {
   railroad = { items = 1000, depth = 30, rows = 1000, columns = 700 },
   zenuml = { participants = 30, items = 200, blocks = 50, block_depth = 20, rows = 1000, columns = 700 },
   pie = { slices = 500, rows = 1000, columns = 700 },
+  quadrant = { points = 500, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -252,6 +254,9 @@ local CASES = {
   { "pie", "slices", 'pie\n"a": 1\n"b": 2', 2, "2 slices" },
   { "pie", "rows", 'pie title a\n"b": 1\n"c": 1', 3, "3 rows" },
   { "pie", "columns", 'pie\n"a": 1', 80, "80 columns" },
+  { "quadrant", "points", "quadrantChart\na: [0, 0]\nb: [1, 1]", 2, "2 points" },
+  { "quadrant", "rows", "quadrantChart\ntitle a\nx-axis b", 41, "41 rows" },
+  { "quadrant", "columns", "quadrantChart", 80, "80 columns" },
   { "timeline", "periods", "timeline\na\nsection b\nc", 2, "2 periods" },
   { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
   { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },
