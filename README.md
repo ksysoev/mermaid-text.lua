@@ -16,9 +16,9 @@ The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that
 
 Flowcharts, sequence, ZenUML, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
 architecture, block, treeView, Ishikawa (fishbone), packet and cynefin diagrams, mindmaps, kanban boards, git graphs,
-timelines, user journeys, JSON and YAML documents, event models, railroad diagrams of grammars, pie charts, quadrant
-charts and treemaps are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and
-what is planned for each.
+timelines, user journeys, JSON and YAML documents, event models, railroad diagrams of grammars, pie charts, gantt
+charts, quadrant charts, XY charts, radar charts and treemaps are drawn today. The [support matrix](docs/support.md)
+lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -135,8 +135,13 @@ are:
 - `eventmodeling`: the frames that do not fit beside each other go on in another band below. The texts in a frame wrap at
   30 cells, or less when the width is smaller.
 - `pie`: the longest bar takes the room that the texts leave. A label is cut to a third of the width.
+- `gantt`: the names of the tasks get up to two fifths of the width and wrap there. The axis takes the rest.
 - `quadrant`: the frame takes the width that the labels of the y-axis leave, which get up to a quarter of it, and is half
   as high as it is wide. A name of a point that does not fit beside it is in a list below.
+- `xychart`: the categories share the width, each as wide as the others, so a few cells may be left. The label of one is cut
+  to its columns. A horizontal chart gives its values the width, and cuts a label to a third of it.
+- `radar`: a bar as long as the scale takes the room that the texts leave. The labels of the axes get up to a third of the
+  width and wrap there.
 - `treemap`: the map takes the whole width, and is half as high as it is wide, or higher when its boxes need it. A text
   that does not fit in its box is cut, or in a list below.
 
@@ -145,9 +150,12 @@ Every other type is as wide as its diagram needs and ignores the option.
 A scaled type cannot be drawn in any width: a kanban board needs 11 cells for each column, less one, a packet diagram 33,
 a cynefin diagram 36, a timeline 15, and a user journey 23, or a few more when a score has a fraction. The last two need
 less when their texts are short. An event model needs up to 28, by the names of its lanes, a pie chart up to 19, or
-more with `showData`, by its longest value, a quadrant chart 15, or up to 21 with labels of the y-axis, and a treemap
-10, or more with many levels. Below that the error is of the kind `"too_large"`, and its message has the width
-that is needed.
+more with `showData`, by its longest value, a gantt chart up to 19, and a quadrant chart 15, or up to 21 with labels
+of the y-axis. An XY chart needs 3 cells for each category, or 2 for each value without categories, or one for each of
+its bars and one more, and those of the numbers on its left. A horizontal one needs 8 beside its labels, or more by
+the numbers below it. A radar chart needs up to 13, or more when a value has more than one digit, and a treemap
+10, or more with many levels. Below that the error is of the kind `"too_large"`, and its message has the width that is
+needed.
 
 ### The diagram
 
@@ -305,9 +313,22 @@ nil	too_large: too large to draw (more than 100 edges)
 | `pie` | `slices` | 500 | slices; one whose label is there again does not count |
 | `pie` | `rows` | 1000 | rows of the drawing |
 | `pie` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
+| `gantt` | `tasks` | 500 | tasks, milestones included |
+| `gantt` | `days` | 100000 | days of all tasks that are compared with `excludes`; none without it |
+| `gantt` | `rows` | 1000 | rows of the drawing |
+| `gantt` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
 | `quadrant` | `points` | 500 | points |
 | `quadrant` | `rows` | 1000 | rows of the drawing, with the list below the chart |
 | `quadrant` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
+| `xychart` | `series` | 50 | bars and lines: `bar` and `line` statements |
+| `xychart` | `values` | 2000 | values of all series |
+| `xychart` | `height` | 16 | not a limit but a setting: the rows between the axes of a vertical chart, at least 2 |
+| `xychart` | `rows` | 1000 | rows of the drawing |
+| `xychart` | `columns` | 700 | columns of the drawing, counted as `opts.width` |
+| `radar` | `axes` | 200 | axes |
+| `radar` | `curves` | 50 | curves |
+| `radar` | `rows` | 1000 | rows of the drawing: at least one for each curve of each axis |
+| `radar` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
 | `treemap` | `nodes` | 500 | sections and leaves, all levels together |
 | `treemap` | `rows` | 1000 | rows of the drawing, with the list below the map |
 | `treemap` | `columns` | 700 | columns of the drawing: as many as `opts.width` |

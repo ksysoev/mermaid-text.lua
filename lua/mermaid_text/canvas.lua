@@ -34,7 +34,7 @@ local M = {}
 
 ---The outline of a box (see mermaid_text.Shape), or a mark: the start and the end of a state diagram, the bar of a
 ---fork, a commit that is reverted or highlighted.
----@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"reverse"|"highlight"|"bar"|"actor"
+---@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"reverse"|"highlight"|"milestone"|"bar"|"actor"
 
 ---A side of a cell, as the bit that stands for it in a cell's mask.
 ---@alias mermaid_text.canvas.Side 1|2|4|8
@@ -161,21 +161,35 @@ local SHAPE_GLYPHS = {
   shoulders = "┼",
 }
 
----The marks of one cell: the start and the end of a state diagram, and the commits of a git graph, where a normal one is
----a start.
+---The marks of one cell: the start and the end of a state diagram, the commits of a git graph, where a normal one is a
+---start, and the milestones of a gantt chart.
 ---@type table<string, string>
-local MARK_GLYPHS = { start = "●", ["end"] = "◉", reverse = "✖", highlight = "■" }
+local MARK_GLYPHS = { start = "●", ["end"] = "◉", reverse = "✖", highlight = "■", milestone = "◆" }
 
 ---The glyphs of a full cell of a meter, by the series it belongs to; the fifth series starts again with the first one.
 ---@type string[]
 local FILL_GLYPHS = { "█", "▓", "▒", "░" }
 
----The glyphs of the last cell of a meter that is not full, by its eighths. There are none in the other fills.
+---The glyphs of the last cell of a meter that is not full, by the way it grows and its eighths; false for a full cell.
+---There are none in the other fills, and for a meter that grows down or to the left only those of an eighth and of a half.
+---@type table<mermaid_text.canvas.Direction, (string|false)[]>
+local PART_GLYPHS = {
+  right = { "▏", "▎", "▍", "▌", "▋", "▊", "▉" },
+  up = { "▁", "▂", "▃", "▄", "▅", "▆", "▇" },
+  down = { "▔", "▔", "▀", "▀", "▀", "▀", false },
+  left = { "▕", "▕", "▐", "▐", "▐", "▐", false },
+}
+
+---How far a meter goes on in each cell, by the way it grows.
+---@type table<mermaid_text.canvas.Direction, { [1]: integer, [2]: integer }>
+local STEPS = { right = { 1, 0 }, up = { 0, -1 }, down = { 0, 1 }, left = { -1, 0 } }
+
+---The marks of the points of a line chart, by the series they belong to; the fifth series starts again with the first one.
 ---@type string[]
-local PART_GLYPHS = { "▏", "▎", "▍", "▌", "▋", "▊", "▉" }
+local POINT_GLYPHS = { "●", "◆", "■", "▲" }
 
 ---Whether every glyph a canvas draws lines, corners and the heads of flowcharts and sequence diagrams
----with takes one screen cell. The other heads, the marks and the meters count only where one is drawn (see Canvas:fits()).
+---with takes one screen cell. The other heads, the marks, the points and the meters count only where one is drawn (see Canvas:fits()).
 ---In Neovim they take two with 'ambiwidth' set to "double", and may with |setcellwidths()|: a
 ---drawing made of them would be torn apart.
 ---@param measure mermaid_text.Measure
@@ -216,7 +230,7 @@ end
 ---@field private ends table<integer, integer> by y: the x of the row's last cell
 ---@field private last_row integer the y of the last row with a cell, -1 when there is none
 ---@field private measure mermaid_text.Measure
----@field private torn boolean whether a head, a mark or a meter was drawn with a glyph that is not one cell wide
+---@field private torn boolean whether a head, a mark, a point or a meter was drawn with a glyph that is not one cell wide
 local Canvas = {}
 Canvas.__index = Canvas
 
@@ -457,24 +471,57 @@ function Canvas:box(x, y, width, height, shape)
   end
 end
 
----Draw a meter, the bar of a chart, from `x`, `y` to the right: full cells, and a block of some eighths of a cell for
----the rest. It is exact to an eighth, and at least that long when `length` is more than 0.
+---Put `glyph` at `x`, `y`: a part of a chart.
+---@private
+---@param x integer
+---@param y integer
+---@param glyph string
+function Canvas:plot(x, y, glyph)
+  local cell = self:cell(x, y, "node")
+  cell.kind, cell.glyph = "node", glyph
+  self.torn = self.torn or self.measure.width(glyph) ~= 1
+end
+
+---Draw a meter, the bar of a chart, from `x`, `y` on: full cells, and a block of some eighths of a cell for the rest. It is
+---exact to an eighth, or to a quarter when it grows down or to the left, and at least an eighth long when `length` is
+---more than 0.
 ---@param x integer
 ---@param y integer
 ---@param length number in cells
 ---@param series? integer from 1 on, which chooses the fill; default 1, `█`
-function Canvas:meter(x, y, length, series)
+---@param direction? mermaid_text.canvas.Direction the way it grows; default "right"
+---@return integer cells it takes
+function Canvas:meter(x, y, length, series, direction)
   if length <= 0 then
-    return
+    return 0
   end
+  direction = direction or "right"
   local eighths = math.max(math.floor(length * 8 + 0.5), 1)
   local full, part = math.floor(eighths / 8), eighths % 8
   local fill = FILL_GLYPHS[((series or 1) - 1) % #FILL_GLYPHS + 1]
-  for at = 0, full - (part > 0 and 0 or 1) do
-    local glyph = at < full and fill or PART_GLYPHS[part]
-    local cell = self:cell(x + at, y, "node")
-    cell.kind, cell.glyph = "node", glyph
-    self.torn = self.torn or self.measure.width(glyph) ~= 1
+  local cells = full + (part > 0 and 1 or 0)
+  local step = STEPS[direction]
+  for at = 0, cells - 1 do
+    self:plot(x + at * step[1], y + at * step[2], at == full and PART_GLYPHS[direction][part] or fill)
+  end
+  return cells
+end
+
+---Draw a point of a line chart, over what is there.
+---@param x integer
+---@param y integer
+---@param series integer from 1 on, which chooses the mark
+function Canvas:point(x, y, series)
+  self:plot(x, y, POINT_GLYPHS[(series - 1) % #POINT_GLYPHS + 1])
+end
+
+---Take the fixed glyph at `x`, `y` away, so that a line drawn there shows.
+---@param x integer
+---@param y integer
+function Canvas:uncover(x, y)
+  local cell = self.rows[y] and self.rows[y][x]
+  if cell then
+    cell.kind, cell.glyph = "edge", nil
   end
 end
 
@@ -536,7 +583,7 @@ function Canvas:mark(x, y, glyph)
   self.torn = self.torn or self.measure.width(glyph) ~= 1
 end
 
----Whether every head, mark and meter drawn takes one screen cell for each of its glyphs. The other glyphs are the ones
+---Whether every head, mark, point and meter drawn takes one screen cell for each of its glyphs. The other glyphs are the ones
 ---`single_width()` checks.
 ---@return boolean
 function Canvas:fits()
