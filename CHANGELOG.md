@@ -55,6 +55,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws timelines (`timeline`): a list down a line, with a point for each time period, its events beside it, and the names
   of the sections above their periods. The [support matrix](docs/support.md#timelines) says what is not drawn. The limits
   are `periods`, `events`, `rows` and `columns` in `opts.limits.timeline`.
+- Draws JSON diagrams (`json`): a tree of keys and values, with `path@{ view: collapsed }`. The JSON must be strict; a
+  mistake in it is a `syntax` error with its line. The limits are `depth`, `nodes`, `text` and `columns` in
+  `opts.limits.json`; the first and the third shorten the drawing instead of giving an error. The
+  [support matrix](docs/support.md#json) says what is ignored.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's

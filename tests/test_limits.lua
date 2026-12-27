@@ -39,6 +39,7 @@ local DEFAULTS = {
   gitgraph = { commits = 500, rows = 1000, columns = 700 },
   ishikawa = { nodes = 1000, rows = 1000, columns = 700 },
   timeline = { periods = 200, events = 500, rows = 1000, columns = 700 },
+  json = { depth = 20, nodes = 500, text = 80, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -235,6 +236,8 @@ local CASES = {
   { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
   { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },
   { "timeline", "columns", "timeline\na : b", 9, "9 columns" },
+  { "json", "nodes", "json\n[1, [2]]", 3, "3 nodes" },
+  { "json", "columns", 'json\n{"a": 12}', 7, "7 columns" },
 }
 
 for _, case in ipairs(CASES) do

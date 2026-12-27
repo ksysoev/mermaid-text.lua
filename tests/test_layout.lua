@@ -3086,7 +3086,7 @@ end
 
 T["render()"]["lists the diagram types it draws"] = function()
   -- The other types have specs of their own.
-  eq(#mermaid.TYPES, 18)
+  eq(#mermaid.TYPES, 19)
   eq(mermaid.TYPES[1].name, "flowchart")
   eq(mermaid.TYPES[1].keywords, { "flowchart", "graph" })
 end
