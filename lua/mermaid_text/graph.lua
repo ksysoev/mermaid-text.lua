@@ -77,6 +77,7 @@ local M = {}
 ---@field nodes mermaid_text.Node[] in the order they were first named
 ---@field edges mermaid_text.Edge[] in the order they were first written
 ---@field subgraphs mermaid_text.Subgraph[] in the order they were added, but a subgraph after the one it is nested in
+---@field lanes? boolean the subgraphs at the top are lanes: bands side by side across the whole diagram, in their order
 ---@field private by_id table<string, mermaid_text.Node>
 ---@field private seen table<string, mermaid_text.Edge[]> the edges added, by "from\0to"
 ---@field private subgraph_by_id table<string, mermaid_text.Subgraph>
@@ -263,6 +264,19 @@ function Graph:nest(subgraph, parent)
   end)
   add(top)
   self.subgraphs = ordered
+end
+
+---Take `subgraph`, which is at the top, out of the graph, with the subgraphs in it. None of them may have a
+---node or be an end of an edge.
+---@param subgraph mermaid_text.Subgraph
+function Graph:remove_subgraph(subgraph)
+  self.subgraphs = util.filter(self.subgraphs, function(each)
+    local removed = M.within(each, subgraph)
+    if removed then
+      self.subgraph_by_id[each.id] = nil
+    end
+    return not removed
+  end)
 end
 
 ---Make the node `id` a direct member of `subgraph`. A node is a member of one subgraph at most:

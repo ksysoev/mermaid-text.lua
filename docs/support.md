@@ -58,10 +58,23 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | no | Boxes with the fields as rows; arrows labelled with the relation |
 | [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`, `c4-beta` | no | Boxes with name, technology and wrapped description; boundaries are frames |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | no | Stick figures for actors and rounded boxes for use cases; the system is a frame |
-| [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | no | A flowchart in lanes, each a band across the whole drawing |
+| [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | no | Boxes shaped by the kind of step; flows are frames |
 | [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | no | Services as boxes, placed by the sides their lines leave from; groups are frames |
 | [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | no | Boxes on the grid of columns the source gives, with a layout of its own |
+
+### Swimlanes
+
+The lanes are the subgraphs at the top, in source order: columns side by side when the diagram runs up or down, rows when
+it runs left or right. A subgraph in a lane is a frame. A node named in two lanes is in the first, and a lane without
+nodes is left out. Nodes in no lane come after the last one.
+
+Not drawn, each an error of the kind `unsupported`:
+
+- links to or from a lane as a whole;
+- a diagram without nodes, and an empty subgraph in a lane that has nodes;
+- what is not drawn in a flowchart either: `direction` in a subgraph, the shapes written `@{ ... }`, flags,
+  parallelograms, trapezoids and double circles, markdown strings, invisible links (`~~~`) and ids of links (`e1@-->`).
 
 ## Trees, lists and lanes
 

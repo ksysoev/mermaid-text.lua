@@ -22,6 +22,7 @@ local DEFAULTS = {
     activations = 1000,
     columns = 700,
   },
+  swimlane = { nodes = 100, edges = 100, subgraphs = 50 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -85,6 +86,16 @@ local CASES = {
   { "sequence", "rows", "sequenceDiagram\nA->>B: x", 7, "7 rows" },
   { "sequence", "activations", "sequenceDiagram\nA->>B: x\nactivate B\ndeactivate B", 2, "2 activations" },
   { "sequence", "columns", "sequenceDiagram\nA->>B: " .. ("x"):rep(12), 20, "20 columns" },
+  { "swimlane", "nodes", "swimlane\nsubgraph L\nA\nB\nC\nend", 3, "3 nodes, 0 edges" },
+  { "swimlane", "edges", "swimlane\nsubgraph L\nA --> B --> C --> D\nend", 3, "more than 2 edges" },
+  -- The empty lane does not count.
+  {
+    "swimlane",
+    "subgraphs",
+    "swimlane\nsubgraph L\nsubgraph S\nA\nend\nend\nsubgraph M\nend\nsubgraph N\nB\nend",
+    3,
+    "3 subgraphs",
+  },
 }
 
 for _, case in ipairs(CASES) do
