@@ -10,17 +10,23 @@ local Graph = require("mermaid_text.graph")
 local flowchart = require("mermaid_text.flowchart")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
+local neovim = require("tests.neovim_measure")
 local check = require("tests.check")
 
 local eq = MiniTest.expect.equality
 
 local T = MiniTest.new_set()
 
+-- render() with Neovim's measure.
+local function render(source)
+  return mermaid.render(source, { measure = neovim })
+end
+
 -- Parse and draw `source`, a string or a list of lines: the canvas, the boxes and the frames.
 local function draw(source)
   local lines = type(source) == "table" and source or vim.split(source, "\n", { plain = true })
-  local graph = assert(flowchart.parse(lines))
-  local canvas, boxes, frames = layout.draw(graph)
+  local graph = assert(flowchart.parse(lines, neovim))
+  local canvas, boxes, frames = layout.draw(graph, neovim)
   assert(canvas, boxes)
   ---@cast boxes mermaid_text.layout.Box[]
   return canvas, boxes, frames
@@ -1728,8 +1734,8 @@ T["subgraphs"]["leads a line out of one frame into another"] = function()
 end
 T["subgraphs"]["are reported as the frames drawn, in the order of the subgraphs"] = function()
   local graph =
-    assert(flowchart.parse({ "graph LR", "subgraph one", "  a", "end", "subgraph two [Two]", "  b", "end" }))
-  local _, boxes, frames = layout.draw(graph)
+    assert(flowchart.parse({ "graph LR", "subgraph one", "  a", "end", "subgraph two [Two]", "  b", "end" }, neovim))
+  local _, boxes, frames = layout.draw(graph, neovim)
   eq(frames, {
     { id = "one", x = 0, y = 0, width = 9, height = 7 },
     { id = "two", x = 0, y = 8, width = 9, height = 7 },
@@ -1742,15 +1748,12 @@ T["subgraphs"]["are not drawn when a link to one would be drawn on another link"
   -- `b`: the line of the link to `one` cannot reach the frame from outside its ranks, and would
   -- go on into the frame, on the line of another link.
   local source = "graph TD\nsubgraph one\n  a\n  b\nend\na --> x --> b\nx --> one"
-  local graph = assert(flowchart.parse(vim.split(source, "\n", { plain = true })))
+  local graph = assert(flowchart.parse(vim.split(source, "\n", { plain = true }), neovim))
   eq(
-    { layout.draw(graph) },
+    { layout.draw(graph, neovim) },
     { nil, { kind = "unsupported", message = "a link to a subgraph would not end at its frame" } }
   )
-  eq(
-    { mermaid.render(source) },
-    { nil, { kind = "unsupported", message = "a link to a subgraph would not end at its frame" } }
-  )
+  eq({ render(source) }, { nil, { kind = "unsupported", message = "a link to a subgraph would not end at its frame" } })
 end
 
 -- Check `source` drawn in each direction: `{direction}` in it is replaced.
@@ -1781,7 +1784,7 @@ T["subgraphs"]["draw one that a later subgraph names inside that one's frame"] =
     "└───────────┘",
   })
   each_direction(source, function(direction, text)
-    local graph = assert(flowchart.parse(vim.split(text, "\n", { plain = true })))
+    local graph = assert(flowchart.parse(vim.split(text, "\n", { plain = true }), neovim))
     eq({ direction, check.problem(graph) }, { direction, nil })
   end)
 end
@@ -1822,7 +1825,7 @@ T["subgraphs"]["cut a long or turned link at the frame, not at the node it is la
     "└───────────────┘",
   })
   each_direction(source, function(direction, text)
-    local graph = assert(flowchart.parse(vim.split(text, "\n", { plain = true })))
+    local graph = assert(flowchart.parse(vim.split(text, "\n", { plain = true }), neovim))
     eq({ direction, check.problem(graph) }, { direction, nil })
   end)
 end
@@ -1852,7 +1855,7 @@ T["subgraphs"]["put a node that a subgraph links to and that links into it befor
     "└─────────┘",
   })
   each_direction(source, function(direction, text)
-    local graph = assert(flowchart.parse(vim.split(text, "\n", { plain = true })))
+    local graph = assert(flowchart.parse(vim.split(text, "\n", { plain = true }), neovim))
     eq({ direction, check.problem(graph) }, { direction, nil })
   end)
 end
@@ -1863,7 +1866,7 @@ T["subgraphs"]["are not drawn when a link to one must end beside its frame"] = f
   local source = "flowchart {direction}\nsubgraph S\n  a\n  b\nend\na --> x --> b\n{link}"
   for _, link in ipairs({ "x --> S", "S --> x", "x -- text --> S" }) do
     each_direction((source:gsub("{link}", link)), function(direction, text)
-      eq({ direction, link, mermaid.render(text) }, {
+      eq({ direction, link, render(text) }, {
         direction,
         link,
         nil,
@@ -1876,7 +1879,7 @@ end
 T["canvas"] = MiniTest.new_set()
 
 T["canvas"]["reads its rows as runs of one kind, and as text from them"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:box(0, 0, 5, 3)
   canvas:text(2, 1, "A", "text")
   canvas:arrow(7, 1, "right")
@@ -1893,7 +1896,7 @@ T["canvas"]["reads its rows as runs of one kind, and as text from them"] = funct
 end
 
 T["canvas"]["draws corners, junctions and crossings by the lines that meet"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:box(0, 0, 5, 3)
   -- Lines that leave the box from each side, and two lines that meet in the box's middle.
   canvas:line(2, 0, 2, 2, "edge")
@@ -1908,7 +1911,7 @@ T["canvas"]["draws corners, junctions and crossings by the lines that meet"] = f
 end
 
 T["canvas"]["joins the lines of one group and passes over a line of another"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:line(0, 1, 4, 1, "edge", 1)
   canvas:line(1, 0, 1, 2, "edge", 1)
   canvas:line(3, 0, 3, 2, "edge", 2)
@@ -1920,7 +1923,7 @@ T["canvas"]["joins the lines of one group and passes over a line of another"] = 
 end
 
 T["canvas"]["ends a line as the line itself and joins a line that ends on another"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:line(0, 0, 3, 0, "edge")
   canvas:line(3, 0, 3, 2, "edge")
   canvas:line(1, 2, 3, 2, "edge")
@@ -1933,7 +1936,7 @@ T["canvas"]["ends a line as the line itself and joins a line that ends on anothe
 end
 
 T["canvas"]["draws arrowheads over the end of a line"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:line(0, 1, 4, 1, "edge")
   canvas:line(2, 0, 2, 2, "edge")
   canvas:arrow(0, 1, "left")
@@ -1948,7 +1951,7 @@ T["canvas"]["draws arrowheads over the end of a line"] = function()
 end
 
 T["canvas"]["gives a wide character two cells"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:box(0, 0, 8, 3)
   canvas:text(2, 1, "日本", "text")
   eq(canvas:lines(), {
@@ -1964,7 +1967,7 @@ T["canvas"]["gives a wide character two cells"] = function()
 end
 
 T["canvas"]["returns rows as runs of one kind, without trailing spaces"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:box(1, 0, 5, 3)
   canvas:text(3, 1, "A", "text")
   canvas:line(3, 2, 3, 3, "edge")
@@ -1980,7 +1983,7 @@ T["canvas"]["returns rows as runs of one kind, without trailing spaces"] = funct
 end
 
 T["canvas"]["draws thick and dotted lines, dotted ones with normal corners"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:line(0, 0, 4, 0, "edge", 1, "thick")
   canvas:line(2, 0, 2, 2, "edge", 1, "thick")
   canvas:line(0, 3, 4, 3, "edge", 2, "dotted")
@@ -1996,7 +1999,7 @@ T["canvas"]["draws thick and dotted lines, dotted ones with normal corners"] = f
 end
 
 T["canvas"]["draws a line that passes over another in its own style"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:line(0, 1, 4, 1, "edge", 1)
   canvas:line(1, 0, 1, 2, "edge", 2, "thick")
   canvas:line(3, 0, 3, 2, "edge", 3, "dotted")
@@ -2008,7 +2011,7 @@ T["canvas"]["draws a line that passes over another in its own style"] = function
 end
 
 T["canvas"]["draws a line that starts on a box in the box's style"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:box(0, 0, 5, 3)
   canvas:line(2, 2, 2, 4, "edge", 1, "thick")
   eq(canvas:lines(), { "┌───┐", "│   │", "└─┬─┘", "  ┃", "  ┃" })
@@ -2017,7 +2020,7 @@ T["canvas"]["draws a line that starts on a box in the box's style"] = function()
 end
 
 T["canvas"]["draws circles and crosses, which point no way"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:line(0, 0, 4, 0, "edge")
   canvas:arrow(0, 0, "left", "circle")
   canvas:arrow(4, 0, "right", "cross")
@@ -2027,7 +2030,7 @@ T["canvas"]["draws circles and crosses, which point no way"] = function()
 end
 
 T["canvas"]["draws the shapes of boxes"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   local shapes = { "rect", "round", "stadium", "subroutine", "cylinder", "circle", "rhombus", "hexagon" }
   for index, shape in ipairs(shapes) do
     canvas:box((index - 1) * 8, 0, 7, 5, shape)
@@ -2046,7 +2049,7 @@ T["canvas"]["draws the shapes of boxes"] = function()
 end
 
 T["canvas"]["joins a line to the straight sides of a shape and keeps its fixed glyphs"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:box(0, 0, 5, 3, "rhombus")
   canvas:line(2, 2, 2, 3, "edge")
   canvas:line(4, 1, 6, 1, "edge")
@@ -2054,7 +2057,7 @@ T["canvas"]["joins a line to the straight sides of a shape and keeps its fixed g
 end
 
 T["canvas"]["draws a frame with its title, which lines of other groups pass over"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   canvas:frame(0, 0, 12, 4, "Title", -1)
   canvas:frame(14, 0, 12, 4, "Title", -2, 17)
   -- A line that crosses a side, and one that ends next to the bottom and joins it.
@@ -2073,7 +2076,7 @@ T["canvas"]["draws a frame with its title, which lines of other groups pass over
 end
 
 T["canvas"]["is empty until something is drawn"] = function()
-  local canvas = Canvas.new()
+  local canvas = Canvas.new(neovim)
   eq(canvas:lines(), {})
   eq(canvas:width(), 0)
   eq(canvas:height(), 0)
@@ -2167,7 +2170,7 @@ for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
       local graph = random_graph(random, direction)
       local found = problem(graph)
       if found then
-        error(("%s (%s)\n%s"):format(found, describe(graph), table.concat(layout.draw(graph):lines(), "\n")), 0)
+        error(("%s (%s)\n%s"):format(found, describe(graph), table.concat(layout.draw(graph, neovim):lines(), "\n")), 0)
       end
     end
   end
@@ -2202,7 +2205,7 @@ for _, direction in ipairs({ "LR", "RL" }) do
       local graph = cyclic_graph(random, direction)
       local found = problem(graph)
       if found then
-        error(("%s (%s)\n%s"):format(found, describe(graph), table.concat(layout.draw(graph):lines(), "\n")), 0)
+        error(("%s (%s)\n%s"):format(found, describe(graph), table.concat(layout.draw(graph, neovim):lines(), "\n")), 0)
       end
     end
   end
@@ -2283,7 +2286,10 @@ for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
       local graph = styled_graph(random, direction)
       local found = problem(graph)
       if found then
-        error(("%s (%s)\n%s"):format(found, describe_styled(graph), table.concat(layout.draw(graph):lines(), "\n")), 0)
+        error(
+          ("%s (%s)\n%s"):format(found, describe_styled(graph), table.concat(layout.draw(graph, neovim):lines(), "\n")),
+          0
+        )
       end
     end
   end
@@ -2300,7 +2306,10 @@ for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
       local graph = styled_graph(random, direction, true)
       local found = problem(graph)
       if found then
-        error(("%s (%s)\n%s"):format(found, describe_styled(graph), table.concat(layout.draw(graph):lines(), "\n")), 0)
+        error(
+          ("%s (%s)\n%s"):format(found, describe_styled(graph), table.concat(layout.draw(graph, neovim):lines(), "\n")),
+          0
+        )
       end
     end
   end
@@ -2389,7 +2398,7 @@ for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
       if found ~= "the graph is not drawn: a link to a subgraph would not end at its frame" then
         drawn = drawn + 1
         if found then
-          local canvas = layout.draw(graph)
+          local canvas = layout.draw(graph, neovim)
           local lines = canvas and table.concat(canvas:lines(), "\n") or ""
           error(("%s (%s)\n%s"):format(found, describe_clustered(graph), lines), 0)
         end
@@ -2402,7 +2411,7 @@ end
 T["invariants"]["hold for a line that is led around the others"] = function()
   local source = "flowchart LR\nN1 --> N5\nN1 --> N4\nN4 --> N5\nN3 --> N1\nN5 --> N3\nN2 --> N4"
   for _, direction in ipairs({ "LR", "RL", "TB", "BT" }) do
-    local graph = assert(flowchart.parse(vim.split(source:gsub("LR", direction), "\n", { plain = true })))
+    local graph = assert(flowchart.parse(vim.split(source:gsub("LR", direction), "\n", { plain = true }), neovim))
     eq(problem(graph), nil)
   end
   -- Nothing is drawn above the first row: the link between the two halves of a line stays below.
@@ -2438,7 +2447,7 @@ T["invariants"]["hold for the diagrams of the other cases"] = function()
     "graph RL\nsubgraph one [A long title]\na1 --> a2\nend\nb --> one\na2 --> b",
   }
   for _, source in ipairs(sources) do
-    local graph = assert(flowchart.parse(vim.split(source, "\n", { plain = true })))
+    local graph = assert(flowchart.parse(vim.split(source, "\n", { plain = true }), neovim))
     eq(problem(graph), nil)
   end
 end
@@ -2454,7 +2463,7 @@ T["invariants"]["read the edges from the drawing itself"] = function()
   boxes[1].id, boxes[2].id = "B", "A"
   eq(read_edges(canvas, boxes), { "B>A" })
   -- A line without an arrowhead leads nowhere.
-  canvas = Canvas.new()
+  canvas = Canvas.new(neovim)
   canvas:box(0, 0, 5, 3)
   canvas:line(2, 2, 2, 4, "edge")
   eq(read_edges(canvas, { { id = "A", x = 0, y = 0, width = 5, height = 3 } }), { "A>?" })
@@ -2470,7 +2479,7 @@ T["invariants"]["read the edges from the drawing itself"] = function()
     eq(read_edges(canvas, boxes), { 'A-C dotted "two<br>lines"', 'A>B "yes"', 'B>A "back"' })
   end
   -- A line through two labels leads nowhere, read from either end.
-  canvas = Canvas.new()
+  canvas = Canvas.new(neovim)
   canvas:box(0, 0, 5, 3)
   canvas:box(0, 8, 5, 3)
   canvas:line(2, 2, 2, 7, "edge")
@@ -2544,9 +2553,9 @@ T["layout"]["draws a graph of 50 nodes at once"] = function()
   end
   graph:add_edge("N50", "N1")
   eq(#graph.nodes, 50)
-  layout.draw(graph)
+  layout.draw(graph, neovim)
   local start = vim.uv.hrtime()
-  local canvas = assert(layout.draw(graph))
+  local canvas = assert(layout.draw(graph, neovim))
   local elapsed = (vim.uv.hrtime() - start) / 1e6
   eq(canvas:height() > 0, true)
   -- A few milliseconds on a developer's machine; the bound leaves room for a slow CI runner.
@@ -2558,7 +2567,7 @@ end
 T["render()"] = MiniTest.new_set()
 
 T["render()"]["draws a flowchart"] = function()
-  local diagram, err = mermaid.render("graph LR\nA --> B")
+  local diagram, err = render("graph LR\nA --> B")
   eq(err, nil)
   assert(diagram, err and err.message)
   eq(diagram.lines, {
@@ -2579,7 +2588,7 @@ T["render()"]["keeps nothing between calls"] = function()
     { "graph LR\nA ~~~ B", 2 },
   }
   for _, case in ipairs(cases) do
-    local first, second = { mermaid.render(case[1]) }, { mermaid.render(case[1]) }
+    local first, second = { render(case[1]) }, { render(case[1]) }
     local expected = vim.deepcopy(first)
     eq(second, expected)
     -- Change every table of the first result: the second one, and a third call, stay as they were.
@@ -2593,23 +2602,23 @@ T["render()"]["keeps nothing between calls"] = function()
     end
     spoil(first[case[2]])
     eq(second, expected)
-    eq({ mermaid.render(case[1]) }, expected)
+    eq({ render(case[1]) }, expected)
   end
 end
 
 T["render()"]["gives the reason a text is not drawn"] = function()
   eq(
-    { mermaid.render("graph TD\nA ~~~ B") },
+    { render("graph TD\nA ~~~ B") },
     { nil, { kind = "unsupported", message = "line 2: invisible links are not supported yet" } }
   )
 end
 
 T["render()"]["does not draw another diagram type or an empty block"] = function()
   eq(
-    { mermaid.render("classDiagram\n  Animal <|-- Duck") },
+    { render("classDiagram\n  Animal <|-- Duck") },
     { nil, { kind = "unsupported", message = '"classDiagram" is not supported' } }
   )
-  eq({ mermaid.render("") }, { nil, { kind = "syntax", message = "the diagram is empty" } })
+  eq({ render("") }, { nil, { kind = "syntax", message = "the diagram is empty" } })
 end
 
 -- The source of a chain of `nodes` nodes with long edges added until there are `edges` edges,
@@ -2644,18 +2653,18 @@ T["render()"]["does not draw a graph with too many nodes or edges"] = function()
   for index = 1, mermaid.MAX_NODES do
     nodes[#nodes + 1] = "N" .. index
   end
-  local diagram = mermaid.render(table.concat(nodes, "\n"))
+  local diagram = render(table.concat(nodes, "\n"))
   eq(diagram ~= nil, true)
   nodes[#nodes + 1] = "Last"
   eq(
-    { mermaid.render(table.concat(nodes, "\n")) },
+    { render(table.concat(nodes, "\n")) },
     { nil, { kind = "too_large", message = "too large to draw (101 nodes, 0 edges)" } }
   )
   -- 30 nodes: enough pairs for more than 100 edges.
-  eq(mermaid.render(long_edges("LR", 30, mermaid.MAX_EDGES)) ~= nil, true)
+  eq(render(long_edges("LR", 30, mermaid.MAX_EDGES)) ~= nil, true)
   local source = long_edges("LR", 30, mermaid.MAX_EDGES + 1)
   -- The parse stops at the edge past the limit.
-  eq({ mermaid.render(source) }, { nil, { kind = "too_large", message = "too large to draw (more than 100 edges)" } })
+  eq({ render(source) }, { nil, { kind = "too_large", message = "too large to draw (more than 100 edges)" } })
 end
 
 T["render()"]["does not draw a graph with too many subgraphs"] = function()
@@ -2672,13 +2681,13 @@ T["render()"]["does not draw a graph with too many subgraphs"] = function()
     end
     return table.concat(lines, "\n")
   end
-  local diagram, err = mermaid.render(nested(mermaid.MAX_SUBGRAPHS))
+  local diagram, err = render(nested(mermaid.MAX_SUBGRAPHS))
   assert(diagram, err and err.message)
   eq(
-    { mermaid.render(nested(mermaid.MAX_SUBGRAPHS + 1)) },
+    { render(nested(mermaid.MAX_SUBGRAPHS + 1)) },
     { nil, { kind = "too_large", message = "too large to draw (51 subgraphs)" } }
   )
-  eq({ mermaid.render(nested(400)) }, { nil, { kind = "too_large", message = "too large to draw (400 subgraphs)" } })
+  eq({ render(nested(400)) }, { nil, { kind = "too_large", message = "too large to draw (400 subgraphs)" } })
 end
 
 T["render()"]["does not draw a graph whose links cross too many ranks"] = function()
@@ -2687,9 +2696,9 @@ T["render()"]["does not draw a graph whose links cross too many ranks"] = functi
   local function source(dashes)
     return ("graph TD\nA -->|text| B\nB %s> C"):format(("-"):rep(dashes))
   end
-  local diagram, err = mermaid.render(source(mermaid.MAX_NODES + 1))
+  local diagram, err = render(source(mermaid.MAX_NODES + 1))
   assert(diagram, err and err.message)
-  eq({ mermaid.render(source(mermaid.MAX_NODES + 2)) }, {
+  eq({ render(source(mermaid.MAX_NODES + 2)) }, {
     nil,
     { kind = "too_large", message = "too large to draw (links 101 ranks longer than the shortest)" },
   })
@@ -2698,7 +2707,7 @@ T["render()"]["does not draw a graph whose links cross too many ranks"] = functi
   for index = 1, 20 do
     lines[#lines + 1] = ("N%d %s> N%d"):format(index, ("-"):rep(1000), index + 1)
   end
-  eq({ mermaid.render(table.concat(lines, "\n")) }, {
+  eq({ render(table.concat(lines, "\n")) }, {
     nil,
     { kind = "too_large", message = "too large to draw (links 19960 ranks longer than the shortest)" },
   })
@@ -2719,7 +2728,7 @@ T["render()"]["draws the largest graphs it accepts without a long pause"] = func
   for _, case in ipairs(cases) do
     local source = long_edges(case[1], case[2], mermaid.MAX_EDGES, case[3], case[4])
     local start = vim.uv.hrtime()
-    local diagram, err = mermaid.render(source)
+    local diagram, err = render(source)
     local elapsed = (vim.uv.hrtime() - start) / 1e6
     assert(diagram, err and err.message)
     eq(#diagram.lines, diagram.height)
@@ -2756,7 +2765,7 @@ T["render()"]["draws the largest graphs with subgraphs it accepts without a long
     { { "TD", mermaid.MAX_NODES }, { "LR", 60 }, { "TD", 40, true }, { "LR", 30, true }, { "BT", 50, true } }
   for _, case in ipairs(cases) do
     local start = vim.uv.hrtime()
-    local diagram, err = mermaid.render(source(case[1], case[2], case[3]))
+    local diagram, err = render(source(case[1], case[2], case[3]))
     local elapsed = (vim.uv.hrtime() - start) / 1e6
     assert(diagram, err and err.message)
     if elapsed > 3000 then

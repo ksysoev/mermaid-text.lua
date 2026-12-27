@@ -6,10 +6,16 @@ local MiniTest = require("mini.test")
 local flowchart = require("mermaid_text.flowchart")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
+local neovim = require("tests.neovim_measure")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
 
 local eq = MiniTest.expect.equality
+
+-- render() with Neovim's measure.
+local function render(source)
+  return mermaid.render(source, { measure = neovim })
+end
 
 -- What a case replaced, put back after it: { table, key, value }.
 local replaced = {}
@@ -86,7 +92,7 @@ T["kind"] = MiniTest.new_set()
 
 for _, case in ipairs(KINDS) do
   T["kind"]["of " .. case[1]] = function()
-    local diagram, err = mermaid.render(case[2])
+    local diagram, err = render(case[2])
     assert(err, "no error")
     eq({ diagram, err.kind, err.detail }, { nil, case[3], nil })
     eq({ type(err.message), err.message ~= "" }, { "string", true })
@@ -96,9 +102,9 @@ end
 T["kind"]["is glyph_width while box characters take two cells"] = function()
   local expected = { nil, { kind = "glyph_width", message = "needs single-width box characters" } }
   for _, source in ipairs({ "graph TD\nA --> B", "sequenceDiagram\nA->>B: x" }) do
-    eq(mermaid.render(source) ~= nil, true)
+    eq(render(source) ~= nil, true)
     vim.o.ambiwidth = "double"
-    eq({ mermaid.render(source) }, expected)
+    eq({ render(source) }, expected)
     vim.o.ambiwidth = "single"
   end
 end
@@ -118,7 +124,7 @@ for _, case in ipairs(THROWS) do
     replace(case[2], case[3], function()
       error("made to fail")
     end)
-    local diagram, err = mermaid.render(case[4])
+    local diagram, err = render(case[4])
     assert(err, "no error")
     eq({ diagram, err.kind, err.message }, { nil, "internal", "cannot draw the diagram" })
     -- With the place it was thrown at, and the traceback from there.
@@ -130,7 +136,7 @@ end
 T["internal"]["has the function that failed in its traceback"] = function()
   -- Not through error(), which is a function of its own in the traceback.
   replace(layout, "draw", assert(loadstring("local graph\nreturn graph.nodes", "@broken.lua")))
-  local _, err = mermaid.render("graph TD\nA --> B")
+  local _, err = render("graph TD\nA --> B")
   assert(err, "no error")
   eq(err.detail:match("^broken%.lua:2: attempt to index") ~= nil, true)
   eq(err.detail:match("stack traceback:.*broken%.lua:2") ~= nil, true)
@@ -145,7 +151,7 @@ T["internal"]["has an error thrown after the layout, or one that is no string"] 
       end,
     }
   end)
-  local diagram, err = mermaid.render("graph TD\nA --> B")
+  local diagram, err = render("graph TD\nA --> B")
   assert(err, "no error")
   eq({ diagram, err.kind, err.message }, { nil, "internal", "cannot draw the diagram" })
   eq(err.detail:match("^table: .*stack traceback:") ~= nil, true)
@@ -155,7 +161,7 @@ T["internal"]["is a layout that gives neither a drawing nor an error"] = functio
   replace(layout, "draw", function() end)
   local expected =
     { kind = "internal", message = "cannot draw the diagram", detail = "flowchart: no drawing and no error" }
-  eq({ mermaid.render("graph TD\nA --> B") }, { nil, expected })
+  eq({ render("graph TD\nA --> B") }, { nil, expected })
 end
 
 T["dispatcher"] = MiniTest.new_set()
@@ -179,7 +185,7 @@ for _, case in ipairs(UNTYPED) do
         error("called")
       end)
     end
-    eq({ mermaid.render(case[2]) }, { nil, { kind = case[3], message = case[4] } })
+    eq({ render(case[2]) }, { nil, { kind = case[3], message = case[4] } })
   end
 end
 

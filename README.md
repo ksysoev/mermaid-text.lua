@@ -37,7 +37,23 @@ else
 end
 ```
 
-`source` is the diagram's text, its lines joined by `"\n"`. A drawn `diagram` has:
+`source` is the diagram's text, its lines joined by `"\n"`.
+
+A drawing lines up when the package and the screen agree on how many cells each character takes. By default the
+package measures text itself, as most terminals show it. A host that knows better passes its own functions as
+`opts.measure`. In Neovim:
+
+```lua
+local measure = {
+  chars = function(text) return vim.fn.split(text, [[\zs]]) end, -- the characters of a text
+  width = vim.api.nvim_strwidth,                                 -- the cells a text takes
+}
+local diagram, err = require("mermaid_text").render(source, { measure = measure })
+```
+
+A `measure` without both functions is a mistake in the host's code, and `render` throws an error.
+
+A drawn `diagram` has:
 
 - `lines`: its rows, as strings.
 - `chunks`: its rows as lists of runs, `{ text, kind }`, where the kind is `"node"`, `"text"`, `"edge"` or nil.
@@ -51,12 +67,12 @@ fit to show to a user, and a `kind`:
 | `"unsupported"` | Mermaid knows the diagram type or the syntax, but it is not drawn yet; also any unknown type |
 | `"syntax"` | The source cannot be parsed, or has nothing to draw; Mermaid syntax the parser does not recognize gives this too |
 | `"too_large"` | The diagram exceeds a size limit |
-| `"glyph_width"` | The box characters are not one cell wide, as with Neovim's `'ambiwidth'` set to `double` |
+| `"glyph_width"` | The box characters are not one cell wide by `opts.measure`, as with Neovim's when `'ambiwidth'` is `double` |
 | `"internal"` | A bug in a parser or a layout; `detail` has the original error and its traceback, to log |
 
 `render` keeps nothing between calls: each call draws the diagram again, and its result is yours to change. A host that
-redraws often should keep the results on its side, by source, and drop them when the width of characters changes, as
-with Neovim's `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
+redraws often should keep the results on its side, by source, and drop them when its `measure` gives other widths, as
+Neovim's does after a change of `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
 
 ## Development
 

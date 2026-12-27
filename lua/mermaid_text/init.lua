@@ -17,7 +17,7 @@ local M = {}
 ---@class mermaid_text.Type
 ---@field name string
 ---@field keywords string[] the words a diagram of the type starts with
----@field draw fun(lines: string[]): mermaid_text.Canvas|nil, mermaid_text.Error|nil the canvas, or nil and why there is none
+---@field draw fun(lines: string[], measure: mermaid_text.Measure): mermaid_text.Canvas|nil, mermaid_text.Error|nil the canvas, or nil and why there is none
 
 ---A drawn diagram.
 ---@class mermaid_text.Diagram
@@ -25,6 +25,10 @@ local M = {}
 ---@field chunks mermaid_text.canvas.Chunk[][] its rows as runs of one kind, for highlighting
 ---@field width integer screen columns of its widest row
 ---@field height integer the number of rows
+
+---What a host may choose for a call of `render()`.
+---@class mermaid_text.Options
+---@field measure? mermaid_text.Measure how to measure text; default `mermaid_text.measure`
 
 ---The largest graph that is laid out. The layout is done at once, while the editor waits, and
 ---its time grows faster than the graph: the worst graphs of this size (long edges that cross
@@ -72,10 +76,11 @@ local function long_link_ranks(graph)
 end
 
 ---@param lines string[]
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.Canvas|nil
 ---@return mermaid_text.Error|nil err
-local function draw_flowchart(lines)
-  local graph, err = require("mermaid_text.flowchart").parse(lines, M.MAX_EDGES)
+local function draw_flowchart(lines, measure)
+  local graph, err = require("mermaid_text.flowchart").parse(lines, measure, M.MAX_EDGES)
   if not graph then
     return nil, err
   end
@@ -91,7 +96,7 @@ local function draw_flowchart(lines)
   if ranks > M.MAX_NODES then
     return nil, errors.too_large(("too large to draw (links %d ranks longer than the shortest)"):format(ranks))
   end
-  local canvas, boxes = require("mermaid_text.layout").draw(graph)
+  local canvas, boxes = require("mermaid_text.layout").draw(graph, measure)
   if not canvas then
     return nil, boxes --[[@as mermaid_text.Error]]
   end
@@ -135,10 +140,11 @@ local function sequence_rows(sequence)
 end
 
 ---@param lines string[]
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.Canvas|nil
 ---@return mermaid_text.Error|nil err
-local function draw_sequence(lines)
-  local sequence, err = require("mermaid_text.sequence").parse(lines)
+local function draw_sequence(lines, measure)
+  local sequence, err = require("mermaid_text.sequence").parse(lines, measure)
   if not sequence then
     return nil, err
   end
@@ -160,7 +166,7 @@ local function draw_sequence(lines)
   if rows > M.MAX_SEQUENCE_ROWS then
     return nil, errors.too_large(("too large to draw (%d rows)"):format(rows))
   end
-  return require("mermaid_text.sequence_layout").draw(sequence, M.MAX_SEQUENCE_COLUMNS)
+  return require("mermaid_text.sequence_layout").draw(sequence, measure, M.MAX_SEQUENCE_COLUMNS)
 end
 
 ---The diagram types this package draws.
@@ -174,16 +180,17 @@ M.TYPES = {
 ---`%%` comment. No-break spaces around a line are white space, as they are to the parser of
 ---sequence diagrams.
 ---@param lines string[]
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.Type|nil
 ---@return mermaid_text.Error|nil err
-local function type_of(lines)
+local function type_of(lines, measure)
   local Text = require("mermaid_text.text")
   for lnum, line in ipairs(lines) do
     local text = Text.trim(line)
     if text ~= "" and not util.starts_with(text, "%%") then
       local word = text:match("^[^%s;]+")
       if not word then
-        return nil, errors.at_line(errors.syntax(('cannot parse "%s"'):format(Text.clip(text))), lnum)
+        return nil, errors.at_line(errors.syntax(('cannot parse "%s"'):format(Text.clip(text, measure))), lnum)
       end
       if word == "---" then
         return nil, errors.at_line(errors.unsupported("front matter is not supported yet"), lnum)
@@ -193,23 +200,45 @@ local function type_of(lines)
           return kind
         end
       end
-      return nil, errors.unsupported(('"%s" is not supported'):format(Text.clip(word)))
+      return nil, errors.unsupported(('"%s" is not supported'):format(Text.clip(word, measure)))
     end
   end
   return nil, errors.syntax("the diagram is empty")
 end
 
+---`measure`, with each width it gives remembered. A drawing asks for the width of a line several times and
+---of a character for each of its cells, and measuring in Lua is slow. Made anew for every drawing, so
+---no width outlasts it.
+---@param measure mermaid_text.Measure
+---@return mermaid_text.Measure
+local function remembering(measure)
+  ---@type table<string, integer>
+  local widths = {}
+  return {
+    chars = measure.chars,
+    width = function(text)
+      local width = widths[text]
+      if not width then
+        width = measure.width(text)
+        widths[text] = width
+      end
+      return width
+    end,
+  }
+end
+
 ---Draw the diagram `text`. An error in a parser or a layout is thrown.
 ---@param text string
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.Diagram|nil
 ---@return mermaid_text.Error|nil err
-local function build(text)
+local function build(text, measure)
   local lines = util.split(text, "\n")
-  local kind, type_err = type_of(lines)
+  local kind, type_err = type_of(lines, measure)
   if not kind then
     return nil, type_err
   end
-  local canvas, err = kind.draw(lines)
+  local canvas, err = kind.draw(lines, measure)
   if not canvas then
     return nil, err or errors.internal("cannot draw the diagram", kind.name .. ": no drawing and no error")
   end
@@ -220,11 +249,12 @@ end
 ---`build()`, with an error thrown in it as an `internal` one: a bug in a parser or a layout must not take
 ---the rest of the host's rendering with it.
 ---@param text string
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.Diagram|nil
 ---@return mermaid_text.Error|nil err
-local function safe_build(text)
+local function safe_build(text, measure)
   local ok, result, err = xpcall(function()
-    return build(text)
+    return build(text, remembering(measure))
   end, function(thrown)
     return debug.traceback(tostring(thrown))
   end)
@@ -235,27 +265,52 @@ local function safe_build(text)
 end
 
 ---Why no diagram can be drawn at all now, or nil when one can: the glyphs of a drawing must take
----one screen cell each. Asked on every call, as the answer changes with an option.
+---one screen cell each. Asked on every call, as the answer may change with an option of the host.
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.Error|nil
-local function unfit()
-  if require("mermaid_text.canvas").single_width() then
+local function unfit(measure)
+  if require("mermaid_text.canvas").single_width(measure) then
     return nil
   end
   return errors.glyph_width("needs single-width box characters")
 end
 
----Draw a Mermaid diagram as text. A bad diagram gives an error, returned and never thrown. Nothing is kept
----between calls: each one draws the diagram again, and its result is the caller's own to change or to cache.
----No diagram is drawn while the box-drawing characters are not one screen cell wide.
+---The measure `opts` asks for. One that is not complete is a mistake in the host's code, not in a
+---diagram: an error, thrown where the host called `render()`.
+---@param opts mermaid_text.Options|nil
+---@return mermaid_text.Measure
+local function measure_of(opts)
+  local measure = opts and opts.measure
+  if measure == nil then
+    return require("mermaid_text.measure")
+  end
+  if type(measure) ~= "table" then
+    error("mermaid_text: opts.measure must be a table with the functions chars and width", 3)
+  end
+  for _, name in ipairs({ "chars", "width" }) do
+    if type(measure[name]) ~= "function" then
+      error(("mermaid_text: opts.measure.%s must be a function"):format(name), 3)
+    end
+  end
+  return measure
+end
+
+---Draw a Mermaid diagram as text. A bad diagram gives an error, returned and never thrown; an
+---`opts.measure` without both of its functions throws one. Nothing is kept between calls: each one draws
+---the diagram again, and its result is the caller's own to change or to cache. No diagram is drawn while the
+---measure gives a box-drawing character another width than one cell. The default measure never does: it does
+---not know Neovim's 'ambiwidth' and setcellwidths().
 ---@param text string the diagram's source, its lines joined by "\n"
+---@param opts? mermaid_text.Options
 ---@return mermaid_text.Diagram|nil diagram
 ---@return mermaid_text.Error|nil err why there is no diagram
-function M.render(text)
-  local width_err = unfit()
+function M.render(text, opts)
+  local measure = measure_of(opts)
+  local width_err = unfit(measure)
   if width_err then
     return nil, width_err
   end
-  return safe_build(text)
+  return safe_build(text, measure)
 end
 
 return M

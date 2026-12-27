@@ -105,7 +105,7 @@ nothing about widths.
 
 What ties the code to Neovim or rubric today:
 
-- `nvim_strwidth`, `split(\zs)`, `strchars`, `strcharpart`: replaced by `measure`.
+- `nvim_strwidth`, `split(\zs)`, `strchars`, `strcharpart`: replaced by `measure`. **Done.**
 - `nr2char`, `vim.trim`, `vim.split`, `vim.startswith`, `vim.tbl_*`, `vim.list_extend`, `vim.deep_equal`: small
   helpers in `util.lua`. **Done**, and the global `unpack`, which Lua 5.4 does not have, is gone with them.
 - `rubric.log`, `rubric.util`, `rubric.config`, `vim.health`, all in `init.lua`: stay in rubric.

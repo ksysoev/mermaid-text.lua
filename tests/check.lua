@@ -10,6 +10,7 @@ end
 
 local Graph = require("mermaid_text.graph")
 local layout = require("mermaid_text.layout")
+local neovim = require("tests.neovim_measure")
 
 local M = {}
 
@@ -480,7 +481,7 @@ end
 -- from a subgraph must be read as one to or from its frame: read as one to or from a node in it,
 -- it is another edge. All of it is read from the drawing as it is shown.
 function M.problem(graph)
-  local drawn, boxes, frames = layout.draw(graph)
+  local drawn, boxes, frames = layout.draw(graph, neovim)
   if not drawn then
     ---@cast boxes mermaid_text.Error
     return ("the graph is not drawn: %s"):format(boxes.message)
