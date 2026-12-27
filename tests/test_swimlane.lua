@@ -161,6 +161,20 @@ T["lanes"]["are left out without nodes"] = function()
   end
 end
 
+T["lanes"]["and their nodes may have ids with dashes, dots or several words"] = function()
+  for _, id in ipairs({ "my-node", "a.b", "A/b" }) do
+    local graph = parse(
+      "swimlane\nsubgraph my-lane[First]\n"
+        .. id
+        .. "-->B\nend\nsubgraph one two[Second]\nc-1\nend\nstyle c-1 fill:#fff"
+    )
+    eq(titles(graph), { "First", "Second" })
+    eq({ graph:subgraph_of(id).id, graph:subgraph_of("c-1").id }, { "my-lane", "one two" })
+    eq({ #graph.nodes, #graph.edges, graph.edges[1].from, graph.edges[1].to }, { 3, 1, id, "B" })
+    expect_good(graph)
+  end
+end
+
 T["lanes"]["are not in the drawing of a flowchart"] = function()
   local lines = vim.split("flowchart LR\n" .. HANDOFFS, "\n", { plain = true })
   eq(assert(flowchart.parse(lines, neovim)).lanes, nil)
@@ -283,6 +297,13 @@ local ERRORS = {
     "line 3: direction statements are not supported yet",
   },
   { "another shape", "swimlane\nsubgraph L\na>Flag]\nend", "unsupported", "line 3: node shapes are not supported yet" },
+  {
+    "a text of several lines",
+    'swimlane\nsubgraph L\na["first\nsecond"]\nend',
+    "unsupported",
+    "line 3: quoted texts of several lines are not supported yet",
+  },
+  { "a text that nothing closes", 'swimlane\nsubgraph L\na["first\nend', "syntax", 'line 3: cannot parse "["first"' },
   { "a lane that is not closed", "swimlane\nsubgraph L\na", "syntax", "line 2: a subgraph is not closed" },
   { "a link without an end", "swimlane\nsubgraph L\na -->\nend", "syntax", "line 3: a link has no node after it" },
   { "an unknown direction", "swimlane XX\na", "syntax", 'line 1: unknown direction "XX"' },

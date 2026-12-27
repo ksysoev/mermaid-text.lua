@@ -33,7 +33,7 @@ local util = require("mermaid_text.util")
 
 local clip, label_lines = Text.clip, Text.label_lines
 local fail, unsupported, cannot_parse = Scan.fail, Scan.unsupported, Scan.cannot_parse
-local skip_spaces, read_text = Scan.skip_spaces, Scan.read_text
+local skip_spaces, read_text, id_end = Scan.skip_spaces, Scan.read_text, Scan.id_end
 
 local M = {}
 
@@ -184,23 +184,6 @@ local function apply_data(scanner, lnum, graph, id, data)
   return true
 end
 
----The position after the id at `pos`, or nil when there is none. A `-` is part of an id, but not the
----dashes of a link after it.
----@param text string
----@param pos integer
----@return integer|nil
-local function id_end(text, pos)
-  local stop = text:match("^[%w_\128-\255.+*/!?'$]+()", pos)
-  while stop do
-    local longer = text:match("^%-?[%w_\128-\255.+*/!?'$]+()", stop)
-    -- The dots of a link: `A-.-B`.
-    if not longer or text:find("^%-%.", stop) then
-      return stop
-    end
-    stop = longer
-  end
-end
-
 ---Add `id` to what the innermost open block names.
 ---@param state mermaid_text.agentflow.State
 ---@param id string
@@ -332,14 +315,18 @@ local function read_link(scanner, state)
   else
     -- `-- text -->`. What is in quotes does not close the link.
     local opened = text:match("^%-%-%s*()", pos)
+    if opened then
+      scanner.pos = opened
+      local err = Scan.quote_error(scanner, "%-%-")
+      if err then
+        return nil, err
+      end
+    end
     local from = opened and (text:match('^"[^"]*"()', opened) or opened)
     local finish = from and text:find("--", from, true)
     if finish then
       run, mark, stop = text:match("^%-(%-+)([>x])()", finish)
       raw = util.trim(text:sub(opened, finish - 1))
-      if raw:sub(1, 2) == '"`' then
-        return unsupported(scanner, "markdown strings are")
-      end
       raw = raw:match('^"(.*)"$') or raw
       if run and not raw:find('"', 1, true) then
         link = { line = "normal", head = HEADS[mark], length = #run }

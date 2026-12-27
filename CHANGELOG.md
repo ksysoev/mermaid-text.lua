@@ -46,7 +46,7 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
   packet and cynefin diagrams, timelines, user journeys, event models, pie charts, gantt charts, quadrant charts, XY
-  charts, radar charts, wardley maps, treemaps and Venn diagrams are such types; the others ignore it.
+  charts, radar charts, wardley maps, treemaps, Venn and sankey diagrams are such types; the others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
@@ -115,6 +115,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws Venn diagrams (`venn`) as a list of their regions in a frame: each set and each union, with its label, size and
   texts. The limits are `regions`, `texts`, `rows` and `columns` in `opts.limits.venn`. The
   [support matrix](docs/support.md#venn) says what is not drawn.
+- Draws sankey diagrams (`sankey`) as a list of the flows by source, each with a bar, exact to an eighth of a cell, and its
+  value, and a table of the nodes with what flows in and out of them. The limits are `flows`, `rows` and `columns` in
+  `opts.limits.sankey`. The [support matrix](docs/support.md#sankey) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
@@ -124,6 +127,11 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 - Some graphs, such as flowcharts with solid and dotted links between the same boxes or with a cycle, are drawn much
   narrower: their boxes no longer move apart for nothing. This goes for every type made of nodes and edges.
+- The ids of a flowchart may have dashes, dots and some other signs in them, such as `my-node` and `a.b`, and a subgraph
+  with a title may have an id of several words: `subgraph one two[Title]`.
+- Quoted texts of several lines in flowcharts and half arrows (`A-|\B: text`) in sequence diagrams are `unsupported`
+  errors that name them, no longer `syntax` errors. The [support matrix](docs/support.md#flowcharts) lists what is not
+  drawn in both types.
 
 ## 0.1.0
 

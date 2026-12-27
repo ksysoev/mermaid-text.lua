@@ -284,6 +284,29 @@ T["message"]["takes no-break spaces around a statement and its names as spaces"]
   eq(model.items[5], { kind = "deactivate", actor = "A" })
 end
 
+T["message"]["is not drawn with a half arrow"] = function()
+  local heads = { [[|\]], "|/", [[\\]], "//" }
+  local tails = { "/|", [[\|]], [[\\]], "//" }
+  for _, dashes in ipairs({ "-", "--" }) do
+    for index = 1, 4 do
+      for _, arrow in ipairs({ dashes .. heads[index], tails[index] .. dashes }) do
+        for _, source in ipairs({ "A%sB: Text", "web-app %s x-ray : Text", "A%s+B: Text", "link %s B: x" }) do
+          -- With the arrow, to tell which one failed.
+          local statement = source:format(arrow)
+          eq({ arrow, err_of(statement) }, { arrow, "line 2: half arrows are not supported yet" })
+        end
+      end
+    end
+  end
+end
+
+T["message"]["may have slashes and bars that are no half arrow"] = function()
+  eq(parse("A/b->>C|d: x").items, { message("A/b", "C|d", { "x" }) })
+  eq(parse([[a//b->>c\\d: x-//y]]).items, { message("a//b", [[c\\d]], { "x-//y" }) })
+  eq(err_of("A-/B: x"), 'line 2: cannot parse "A-/B: x"')
+  eq(err_of("//-B: x"), 'line 2: cannot parse "//-B: x"')
+end
+
 T["message"]["reads + and - after the arrow as activations"] = function()
   local model = parse({ "A->>+B: Ask", "B-->>-A: Answer" })
   eq(model.items, {

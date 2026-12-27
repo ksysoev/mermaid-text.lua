@@ -21,8 +21,7 @@ local M = {}
 local NO_VALUE = { [""] = true, ["~"] = true, null = true }
 
 ---The line being read. Metadata may go on over several: the scanner is then on the last of them.
----@class mermaid_text.metadata.Scanner: mermaid_text.flowchart.Scanner
----@field lines string[] every line of the diagram
+---@alias mermaid_text.metadata.Scanner mermaid_text.flowchart.Scanner
 
 ---The keys of metadata by name, each with its text; false for one without a value.
 ---@alias mermaid_text.metadata.Data table<string, string|false>
