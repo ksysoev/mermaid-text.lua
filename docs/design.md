@@ -37,7 +37,8 @@ source ─► init ─► parser ─► model ─► layout ─► canvas ─►
 
 | Module (`lua/mermaid_text/`) | Today in rubric | Job |
 | --- | --- | --- |
-| `init.lua` | `init.lua`, in part | Public API, table of types, limits |
+| `init.lua` | `init.lua`, in part | Public API, table of types |
+| `types/flowchart.lua`, `types/sequence.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model |
 | `graph.lua` | same | Model of nodes, edges and subgraphs |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
@@ -48,8 +49,8 @@ source ─► init ─► parser ─► model ─► layout ─► canvas ─►
 | `unicode.lua` | new, generated | The character ranges `measure.lua` reads |
 | `util.lua` | new | The few `vim.*` helpers the code uses |
 
-A diagram type stays what it is today: keywords, a parser and a layout. Adding one changes the table of types and adds
-modules; the canvas knows no type.
+A diagram type is keywords, limits, a parser and a layout, declared by its module in `types/`. Adding one adds modules
+and a line in the table of types; the rest of `init.lua` and the canvas know no type.
 
 ## API (sketch)
 
@@ -68,13 +69,14 @@ local diagram, err = mermaid.render(source, opts)
 -- err.detail      string?             of "internal": the original error and its traceback
 
 -- opts.measure    { chars = fun(s): string[], width = fun(s): integer }
--- opts.limits     table               overrides of the size limits
+-- opts.limits     { <type> = { <limit> = integer } }  overrides of the size limits, for this call
 ```
 
 - `render()` never raises on a bad diagram. A bug inside a parser or a layout is caught and returned as `internal`, so
   the host can log its `detail` as an error. Today rubric's logger is called from inside the renderer.
 - `diagram` has the shape rubric uses today, so its display code barely changes.
 - `render()` is synchronous. The size limits exist because an editor waits for it; the defaults are today's.
+  Each type declares its own, and the README lists them.
 - No state is kept between calls. **Done.** The cache moves to rubric, which knows when it goes stale: widths change
   with `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
 
@@ -159,3 +161,5 @@ Made on 2026-12-26.
 4. **duet:** this package draws by default, and a program set in `diagrams.cmd` wins over it. duet no longer picks up
    `mmdflux` or `mermaid-ascii` from `PATH` by itself: the same diagram then looks the same on every machine.
 5. **Lua versions:** 5.1, LuaJIT and 5.4 from 0.1.0. The trial above needed one small fix for 5.4, and CI keeps it so.
+6. **Limits:** per type, declared by the type with their defaults, and overridden per call with `opts.limits`. A name no
+   type declares, or a value that is not a positive integer, is raised to the caller. **Done.**
