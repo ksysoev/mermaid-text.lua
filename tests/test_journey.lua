@@ -75,13 +75,24 @@ local READS = {
     "styling",
     "a: 1\nclassDef b fill:#f9f,stroke:#333;\nclassDef b stroke-width:2\nclass a b\nstyle a fill:#f9f\n"
       .. 'style a stroke-width:4\nlinkStyle 0 stroke:#f00\nclick a "https://b.c"\nclick a href "https://b.c"\n'
-      .. 'click a call b()\nlink a: b @ https://c.d\nlinks a: {"b": "https://c.d"}\n:::b\n::icon(fa:tea)',
+      .. 'style a opacity:1\nstyle a opacity:0;\nclick a b\nclick a b "c d"\nclick a call b()\nlink a: b @ https://c.d\nlinks a: {"b": "https://c.d"}\n:::b\n::icon(fa:tea)',
     { false, { false, "a = 1: " } },
   },
   {
     "classes and icons after a text",
     "section a:::b\nc:::d: 1: e:::f\ng ::icon(fa:tea): 2\nh: 3:::i",
     { false, { "a", "c = 1: e", "g = 2: ", "h = 3: " } },
+  },
+  {
+    "wide spaces",
+    "title\227\128\128a\nsection\227\128\128b\nc:\227\128\1285\227\128\128: d",
+    { "a", { "b", "c = 5: d" } },
+  },
+  { "line breaks around an actor", "a: 1: <br>b<br><br>c<br>", { false, { false, "a = 1: b c" } } },
+  {
+    "tasks that start like styling and have a comment",
+    'style guide review: 4 # a\nclick a "b": 5 # c',
+    { false, { false, "style guide review = 4: ", 'click a "b" = 5: ' } },
   },
   {
     "tasks that start like styling",
@@ -114,12 +125,18 @@ local REFUSED = {
   { "a score over 5", "a: 6: b", "syntax", 'the score "6" is not a number from 1 to 5' },
   { "a score just over 5", "a: 5.1", "syntax", 'the score "5.1" is not a number from 1 to 5' },
   { "a score below 0", "a: -1", "syntax", 'the score "-1" is not a number from 1 to 5' },
+  {
+    "a bad score after a word of styling",
+    "style guide review: 6: Me",
+    "syntax",
+    'the score "6" is not a number from 1 to 5',
+  },
   { "a score that is no number", "a: b", "syntax", 'the score "b" is not a number from 1 to 5' },
   { "a score in another notation", "a: nan", "syntax", 'the score "nan" is not a number from 1 to 5' },
   { "a task without a score", "a:", "syntax", "a task has no score" },
   { "actors without a score", "a: : b", "syntax", "a task has no score" },
   { "a task without a colon", "Make tea", "syntax", 'cannot parse "Make tea"' },
-  { "a task whose colon is in a comment", "a #1: 5", "syntax", 'cannot parse "a"' },
+  { "a task whose colon is in a comment", "a #1: 5", "syntax", 'cannot parse "a #1: 5"' },
   { "a task without a name", ": 5: a", "syntax", "a task has no name before its `:`" },
   { "a `;`", "a: 5: b; c", "syntax", 'cannot parse "; c"' },
   { "a section with a colon", "section a: b", "syntax", "the name of a section cannot have a `:`" },
@@ -130,6 +147,7 @@ local REFUSED = {
   { "a markdown task", '"`a`": 5', "unsupported", MARKDOWN },
   { "a markdown actor", 'a: 5: b, "`c`"', "unsupported", MARKDOWN },
   { "a blank name", "<br>: 5", "unsupported", "blank names are not supported yet" },
+  { "a blank section", "section <br>", "unsupported", "blank names are not supported yet" },
   { "a bare title", "title", "unsupported", "titles without a text on their line are not supported yet" },
   { "a bare section", "section", "unsupported", "sections without a name on their line are not supported yet" },
 }
@@ -139,6 +157,11 @@ for _, case in ipairs(REFUSED) do
     local result = { mermaid.render("journey\n" .. case[2] .. "\nz: 1") }
     eq(result, { nil, { kind = case[3], message = "line 2: " .. case[4] } })
   end
+end
+
+T["refuses"]["with the line of the whole source"] = function()
+  local err = { kind = "syntax", message = "line 6: a task has no score" }
+  eq({ mermaid.render("---\ntitle: A\n---\njourney\n%% b\nc:") }, { nil, err })
 end
 
 T["refuses"]["a journey without tasks"] = function()

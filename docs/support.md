@@ -476,18 +476,20 @@ any. The tasks are below the name of their section, and the title is at the top.
 that is more than [`opts.width`](../README.md#width), the names and the actors wrap.
 
 A score is a number from 1 to 5, as Mermaid's documentation says. Any other is an error of the kind `syntax`, though
-Mermaid itself draws one. The bar of a fraction, such as 2.5, is rounded to a whole cell.
+Mermaid itself draws one. The bar of a fraction, such as 2.5, is rounded to a whole cell,
+and the number has at most six digits.
 
 As in Mermaid, the keywords are read in any case, a `#` that starts no entity code (`#35;`) starts a comment, and these
 are errors of the kind `syntax`: a `;`, a `:` in the name of a section, and a task whose name starts with the word
 `journey`. As in the other types, ` %%` ends a task, where to Mermaid it is text.
 
 Mermaid has no styling in user journeys. Here classes (`:::name`), icons (`::icon(...)`) and the statements `classDef`,
-`class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored. A line with a score is a task all the same, such
-as `style guide review: 4: Me`. The faces, the colors and the legend of the actors are not drawn, as the numbers and the
+`class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored. A line with a number after its `:` is a task all
+the same, such as `style guide review: 4: Me`, unless it only sets a property, such as `style a stroke-width: 4` or
+`style a opacity:1`. The faces, the colors and the legend of the actors are not drawn, as the numbers and the
 names say the same, and the `journey` part of the `config` is ignored.
 
-Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), blank names of tasks, and a
+Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), blank names of tasks and sections, and a
 `title` or a `section` with its text on the line below.
 
 ## Charts

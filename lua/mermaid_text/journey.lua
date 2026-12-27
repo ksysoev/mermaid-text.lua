@@ -38,6 +38,16 @@ local MIN_SCORE, MAX_SCORE = 1, 5
 local ENTITY, HIDDEN_ENTITY = "#([%w_]+);", "\1%1\2"
 local HIDDEN, SHOWN_ENTITY = "\1([%w_]+)\2", "#%1;"
 
+-- U+3000, the space of Chinese and Japanese input methods, in UTF-8: white space to Mermaid.
+local IDEOGRAPHIC_SPACE = "\227\128\128"
+
+---`text` without the comment that a `#` starts, and with its entity codes hidden.
+---@param text string
+---@return string
+local function without_comment(text)
+  return Text.trim((text:gsub(ENTITY, HIDDEN_ENTITY):gsub("#.*$", "")))
+end
+
 ---`text` as the source has it, with its entity codes.
 ---@param text string
 ---@return string
@@ -79,8 +89,9 @@ local function split_task(text)
   return Text.trim(name), Text.trim(score), rest:match("^[^:]*")
 end
 
----Whether `text`, a line, is a statement that styles something or makes it clickable. To Mermaid a line with a score is
----a task whatever it starts with: `style guide review: 4: Me`.
+---Whether `text`, a line, is a statement that styles something or makes it clickable. To Mermaid a line with a number
+---after its `:` is a task whatever it starts with: `style guide review: 4: Me`. Here it is none when it only sets a
+---property: `style a stroke-width: 4`, `style a opacity:1`.
 ---@param text string without white space around it
 ---@return boolean
 local function is_styling(text)
@@ -88,15 +99,17 @@ local function is_styling(text)
     return true
   end
   local property = text:match("^style%s+%S+%s+(%a+)%-[%a%-]+%s*:%s*[%d%.]+;?$")
+    or text:match("^style%s+%S+%s+(%a+):[%d%.]+;?$")
   if property and util.contains(Styling.PROPERTIES, property) then
     return true
   end
-  local _, score = split_task(text)
-  if read_score(score) then
+  local _, score = split_task(without_comment(text))
+  if score:find("^%-?%d+%.?%d*$") then
     return false
   end
   return Styling.is_statement(text, {})
     or text:find("^class%s+%S+%s+[%w_%-]+;?$") ~= nil
+    or text:find("^click%s+%S+%s+[^:]+$") ~= nil
     or text:find('^link%s+%S+%s+"') ~= nil
     or text:find("^link%s+[^:]+:[^@]*@%s*%S") ~= nil
     or text:find("^links%s+[^:]+:%s*{") ~= nil
@@ -127,21 +140,27 @@ local function read_actors(raw, lnum)
     if err then
       return nil, err
     end
-    names[#names + 1] = lines and table.concat(lines, " ")
+    if lines then
+      local filled = util.filter(lines, function(line)
+        return line ~= ""
+      end)
+      names[#names + 1] = table.concat(filled, " ")
+    end
   end
   return table.concat(names, ", ")
 end
 
 ---Read a task.
 ---@param text string without white space around it, its entity codes hidden
+---@param line string the whole line, for an error
 ---@param measure mermaid_text.Measure
 ---@param lnum integer
 ---@return mermaid_text.journey.Task|nil
 ---@return mermaid_text.Error|nil err
-local function read_task(text, measure, lnum)
+local function read_task(text, line, measure, lnum)
   local raw_name, raw_score, raw_actors = split_task(text)
   if not raw_name then
-    return nil, errors.cannot_parse(with_entities(text), measure, lnum)
+    return nil, errors.cannot_parse(line, measure, lnum)
   elseif raw_name == "" then
     return nil, errors.at_line(errors.syntax("a task has no name before its `:`"), lnum)
   elseif raw_score == "" then
@@ -167,16 +186,16 @@ end
 
 ---Read the statement `text` into `journey`.
 ---@param journey mermaid_text.Journey changed in place
----@param text string without white space around it
+---@param line string without white space around it
 ---@param measure mermaid_text.Measure
 ---@param lnum integer
 ---@return mermaid_text.Error|nil err
-local function read_statement(journey, text, measure, lnum)
+local function read_statement(journey, line, measure, lnum)
   -- A `%` alone starts a comment here too.
-  if is_styling(text) or text:find("^%%[^{]") or text == "%" then
+  if is_styling(line) or line:find("^%%[^{]") or line == "%" then
     return nil
   end
-  text = Text.trim((text:gsub(ENTITY, HIDDEN_ENTITY):gsub("#.*$", "")))
+  local text = without_comment(line)
   local semicolon = text:find(";", 1, true)
   if semicolon then
     return errors.cannot_parse(with_entities(text:sub(semicolon)), measure, lnum)
@@ -205,13 +224,16 @@ local function read_statement(journey, text, measure, lnum)
       return errors.at_line(errors.syntax("the name of a section cannot have a `:`"), lnum)
     end
     local lines, err = read_label(name, lnum)
+    if not lines then
+      return err or errors.not_supported("blank names are", lnum)
+    end
     sections[#sections + 1] = { name = lines, tasks = {} }
-    return err
+    return nil
   elseif text:lower():find("^journey%f[^%w_]") then
     return errors.at_line(errors.syntax("`journey` may only start the diagram"), lnum)
   end
 
-  local task, err = read_task(text, measure, lnum)
+  local task, err = read_task(text, line, measure, lnum)
   if not task then
     return err
   end
@@ -240,9 +262,10 @@ function M.parse(source, measure)
   local journey = { sections = {} }
   for lnum = first, #source do
     -- The first statement may be on the line of the keyword.
-    local text = Text.trim(lnum == first and header:sub(#word + 1) or source[lnum])
-    if text ~= "" then
-      local err = read_statement(journey, text, measure, lnum)
+    local line = lnum == first and header:sub(#word + 1) or source[lnum]
+    line = Text.trim((line:gsub(IDEOGRAPHIC_SPACE, " ")))
+    if line ~= "" then
+      local err = read_statement(journey, line, measure, lnum)
       if err then
         return nil, err
       end
