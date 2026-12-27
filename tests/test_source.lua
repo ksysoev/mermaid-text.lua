@@ -86,6 +86,65 @@ T["read()"]["cuts comments off, but no text"] = function()
   end
 end
 
+T["read()"]["cuts comments off after the relations of a class diagram"] = function()
+  local cases = {
+    { "A <|-- B %% C -- D", "A <|-- B" },
+    { "A *-- B : a %% b -- c", "A *-- B : a" },
+    { "bar ()-- foo %% (a -- b)", "bar ()-- foo" },
+    { "class A { %% uses {b}", "class A {" },
+    -- Text.
+    { 'A "1 %% 2" -- B', 'A "1 %% 2" -- B' },
+    { 'note "a -- %% b"', 'note "a -- %% b"' },
+  }
+  for _, word in ipairs({ "classDiagram", "classDiagram-v2", "classDiagram-beta" }) do
+    for _, case in ipairs(cases) do
+      eq({ case[1], assert(read(word .. "\n" .. case[1])).lines[2] }, case)
+    end
+  end
+end
+
+T["read()"]["keeps the lines in the braces of a class but comments"] = function()
+  -- { lines, what is left of them }
+  local cases = {
+    {
+      "class A {\naccTitle : x\naccDescr {\n50 %% off\n %% c }\nx; accTitle: y\n}\naccTitle: z",
+      "class A {\naccTitle : x\naccDescr {\n50 %% off\n\nx; accTitle: y\n}\n",
+    },
+    { "class A {\na %% b } %% c\nB -- C %% d", "class A {\na %% b }\nB -- C" },
+    { "class A {\n}%% c\naccTitle: x", "class A {\n}\n" },
+    { "class A { %% uses {b}\na %% b", "class A {\na %% b" },
+    { "class A {\na %%{init: {}}%% b\nc %% d\n}", "class A {\na  b\nc %% d\n}" },
+    { "class A { %%{init: {\n}}%%\nc %% d\n}", "class A {\n\nc %% d\n}" },
+    { 'class `a}{b`["{"]:::s <<x>> {\na %% b', 'class `a}{b`["{"]:::s <<x>> {\na %% b' },
+    { "namespace N { class A { x } class B {\na %% b", "namespace N { class A { x } class B {\na %% b" },
+    { "namespace N {\nclass\194\160A {\na %% b\n}}\naccTitle: x", "namespace N {\nclass\194\160A {\na %% b\n}}\n" },
+    { "class A { +x %% note } %% c", "class A { +x %% note }" },
+    { "namespace N { class A { x; accTitle: y %% z } } %% c", "namespace N { class A { x; accTitle: y %% z } }" },
+    { "class\194\160A\194\160{ x %% y } %% c", "class\194\160A\194\160{ x %% y }" },
+    { "class `a %% b` %% c", "class `a %% b`" },
+    { "`a %% b` --> C : it`s %% c", "`a %% b` --> C : it`s" },
+    -- No braces of a class are open after the first line.
+    { "class A : x {\na %% b", "class A : x {\na" },
+    { "class A { x }\na %% b", "class A { x }\na" },
+    { "class A {}\naccTitle: x", "class A {}\n" },
+    { 'class A["{"]\na %% b', 'class A["{"]\na' },
+    { "class `{`\na %% b", "class `{`\na" },
+    { "class : {\na %% b", "class : {\na" },
+    { "namespace N {\naccTitle: x\na %% b", "namespace N {\n\na" },
+    { "classy {\na %% b", "classy {\na" },
+  }
+  for _, case in ipairs(cases) do
+    local lines = assert(read("classDiagram\n" .. case[1])).lines
+    eq({ case[1], table.concat(lines, "\n", 2) }, case)
+  end
+  -- Not in an ER diagram.
+  eq(assert(read("erDiagram\nclass A {\na %% b")).lines[3], "a")
+  -- Those of a C4 diagram hold statements too, its brackets arguments.
+  eq(assert(read("C4Context\nNode(a, 5 %% b) { %% c {d}\n} %% e")).lines, { "C4Context", "Node(a, 5 %% b) {", "}" })
+  local source = assert(read("C4Context\ntitle 5%%\nNode(a, b)%% c\n{%% d\n}%% e"))
+  eq(source.lines, { "C4Context", "title 5%%", "Node(a, b)", "{", "}" })
+end
+
 T["read()"]["leaves out directives"] = function()
   eq(lines_of("%%{init: {}}%%\nA"), { "", "A" })
   eq(lines_of(" %%{wrap}%%\194\160"), { "" })

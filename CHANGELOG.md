@@ -6,8 +6,12 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 ## Unreleased
 
 - Draws state diagrams (`stateDiagram-v2`, `stateDiagram`): states, transitions, starts and ends, composite states with
-  concurrent regions, choices, forks, joins and notes. The [support matrix](docs/support.md#state-diagrams) says what is
-  not drawn. Their size limits are in `opts.limits.state`.
+  concurrent regions, choices, forks, joins and notes, whose text wraps at 40 cells. The
+  [support matrix](docs/support.md#state-diagrams) says what is not drawn. Their size limits are in `opts.limits.state`.
+- Draws class diagrams (`classDiagram`, `classDiagram-v2`): classes with their attributes, methods, annotations and
+  generics, every relation with its UML ends, multiplicities and label, lollipop interfaces, namespaces and notes, whose
+  text wraps at 40 cells. The [support matrix](docs/support.md#class-diagrams) says what is not drawn. Their size limits
+  are in `opts.limits.class`.
 - Draws entity relationship diagrams (`erDiagram`), with the limits `nodes`, `edges` and `node_rows` in
   `opts.limits.er`.
 - Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in
@@ -17,6 +21,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws agentflow diagrams (`agentflow`): a box shape for each kind of step, containers as frames or, collapsed, as one
   box. The limits are `nodes`, `edges` and `subgraphs` in `opts.limits.agentflow`. The
   [support matrix](docs/support.md#agentflow) has the shapes and what is not drawn.
+- Draws C4 diagrams (`C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`): elements as boxes with
+  their type, technology and description, which wraps at 40 cells, boundaries and deployment nodes as frames, and every
+  kind of relation. The [support matrix](docs/support.md#c4-diagrams) says what is not drawn. Their size limits are in
+  `opts.limits.c4`.
 - Draws block diagrams (`block`): blocks on the grid of columns the source gives, with spans, spaces, block arrows and
   blocks in blocks, and links that go around the blocks between. The limits are `blocks`, `edges`, `block_depth`, `rows`
   and `columns` in `opts.limits.block`. The [support matrix](docs/support.md#block-diagrams) says what is not drawn.

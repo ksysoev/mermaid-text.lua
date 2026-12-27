@@ -14,8 +14,9 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence, state, entity relationship (ER), requirement, swimlane, agentflow and block diagrams are drawn
-today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
+Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4 and block
+diagrams are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned
+for each.
 
 ## Install
 
@@ -179,7 +180,12 @@ nil	too_large: too large to draw (more than 100 edges)
 | `state` | `edges` | 100 | transitions; one written twice alike is drawn once |
 | `state` | `subgraphs` | 50 | composite states, and the regions of those that have several |
 | `state` | `notes` | 50 | notes |
-| `state` | `node_rows` | 100 | lines of a note, and of a state's descriptions after the first |
+| `state` | `node_rows` | 100 | lines of a note, once wrapped, and of a state's descriptions after the first |
+| `class` | `nodes` | 100 | classes, the interfaces of lollipops and the notes beside no class; also the relations with a label between two different classes |
+| `class` | `edges` | 100 | relations; one written twice alike is drawn once |
+| `class` | `subgraphs` | 50 | namespaces, with those that only a dotted name makes |
+| `class` | `notes` | 50 | notes |
+| `class` | `node_rows` | 100 | rows of the members and annotations in one box, and lines of a note, once wrapped |
 | `requirement` | `nodes` | 100 | requirements and elements; also the relations between two different ones |
 | `requirement` | `edges` | 100 | relations; one written twice is drawn once |
 | `requirement` | `node_rows` | 100 | rows of the fields in one box |
@@ -192,6 +198,10 @@ nil	too_large: too large to draw (more than 100 edges)
 | `agentflow` | `nodes` | 100 | as for `flowchart`; a collapsed container is one, and the nodes in it do not count |
 | `agentflow` | `edges` | 100 | as for `flowchart`, with the links in collapsed containers |
 | `agentflow` | `subgraphs` | 50 | containers (`flow`), with the collapsed ones and those in them |
+| `c4` | `nodes` | 100 | elements, and the boundaries that hold nothing; also the relations with a text between two different ones |
+| `c4` | `edges` | 100 | relations; one written twice alike is drawn once |
+| `c4` | `subgraphs` | 50 | boundaries and deployment nodes that hold something |
+| `c4` | `node_rows` | 100 | rows of one box: its name, type and description, once wrapped |
 | `block` | `blocks` | 100 | blocks, with those that have blocks in them; a `space` is none |
 | `block` | `edges` | 100 | links; also, whatever the limit, `render` gives up when it takes too long to find paths for them |
 | `block` | `block_depth` | 8 | blocks nested in each other |

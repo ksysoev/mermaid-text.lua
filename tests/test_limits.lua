@@ -23,10 +23,12 @@ local DEFAULTS = {
     columns = 700,
   },
   state = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
+  class = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
   requirement = { nodes = 100, edges = 100, node_rows = 100 },
   swimlane = { nodes = 100, edges = 100, subgraphs = 50 },
   er = { nodes = 100, edges = 100, node_rows = 100 },
   agentflow = { nodes = 100, edges = 100, subgraphs = 50 },
+  c4 = { nodes = 100, edges = 100, subgraphs = 50, node_rows = 100 },
   block = { blocks = 100, edges = 100, block_depth = 8, rows = 1000, columns = 700 },
 }
 
@@ -74,6 +76,12 @@ local ELEMENTS = "requirementDiagram\nelement a {\n}\nelement b {\n}\nelement c 
 -- Three relationships of two entities.
 local ER_PAIR = "erDiagram\na ||--|| b : x\na ||--|| b : y\na ||--|| b : z"
 
+-- Three relations of two classes.
+local CLASS_PAIR = "classDiagram\nA --> B : x\nA --> B : y\nA --> B : z"
+
+-- Three relations of two elements.
+local C4_PAIR = "C4Context\nSystem(a, A)\nSystem(b, B)\nRel(a, b, x)\nRel(a, b, y)\nRel(a, b, z)"
+
 T["opts.limits"] = MiniTest.new_set()
 
 -- { type, limit, a diagram that needs `needs` of it, the message when that is too much }
@@ -108,6 +116,16 @@ local CASES = {
   },
   { "state", "notes", "stateDiagram\nnote left of A : x\nnote left of A : y", 2, "more than 1 notes" },
   { "state", "node_rows", "stateDiagram\nnote left of A : x<br>y", 2, "2 rows in a note" },
+  -- The interface of a lollipop and a note beside no class are nodes too.
+  { "class", "nodes", 'classDiagram\nA ()-- B\nnote "x"', 3, "3 nodes, 1 edges" },
+  { "class", "nodes", CLASS_PAIR, 3, "links 3 ranks longer than the shortest" },
+  { "class", "edges", CLASS_PAIR, 3, "more than 2 relations" },
+  { "class", "subgraphs", "classDiagram\nnamespace A.B.C {\nclass X\n}", 3, "more than 2 namespaces" },
+  { "class", "notes", 'classDiagram\nnote "x"\nnote for A "y"\nclass A', 2, "more than 1 notes" },
+  { "class", "node_rows", "classDiagram\nA : x\nA : y()", 2, "2 rows in a node" },
+  { "class", "node_rows", "classDiagram\nclass A <<x>>\n<<y>> A\nA : z", 3, "3 rows in a node" },
+  { "class", "node_rows", 'classDiagram\nclass A\nnote for A "x<br>y"', 2, "2 rows in a note" },
+  { "class", "node_rows", 'classDiagram\nnote "x\\ny"', 2, "2 rows in a note" },
   { "requirement", "nodes", ELEMENTS, 3, "3 nodes, 0 edges" },
   {
     "requirement",
@@ -148,6 +166,18 @@ local CASES = {
     2,
     "more than 1 containers",
   },
+  -- A boundary that holds nothing is a node, not a subgraph.
+  { "c4", "nodes", "C4Context\nSystem(a, A)\nBoundary(b, B) {\n}", 2, "2 nodes, 0 edges" },
+  { "c4", "nodes", C4_PAIR, 3, "links 3 ranks longer than the shortest" },
+  { "c4", "edges", C4_PAIR, 3, "more than 2 relations" },
+  {
+    "c4",
+    "subgraphs",
+    "C4Context\nBoundary(a, A) {\nBoundary(b, B) {\nBoundary(c, C) {\n}\n}\n}",
+    2,
+    "more than 1 subgraphs",
+  },
+  { "c4", "node_rows", 'C4Context\nSystem(a, A, "x<br>y")', 4, "4 rows in a node" },
   -- The space does not count, the block around the others does.
   { "block", "blocks", "block\nblock\na space b\nend", 3, "3 blocks, 0 edges" },
   { "block", "edges", "block\na --> b --> a", 2, "2 blocks, 2 edges" },

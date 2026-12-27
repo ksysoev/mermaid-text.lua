@@ -6,6 +6,8 @@ local MiniTest = require("mini.test")
 local agentflow = require("mermaid_text.agentflow")
 local block = require("mermaid_text.block")
 local block_layout = require("mermaid_text.block_layout")
+local c4 = require("mermaid_text.c4")
+local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
 local layout = require("mermaid_text.layout")
@@ -103,6 +105,12 @@ local KINDS = {
   { "a composite state that is not closed", "stateDiagram-v2\nstate A {", "syntax" },
   { "a state diagram without states", "stateDiagram", "syntax" },
   { "a state diagram of too many notes", "stateDiagram" .. ("\nnote left of A : x"):rep(51), "too_large" },
+  { "a class diagram with a markdown label", 'classDiagram\nclass A["`a`"]', "unsupported" },
+  { "a class diagram that does not parse", "classDiagram\nA -> B", "syntax" },
+  { "a class that is not closed", "classDiagram\nclass A {", "syntax" },
+  { "a namespace that is not closed", "classDiagram\nnamespace N {", "syntax" },
+  { "a class diagram without classes", "classDiagram", "syntax" },
+  { "a class of too many members", "classDiagram" .. ("\nA : x"):rep(101), "too_large" },
   { "a requirement with a markdown name", 'requirementDiagram\nrequirement "`a`" {\n}', "unsupported" },
   { "a requirement diagram that does not parse", "requirementDiagram\na - b", "syntax" },
   { "a requirement that is not closed", "requirementDiagram\nrequirement a {", "syntax" },
@@ -112,6 +120,11 @@ local KINDS = {
     'requirementDiagram\nrequirement a {\ntext: "' .. ("x<br>"):rep(100) .. 'x"\n}',
     "too_large",
   },
+  { "a C4 diagram with a markdown name", 'C4Context\nPerson(a, "`a`")', "unsupported" },
+  { "a C4 diagram that does not parse", "C4Context\nPerson a", "syntax" },
+  { "a boundary that is not closed", "C4Context\nBoundary(a, b) {\nPerson(c, d)", "syntax" },
+  { "a C4 diagram without elements", "C4Context", "syntax" },
+  { "an element of too many rows", 'C4Context\nPerson(a, b, "' .. ("x<br>"):rep(100) .. 'x")', "too_large" },
   { "an ER diagram with a subgraph", "erDiagram\nsubgraph a\nb\nend", "unsupported" },
   { "an ER diagram that does not parse", "erDiagram\na ||-- b", "syntax" },
   { "an entity that is not closed", "erDiagram\na {", "syntax" },
@@ -164,6 +177,8 @@ local THROWS = {
   { "the sequence parser", sequence, "parse", "sequenceDiagram\nA->>B: x" },
   { "the agentflow parser", agentflow, "parse", "agentflow\na --> b" },
   { "the requirement parser", requirement, "parse", "requirementDiagram\nelement a {\n}" },
+  { "the class parser", class, "parse", "classDiagram\nclass A" },
+  { "the C4 parser", c4, "parse", "C4Context\nPerson(a, b)" },
   { "the ER parser", er, "parse", "erDiagram\na" },
   { "the block parser", block, "parse", "block\na" },
   { "the block layout", block_layout, "draw", "block\na" },
@@ -239,7 +254,7 @@ local UNTYPED = {
 
 for _, case in ipairs(UNTYPED) do
   T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
-    for _, parser in ipairs({ flowchart, sequence, requirement, er, agentflow, block }) do
+    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow, block }) do
       replace(parser, "parse", function()
         error("called")
       end)

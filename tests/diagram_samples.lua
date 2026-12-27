@@ -7,10 +7,12 @@
 -- The examples are those of Mermaid's documentation (https://mermaid.js.org/syntax/flowchart.html,
 -- https://mermaid.js.org/syntax/sequenceDiagram.html, https://mermaid.js.org/syntax/stateDiagram.html,
 -- https://mermaid.js.org/syntax/requirementDiagram.html,
--- https://mermaid.js.org/syntax/entityRelationshipDiagram.html, https://mermaid.js.org/syntax/swimlanes.html,
--- https://mermaid.js.org/syntax/agentflow.html and https://mermaid.js.org/syntax/block.html, MIT) that use only syntax
--- this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation
--- of the page's code block. The other diagrams are our own.
+-- https://mermaid.js.org/syntax/classDiagram.html, https://mermaid.js.org/syntax/entityRelationshipDiagram.html,
+-- https://mermaid.js.org/syntax/swimlanes.html, https://mermaid.js.org/syntax/c4.html,
+-- https://mermaid.js.org/syntax/agentflow.html and https://mermaid.js.org/syntax/block.html, MIT) that use only
+-- syntax this package draws. They
+-- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
+-- code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -4885,6 +4887,1811 @@ stateDiagram-v2
 └───────────────│───┘ │
                 │     │
                 └─────┘
+]],
+  },
+  {
+    name = "state diagram with notes that wrap",
+    source = [[
+stateDiagram-v2
+    Draft --> Review
+    note right of Draft : A sentence that is longer than forty cells breaks at its spaces,<br>and after a break
+    note right of Review
+        日本語の文章には空白がないので、どの文字の間でも改行できます。
+        See https://example.com/a/long/path/without/any/spaces/in/it
+        👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻x👩‍💻👩‍💻
+    end note
+]],
+    drawing = [[
+           ┌──────────────────────────────────────┐
+╭───────╮  │ A sentence that is longer than forty │
+│ Draft │┄┄│ cells breaks at its spaces,          │
+╰───┬───╯  │ and after a break                    │
+    │      └──────────────────────────────────────┘
+    │
+    │
+    │       ┌──────────────────────────────────────────┐
+    │       │ 日本語の文章には空白がないので、どの文字 │
+    ▼       │ の間でも改行できます。                   │
+╭────────╮  │ See                                      │
+│ Review │┄┄│ https://example.com/a/long/path/without/ │
+╰────────╯  │ any/spaces/in/it                         │
+            │ 👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻x  │
+            │ 👩‍💻👩‍💻                                     │
+            └──────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "class example 1",
+    docs = { type = "class", example = 1 },
+    source = [[
+---
+title: Animal example
+---
+classDiagram
+    note "From Duck till Zebra"
+    Animal <|-- Duck
+    note for Duck "can fly<br>can swim<br>can dive<br>can help in debugging"
+    Animal <|-- Fish
+    Animal <|-- Zebra
+    Animal : +int age
+    Animal : +String gender
+    Animal: +isMammal()
+    Animal: +mate()
+    class Duck{
+        +String beakColor
+        +swim()
+        +quack()
+    }
+    class Fish{
+        -int sizeInFeet
+        -canEat()
+    }
+    class Zebra{
+        +bool is_wild
+        +run()
+    }
+]],
+    drawing = [[
+                                         Animal example
+                                                    ┌────────────────┐
+                                                    │     Animal     │
+                                                    ├────────────────┤
+                                                    │ +int age       │   ┌──────────────────────┐
+                                                    │ +String gender │   │ From Duck till Zebra │
+                                                    ├────────────────┤   └──────────────────────┘
+                                                    │ +isMammal()    │
+                                                    │ +mate()        │
+                                                    └────────────────┘
+                                                            △
+                                     ┌──────────────────────┼────────────────────┐
+                                     │                      │                    │
+                           ┌─────────┴─────────┐   ┌────────┴────────┐   ┌───────┴───────┐
+┌───────────────────────┐  │       Duck        │   │      Fish       │   │     Zebra     │
+│ can fly               │  ├───────────────────┤   ├─────────────────┤   ├───────────────┤
+│ can swim              │┄┄│ +String beakColor │   │ -int sizeInFeet │   │ +bool is_wild │
+│ can dive              │  ├───────────────────┤   ├─────────────────┤   ├───────────────┤
+│ can help in debugging │  │ +swim()           │   │ -canEat()       │   │ +run()        │
+└───────────────────────┘  │ +quack()          │   └─────────────────┘   └───────────────┘
+                           └───────────────────┘
+]],
+  },
+  {
+    name = "class example 2",
+    docs = { type = "class", example = 2 },
+    source = [[
+---
+title: Bank example
+---
+classDiagram
+    class BankAccount
+    BankAccount : +String owner
+    BankAccount : +Bigdecimal balance
+    BankAccount : +deposit(amount)
+    BankAccount : +withdrawal(amount)
+
+]],
+    drawing = [[
+     Bank example
+┌─────────────────────┐
+│     BankAccount     │
+├─────────────────────┤
+│ +String owner       │
+│ +Bigdecimal balance │
+├─────────────────────┤
+│ +deposit(amount)    │
+│ +withdrawal(amount) │
+└─────────────────────┘
+]],
+  },
+  {
+    name = "class example 3",
+    docs = { type = "class", example = 3 },
+    source = [[
+classDiagram
+    class Animal
+    Vehicle <|-- Car
+]],
+    drawing = [[
+┌────────┐   ┌─────────┐
+│ Animal │   │ Vehicle │
+└────────┘   └─────────┘
+                  △
+                  │
+               ┌──┴──┐
+               │ Car │
+               └─────┘
+]],
+  },
+  {
+    name = "class example 4",
+    docs = { type = "class", example = 4 },
+    source = [[
+classDiagram
+    class Animal["Animal with a label"]
+    class Car["Car with *! symbols"]
+    Animal --> Car
+]],
+    drawing = [[
+┌─────────────────────┐
+│ Animal with a label │
+└──────────┬──────────┘
+           │
+           v
+┌─────────────────────┐
+│ Car with *! symbols │
+└─────────────────────┘
+]],
+  },
+  {
+    name = "class example 5",
+    docs = { type = "class", example = 5 },
+    source = [[
+classDiagram
+    class `Animal Class!`
+    class `Car Class`
+    `Animal Class!` --> `Car Class`
+]],
+    drawing = [[
+┌───────────────┐
+│ Animal Class! │
+└───────┬───────┘
+        │
+        v
+  ┌───────────┐
+  │ Car Class │
+  └───────────┘
+]],
+  },
+  {
+    name = "class example 6",
+    docs = { type = "class", example = 6 },
+    source = [[
+classDiagram
+class BankAccount
+BankAccount : +String owner
+BankAccount : +BigDecimal balance
+BankAccount : +deposit(amount)
+BankAccount : +withdrawal(amount)
+]],
+    drawing = [[
+┌─────────────────────┐
+│     BankAccount     │
+├─────────────────────┤
+│ +String owner       │
+│ +BigDecimal balance │
+├─────────────────────┤
+│ +deposit(amount)    │
+│ +withdrawal(amount) │
+└─────────────────────┘
+]],
+  },
+  {
+    name = "class example 7",
+    docs = { type = "class", example = 7 },
+    source = [[
+classDiagram
+class BankAccount{
+    +String owner
+    +BigDecimal balance
+    +deposit(amount)
+    +withdrawal(amount)
+}
+]],
+    drawing = [[
+┌─────────────────────┐
+│     BankAccount     │
+├─────────────────────┤
+│ +String owner       │
+│ +BigDecimal balance │
+├─────────────────────┤
+│ +deposit(amount)    │
+│ +withdrawal(amount) │
+└─────────────────────┘
+]],
+  },
+  {
+    name = "class example 8",
+    docs = { type = "class", example = 8 },
+    source = [[
+classDiagram
+class BankAccount{
+    +String owner
+    +BigDecimal balance
+    +deposit(amount) bool
+    +withdrawal(amount) int
+}
+]],
+    drawing = [[
+┌─────────────────────────┐
+│       BankAccount       │
+├─────────────────────────┤
+│ +String owner           │
+│ +BigDecimal balance     │
+├─────────────────────────┤
+│ +deposit(amount) bool   │
+│ +withdrawal(amount) int │
+└─────────────────────────┘
+]],
+  },
+  {
+    name = "class example 9",
+    docs = { type = "class", example = 9 },
+    source = [[
+classDiagram
+class Square~Shape~{
+    int id
+    List~int~ position
+    setPoints(List~int~ points)
+    getPoints() List~int~
+}
+
+Square : -List~string~ messages
+Square : +setMessages(List~string~ messages)
+Square : +getMessages() List~string~
+Square : +getDistanceMatrix() List~List~int~~
+]],
+    drawing = [[
+┌──────────────────────────────────────┐
+│            Square<Shape>             │
+├──────────────────────────────────────┤
+│ int id                               │
+│ List<int> position                   │
+│ -List<string> messages               │
+├──────────────────────────────────────┤
+│ setPoints(List<int> points)          │
+│ getPoints() List<int>                │
+│ +setMessages(List<string> messages)  │
+│ +getMessages() List<string>          │
+│ +getDistanceMatrix() List<List<int>> │
+└──────────────────────────────────────┘
+]],
+  },
+  {
+    name = "class example 10",
+    docs = { type = "class", example = 10 },
+    source = [[
+classDiagram
+classA <|-- classB
+classC *-- classD
+classE o-- classF
+classG <-- classH
+classI -- classJ
+classK <.. classL
+classM <|.. classN
+classO .. classP
+
+]],
+    drawing = [[
+┌────────┐   ┌────────┐   ┌────────┐   ┌────────┐   ┌────────┐   ┌────────┐   ┌────────┐   ┌────────┐
+│ classA │   │ classC │   │ classE │   │ classG │   │ classI │   │ classK │   │ classM │   │ classO │
+└────────┘   └────────┘   └────────┘   └────────┘   └───┬────┘   └────────┘   └────────┘   └───┬────┘
+    △            ◆            ◇            ^            │            ^            △            ┆
+    │            │            │            │            │            ┆            ┆            ┆
+┌───┴────┐   ┌───┴────┐   ┌───┴────┐   ┌───┴────┐   ┌───┴────┐   ┌───┴────┐   ┌───┴────┐   ┌───┴────┐
+│ classB │   │ classD │   │ classF │   │ classH │   │ classJ │   │ classL │   │ classN │   │ classP │
+└────────┘   └────────┘   └────────┘   └────────┘   └────────┘   └────────┘   └────────┘   └────────┘
+]],
+  },
+  {
+    name = "class example 11",
+    docs = { type = "class", example = 11 },
+    source = [[
+classDiagram
+classA --|> classB : Inheritance
+classC --* classD : Composition
+classE --o classF : Aggregation
+classG --> classH : Association
+classI -- classJ : Link(Solid)
+classK ..> classL : Dependency
+classM ..|> classN : Realization
+classO .. classP : Link(Dashed)
+
+]],
+    drawing = [[
+  ┌────────┐     ┌────────┐     ┌────────┐     ┌────────┐     ┌────────┐    ┌────────┐     ┌────────┐     ┌────────┐
+  │ classB │     │ classC │     │ classE │     │ classG │     │ classI │    │ classK │     │ classN │     │ classO │
+  └────────┘     └───┬────┘     └───┬────┘     └───┬────┘     └───┬────┘    └───┬────┘     └────────┘     └───┬────┘
+      △              │              │              │              │             ┆              △              ┆
+      │              │              │              │              │             ┆              ┆              ┆
+ Inheritance    Composition    Aggregation    Association    Link(Solid)    Dependency    Realization    Link(Dashed)
+      │              │              │              │              │             ┆              ┆              ┆
+      │              ◆              ◇              v              │             v              ┆              ┆
+  ┌───┴────┐     ┌────────┐     ┌────────┐     ┌────────┐     ┌───┴────┐    ┌────────┐     ┌───┴────┐     ┌───┴────┐
+  │ classA │     │ classD │     │ classF │     │ classH │     │ classJ │    │ classL │     │ classM │     │ classP │
+  └────────┘     └────────┘     └────────┘     └────────┘     └────────┘    └────────┘     └────────┘     └────────┘
+]],
+  },
+  {
+    name = "class example 12",
+    docs = { type = "class", example = 12 },
+    source = [[
+classDiagram
+classA <|-- classB : implements
+classC *-- classD : composition
+classE o-- classF : aggregation
+]],
+    drawing = [[
+ ┌────────┐     ┌────────┐     ┌────────┐
+ │ classA │     │ classC │     │ classE │
+ └────────┘     └────────┘     └────────┘
+     △              ◆              ◇
+     │              │              │
+ implements    composition    aggregation
+     │              │              │
+     │              │              │
+ ┌───┴────┐     ┌───┴────┐     ┌───┴────┐
+ │ classB │     │ classD │     │ classF │
+ └────────┘     └────────┘     └────────┘
+]],
+  },
+  {
+    name = "class example 13",
+    docs = { type = "class", example = 13 },
+    source = [[
+classDiagram
+    Animal <|--|> Zebra
+]],
+    drawing = [[
+┌────────┐
+│ Animal │
+└────────┘
+    △
+    │
+    ▽
+┌───────┐
+│ Zebra │
+└───────┘
+]],
+  },
+  {
+    name = "class example 14",
+    docs = { type = "class", example = 14 },
+    source = [[
+classDiagram
+  bar ()-- foo
+]],
+    drawing = [[
+ ╭───╮
+( bar )
+ ╰─┬─╯
+   │
+   │
+┌──┴──┐
+│ foo │
+└─────┘
+]],
+  },
+  {
+    name = "class example 15",
+    docs = { type = "class", example = 15 },
+    source = [[
+classDiagram
+  class Class01 {
+    int amount
+    draw()
+  }
+  Class01 --() bar
+  Class02 --() bar
+
+  foo ()-- Class01
+]],
+    drawing = [[
+┌─────────┐     ╭───╮
+│ Class02 │    ( foo )
+└────┬────┘     ╰─┬─╯
+     │            │
+     │            │
+     │      ┌─────┴──────┐
+     │      │  Class01   │
+   ╭─┴─╮    ├────────────┤
+  ( bar )   │ int amount │
+   ╰───╯    ├────────────┤
+            │ draw()     │
+            └─────┬──────┘
+                  │
+                  │
+                ╭─┴─╮
+               ( bar )
+                ╰───╯
+]],
+  },
+  {
+    name = "class example 16",
+    docs = { type = "class", example = 16 },
+    source = [[
+classDiagram
+namespace BaseShapes {
+    class Triangle
+    class Rectangle {
+      double width
+      double height
+    }
+}
+]],
+    drawing = [[
+┌─ BaseShapes ─────────────────────┐
+│                                  │
+│                ┌───────────────┐ │
+│ ┌──────────┐   │   Rectangle   │ │
+│ │ Triangle │   ├───────────────┤ │
+│ └──────────┘   │ double width  │ │
+│                │ double height │ │
+│                └───────────────┘ │
+│                                  │
+└──────────────────────────────────┘
+]],
+  },
+  {
+    name = "class example 17",
+    docs = { type = "class", example = 17 },
+    source = [[
+classDiagram
+    namespace Auth["Authentication Service"] {
+        class UserService {
+            +login()
+            +logout()
+        }
+    }
+]],
+    drawing = [[
+┌─ Authentication Service ─┐
+│                          │
+│ ┌─────────────┐          │
+│ │ UserService │          │
+│ ├─────────────┤          │
+│ │ +login()    │          │
+│ │ +logout()   │          │
+│ └─────────────┘          │
+│                          │
+└──────────────────────────┘
+]],
+  },
+  {
+    name = "class example 18",
+    docs = { type = "class", example = 18 },
+    source = [[
+classDiagram
+    namespace Company.Engineering.Backend {
+        class Developer {
+            +writeCode()
+        }
+    }
+    namespace Company.Engineering.Frontend {
+        class Designer {
+            +createMockup()
+        }
+    }
+    namespace Company.Engineering {
+        class TechLead {
+            +planSprint()
+        }
+    }
+    TechLead --> Developer : leads
+    TechLead --> Designer : leads
+]],
+    drawing = [[
+┌─ Company ──────────────────────────────────────────────┐
+│                                                        │
+│ ┌─ Engineering ──────────────────────────────────────┐ │
+│ │                                                    │ │
+│ │ ┌───────────────┐                                  │ │
+│ │ │   TechLead    │                                  │ │
+│ │ ├───────────────┤                                  │ │
+│ │ │ +planSprint() │                                  │ │
+│ │ └───────┬───────┘                                  │ │
+│ │    ┌────┴────────────┐                             │ │
+│ │    │                 │                             │ │
+│ │  leads             leads                           │ │
+│ │    └─────┐           └──────────────┐              │ │
+│ │          │                          │              │ │
+│ │ ┌────────│─ Backend ─┐   ┌──────────│─ Frontend ─┐ │ │
+│ │ │        v           │   │          v            │ │ │
+│ │ │ ┌──────────────┐   │   │ ┌─────────────────┐   │ │ │
+│ │ │ │  Developer   │   │   │ │    Designer     │   │ │ │
+│ │ │ ├──────────────┤   │   │ ├─────────────────┤   │ │ │
+│ │ │ │ +writeCode() │   │   │ │ +createMockup() │   │ │ │
+│ │ │ └──────────────┘   │   │ └─────────────────┘   │ │ │
+│ │ │                    │   │                       │ │ │
+│ │ └────────────────────┘   └───────────────────────┘ │ │
+│ │                                                    │ │
+│ └────────────────────────────────────────────────────┘ │
+│                                                        │
+└────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "class example 19",
+    docs = { type = "class", example = 19 },
+    source = [[
+classDiagram
+    namespace Platform {
+        namespace Auth {
+            class UserService {
+                +login()
+                +logout()
+            }
+        }
+        namespace Data {
+            class Repository {
+                +find()
+                +save()
+            }
+        }
+        class Gateway {
+            +route()
+        }
+    }
+    Gateway --> UserService : delegates
+    Gateway --> Repository : delegates
+]],
+    drawing = [[
+┌─ Platform ───────────────────────────────┐
+│                                          │
+│               ┌──────────┐               │
+│               │ Gateway  │               │
+│               ├──────────┤               │
+│               │ +route() │               │
+│               └────┬─────┘               │
+│          ┌─────────┴──────────┐          │
+│          │                    │          │
+│      delegates            delegates      │
+│          │                    │          │
+│          │                    │          │
+│ ┌─ Auth ─│────────┐   ┌───────│─ Data ─┐ │
+│ │        v        │   │       v        │ │
+│ │ ┌─────────────┐ │   │ ┌────────────┐ │ │
+│ │ │ UserService │ │   │ │ Repository │ │ │
+│ │ ├─────────────┤ │   │ ├────────────┤ │ │
+│ │ │ +login()    │ │   │ │ +find()    │ │ │
+│ │ │ +logout()   │ │   │ │ +save()    │ │ │
+│ │ └─────────────┘ │   │ └────────────┘ │ │
+│ │                 │   │                │ │
+│ └─────────────────┘   └────────────────┘ │
+│                                          │
+└──────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "class example 20",
+    docs = { type = "class", example = 20 },
+    source = [[
+---
+config:
+  class:
+    hierarchicalNamespaces: false
+---
+classDiagram
+    namespace Company.Engineering.Backend {
+        class Developer {
+            +writeCode()
+        }
+    }
+    namespace Company.Engineering.Frontend {
+        class Designer {
+            +createMockup()
+        }
+    }
+    namespace Company {
+        class CEO {
+            +makeDecisions()
+        }
+    }
+    CEO --> Developer : oversees
+    CEO --> Designer : oversees
+]],
+    drawing = [[
+┌─ Company ───────────────────────────────────────────────┐
+│                                                         │
+│               ┌──────────────────┐                      │
+│               │       CEO        │                      │
+│               ├──────────────────┤                      │
+│               │ +makeDecisions() │                      │
+│               └────────┬─────────┘                      │
+│            ┌───────────┴────────────┐                   │
+│            │                        │                   │
+│         oversees                 oversees               │
+│            │                        └─┐                 │
+│            │                          │                 │
+│ ┌──────────│──────────────────────────│─ Engineering ─┐ │
+│ │          │                          │               │ │
+│ │ ┌────────│─ Backend ─┐   ┌──────────│─ Frontend ─┐  │ │
+│ │ │        v           │   │          v            │  │ │
+│ │ │ ┌──────────────┐   │   │ ┌─────────────────┐   │  │ │
+│ │ │ │  Developer   │   │   │ │    Designer     │   │  │ │
+│ │ │ ├──────────────┤   │   │ ├─────────────────┤   │  │ │
+│ │ │ │ +writeCode() │   │   │ │ +createMockup() │   │  │ │
+│ │ │ └──────────────┘   │   │ └─────────────────┘   │  │ │
+│ │ │                    │   │                       │  │ │
+│ │ └────────────────────┘   └───────────────────────┘  │ │
+│ │                                                     │ │
+│ └─────────────────────────────────────────────────────┘ │
+│                                                         │
+└─────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "class example 21",
+    docs = { type = "class", example = 21 },
+    source = [[
+classDiagram
+    Customer "1" --> "*" Ticket
+    Student "1" --> "1..*" Course
+    Galaxy --> "many" Star : Contains
+]],
+    drawing = [[
+┌──────────┐   ┌─────────┐   ┌────────┐
+│ Customer │   │ Student │   │ Galaxy │
+└────┬─────┘   └────┬────┘   └───┬────┘
+     │ 1            │ 1          │
+     │              │            │
+     v *            v 1..*       │
+ ┌────────┐     ┌────────┐       │
+ │ Ticket │     │ Course │    Contains
+ └────────┘     └────────┘       │
+                                 │
+                                 v many
+                              ┌──────┐
+                              │ Star │
+                              └──────┘
+]],
+  },
+  {
+    name = "class example 22",
+    docs = { type = "class", example = 22 },
+    source = [[
+classDiagram
+  class Shape <<interface>>
+]],
+    drawing = [[
+┌─────────────┐
+│ «interface» │
+│    Shape    │
+└─────────────┘
+]],
+  },
+  {
+    name = "class example 23",
+    docs = { type = "class", example = 23 },
+    source = [[
+classDiagram
+class Shape
+<<interface>> Shape
+Shape : noOfVertices
+Shape : draw()
+]],
+    drawing = [[
+┌──────────────┐
+│ «interface»  │
+│    Shape     │
+├──────────────┤
+│ noOfVertices │
+├──────────────┤
+│ draw()       │
+└──────────────┘
+]],
+  },
+  {
+    name = "class example 24",
+    docs = { type = "class", example = 24 },
+    source = [[
+classDiagram
+class Shape{
+    <<interface>>
+    noOfVertices
+    draw()
+}
+class Color{
+    <<enumeration>>
+    RED
+    BLUE
+    GREEN
+    WHITE
+    BLACK
+}
+
+]],
+    drawing = [[
+                   ┌───────────────┐
+┌──────────────┐   │ «enumeration» │
+│ «interface»  │   │     Color     │
+│    Shape     │   ├───────────────┤
+├──────────────┤   │ RED           │
+│ noOfVertices │   │ BLUE          │
+├──────────────┤   │ GREEN         │
+│ draw()       │   │ WHITE         │
+└──────────────┘   │ BLACK         │
+                   └───────────────┘
+]],
+  },
+  {
+    name = "class example 25",
+    docs = { type = "class", example = 25 },
+    source = [[
+classDiagram
+%% This whole line is a comment classDiagram class Shape <<interface>>
+class Shape{
+    <<interface>>
+    noOfVertices
+    draw()
+}
+]],
+    drawing = [[
+┌──────────────┐
+│ «interface»  │
+│    Shape     │
+├──────────────┤
+│ noOfVertices │
+├──────────────┤
+│ draw()       │
+└──────────────┘
+]],
+  },
+  {
+    name = "class example 26",
+    docs = { type = "class", example = 26 },
+    source = [[
+classDiagram
+  direction RL
+  class Student {
+    -idCard : IdCard
+  }
+  class IdCard{
+    -id : int
+    -name : string
+  }
+  class Bike{
+    -id : int
+    -name : string
+  }
+  Student "1" --o "1" IdCard : carries
+  Student "1" --o "1" Bike : rides
+]],
+    drawing = [[
+┌────────────────┐
+│     IdCard     │
+├────────────────┤◇ 1 ── carries ─┐
+│ -id : int      │                │     ┌──────────────────┐
+│ -name : string │                │     │     Student      │
+└────────────────┘                ├─ 1 ─┼──────────────────┤
+                                  │     │ -idCard : IdCard │
+┌────────────────┐                │     └──────────────────┘
+│      Bike      │                │
+├────────────────┤◇ 1 ─── rides ──┘
+│ -id : int      │
+│ -name : string │
+└────────────────┘
+]],
+  },
+  {
+    name = "class example 27",
+    docs = { type = "class", example = 27 },
+    source = [[
+classDiagram
+    note "This is a general note"
+    note for MyClass "This is a note for a class"
+    class MyClass{
+    }
+]],
+    drawing = [[
+┌────────────────────────────┐  ┌─────────┐   ┌────────────────────────┐
+│ This is a note for a class │┄┄│ MyClass │   │ This is a general note │
+└────────────────────────────┘  └─────────┘   └────────────────────────┘
+]],
+  },
+  {
+    name = "class example 28",
+    docs = { type = "class", example = 28 },
+    source = [[
+classDiagram
+class Shape
+link Shape "https://www.github.com" "This is a tooltip for a link"
+class Shape2
+click Shape2 href "https://www.github.com" "This is a tooltip for a link"
+]],
+    drawing = [[
+┌───────┐   ┌────────┐
+│ Shape │   │ Shape2 │
+└───────┘   └────────┘
+]],
+  },
+  {
+    name = "class example 29",
+    docs = { type = "class", example = 29 },
+    source = [[
+classDiagram
+class Shape
+callback Shape "callbackFunction" "This is a tooltip for a callback"
+class Shape2
+click Shape2 call callbackFunction() "This is a tooltip for a callback"
+]],
+    drawing = [[
+┌───────┐   ┌────────┐
+│ Shape │   │ Shape2 │
+└───────┘   └────────┘
+]],
+  },
+  {
+    name = "class example 30",
+    docs = { type = "class", example = 30 },
+    source = [[
+classDiagram
+    class Class01
+    class Class02
+    callback Class01 "callbackFunction" "Callback tooltip"
+    link Class02 "https://www.github.com" "This is a link"
+    class Class03
+    class Class04
+    click Class03 call callbackFunction() "Callback tooltip"
+    click Class04 href "https://www.github.com" "This is a link"
+]],
+    drawing = [[
+┌─────────┐   ┌─────────┐   ┌─────────┐   ┌─────────┐
+│ Class01 │   │ Class02 │   │ Class03 │   │ Class04 │
+└─────────┘   └─────────┘   └─────────┘   └─────────┘
+]],
+  },
+  {
+    name = "class example 31",
+    docs = { type = "class", example = 31 },
+    source = [[
+classDiagram
+  class Animal
+  class Mineral
+  style Animal fill:#f9f,stroke:#333,stroke-width:4px
+  style Mineral fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
+]],
+    drawing = [[
+┌────────┐   ┌─────────┐
+│ Animal │   │ Mineral │
+└────────┘   └─────────┘
+]],
+  },
+  {
+    name = "class example 32",
+    docs = { type = "class", example = 32 },
+    source = [[
+classDiagram
+    class Animal:::someclass
+    classDef someclass fill:#f96
+]],
+    drawing = [[
+┌────────┐
+│ Animal │
+└────────┘
+]],
+  },
+  {
+    name = "class example 33",
+    docs = { type = "class", example = 33 },
+    source = [[
+classDiagram
+    class Animal:::someclass {
+        -int sizeInFeet
+        -canEat()
+    }
+    classDef someclass fill:#f96
+]],
+    drawing = [[
+┌─────────────────┐
+│     Animal      │
+├─────────────────┤
+│ -int sizeInFeet │
+├─────────────────┤
+│ -canEat()       │
+└─────────────────┘
+]],
+  },
+  {
+    name = "class example 34",
+    docs = { type = "class", example = 34 },
+    source = [[
+classDiagram
+  class Animal:::pink
+  class Mineral
+
+  classDef default fill:#f96,color:red
+  classDef pink color:#f9f
+]],
+    drawing = [[
+┌────────┐   ┌─────────┐
+│ Animal │   │ Mineral │
+└────────┘   └─────────┘
+]],
+  },
+  {
+    name = "class example 35",
+    docs = { type = "class", example = 35 },
+    source = [[
+classDiagram
+    class Animal:::styleClass
+]],
+    drawing = [[
+┌────────┐
+│ Animal │
+└────────┘
+]],
+  },
+  {
+    name = "class example 36",
+    docs = { type = "class", example = 36 },
+    source = [[
+---
+  config:
+    class:
+      hideEmptyMembersBox: true
+---
+classDiagram
+  class Duck
+]],
+    drawing = [[
+┌──────┐
+│ Duck │
+└──────┘
+]],
+  },
+  {
+    name = "class diagram with every relation, written both ways",
+    source = [[
+classDiagram
+A1 <|-- A2
+B1 *-- B2
+C1 o-- C2
+D1 <-- D2
+E1 <.. E2
+F1 <|.. F2
+G1 -- G2
+H1 .. H2
+I1 --|> I2
+J1 --* J2
+K1 --o K2
+L1 --> L2
+M1 ..> M2
+N1 ..|> N2
+]],
+    drawing = [[
+┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐
+│ A1 │   │ B1 │   │ C1 │   │ D1 │   │ E1 │   │ F1 │   │ G1 │   │ H1 │   │ I2 │   │ J1 │   │ K1 │   │ L1 │   │ M1 │   │ N2 │
+└────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └─┬──┘   └─┬──┘   └────┘   └─┬──┘   └─┬──┘   └─┬──┘   └─┬──┘   └────┘
+  △        ◆        ◇        ^        ^        △        │        ┆        △        │        │        │        ┆        △
+  │        │        │        │        ┆        ┆        │        ┆        │        ◆        ◇        v        v        ┆
+┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌─┴──┐
+│ A2 │   │ B2 │   │ C2 │   │ D2 │   │ E2 │   │ F2 │   │ G2 │   │ H2 │   │ I1 │   │ J2 │   │ K2 │   │ L2 │   │ M2 │   │ N1 │
+└────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘
+]],
+  },
+  {
+    name = "class diagram with a namespace, notes, two relations of one pair and one of a class to itself",
+    source = [[
+classDiagram
+    namespace Shop {
+        class Customer
+        class Order {
+            -List~Item~ items
+            +total() int$
+        }
+        note for Order "one\nor more"
+    }
+    class Party["Any party"] {
+        <<abstract>>
+        #String name
+        +contact()* String
+    }
+    Customer --|> Party
+    Customer "1" *-- "0..*" Order : places
+    Customer "1" ..> "2" Order : returns
+    Order --> Order : next
+    note "All prices in cents"
+]],
+    drawing = [[
+            ┌────────────────────┐
+            │     «abstract»     │
+            │     Any party      │            ┌─────────────────────┐
+            ├────────────────────┤            │ All prices in cents │
+            │ #String name       │            └─────────────────────┘
+            ├────────────────────┤
+            │ +contact()* String │
+            └────────────────────┘
+                      △
+                      │
+┌─ Shop ──────────────│───────────────────┐
+│                     │                   │
+│                ┌────┴─────┐             │
+│                │ Customer │             │
+│                └───────┬──┘             │
+│                   ◆ 1  ┆ 1              │
+│                   │    └┄┄┄┄┄┐          │
+│                   │          ┆          │
+│                 places    returns       │
+│                   │          ┆          │
+│                   └┐       ┌┄┘          │
+│                    │ 0..*  v 2          │
+│              ┌─────┴─────────────┐      │
+│ ┌─────────┐  │       Order       │      │
+│ │ one     │  ├───────────────────┼──┐   │
+│ │ or more │┄┄│ -List<Item> items │ next │
+│ └─────────┘  ├───────────────────┤<─┘   │
+│              │ +total() int$     │      │
+│              └───────────────────┘      │
+│                                         │
+└─────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "class diagram from left to right with a lollipop, generics and multiplicities",
+    source = [[
+classDiagram-v2
+    direction LR
+    class Repo~T~["Repository"]:::store {
+        ~Map~string, List~T~~ cache
+        +find(String id) T?
+    }
+    <<interface>> Repo
+    SqlRepo ..|> Repo
+    Repo "1" o-- "many" Row : holds
+    Row <--> Cell
+    note for Repo "Reads only"
+    Closeable ()-- SqlRepo
+    classDef store fill:#f96
+]],
+    drawing = [[
+                                      ┌────────────┐
+                                      │ Reads only │
+                                      └────────────┘
+                                             ┆
+                              ┌─────────────────────────────┐
+                              │         «interface»         │
+ ╭─────────╮    ┌─────────┐   │        Repository<T>        │                       ┌─────┐   ┌──────┐
+( Closeable )───┤ SqlRepo ├┄┄▷├─────────────────────────────┤◇ 1 ── holds ─── many ─┤ Row │<─>│ Cell │
+ ╰─────────╯    └─────────┘   │ ~Map<string, List<T>> cache │                       └─────┘   └──────┘
+                              ├─────────────────────────────┤
+                              │ +find(String id) T?         │
+                              └─────────────────────────────┘
+]],
+  },
+  {
+    name = "c4 example 1",
+    docs = { type = "c4", example = 1 },
+    source = [[
+C4Context
+  title System Context diagram for Internet Banking System
+  Enterprise_Boundary(b0, "BankBoundary0") {
+    Person(customerA, "Banking Customer A", "A customer of the bank, with personal bank accounts.")
+    Person(customerB, "Banking Customer B")
+    Person_Ext(customerC, "Banking Customer C", "desc")
+
+    Person(customerD, "Banking Customer D", "A customer of the bank, <br/> with personal bank accounts.")
+
+    System(SystemAA, "Internet Banking System", "Allows customers to view information about their bank accounts, and make payments.")
+
+    Enterprise_Boundary(b1, "BankBoundary") {
+
+      SystemDb_Ext(SystemE, "Mainframe Banking System", "Stores all of the core banking information about customers, accounts, transactions, etc.")
+
+      System_Boundary(b2, "BankBoundary2") {
+        System(SystemA, "Banking System A")
+        System(SystemB, "Banking System B", "A system of the bank, with personal bank accounts. next line.")
+      }
+
+      System_Ext(SystemC, "E-mail system", "The internal Microsoft Exchange e-mail system.")
+      SystemDb(SystemD, "Banking System D Database", "A system of the bank, with personal bank accounts.")
+
+      Boundary(b3, "BankBoundary3", "boundary") {
+        SystemQueue(SystemF, "Banking System F Queue", "A system of the bank.")
+        SystemQueue_Ext(SystemG, "Banking System G Queue", "A system of the bank, with personal bank accounts.")
+      }
+    }
+  }
+
+  BiRel(customerA, SystemAA, "Uses")
+  BiRel(SystemAA, SystemE, "Uses")
+  Rel(SystemAA, SystemC, "Sends e-mails", "SMTP")
+  Rel(SystemC, customerA, "Sends e-mails to")
+
+  UpdateElementStyle(customerA, $fontColor="red", $bgColor="grey", $borderColor="red")
+  UpdateRelStyle(customerA, SystemAA, $textColor="blue", $lineColor="blue", $offsetX="5")
+  UpdateRelStyle(SystemAA, SystemE, $textColor="blue", $lineColor="blue", $offsetY="-10")
+  UpdateRelStyle(SystemAA, SystemC, $textColor="blue", $lineColor="blue", $offsetY="-40", $offsetX="-50")
+  UpdateRelStyle(SystemC, customerA, $textColor="red", $lineColor="red", $offsetX="-50", $offsetY="20")
+
+  UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
+]],
+    drawing = [[
+                                                                                                                                                                                                                                                                                                                                                                                                               System Context diagram for Internet Banking System
+┌─ BankBoundary0 [ENTERPRISE] ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   ┌─ BankBoundary [ENTERPRISE] ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │                                                                                                                                                                                                         │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ ┌─ BankBoundary2 [SYSTEM] ─────────────────────────────────────────────┐                                                  ┌─ BankBoundary3 [boundary] ────────────────────────────────────────────────┐ │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │                                                                      │                                                  │                                                                           │ │ │
+│ ┌───────────────────────────────────────┐                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      ┌──────────────────────────────┐   │ │                         ┌──────────────────────────────────────────┐ │   ╭──────────────────────────────────────────╮   │ ┌────────────────────────┐   ┌──────────────────────────────────────────┐ │ │ │
+│ │               «person»                │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ┌─────────────────────┐   │           «person»           │   │ │                         │             Banking System B             │ │   ├──────────────────────────────────────────┤   │ │        «queue»         │   │            «external» «queue»            │ │ │ │
+│ │          Banking Customer A           │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   ┌────────────────────┐   │ «external» «person» │   │      Banking Customer D      │   │ │ ┌───────────────────┐   │            [Software System]             │ │   │        Banking System D Database         │   │ │ Banking System F Queue │   │          Banking System G Queue          │ │ │ │
+│ ├───────────────────────────────────────┤                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │      «person»      │   │ Banking Customer C  │   ├──────────────────────────────┤   │ │ │ Banking System A  │   ├──────────────────────────────────────────┤ │   │            [Software System]             │   │ │   [Software System]    │   │            [Software System]             │ │ │ │
+│ │ A customer of the bank, with personal │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ Banking Customer B │   ├─────────────────────┤   │ A customer of the bank,      │   │ │ │ [Software System] │   │ A system of the bank, with personal bank │ │   ├──────────────────────────────────────────┤   │ ├────────────────────────┤   ├──────────────────────────────────────────┤ │ │ │
+│ │ bank accounts.                        │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   └────────────────────┘   │ desc                │   │ with personal bank accounts. │   │ │ └───────────────────┘   │ accounts. next line.                     │ │   │ A system of the bank, with personal bank │   │ │ A system of the bank.  │   │ A system of the bank, with personal bank │ │ │ │
+│ └───────────────────────────────────────┘                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            └─────────────────────┘   └──────────────────────────────┘   │ │                         └──────────────────────────────────────────┘ │   │ accounts.                                │   │ └────────────────────────┘   │ accounts.                                │ │ │ │
+│                     ▲ ▲                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           │ │                                                                      │   ╰──────────────────────────────────────────╯   │                              └──────────────────────────────────────────┘ │ │ │
+│                     │ │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           │ │                                                                      │                                                  │                                                                           │ │ │
+│                     │ │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           │ └──────────────────────────────────────────────────────────────────────┘                                                  └───────────────────────────────────────────────────────────────────────────┘ │ │
+│                     │ │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           │                                                                                                                                                                                                         │ │
+│                     │ └────────────────────────────────────────────────┐                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                                  │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                    Uses                                                │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                                  │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                                  │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     ▼                                                  │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│  ┌──────────────────────────────────────┐                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│  │       Internet Banking System        │                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│  │          [Software System]           │                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│  ├──────────────────────────────────────┤                       Sends e-mails to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  │                                                                                                                                                                                                         │ │
+│  │ Allows customers to view information │                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│  │ about their bank accounts, and make  │                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│  │ payments.                            │                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│  └────────────────────┬─────────────────┘                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     ▲ │                                                │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │ └──────────────────────────────────────┐         │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                        │         │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                    Uses                                Sends e-mails   │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                     [SMTP]       │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                        │         │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                        │         └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐                                                                                                                                    │ │
+│                     │                                        └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ │                                                                                                                                    │ │
+│                     └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐                                            │ │                                                                                                                                    │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │                     ▼                                            │ │                                                                                                                                    │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ ╭────────────────────────────────────────╮                       ▼ │                                                                                                                                    │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ ├────────────────────────────────────────┤   ┌─────────────────────┴──────────────────┐                                                                                                                 │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │               «external»               │   │               «external»               │                                                                                                                 │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │        Mainframe Banking System        │   │             E-mail system              │                                                                                                                 │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │           [Software System]            │   │           [Software System]            │                                                                                                                 │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ ├────────────────────────────────────────┤   ├────────────────────────────────────────┤                                                                                                                 │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │ Stores all of the core banking         │   │ The internal Microsoft Exchange e-mail │                                                                                                                 │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │ information about customers, accounts, │   │ system.                                │                                                                                                                 │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │ transactions, etc.                     │   └────────────────────────────────────────┘                                                                                                                 │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ ╰────────────────────────────────────────╯                                                                                                                                                              │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │                                                                                                                                                                                                         │ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   └─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               │
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "c4 example 3",
+    docs = { type = "c4", example = 3 },
+    source = [[
+C4Container
+title Container diagram for Internet Banking System
+
+System_Ext(email_system, "E-Mail System", "The internal Microsoft Exchange system", $tags="v1.0")
+Person(customer, Customer, "A customer of the bank, with personal bank accounts", $tags="v1.0")
+
+Container_Boundary(c1, "Internet Banking") {
+    Container(spa, "Single-Page App", "JavaScript, Angular", "Provides all the Internet banking functionality to customers via their web browser")
+    Container_Ext(mobile_app, "Mobile App", "C#, Xamarin", "Provides a limited subset of the Internet banking functionality to customers via their mobile device")
+    Container(web_app, "Web Application", "Java, Spring MVC", "Delivers the static content and the Internet banking SPA")
+    ContainerDb(database, "Database", "SQL Database", "Stores user registration information, hashed auth credentials, access logs, etc.")
+    ContainerDb_Ext(backend_api, "API Application", "Java, Docker Container", "Provides Internet banking functionality via API")
+
+}
+
+System_Ext(banking_system, "Mainframe Banking System", "Stores all of the core banking information about customers, accounts, transactions, etc.")
+
+Rel(customer, web_app, "Uses", "HTTPS")
+UpdateRelStyle(customer, web_app, $offsetY="60", $offsetX="90")
+Rel(customer, spa, "Uses", "HTTPS")
+UpdateRelStyle(customer, spa, $offsetY="-40")
+Rel(customer, mobile_app, "Uses")
+UpdateRelStyle(customer, mobile_app, $offsetY="-30")
+
+Rel(web_app, spa, "Delivers")
+UpdateRelStyle(web_app, spa, $offsetX="130")
+Rel(spa, backend_api, "Uses", "async, JSON/HTTPS")
+Rel(mobile_app, backend_api, "Uses", "async, JSON/HTTPS")
+Rel_Back(database, backend_api, "Reads from and writes to", "sync, JDBC")
+
+Rel(email_system, customer, "Sends e-mails to")
+UpdateRelStyle(email_system, customer, $offsetX="-45")
+Rel(backend_api, email_system, "Sends e-mails using", "sync, SMTP")
+UpdateRelStyle(backend_api, email_system, $offsetY="-60")
+Rel(backend_api, banking_system, "Uses", "sync/async, XML/HTTPS")
+UpdateRelStyle(backend_api, banking_system, $offsetY="-50", $offsetX="-140")
+]],
+    drawing = [[
+                                                   Container diagram for Internet Banking System
+                                         ┌────────────────────────────────────────┐
+                                         │               «external»               │
+                                         │             E-Mail System              │
+                                         │           [Software System]            │
+                                         ├────────────────────────────────────────┤
+                                         │ The internal Microsoft Exchange system │
+                                         └───────────────────┬────────────────────┘
+                                                             │ ▲
+                                                             │ └──────────────────────────────────────────┐
+                                                             │                                            │
+                                                      Sends e-mails to                                    │
+                                                             │                                            │
+                                                             ▼                                            │
+                                         ┌───────────────────────────────────────┐                        │
+                                         │               «person»                │                        │
+                                         │               Customer                │                        │
+                                         ├───────────────────────────────────────┤                        │
+                                         │ A customer of the bank, with personal │                        │
+                                         │ bank accounts                         │                        │
+                                         └───────────────────┬───────────────────┘                        │
+                                                             │                                            │
+                    ┌────────────────────────────────────────┼───────────────────────────┐                │
+                    │                                        │                           │                │
+                   Uses                                    Uses                          │                │
+                    │                                     [HTTPS]                        │                │
+                    │                                        │                           │                │
+                    │                                        │                           │                └──────────────────┐
+                    │                                        │                           └──────────────────┐                │
+                    │                                        │                                              │                │
+┌───────────────────│────────────────────────────────────────│─ Internet Banking [CONTAINER] ────────┐      │                │
+│                   ▼                                        │                                       │      │                │
+│ ┌───────────────────────────────────┐                      ▼                                       │      │                │
+│ │            «external»             │   ┌─────────────────────────────────────┐                    │      │                │
+│ │            Mobile App             │   │           Web Application           │                    │      │                │
+│ │     [Container: C#, Xamarin]      │   │    [Container: Java, Spring MVC]    │                    │    Uses      Sends e-mails using
+│ ├───────────────────────────────────┤   ├─────────────────────────────────────┤                    │   [HTTPS]       [sync, SMTP]
+│ │ Provides a limited subset of the  │   │ Delivers the static content and the │                    │      │                │
+│ │ Internet banking functionality to │   │ Internet banking SPA                │                    │      │                │
+│ │ customers via their mobile device │   └──────────────────┬──────────────────┘                    │      │                │
+│ └─────────────────┬─────────────────┘                      │                                       │      │                │
+│                   │                                        │                                       │      │                │
+│                   └──────────────────────┐                 └─┐                                     │  ┌───┘                │
+│                                          │                   │                                     │  │  ┌─────────────────┘
+│                                          │                   │                                     │  │  │
+│                                          │                Delivers                                 │  │  │
+│                                          │                   │                                     │  │  │
+│                                          │                   └─────────────┬──────────────────────────┘  │
+│                                          │                                 │                       │  ┌──┘
+│                                          │                                 ▼                       │  │
+│                                          │            ┌──────────────────────────────────────────┐ │  │
+│                                          │            │             Single-Page App              │ │  │
+│                                          │            │     [Container: JavaScript, Angular]     │ │  │
+│                                        Uses           ├──────────────────────────────────────────┤ │  │
+│                                 [async, JSON/HTTPS]   │ Provides all the Internet banking        │ │  │
+│                                          │            │ functionality to customers via their web │ │  │
+│                                          │            │ browser                                  │ │  │
+│                                          │            └────────────────────┬─────────────────────┘ │  │
+│                                          │                                 │                       │  │
+│                                          └────┐                            └─────┐                 │  │
+│                                               │                                  │                 │  │
+│                                               │                                Uses                │  │
+│                                               │                         [async, JSON/HTTPS]        │  │
+│                                               │                                  │                 │  │
+│                                               └──────────────────────────┬───────┘                 │  │
+│                                                                          │ ┌──────────────────────────┘
+│                                                                          ▼ │                       │
+│                                                     ╭──────────────────────┴──────────────────╮    │
+│                                                     ├─────────────────────────────────────────┤    │
+│                                                     │               «external»                │    │
+│                                                     │             API Application             │    │
+│                                                     │   [Container: Java, Docker Container]   │    │
+│                                                     ├─────────────────────────────────────────┤    │
+│                                                     │ Provides Internet banking functionality │    │
+│                                                     │ via API                                 │    │
+│                                                     ╰────────────────────┬────────────────────╯    │
+│                                                   ┌──────────────────────┴────────────────────────────────────────┐
+│                                                   │                                                │              │
+│                                        Reads from and writes to                                    │            Uses
+│                                              [sync, JDBC]                                          │   [sync/async, XML/HTTPS]
+│                                                   │                                                │              └────────┐
+│                                                   ▼                                                │                       ▼
+│                               ╭───────────────────────────────────────╮                            │   ┌────────────────────────────────────────┐
+│                               ├───────────────────────────────────────┤                            │   │               «external»               │
+│                               │               Database                │                            │   │        Mainframe Banking System        │
+│                               │       [Container: SQL Database]       │                            │   │           [Software System]            │
+│                               ├───────────────────────────────────────┤                            │   ├────────────────────────────────────────┤
+│                               │ Stores user registration information, │                            │   │ Stores all of the core banking         │
+│                               │ hashed auth credentials, access logs, │                            │   │ information about customers, accounts, │
+│                               │ etc.                                  │                            │   │ transactions, etc.                     │
+│                               ╰───────────────────────────────────────╯                            │   └────────────────────────────────────────┘
+│                                                                                                    │
+└────────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "c4 example 4",
+    docs = { type = "c4", example = 4 },
+    source = [[
+C4Component
+title Component diagram for Internet Banking System - API Application
+
+Container(spa, "Single Page Application", "javascript and angular", "Provides all the internet banking functionality to customers via their web browser.")
+Container(ma, "Mobile App", "Xamarin", "Provides a limited subset to the internet banking functionality to customers via their mobile device.")
+ContainerDb(db, "Database", "Relational Database Schema", "Stores user registration information, hashed authentication credentials, access logs, etc.")
+System_Ext(mbs, "Mainframe Banking System", "Stores all of the core banking information about customers, accounts, transactions, etc.")
+
+Container_Boundary(api, "API Application") {
+    Component(sign, "Sign In Controller", "MVC Rest Controller", "Allows users to sign in to the internet banking system")
+    Component(accounts, "Accounts Summary Controller", "MVC Rest Controller", "Provides customers with a summary of their bank accounts")
+    Component(security, "Security Component", "Spring Bean", "Provides functionality related to singing in, changing passwords, etc.")
+    Component(mbsfacade, "Mainframe Banking System Facade", "Spring Bean", "A facade onto the mainframe banking system.")
+
+    Rel(sign, security, "Uses")
+    Rel(accounts, mbsfacade, "Uses")
+    Rel(security, db, "Read & write to", "JDBC")
+    Rel(mbsfacade, mbs, "Uses", "XML/HTTPS")
+}
+
+Rel_Back(spa, sign, "Uses", "JSON/HTTPS")
+Rel(spa, accounts, "Uses", "JSON/HTTPS")
+
+Rel(ma, sign, "Uses", "JSON/HTTPS")
+Rel(ma, accounts, "Uses", "JSON/HTTPS")
+
+UpdateRelStyle(spa, sign, $offsetY="-40")
+UpdateRelStyle(spa, accounts, $offsetX="40", $offsetY="40")
+
+UpdateRelStyle(ma, sign, $offsetX="-90", $offsetY="40")
+UpdateRelStyle(ma, accounts, $offsetY="-40")
+
+    UpdateRelStyle(sign, security, $offsetX="-160", $offsetY="10")
+    UpdateRelStyle(accounts, mbsfacade, $offsetX="140", $offsetY="10")
+    UpdateRelStyle(security, db, $offsetY="-40")
+    UpdateRelStyle(mbsfacade, mbs, $offsetY="-40")
+]],
+    drawing = [[
+                                                            Component diagram for Internet Banking System - API Application
+                                                  ┌────────────────────────────────────┐
+                                                  │             Mobile App             │
+                                                  │        [Container: Xamarin]        │
+                                                  ├────────────────────────────────────┤
+                                                  │ Provides a limited subset to the   │
+                                                  │ internet banking functionality to  │
+                                                  │ customers via their mobile device. │
+                                                  └─────────────────┬──────────────────┘
+                                            ┌───────────────────────┴────────────────────────┐
+                                            │                                                │
+                                           Uses                                              │
+                                       [JSON/HTTPS]                                          │
+                                            │                                                └──────────────────────────────────────────┐
+                                            └────────────────────────────────────────────────────────┐                                  │
+                                                                                                     │                                  │
+                                                                              ┌──────────────────────│─ API Application [CONTAINER] ─┐  │
+                                                                              │                      ▼                               │  │
+                                                                              │ ┌─────────────────────────────────────────┐          │  │
+                                                                              │ │           Sign In Controller            │          │  │
+                                                                              │ │    [Component: MVC Rest Controller]     │          │  │
+                                                                              │ ├─────────────────────────────────────────┤          │  │
+                                                                              │ │ Allows users to sign in to the internet │          │  │
+                                                                              │ │ banking system                          │          │  │
+                                                                              │ └────────────────────┬────────────────────┘          │  │
+                                                                              │                      │                               │  └─────────────────────┐
+                                                                              │   ┌──────────────────┴────────────────────────────────────────┐               │
+                                                                              │   │                                                  │        │               │
+                                                                              │  Uses                                                │       Uses            Uses
+                                                                              │   │                                                  │   [JSON/HTTPS]    [JSON/HTTPS]
+                                                                              │   └────────────────┐                                 │        │               └────────────────────────┐
+                                                                              │                    │                                 │        └───────────────┐                        │
+                                                                              │                    ▼                                 │                        ▼                        │
+                                                                              │ ┌──────────────────────────────────────┐             │   ┌──────────────────────────────────────────┐  │
+                                                                              │ │          Security Component          │             │   │         Single Page Application          │  │
+                                                                              │ │       [Component: Spring Bean]       │             │   │   [Container: javascript and angular]    │  │
+                                                                              │ ├──────────────────────────────────────┤             │   ├──────────────────────────────────────────┤  │
+                                                                              │ │ Provides functionality related to    │             │   │ Provides all the internet banking        │  │
+                                                                              │ │ singing in, changing passwords, etc. │             │   │ functionality to customers via their web │  │
+                                                                              │ └──────────────────┬───────────────────┘             │   │ browser.                                 │  │
+                                                                              │                    │                                 │   └────────────────────┬─────────────────────┘  │
+                     ┌─────────────────────────────────────────────────────────────────────────────┘                                 │  ┌─────────────────────│────────────────────────┘
+                     │                                              ┌───────────────────────────────────────────────────────────────────│─────────────────────┘
+                     │                                              │         │                                                      │  │
+              Read & write to                                      Uses       │                                                      │  │
+                  [JDBC]                                       [JSON/HTTPS]   │                                                      │  │
+                     │                                              └──────────────────────────────┬────────────────────────────────────┘
+                     ▼                                                        │                    │                                 │
+╭─────────────────────────────────────────╮                                   │                    ▼                                 │
+├─────────────────────────────────────────┤                                   │ ┌──────────────────────────────────────┐             │
+│                Database                 │                                   │ │     Accounts Summary Controller      │             │
+│ [Container: Relational Database Schema] │                                   │ │   [Component: MVC Rest Controller]   │             │
+├─────────────────────────────────────────┤                                   │ ├──────────────────────────────────────┤             │
+│ Stores user registration information,   │                                   │ │ Provides customers with a summary of │             │
+│ hashed authentication credentials,      │                                   │ │ their bank accounts                  │             │
+│ access logs, etc.                       │                                   │ └──────────────────┬───────────────────┘             │
+╰─────────────────────────────────────────╯                                   │                    │                                 │
+                                                                              │   ┌────────────────┘                                 │
+                                                                              │   │                                                  │
+                                                                              │  Uses                                                │
+                                                                              │   └────────────────┐                                 │
+                                                                              │                    ▼                                 │
+                                                                              │ ┌─────────────────────────────────────┐              │
+                                                                              │ │   Mainframe Banking System Facade   │              │
+                                                                              │ │      [Component: Spring Bean]       │              │
+                                                                              │ ├─────────────────────────────────────┤              │
+                                                                              │ │ A facade onto the mainframe banking │              │
+                                                                              │ │ system.                             │              │
+                                                                              │ └──────────────────┬──────────────────┘              │
+                                                                              │                    │                                 │
+                                                                              └────────────────────│─────────────────────────────────┘
+                                                                                ┌──────────────────┘
+                                                                                │
+                                                                              Uses
+                                                                           [XML/HTTPS]
+                                                                                │
+                                                                                ▼
+                                                            ┌────────────────────────────────────────┐
+                                                            │               «external»               │
+                                                            │        Mainframe Banking System        │
+                                                            │           [Software System]            │
+                                                            ├────────────────────────────────────────┤
+                                                            │ Stores all of the core banking         │
+                                                            │ information about customers, accounts, │
+                                                            │ transactions, etc.                     │
+                                                            └────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "c4 example 5",
+    docs = { type = "c4", example = 5 },
+    source = [[
+C4Dynamic
+title Dynamic diagram for Internet Banking System - API Application
+
+ContainerDb(c4, "Database", "Relational Database Schema", "Stores user registration information, hashed authentication credentials, access logs, etc.")
+Container(c1, "Single-Page Application", "JavaScript and Angular", "Provides all of the Internet banking functionality to customers via their web browser.")
+Container_Boundary(b, "API Application") {
+  Component(c3, "Security Component", "Spring Bean", "Provides functionality Related to signing in, changing passwords, etc.")
+  Component(c2, "Sign In Controller", "Spring MVC Rest Controller", "Allows users to sign in to the Internet Banking System.")
+}
+Rel(c1, c2, "Submits credentials to", "JSON/HTTPS")
+Rel(c2, c3, "Calls isAuthenticated() on")
+Rel(c3, c4, "select * from users where username = ?", "JDBC")
+
+UpdateRelStyle(c1, c2, $textColor="red", $offsetY="-40")
+UpdateRelStyle(c2, c3, $textColor="red", $offsetX="-40", $offsetY="60")
+UpdateRelStyle(c3, c4, $textColor="red", $offsetY="-40", $offsetX="10")
+]],
+    drawing = [[
+Dynamic diagram for Internet Banking System - API Application
+    ┌──────────────────────────────────────────┐
+    │         Single-Page Application          │
+    │   [Container: JavaScript and Angular]    │
+    ├──────────────────────────────────────────┤
+    │ Provides all of the Internet banking     │
+    │ functionality to customers via their web │
+    │ browser.                                 │
+    └────────────────────┬─────────────────────┘
+                         │
+                         │
+             1: Submits credentials to
+                   [JSON/HTTPS]
+                         │
+                         │
+  ┌──────────────────────│─ API Application [CONTAINER] ─┐
+  │                      ▼                               │
+  │ ┌─────────────────────────────────────────┐          │
+  │ │           Sign In Controller            │          │
+  │ │ [Component: Spring MVC Rest Controller] │          │
+  │ ├─────────────────────────────────────────┤          │
+  │ │ Allows users to sign in to the Internet │          │
+  │ │ Banking System.                         │          │
+  │ └────────────────────┬────────────────────┘          │
+  │                      │                               │
+  │                      │                               │
+  │        2: Calls isAuthenticated() on                 │
+  │                      │                               │
+  │                      ▼                               │
+  │   ┌──────────────────────────────────────┐           │
+  │   │          Security Component          │           │
+  │   │       [Component: Spring Bean]       │           │
+  │   ├──────────────────────────────────────┤           │
+  │   │ Provides functionality Related to    │           │
+  │   │ signing in, changing passwords, etc. │           │
+  │   └──────────────────┬───────────────────┘           │
+  │                      │                               │
+  └──────────────────────│───────────────────────────────┘
+                         │
+                         │
+      3: select * from users where username =
+                         ?
+                      [JDBC]
+                         │
+                         ▼
+    ╭─────────────────────────────────────────╮
+    ├─────────────────────────────────────────┤
+    │                Database                 │
+    │ [Container: Relational Database Schema] │
+    ├─────────────────────────────────────────┤
+    │ Stores user registration information,   │
+    │ hashed authentication credentials,      │
+    │ access logs, etc.                       │
+    ╰─────────────────────────────────────────╯
+]],
+  },
+  {
+    name = "c4 example 6",
+    docs = { type = "c4", example = 6 },
+    source = [[
+C4Deployment
+title Deployment Diagram for Internet Banking System - Live
+
+Deployment_Node(mob, "Customer's mobile device", "Apple IOS or Android"){
+    Container(mobile, "Mobile App", "Xamarin", "Provides a limited subset of the Internet Banking functionality to customers via their mobile device.")
+}
+
+Deployment_Node(comp, "Customer's computer", "Microsoft Windows or Apple macOS"){
+    Deployment_Node(browser, "Web Browser", "Google Chrome, Mozilla Firefox,<br/> Apple Safari or Microsoft Edge"){
+        Container(spa, "Single Page Application", "JavaScript and Angular", "Provides all of the Internet Banking functionality to customers via their web browser.")
+    }
+}
+
+Deployment_Node(plc, "Big Bank plc", "Big Bank plc data center"){
+    Deployment_Node(dn, "bigbank-api*** x8", "Ubuntu 16.04 LTS"){
+        Deployment_Node(apache, "Apache Tomcat", "Apache Tomcat 8.x"){
+            Container(api, "API Application", "Java and Spring MVC", "Provides Internet Banking functionality via a JSON/HTTPS API.")
+        }
+    }
+    Deployment_Node(bb2, "bigbank-web*** x4", "Ubuntu 16.04 LTS"){
+        Deployment_Node(apache2, "Apache Tomcat", "Apache Tomcat 8.x"){
+            Container(web, "Web Application", "Java and Spring MVC", "Delivers the static content and the Internet Banking single page application.")
+        }
+    }
+    Deployment_Node(bigbankdb01, "bigbank-db01", "Ubuntu 16.04 LTS"){
+        Deployment_Node(oracle, "Oracle - Primary", "Oracle 12c"){
+            ContainerDb(db, "Database", "Relational Database Schema", "Stores user registration information, hashed authentication credentials, access logs, etc.")
+        }
+    }
+    Deployment_Node(bigbankdb02, "bigbank-db02", "Ubuntu 16.04 LTS") {
+        Deployment_Node(oracle2, "Oracle - Secondary", "Oracle 12c") {
+            ContainerDb(db2, "Database", "Relational Database Schema", "Stores user registration information, hashed authentication credentials, access logs, etc.")
+        }
+    }
+}
+
+Rel(mobile, api, "Makes API calls to", "json/HTTPS")
+Rel(spa, api, "Makes API calls to", "json/HTTPS")
+Rel_U(web, spa, "Delivers to the customer's web browser")
+Rel(api, db, "Reads from and writes to", "JDBC")
+Rel(api, db2, "Reads from and writes to", "JDBC")
+Rel_R(db, db2, "Replicates data to")
+
+UpdateRelStyle(spa, api, $offsetY="-40")
+UpdateRelStyle(web, spa, $offsetY="-40")
+UpdateRelStyle(api, db, $offsetY="-20", $offsetX="5")
+UpdateRelStyle(api, db2, $offsetX="-40", $offsetY="-20")
+UpdateRelStyle(db, db2, $offsetY="-10")
+]],
+    drawing = [[
+                                                                                                        Deployment Diagram for Internet Banking System - Live
+                                                        ┌─ Big Bank plc [Big Bank plc data center] ──────────────────────────────────────────────────┐
+                                                        │                                                                                            │
+                                                        │ ┌─ bigbank-web*** x4 [Ubuntu 16.04 LTS] ──────┐                                            │
+                                                        │ │                                             │                                            │
+                                                        │ │ ┌─ Apache Tomcat [Apache Tomcat 8.x] ─────┐ │                                            │
+                                                        │ │ │                                         │ │                                            │
+                                                        │ │ │ ┌─────────────────────────────────────┐ │ │                                            │
+                                                        │ │ │ │           Web Application           │ │ │                                            │
+                                                        │ │ │ │  [Container: Java and Spring MVC]   │ │ │                                            │
+                                                        │ │ │ ├─────────────────────────────────────┤ │ │                                            │
+                                                        │ │ │ │ Delivers the static content and the │ │ │                                            │
+                                                        │ │ │ │ Internet Banking single page        │ │ │                                            │
+                                                        │ │ │ │ application.                        │ │ │                                            │
+                                                        │ │ │ └──────────────────┬──────────────────┘ │ │                                            │
+                                                        │ │ │                    │                    │ │                                            │
+                                                        │ │ └────────────────────│────────────────────┘ │                                            │
+                                                        │ │                      │                      │                                            │
+                                                        │ └──────────────────────│──────────────────────┘                                            │
+                                                        │                        └─────────────────────────────────────────────────────────────────────────────────────────┐
+                                                        │                                                                                            │                     │
+                                                        │                                                                                            │   Delivers to the customer's web browser
+                                                        │                                                                                            │                     └──────┐
+                                                        │                                                                                            │                            │
+                                                        │                                                                                            │   ┌────────────────────────│─ Customer's computer [Microsoft Windows or Apple macOS] ─────────────────────────┐
+                                                        │                                                                                            │   │                        │                                                                                  │
+┌─ Customer's mobile device [Apple IOS or Android] ─┐   │                                                                                            │   │ ┌──────────────────────│─ Web Browser [Google Chrome, Mozilla Firefox, Apple Safari or Microsoft Edge] ─┐ │
+│                                                   │   │                                                                                            │   │ │                      ▼                                                                                │ │
+│ ┌────────────────────────────────────┐            │   │                                                                                            │   │ │ ┌──────────────────────────────────────────┐                                                          │ │
+│ │             Mobile App             │            │   │                                                                                            │   │ │ │         Single Page Application          │                                                          │ │
+│ │        [Container: Xamarin]        │            │   │                                                                                            │   │ │ │   [Container: JavaScript and Angular]    │                                                          │ │
+│ ├────────────────────────────────────┤            │   │                                                                                            │   │ │ ├──────────────────────────────────────────┤                                                          │ │
+│ │ Provides a limited subset of the   │            │   │                                                                                            │   │ │ │ Provides all of the Internet Banking     │                                                          │ │
+│ │ Internet Banking functionality to  │            │   │                                                                                            │   │ │ │ functionality to customers via their web │                                                          │ │
+│ │ customers via their mobile device. │            │   │                                                                                            │   │ │ │ browser.                                 │                                                          │ │
+│ └─────────────────┬──────────────────┘            │   │                                                                                            │   │ │ └────────────────────┬─────────────────────┘                                                          │ │
+│                   │                               │   │                                                                                            │   │ │                      │                                                                                │ │
+└───────────────────│───────────────────────────────┘   │                                                                                            │   │ └──────────────────────│────────────────────────────────────────────────────────────────────────────────┘ │
+                    │                                   │                                                                                            │   │                        │                                                                                  │
+                    │                                   │                                                                                            │   └────────────────────────│──────────────────────────────────────────────────────────────────────────────────┘
+                    │                                   │                                                                                            │           ┌────────────────┘
+                    │                                   │                                                                                            │           │
+            Makes API calls to                          │                                                                                            │   Makes API calls to
+               [json/HTTPS]                             │                                                                                            │      [json/HTTPS]
+                    └──────────────────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────┘
+                                                        │                          │                                                                 │
+                                                        │ ┌────────────────────────│─ bigbank-api*** x8 [Ubuntu 16.04 LTS] ─┐                        │
+                                                        │ │                        │                                        │                        │
+                                                        │ │ ┌──────────────────────│─ Apache Tomcat [Apache Tomcat 8.x] ─┐  │                        │
+                                                        │ │ │                      ▼                                     │  │                        │
+                                                        │ │ │ ┌─────────────────────────────────────────┐                │  │                        │
+                                                        │ │ │ │             API Application             │                │  │                        │
+                                                        │ │ │ │    [Container: Java and Spring MVC]     │                │  │                        │
+                                                        │ │ │ ├─────────────────────────────────────────┤                │  │                        │
+                                                        │ │ │ │ Provides Internet Banking functionality │                │  │                        │
+                                                        │ │ │ │ via a JSON/HTTPS API.                   │                │  │                        │
+                                                        │ │ │ └────────────────────┬────────────────────┘                │  │                        │
+                                                        │ │ │                      │                                     │  │                        │
+                                                        │ │ └──────────────────────│─────────────────────────────────────┘  │                        │
+                                                        │ │                        │                                        │                        │
+                                                        │ └────────────────────────│────────────────────────────────────────┘                        │
+                                                        │             ┌────────────┴──┐                                                              │
+                                                        │             │               │                                                              │
+                                                        │  Reads from and writes to   │                                                              │
+                                                        │           [JDBC]            │                                                              │
+                                                        │             └────────────┐  └───────────────────────────────────────────────┐              │
+                                                        │                          │                                                  │              │
+                                                        │ ┌────────────────────────│─ bigbank-db01 [Ubuntu 16.04 LTS] ─┐              │              │
+                                                        │ │                        │                                   │              │              │
+                                                        │ │ ┌──────────────────────│─ Oracle - Primary [Oracle 12c] ─┐ │              │              │
+                                                        │ │ │                      ▼                                 │ │              │              │
+                                                        │ │ │ ╭─────────────────────────────────────────╮            │ │              │              │
+                                                        │ │ │ ├─────────────────────────────────────────┤            │ │              │              │
+                                                        │ │ │ │                Database                 │            │ │              │              │
+                                                        │ │ │ │ [Container: Relational Database Schema] │            │ │   Reads from and writes to  │
+                                                        │ │ │ ├─────────────────────────────────────────┤            │ │            [JDBC]           │
+                                                        │ │ │ │ Stores user registration information,   │            │ │              │              │
+                                                        │ │ │ │ hashed authentication credentials,      │            │ │              │              │
+                                                        │ │ │ │ access logs, etc.                       │            │ │              │              │
+                                                        │ │ │ ╰────────────────────┬────────────────────╯            │ │              │              │
+                                                        │ │ │                      │                                 │ │              │              │
+                                                        │ │ └──────────────────────│─────────────────────────────────┘ │              │              │
+                                                        │ │                        │                                   │              │              │
+                                                        │ └────────────────────────│───────────────────────────────────┘              │              │
+                                                        │          ┌───────────────┘                                                  │              │
+                                                        │          │            ┌─────────────────────────────────────────────────────┘              │
+                                                        │          │            │                                                                    │
+                                                        │  Replicates data to   │                                                                    │
+                                                        │          └────────────┴──┐                                                                 │
+                                                        │                          │                                                                 │
+                                                        │ ┌────────────────────────│─ bigbank-db02 [Ubuntu 16.04 LTS] ───┐                           │
+                                                        │ │                        │                                     │                           │
+                                                        │ │ ┌──────────────────────│─ Oracle - Secondary [Oracle 12c] ─┐ │                           │
+                                                        │ │ │                      ▼                                   │ │                           │
+                                                        │ │ │ ╭─────────────────────────────────────────╮              │ │                           │
+                                                        │ │ │ ├─────────────────────────────────────────┤              │ │                           │
+                                                        │ │ │ │                Database                 │              │ │                           │
+                                                        │ │ │ │ [Container: Relational Database Schema] │              │ │                           │
+                                                        │ │ │ ├─────────────────────────────────────────┤              │ │                           │
+                                                        │ │ │ │ Stores user registration information,   │              │ │                           │
+                                                        │ │ │ │ hashed authentication credentials,      │              │ │                           │
+                                                        │ │ │ │ access logs, etc.                       │              │ │                           │
+                                                        │ │ │ ╰─────────────────────────────────────────╯              │ │                           │
+                                                        │ │ │                                                          │ │                           │
+                                                        │ │ └──────────────────────────────────────────────────────────┘ │                           │
+                                                        │ │                                                              │                           │
+                                                        │ └──────────────────────────────────────────────────────────────┘                           │
+                                                        │                                                                                            │
+                                                        └────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "c4 container shop",
+    source = [[
+C4Container
+    title Online shop
+    Person(buyer, "Buyer", "Looks for things and buys them.")
+    System_Boundary(shop, "Shop") {
+        Container(web, "Web shop", "Lua, LÖVE", "Shows what there is to buy, and takes the orders of everyone who wants one of them.")
+        ContainerQueue(orders, "Orders", "AMQP")
+        ContainerDb(stock, "Stock", "PostgreSQL", "What is left.")
+    }
+    System_Ext(post, "Post")
+    Rel(buyer, web, "Orders with", "HTTPS")
+    Rel_R(web, orders, "Sends to")
+    BiRel(web, stock, "Counts", "SQL")
+    Rel_Back(post, orders, "Tells")
+    UpdateElementStyle(buyer, $bgColor="grey")
+]],
+    drawing = [[
+                           Online shop
+      ┌─────────────────────────────────┐
+      │            «person»             │
+      │              Buyer              │
+      ├─────────────────────────────────┤
+      │ Looks for things and buys them. │
+      └────────────────┬────────────────┘
+                       │
+                       │
+                  Orders with
+                    [HTTPS]
+                       │
+                       │
+┌─ Shop [SYSTEM] ──────│─────────────────────────────────────────┐
+│                      ▼                                         │
+│ ┌─────────────────────────────────────────┐                    │
+│ │                Web shop                 │                    │
+│ │         [Container: Lua, LÖVE]          │                    │
+│ ├─────────────────────────────────────────┤                    │
+│ │ Shows what there is to buy, and takes   │                    │
+│ │ the orders of everyone who wants one of │                    │
+│ │ them.                                   │                    │
+│ └────────────────────┬────────────────────┘                    │
+│                      │ ▲                                       │
+│                      │ └────────────────────────┐              │
+│                      │                          │              │
+│                   Sends to                    Counts           │
+│                      │                        [SQL]            │
+│                      │                          │              │
+│                      │                          │              │
+│                      │                          ▼              │
+│                      ▼             ╭─────────────────────────╮ │
+│            ┌───────────────────┐   ├─────────────────────────┤ │
+│            │      «queue»      │   │          Stock          │ │
+│            │      Orders       │   │ [Container: PostgreSQL] │ │
+│            │ [Container: AMQP] │   ├─────────────────────────┤ │
+│            └─────────┬─────────┘   │ What is left.           │ │
+│                      │             ╰─────────────────────────╯ │
+│                      │                                         │
+└──────────────────────│─────────────────────────────────────────┘
+                       │
+                       │
+                     Tells
+                       │
+                       ▼
+             ┌───────────────────┐
+             │    «external»     │
+             │       Post        │
+             │ [Software System] │
+             └───────────────────┘
+]],
+  },
+  {
+    name = "c4 numbered relations and an empty node",
+    source = [[
+C4Dynamic
+    Person_Ext(user, "User")
+    Deployment_Node(server, "Server", "Debian") {
+        Node(empty, "Spare", "Debian", "Does nothing yet.") {
+        }
+        Component(api, "API", "Lua")
+    }
+    RelIndex(1, user, api, "Asks")
+    RelIndex(2, api, user, "Answers")
+    Rel(user, empty, "Looks at")
+]],
+    drawing = [[
+                             ┌─────────────────────┐
+                             │ «external» «person» │
+                             │        User         │
+                             └──────────┬──────────┘
+                                        │ ▲
+      ┌─────────────────────────────────┴─│────────────────────────────────┐
+      │           ┌───────────────────────┘                                │
+      │           │                                                        │
+   1: Asks    2: Answers                                              3: Looks at
+      │           │                                                        │
+      └────┐ ┌────┘                                                        │
+           │ │                                                             │
+┌──────────│─│─────────────────────────────────────────────────────────────│─ Server [Debian] ─┐
+│          │ │                                                             ▼                   │
+│          ▼ │                                                   ┌───────────────────┐         │
+│ ┌──────────┴───────┐                                           │       Spare       │         │
+│ │       API        │                                           │     [Debian]      │         │
+│ │ [Component: Lua] │                                           ├───────────────────┤         │
+│ └──────────────────┘                                           │ Does nothing yet. │         │
+│                                                                └───────────────────┘         │
+│                                                                                              │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
 ]],
   },
   {

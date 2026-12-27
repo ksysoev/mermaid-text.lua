@@ -36,8 +36,10 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
         (lines,   (type)  (limits)   flowchart    graph    layout           lines, chunks
          title)                      requirement  graph    layout
                                      state        graph    layout
+                                     class        graph    layout
                                      er           graph    layout
                                      agentflow    graph    layout
+                                     c4           graph    layout
                                      block                 block_layout
                                      sequence              sequence_layout
 ```
@@ -45,22 +47,24 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/block.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/block.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `state.lua` | new | Parser of state diagrams, to the model of a flowchart |
+| `class.lua` | new | Parser of class diagrams, to the model of a flowchart |
 | `requirement.lua`, `er.lua` | new | Parsers of requirement and ER diagrams, to the model of a flowchart |
 | `agentflow.lua` | new | Parser of agentflow diagrams, to the model of a flowchart |
+| `c4.lua` | new | Parser of C4 diagrams, to the model of a flowchart |
 | `flow_scanner.lua` | `flowchart.lua`, in part | What the parsers of flowcharts, agentflow diagrams and block diagrams share: header, texts in brackets, chains of links, styling |
 | `block.lua` | new | Parser of block diagrams, to a model of its own: a tree of blocks, and links |
-| `graph.lua` | same | Model of a flowchart, a state diagram, a requirement diagram, an ER diagram and an agentflow diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
+| `graph.lua` | same | Model of a flowchart, a state diagram, a class diagram, a requirement diagram, an ER diagram, an agentflow diagram and a C4 diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `block_layout.lua` | new | Layout of block diagrams: a grid in each block, with more room as the links need it |
 | `block_router.lua` | new | Paths of the links of a block diagram around its blocks: a search over the cells, with a limit on its steps |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
 | `errors.lua` | new | Why a diagram is not drawn: the kinds and their messages |
-| `text.lua` | same | Labels: `<br>`, entity codes, trimming |
+| `text.lua` | same | Labels: `<br>`, entity codes, trimming, type parameters, wrapping to a width |
 | `measure.lua` | new | Default character splitting and width |
 | `unicode.lua` | new, generated | The character ranges `measure.lua` reads |
 | `util.lua` | new | The few `vim.*` helpers the code uses |
@@ -184,8 +188,8 @@ they cannot wait.
 
 After 0.1.0 the package learns the other diagram types of Mermaid, in this order:
 
-1. State, class and ER (drawn) diagrams.
-2. The rest of the graph family: requirement (drawn), C4, use case, swimlanes (drawn), agentflow (drawn), architecture, block (drawn).
+1. State, class and ER diagrams (drawn).
+2. The rest of the graph family: requirement (drawn), C4 (drawn), use case, swimlanes (drawn), agentflow (drawn), architecture, block (drawn).
 3. Trees, lists and lanes, from mindmaps to ZenUML.
 4. Charts. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such as percent bars.
 
@@ -207,6 +211,8 @@ Made on 2026-12-26.
 7. **Front matter:** only its `title` is used, as a line above the drawing. Its `config`, and directives, set options of
    Mermaid's own layout and look, which do not apply to text. The title is found by its line, without a YAML parser.
 8. **Comments:** `%%` ends a line after white space, except in quotes, brackets, bars or the text of a link,
-   where it may be text. In an ER diagram, whose relationships are written with brackets and bars, only quotes count.
+   where it may be text. In ER and class diagrams, whose relations are written with brackets, bars and dashes that
+   nothing closes, only quotes count, and in a class diagram backticks and the braces of a class: on the lines between
+   those, only one that starts with `%%` is a comment.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).

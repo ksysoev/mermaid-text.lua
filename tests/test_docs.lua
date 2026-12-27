@@ -7,7 +7,9 @@
 local MiniTest = require("mini.test")
 
 local agentflow = require("mermaid_text.agentflow")
+local c4 = require("mermaid_text.c4")
 local check = require("tests.check")
+local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
 local mermaid = require("mermaid_text")
@@ -30,6 +32,10 @@ local CHECKS = {
     local graph = assert(agentflow.parse(assert(read(source, neovim)).lines, neovim))
     eq(check.problem(graph), nil)
   end,
+  c4 = function(source)
+    local graph = assert(c4.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
   -- The invariants of tests/check.lua.
   flowchart = function(source)
     local graph = assert(flowchart.parse(assert(read(source, neovim)).lines, neovim))
@@ -37,6 +43,10 @@ local CHECKS = {
   end,
   state = function(source)
     local graph = assert(state.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
+  class = function(source)
+    local graph = assert(class.parse(assert(read(source, neovim)).lines, neovim))
     eq(check.problem(graph), nil)
   end,
   er = function(source)

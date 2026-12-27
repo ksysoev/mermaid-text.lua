@@ -271,9 +271,10 @@ end
 
 ---Read `: text` at the position, if it is there.
 ---@param state mermaid_text.state.State
+---@param note? boolean whether it is the text of a note, which wraps
 ---@return string[]|false|nil lines false when there is none, nil on an error
 ---@return mermaid_text.Error|nil err
-local function read_text(state)
+local function read_text(state, note)
   local after = state.text:match("^%s*:()", state.pos)
   if not after or state.text:sub(after, after) == ":" then
     return false
@@ -286,7 +287,7 @@ local function read_text(state)
     skip_spaces(state)
     return cannot_parse(state)
   end
-  return read_lines(state, raw)
+  return read_lines(state, note and Text.keep_nbsp(raw) or raw)
 end
 
 ---@param state mermaid_text.state.State
@@ -428,6 +429,17 @@ local function read_declaration(state)
   return true
 end
 
+---Put a note beside a state, its text wrapped.
+---@param state mermaid_text.state.State
+---@param record mermaid_text.state.Record
+---@param side "left"|"right"
+---@param lines string[]|false false for a blank note
+---@param lnum integer
+local function add_note(state, record, side, lines, lnum)
+  local text = Text.wrap(lines or { "" }, Text.NOTE_WIDTH, state.measure)
+  table.insert(record.notes, { side = side, text = text, lnum = lnum })
+end
+
 ---Read what is after `note`: a note on one line, the first line of a longer one, or a floating note, which is
 ---not drawn in Mermaid either.
 ---@param state mermaid_text.state.State
@@ -459,12 +471,11 @@ local function read_note(state)
     state.pos = #state.text + 1
   elseif state.text:find("^%s*:", state.pos) then
     local lines
-    lines, err = read_text(state)
+    lines, err = read_text(state, true)
     if lines == nil then
       return nil, err
     end
-    -- A note may be blank.
-    table.insert(record.notes, { side = side, text = lines or { "" }, lnum = state.lnum })
+    add_note(state, record, side, lines, state.lnum)
     return true
   end
   state.note = { record = record, side = side, text = {}, lnum = state.lnum }
@@ -495,11 +506,11 @@ local function read_note_line(state)
   while note.text[1] == "" do
     table.remove(note.text, 1)
   end
-  local lines, err = read_lines(state, table.concat(note.text, "<br>"))
+  local lines, err = read_lines(state, Text.keep_nbsp(table.concat(note.text, "<br>")))
   if lines == nil then
     return nil, err
   end
-  table.insert(note.record.notes, { side = note.side, text = lines or { "" }, lnum = note.lnum })
+  add_note(state, note.record, note.side, lines, note.lnum)
   return true
 end
 
