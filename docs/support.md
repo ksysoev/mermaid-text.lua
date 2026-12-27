@@ -1,0 +1,68 @@
+# Supported diagram types
+
+The 34 diagram types of Mermaid v13.0.0 and what this package does with each. A type is a page of Mermaid's
+documentation. The types that are not drawn give an error of the kind `unsupported`; for them, the last column is the
+plan, which may change until the type is drawn.
+
+In Mermaid the bare keyword is the official one, and the form with `-beta`, where there is one, is an alias of it.
+
+## Flowcharts and sequence diagrams
+
+| Type | Keywords | Drawn | Shape of the drawing |
+| --- | --- | --- | --- |
+| [Flowchart](https://mermaid.js.org/syntax/flowchart.html) | `flowchart`, `graph` | yes | Boxes in ranks, joined by lines with arrowheads; subgraphs are frames |
+| [Sequence](https://mermaid.js.org/syntax/sequenceDiagram.html) | `sequenceDiagram` | yes | Participants in a row, with lifelines down and messages across; blocks are frames |
+
+Mermaid's `flowchart-elk`, a flowchart with another layout, is not drawn.
+
+## Graph family
+
+Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
+
+| Type | Keywords | Drawn | Shape of the drawing |
+| --- | --- | --- | --- |
+| [State](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2`, `stateDiagram` | no | Rounded boxes; `●` and `◉` for start and end; composite states are frames |
+| [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram`, `classDiagram-v2` | no | Boxes with compartments for attributes and methods; UML line ends |
+| [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | no | Boxes with a table of attributes; crow's-foot line ends |
+| [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | no | Boxes with the fields as rows; arrows labelled with the relation |
+| [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`, `c4-beta` | no | Boxes with name, technology and wrapped description; boundaries are frames |
+| [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | no | Stick figures for actors and rounded boxes for use cases; the system is a frame |
+| [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | no | A flowchart in lanes, each a band across the whole drawing |
+| [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | no | Boxes shaped by the kind of step; flows are frames |
+| [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | no | Services as boxes, placed by the sides their lines leave from; groups are frames |
+| [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | no | Boxes on the grid of columns the source gives, with a layout of its own |
+
+## Trees, lists and lanes
+
+| Type | Keywords | Drawn | Shape of the drawing |
+| --- | --- | --- | --- |
+| [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | no | A tree that grows to the right from its root |
+| [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | no | A tree of lines downwards, like a listing of folders |
+| [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | no | Columns side by side, with a box for each task |
+| [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | no | A list down a vertical line, a point for each period |
+| [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | no | Tasks by section, each with its score as a bar and its actors |
+| [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph` | no | Commits as points on a lane for each branch |
+| [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | no | Rows of 32 bits, split into fields |
+| [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | no | A horizontal spine that ends in the effect, with the causes above and below it |
+| [JSON and YAML](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta`, `yaml`, `yaml-beta` | no | A tree of keys and values |
+| [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | no | A grid: time from left to right, a lane for each kind of step |
+| [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
+| [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
+| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
+
+## Charts
+
+A chart fills a width in cells. Its series are told apart by the fills `█ ▓ ▒ ░` and a legend. Four types have no
+faithful shape in text, so a substitute will show their data: pie, radar, venn and sankey.
+
+| Type | Keywords | Drawn | Shape of the drawing |
+| --- | --- | --- | --- |
+| [Gantt](https://mermaid.js.org/syntax/gantt.html) | `gantt` | no | A row for each task, with a bar on an axis of dates |
+| [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart`, `xychart-beta` | no | Bars and lines between two axes |
+| [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | no | A frame split in four, with the points at their places |
+| [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap`, `treemap-beta` | no | Nested boxes with areas proportional to their values |
+| [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | no | Components at their places in a frame: visibility up, evolution to the right |
+| [Pie](https://mermaid.js.org/syntax/pie.html) | `pie` | no | Substitute: a bar for each slice, with its percentage |
+| [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | no | Substitute: a group of bars for each axis, one bar for each curve |
+| [Venn](https://mermaid.js.org/syntax/venn.html) | `venn`, `venn-beta` | no | Substitute: a list of the regions, each with its sets and its text |
+| [Sankey](https://mermaid.js.org/syntax/sankey.html) | `sankey`, `sankey-beta` | no | Substitute: a list of the flows by source, with bars proportional to their values |
