@@ -35,6 +35,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
 end
 
 local Canvas = require("mermaid_text.canvas")
+local errors = require("mermaid_text.errors")
 
 local M = {}
 
@@ -690,10 +691,10 @@ end
 ---@param sequence mermaid_text.Sequence
 ---@param max_width? integer the most columns of a drawing; default any number
 ---@return mermaid_text.Canvas|nil canvas
----@return string|nil reason why there is no drawing
+---@return mermaid_text.Error|nil err why there is no drawing
 function M.draw(sequence, max_width)
   if #sequence.participants == 0 then
-    return nil, "the diagram is empty"
+    return nil, errors.syntax("the diagram is empty")
   end
   local _, index = new_columns(sequence)
   ---@type mermaid_text.sequence_layout.Distance[]
@@ -711,7 +712,7 @@ function M.draw(sequence, max_width)
   -- Before anything is drawn: a canvas is filled cell by cell.
   local width = plan.max_x - plan.min_x + 1
   if max_width and width > max_width then
-    return nil, ("too large to draw (%d columns)"):format(width)
+    return nil, errors.too_large(("too large to draw (%d columns)"):format(width))
   end
   plan = place(sequence, distances, spans, -plan.min_x, top)
   local canvas = Canvas.new()

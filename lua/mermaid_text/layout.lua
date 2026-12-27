@@ -43,6 +43,7 @@ end
 
 local Canvas = require("mermaid_text.canvas")
 local Graph = require("mermaid_text.graph")
+local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
 
 local M = {}
@@ -571,7 +572,7 @@ end
 ---@param vertices mermaid_text.layout.Vertex[] the new vertices are added to it
 ---@param edges mermaid_text.layout.Edge[]
 ---@return mermaid_text.layout.Segment[][]|nil gaps the segments after each rank, by rank; nil for an edge that cannot be drawn
----@return string|nil err
+---@return mermaid_text.Error|nil err
 local function split_edges(vertices, edges)
   local last_rank = 1
   for _, vertex in ipairs(vertices) do
@@ -603,7 +604,7 @@ local function split_edges(vertices, edges)
     local bottom = lower_clip and lower_clip.first or last.rank
     -- The ranking keeps a rank between the two for a label when it can (see assign_ranks()).
     if top >= bottom or (edge.label and bottom - top < 2) then
-      return nil, "a link to a subgraph would not end at its frame"
+      return nil, errors.unsupported("a link to a subgraph would not end at its frame")
     end
     local middle = math.floor((top + bottom) / 2)
     local head, tail = first, last
@@ -1552,7 +1553,7 @@ end
 ---@param clusters mermaid_text.layout.Cluster[]
 ---@param metrics mermaid_text.layout.Metrics
 ---@return boolean|nil ok nil when it does not settle
----@return string|nil err
+---@return mermaid_text.Error|nil err
 local function align_frames(ranks, clusters, metrics)
   for _ = 1, ALIGN_ROUNDS do
     local moved = false
@@ -1587,7 +1588,8 @@ local function align_frames(ranks, clusters, metrics)
       return true
     end
   end
-  return nil, "cannot draw the frames of the subgraphs"
+  local detail = debug.traceback(("the frames did not settle in %d rounds"):format(ALIGN_ROUNDS))
+  return nil, errors.internal("cannot draw the frames of the subgraphs", detail)
 end
 
 ---The first and the last cross position a part reaches.
@@ -2310,7 +2312,7 @@ end
 ---Draw `graph` as a text diagram.
 ---@param graph mermaid_text.Graph with at least one node
 ---@return mermaid_text.Canvas|nil canvas nil when the graph cannot be laid out
----@return mermaid_text.layout.Box[]|string boxes the boxes drawn, in the order of the graph's nodes; the reason when there is no canvas
+---@return mermaid_text.layout.Box[]|mermaid_text.Error boxes the boxes drawn, in the order of the graph's nodes; the reason when there is no canvas
 ---@return mermaid_text.layout.Frame[]|nil frames the frames of the subgraphs, in the order of the graph's subgraphs
 function M.draw(graph)
   local metrics = (graph.direction == "LR" or graph.direction == "RL") and HORIZONTAL or VERTICAL
@@ -2320,7 +2322,7 @@ function M.draw(graph)
   span_clusters(vertices)
   local segments, err = split_edges(vertices, edges)
   if not segments then
-    return nil, err or "cannot draw the diagram"
+    return nil, err --[[@as mermaid_text.Error]]
   end
   add_borders(vertices, clusters)
   local ranks = rank_lists(vertices)
@@ -2333,7 +2335,7 @@ function M.draw(graph)
     fit_frames(ranks, clusters, metrics)
     local ok, align_err = align_frames(ranks, clusters, metrics)
     if not ok then
-      return nil, align_err or "cannot draw the diagram"
+      return nil, align_err --[[@as mermaid_text.Error]]
     end
   end
   close_gaps(ranks, nets, metrics, clusters)
