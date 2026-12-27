@@ -22,6 +22,7 @@
 --- In a git graph, a packet or a cynefin diagram and a pie chart only quotes hold text, `'` too, with escapes and over
 --- several lines.
 --- In a quadrant chart only double quotes hold text, over several lines, and none do in a title.
+--- In a treemap quotes of both kinds do, over several lines and without escapes.
 --- In an Ishikawa diagram, whose lines are all text, only comments on a line of their own are taken out, or right after
 --- the first word, and `accTitle` and `accDescr` are text too.
 --- In a JSON or a YAML diagram nothing is taken out below the line of the keyword: its parser, which knows where the
@@ -74,8 +75,9 @@ local CLOSERS = {
 ---architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
 ---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
 ---graph, among those of a packet diagram, among those of a cynefin diagram, among those of a pie chart, among those
----of a quadrant chart, among the lines of an Ishikawa diagram, or among those of a JSON, a YAML, an event modeling, a railroad or a ZenUML diagram.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"slices"|"points"|"causes"|"values"
+---of a quadrant chart, among those of a treemap, among the lines of an Ishikawa diagram, or among those of a JSON, a YAML,
+---an event modeling, a railroad or a ZenUML diagram.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"slices"|"points"|"tiles"|"causes"|"values"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
@@ -92,6 +94,7 @@ local PLACE_WORDS = {
   domains = { "cynefin", "cynefin:", "cynefin-beta:" },
   slices = { "pie" },
   points = { "quadrantChart" },
+  tiles = { "treemap" },
   causes = { "ishikawa" },
   values = {
     "json",
@@ -119,8 +122,8 @@ local COMMIT_WORDS =
 ---@type mermaid_text.source.Place[]
 local QUOTED_PLACES = { "commits", "fields", "domains", "slices" }
 
----Where the reading of a git graph, a packet or a cynefin diagram, a pie or a quadrant chart is, whose quoted texts may be
----on several lines.
+---Where the reading of a git graph, a packet or a cynefin diagram, a pie or a quadrant chart or a treemap is, whose quoted
+---texts may be on several lines.
 ---@class mermaid_text.source.Quotes
 ---@field allowed boolean whether a quote opens a text in what is being read: a statement, or in a cynefin diagram a line
 ---@field open? string the quote that opened the text being read
@@ -152,7 +155,7 @@ function M.is_keyword(word, keywords)
 end
 
 ---The first word in `text`. The keyword of a cynefin diagram ends with its `:`, and before a comment, as those of a pie
----and a quadrant chart do.
+---and a quadrant chart do. That of a treemap also ends before a name.
 ---@param text string without white space before it
 ---@return string|nil
 local function first_word(text)
@@ -160,6 +163,7 @@ local function first_word(text)
     or text:match("^(cynefin[%w%-]*)%%%%")
     or text:match("^(pie[%w%-]*)%%%%")
     or text:match("^(quadrantChart[%w%-]*)%%%%")
+    or text:match("^(treemap[%w%-]*)[\"'%%]")
     or text:match("^[^%s;]+")
 end
 
@@ -821,6 +825,48 @@ local function find_skipped_in_points(line, kept, quotes)
   end
 end
 
+---The first thing in `line` of a treemap that draws nothing in any type.
+---@param line string
+---@param kept string what is kept of what was before `line` on its line
+---@param quotes mermaid_text.source.Quotes changed in place
+---@return mermaid_text.source.Skipped|nil what
+---@return integer|nil first
+---@return integer|nil after for a directive and a block: the position after its opening part
+local function find_skipped_in_tiles(line, kept, quotes)
+  -- As the parser reads it.
+  line = Text.quote_attributes(line)
+  local pos = 1
+  kept = Text.strip(kept)
+  if not quotes.open and (kept == "" or M.is_keyword(kept, PLACE_WORDS.tiles)) then
+    local start = Text.skip_blanks(line, 1)
+    start = Text.skip_blanks(line, kept == "" and line:match("^treemap[%w%-]*()", start) or start)
+    local what, after = accessibility(line, start)
+    if what then
+      return what, start, after
+    end
+    -- In a title, an apostrophe opens no text.
+    local word = line:match("^%a+%f[%s\194\227%z]", start)
+    quotes.allowed = word ~= "title" and not Text.STYLING_WORDS[word]
+  end
+  while true do
+    local found = line:find(quotes.open or (quotes.allowed and "[\"']" or "%%%%"), pos)
+    if not quotes.open then
+      local comment = line:find("%%", pos, true)
+      if comment and comment <= (found or comment) then
+        if line:sub(comment + 2, comment + 2) == "{" then
+          return "directive", comment, comment + 3
+        end
+        return "line", comment
+      end
+    end
+    if not found then
+      return nil
+    end
+    quotes.open = not quotes.open and line:sub(found, found) or nil
+    pos = found + 1
+  end
+end
+
 ---Where `closer` is, from `pos` on line `lnum` on.
 ---@param lines string[]
 ---@param lnum integer
@@ -973,11 +1019,14 @@ local function read_line(raw, lines, lnum, place, quotes)
         place = M.is_keyword(word, PLACE_WORDS[name]) and name or place
       end
       place = M.is_keyword(word, PLACE_WORDS.points) and "points" or place
+      place = M.is_keyword(word, PLACE_WORDS.tiles) and "tiles" or place
     end
     if place == "usecases" then
       what, first, after = find_skipped_in_use_cases(rest, kept == "")
     elseif place == "points" then
       what, first, after = find_skipped_in_points(rest, kept, quotes)
+    elseif place == "tiles" then
+      what, first, after = find_skipped_in_tiles(rest, kept, quotes)
     elseif util.contains(QUOTED_PLACES, place) then
       what, first, after = find_skipped_after_quotes(rest, kept, quotes, place)
     else
@@ -1090,7 +1139,7 @@ function M.read(text, measure)
       for name, words in pairs(PLACE_WORDS) do
         place = M.is_keyword(word, words) and name or place
       end
-      if place == "domains" or place == "slices" or place == "points" then
+      if util.contains({ "domains", "slices", "points", "tiles" }, place) then
         -- As the parser reads them: a tag may be on several lines.
         raw = util.split(Text.quote_attributes(text), "\n")
       end

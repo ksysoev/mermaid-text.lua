@@ -16,9 +16,9 @@ The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that
 
 Flowcharts, sequence, ZenUML, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
 architecture, block, treeView, Ishikawa (fishbone), packet and cynefin diagrams, mindmaps, kanban boards, git graphs,
-timelines, user journeys, JSON and YAML documents, event models, railroad diagrams of grammars, pie charts and quadrant
-charts are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned
-for each.
+timelines, user journeys, JSON and YAML documents, event models, railroad diagrams of grammars, pie charts, quadrant
+charts and treemaps are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and
+what is planned for each.
 
 ## Install
 
@@ -137,14 +137,17 @@ are:
 - `pie`: the longest bar takes the room that the texts leave. A label is cut to a third of the width.
 - `quadrant`: the frame takes the width that the labels of the y-axis leave, which get up to a quarter of it, and is half
   as high as it is wide. A name of a point that does not fit beside it is in a list below.
+- `treemap`: the map takes the whole width, and is half as high as it is wide, or higher when its boxes need it. A text
+  that does not fit in its box is cut, or in a list below.
 
 Every other type is as wide as its diagram needs and ignores the option.
 
 A scaled type cannot be drawn in any width: a kanban board needs 11 cells for each column, less one, a packet diagram 33,
 a cynefin diagram 36, a timeline 15, and a user journey 23, or a few more when a score has a fraction. The last two need
 less when their texts are short. An event model needs up to 28, by the names of its lanes, a pie chart up to 19, or
-more with `showData`, by its longest value, and a quadrant chart 15, or up to 21 with labels of the y-axis. Below that
-the error is of the kind `"too_large"`, and its message has the width that is needed.
+more with `showData`, by its longest value, a quadrant chart 15, or up to 21 with labels of the y-axis, and a treemap
+10, or more with many levels. Below that the error is of the kind `"too_large"`, and its message has the width
+that is needed.
 
 ### The diagram
 
@@ -305,6 +308,9 @@ nil	too_large: too large to draw (more than 100 edges)
 | `quadrant` | `points` | 500 | points |
 | `quadrant` | `rows` | 1000 | rows of the drawing, with the list below the chart |
 | `quadrant` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
+| `treemap` | `nodes` | 500 | sections and leaves, all levels together |
+| `treemap` | `rows` | 1000 | rows of the drawing, with the list below the map |
+| `treemap` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

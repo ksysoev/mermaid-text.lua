@@ -49,6 +49,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
                                      cynefin               cynefin_layout
                                      pie                   pie_layout
                                      quadrant              quadrant_layout
+                                     treemap               treemap_layout
                                      sequence              sequence_layout
                                      architecture          architecture_layout
                                      treeview              tree
@@ -68,7 +69,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/packet.lua`, `types/cynefin.lua`, `types/timeline.lua`, `types/journey.lua`, `types/json.lua`, `types/yaml.lua`, `types/eventmodeling.lua`, `types/railroad.lua`, `types/pie.lua`, `types/zenuml.lua`, `types/quadrant.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/packet.lua`, `types/cynefin.lua`, `types/timeline.lua`, `types/journey.lua`, `types/json.lua`, `types/yaml.lua`, `types/eventmodeling.lua`, `types/railroad.lua`, `types/pie.lua`, `types/zenuml.lua`, `types/quadrant.lua`, `types/treemap.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `state.lua` | new | Parser of state diagrams, to the model of a flowchart |
@@ -88,6 +89,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `cynefin.lua` | new | Parser of cynefin diagrams, to a model of its own: the items of the five domains, and transitions |
 | `pie.lua` | new | Parser of pie charts, to a model of its own: slices with their values |
 | `quadrant.lua` | new | Parser of quadrant charts, to a model of its own: labels of the axes, titles of the quadrants, and points |
+| `treemap.lua` | new | Parser of treemaps, to a model of its own: a tree of sections and leaves |
 | `metadata.lua` | new | Reads the metadata of a node (`@{ ... }`), for the parsers of agentflow diagrams and kanban boards |
 | `styling.lua` | new | Tells styling statements from names, for the parsers of treeView diagrams, kanban boards, Ishikawa diagrams, timelines, user journeys and railroad diagrams |
 | `gitgraph.lua` | new | Parser of git graphs, to a model of its own: branches, and commits with those they come from |
@@ -119,6 +121,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `cynefin_layout.lua` | new | Layout of cynefin diagrams: a grid as wide as `opts.width`, with an arrow for each transition that has room for its label, and a list of the others |
 | `pie_layout.lua` | new | Layout of a pie chart: a row for each slice, with a bar that fits in `opts.width` |
 | `quadrant_layout.lua` | new | Layout of a quadrant chart: a frame split in four that fits in `opts.width`, with the names beside their points or in a list below |
+| `treemap_layout.lua` | new | Layout of a treemap: boxes in `opts.width`, squarified in whole cells, with the cells of a leaf in proportion to its value and the texts without room in a list below |
 | `chart.lua` | new | What the chart types share: numbers and percentages as text, and the legend of the series. The bars are the canvas's |
 | `timeline_layout.lua` | new | Layout of a timeline: a list down a line, with the texts wrapped to `opts.width` |
 | `journey_layout.lua` | new | Layout of a user journey: a table that fits in `opts.width`, with the names and the actors wrapped to it |
@@ -260,7 +263,7 @@ After 0.1.0 the package learns the other diagram types of Mermaid, in this order
 1. State, class and ER diagrams (drawn).
 2. The rest of the graph family: requirement (drawn), C4 (drawn), use case (drawn), swimlanes (drawn), agentflow (drawn), architecture (drawn), block (drawn).
 3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), packet (drawn), cynefin (drawn), timelines (drawn), user journeys (drawn), JSON (drawn), YAML (drawn), event modeling (drawn), railroad (drawn), ZenUML (drawn), the others.
-4. Charts: pie (drawn), quadrant (drawn), the others. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such
+4. Charts: pie (drawn), quadrant (drawn), treemap (drawn), the others. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such
    as percent bars.
 
 The [support matrix](support.md) has every type, whether it is drawn, and the planned shape of its drawing.
@@ -288,7 +291,8 @@ Made on 2026-12-26.
    a railroad diagram and in the text of a message in a ZenUML diagram.
    In an Ishikawa diagram, whose lines are all text, only a line that starts with `%%` is a comment.
    In git graphs, packet and cynefin diagrams and pie charts only quotes hold text, `'` too, and any other `%%` starts a
-   comment. In a quadrant chart double quotes hold text over several lines too, but not in a title.
+   comment. In a quadrant chart double quotes hold text over several lines too, but not in a title. In a
+   treemap quotes of both kinds do, without escapes.
    In a JSON diagram comments are around the document only, as JSON has none. In a YAML diagram they are before the document
    only, as in it `%%` is text.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
