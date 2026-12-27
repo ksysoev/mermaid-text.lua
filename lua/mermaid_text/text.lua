@@ -1,7 +1,8 @@
 ---@brief The text of Mermaid diagrams, as every diagram type reads it: the lines of a label
 --- (`<br>` starts a new one, entity codes such as `#quot;` and `#9829;` become their characters),
 --- a line without the white space around it, no-break spaces included, the type parameters of a
---- line (`List~T~`), lines wrapped to a width, and a piece of the source cut short for an error message. The parsers of the diagram types
+--- line (`List~T~`), a markdown string without its marks, lines wrapped to a width, and a piece of the
+--- source cut short for an error message. The parsers of the diagram types
 --- (lua/mermaid_text/flowchart.lua, lua/mermaid_text/sequence.lua) share it, so a label
 --- reads the same in each of them.
 
@@ -24,6 +25,9 @@ local QUOTE_LENGTH = 20
 
 ---A no-break space (U+00A0) in UTF-8: white space to Mermaid, but not to Lua's `%s`.
 M.NBSP = "\194\160"
+
+---The wide space of Chinese and Japanese (U+3000) in UTF-8: the same.
+M.WIDE_SPACE = "\227\128\128"
 
 ---The cells the text of a note wraps at, in state and class diagrams.
 M.NOTE_WIDTH = 40
@@ -73,6 +77,50 @@ function M.trim(text)
     end
   end
   return text:sub(first, last)
+end
+
+---The position of the first character at `pos` or after it that is no white space, no-break and wide spaces included;
+---after the end of `text` when there is none.
+---@param text string
+---@param pos integer
+---@return integer pos
+---@return integer count the characters of white space before it
+function M.skip_blanks(text, pos)
+  local count = 0
+  while pos <= #text do
+    if text:find("^%s", pos) then
+      pos = pos + 1
+    elseif text:sub(pos, pos + #M.NBSP - 1) == M.NBSP then
+      pos = pos + #M.NBSP
+    elseif text:sub(pos, pos + #M.WIDE_SPACE - 1) == M.WIDE_SPACE then
+      pos = pos + #M.WIDE_SPACE
+    else
+      break
+    end
+    count = count + 1
+  end
+  return pos, count
+end
+
+---`text` without the white space around it, no-break and wide spaces included.
+---@param text string
+---@return string stripped
+---@return integer indent the characters of white space before it
+function M.strip(text)
+  local first, indent = M.skip_blanks(text, 1)
+  local last = #text
+  while last >= first do
+    if text:find("^%s", last) then
+      last = last - 1
+    elseif text:sub(last - #M.NBSP + 1, last) == M.NBSP then
+      last = last - #M.NBSP
+    elseif text:sub(last - #M.WIDE_SPACE + 1, last) == M.WIDE_SPACE then
+      last = last - #M.WIDE_SPACE
+    else
+      break
+    end
+  end
+  return text:sub(first, last), indent
 end
 
 ---`text`, cut to the longest piece of source an error quotes.
@@ -134,6 +182,66 @@ end
 ---@return string
 function M.keep_nbsp(raw)
   return (raw:gsub("#nbsp;", "#160;"))
+end
+
+---`text`, a markdown string, without the `*` and `_` around what is bold or italic. Those that surround nothing stay
+---(`2 * 3`, `snake_case`), and so does one after a backslash, which goes.
+---@param text string
+---@return string
+function M.strip_markers(text)
+  ---@type table<string, { last: integer, count: integer }[]> the runs that may open something, by their character
+  local openers = { ["*"] = {}, ["_"] = {} }
+  -- The pieces of the text between the characters that go, which are the keys of `removed`.
+  ---@type table<integer, boolean>
+  local removed = {}
+  local pos = 1
+  while true do
+    local first = text:find("[\\*_]", pos)
+    if not first then
+      break
+    end
+    local char = text:sub(first, first)
+    if char == "\\" then
+      removed[first] = text:find("^[\\*_]", first + 1) and true or nil
+      pos = first + 2
+    else
+      local last = first
+      while text:sub(last + 1, last + 1) == char do
+        last = last + 1
+      end
+      local opens = text:find("^%S", last + 1) ~= nil
+      local closes = first > 1 and text:find("^%S", first - 1) ~= nil
+      if char == "_" then
+        -- Not inside a word.
+        opens = opens and (first == 1 or not text:find("^[%w\128-\255]", first - 1))
+        closes = closes and not text:find("^[%w\128-\255]", last + 1)
+      end
+      local stack, from = openers[char], first
+      while closes and from <= last and #stack > 0 do
+        local opener = stack[#stack]
+        local count = math.min(opener.count, last - from + 1)
+        for index = 0, count - 1 do
+          removed[opener.last - index] = true
+          removed[from + index] = true
+        end
+        opener.last, opener.count, from = opener.last - count, opener.count - count, from + count
+        if opener.count == 0 then
+          stack[#stack] = nil
+        end
+      end
+      if opens and from <= last then
+        stack[#stack + 1] = { last = last, count = last - from + 1 }
+      end
+      pos = last + 1
+    end
+  end
+  local kept = {}
+  for index = 1, #text do
+    if not removed[index] then
+      kept[#kept + 1] = text:sub(index, index)
+    end
+  end
+  return table.concat(kept)
 end
 
 ---Whether `char` is of a script without spaces: a line may break before and after it.

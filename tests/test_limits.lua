@@ -1,7 +1,7 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
--- tests/test_mindmap.lua and tests/test_gitgraph.lua.
+-- tests/test_mindmap.lua, tests/test_gitgraph.lua and tests/test_ishikawa.lua.
 
 local MiniTest = require("mini.test")
 
@@ -37,6 +37,7 @@ local DEFAULTS = {
   mindmap = { nodes = 1000, rows = 1000, columns = 700 },
   kanban = { tasks = 200, rows = 1000, columns = 700 },
   gitgraph = { commits = 500, rows = 1000, columns = 700 },
+  ishikawa = { nodes = 1000, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -226,6 +227,9 @@ local CASES = {
   { "gitgraph", "commits", "gitGraph\ncommit\ncommit", 2, "2 commits" },
   { "gitgraph", "rows", "gitGraph\ncommit\nbranch b\ncommit", 3, "3 rows" },
   { "gitgraph", "columns", "gitGraph\ncommit\ncommit", 11, "11 columns" },
+  { "ishikawa", "nodes", "ishikawa\na\n b\n  c", 3, "3 nodes" },
+  { "ishikawa", "rows", "ishikawa\na\n b\n c", 5, "5 rows" },
+  { "ishikawa", "columns", "ishikawa\na\n b", 12, "12 columns" },
 }
 
 for _, case in ipairs(CASES) do

@@ -12,9 +12,10 @@
 -- https://mermaid.js.org/syntax/usecase.html, https://mermaid.js.org/syntax/agentflow.html,
 -- https://mermaid.js.org/syntax/architecture.html, https://mermaid.js.org/syntax/block.html,
 -- https://mermaid.js.org/syntax/treeView.html, https://mermaid.js.org/syntax/mindmap.html,
--- https://mermaid.js.org/syntax/kanban.html and https://mermaid.js.org/syntax/gitgraph.html, MIT) that use only syntax
--- this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of
--- the page's code block. The other diagrams are our own.
+-- https://mermaid.js.org/syntax/kanban.html, https://mermaid.js.org/syntax/gitgraph.html and
+-- https://mermaid.js.org/syntax/ishikawa.html, MIT) that use only syntax this package draws. They are copied as they are
+-- on the page, numbered in the page's order, without the indentation of the page's code block. The other diagrams are
+-- our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -10027,6 +10028,126 @@ two          ╰───●─┬───────┆───────�
                    │   ╭┄┄┄╯                         │   │
 three              ╰─●─┴─────────────────────────────┴─●─╯
                      d
+]],
+  },
+  {
+    name = "ishikawa example 1",
+    docs = { type = "ishikawa", example = 1 },
+    source = [[
+ishikawa
+    Blurry Photo
+    Process
+        Out of focus
+        Shutter speed too slow
+        Protective film not removed
+        Beautification filter applied
+    User
+        Shaky hands
+    Equipment
+        LENS
+            Inappropriate lens
+            Damaged lens
+            Dirty lens
+        SENSOR
+            Damaged sensor
+            Dirty sensor
+    Environment
+        Subject moved too quickly
+        Too dark
+]],
+    drawing = [[
+Process                                Equipment
+   │                                       │
+   ├─ Out of focus                         ├─ LENS
+   ├─ Shutter speed too slow               │  ├─ Inappropriate lens
+   ├─ Protective film not removed          │  ├─ Damaged lens
+   ├─ Beautification filter applied        │  └─ Dirty lens
+   │                                       ├─ SENSOR
+   │                                       │  ├─ Damaged sensor
+   │                                       │  └─ Dirty sensor             ┌──────────────┐
+───┼───────────────────────────────────────┼─────────────────────────────►│ Blurry Photo │
+   │                                       ├─ Subject moved too quickly   └──────────────┘
+   ├─ Shaky hands                          ├─ Too dark
+   │                                       │
+ User                                 Environment
+]],
+  },
+  {
+    name = "an Ishikawa diagram with causes of two levels",
+    source = [[
+ishikawa
+    Late delivery
+    Methods
+        No checklist
+            Nobody owns it
+            Old one is lost
+        Rework
+    People
+        New team
+            No training
+                Budget cut
+    Machines
+        Printer fails
+            Worn parts
+    Materials
+        Paper is late
+            One supplier
+]],
+    drawing = [[
+Methods                    Machines
+   │                           │
+   ├─ No checklist             ├─ Printer fails
+   │  ├─ Nobody owns it        │  └─ Worn parts
+   │  └─ Old one is lost       │
+   ├─ Rework                   │                    ┌───────────────┐
+───┼───────────────────────────┼───────────────────►│ Late delivery │
+   ├─ New team                 │                    └───────────────┘
+   │  └─ No training           ├─ Paper is late
+   │     └─ Budget cut         │  └─ One supplier
+   │                           │
+People                     Materials
+]],
+  },
+  {
+    name = "an Ishikawa diagram with only an effect",
+    source = [[
+ishikawa
+    Late delivery
+]],
+    drawing = [[
+      ┌───────────────┐
+─────►│ Late delivery │
+      └───────────────┘
+]],
+  },
+  {
+    name = "an Ishikawa diagram with long labels, wide characters and styling",
+    source = [[
+ishikawa-beta 納期の遅れ<br/>50 %% of orders
+  %% the people first
+  人:::urgent
+      経験不足
+          "`**No** _training_`"
+  A cause with a name that is too long for one line of the drawing ::icon(fa:clock)
+    A sub-cause that says a lot about the reason and wraps too
+      Why
+    Next
+  classDef urgent fill:#f96
+  Method
+]],
+    drawing = [[
+                   人                                          Method
+                    │                                             │
+                    ├─ 経験不足                                   │
+                    │  └─ No training                             │     ┌─────────────────┐
+────────────────────┼─────────────────────────────────────────────┴────►│   納期の遅れ    │
+                    ├─ A sub-cause that says a lot about the            │ 50 %% of orders │
+                    │  reason and wraps too                             └─────────────────┘
+                    │  └─ Why
+                    ├─ Next
+                    │
+A cause with a name that is too long for
+         one line of the drawing
 ]],
   },
 }
