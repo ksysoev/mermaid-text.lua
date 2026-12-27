@@ -15,8 +15,9 @@ flowchart LR
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
 Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
-architecture, block, treeView and Ishikawa (fishbone) diagrams, mindmaps, kanban boards, git graphs, timelines and user journeys are
-drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
+architecture, block, treeView and Ishikawa (fishbone) diagrams, mindmaps, kanban boards, git graphs, timelines, user
+journeys and event models are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid
+and what is planned for each.
 
 ## Install
 
@@ -125,12 +126,14 @@ The drawing of a scaled type is fitted to `opts.width` and is never wider, and i
   rest. With short texts the drawing is narrower.
 - `journey`: the names of the tasks and the actors wrap when they do not fit beside each other. With short texts the
   table is narrower.
+- `eventmodeling`: the frames that do not fit beside each other go on in another band below. The texts in a frame wrap at
+  30 cells, or less when the width is smaller.
 
 Every other type is as wide as its diagram needs and ignores the option.
 
 A scaled type cannot be drawn in any width: a kanban board needs 11 cells for each column, less one, a timeline
 15, and a user journey 23, or a few more when a score has a fraction. The last two need less when their texts are short.
-Below that the error is of the kind `"too_large"`, and its message has the width that is needed.
+An event model needs up to 28, by the names of its lanes. Below that the error is of the kind `"too_large"`, and its message has the width that is needed.
 
 ### The diagram
 
@@ -256,6 +259,10 @@ nil	too_large: too large to draw (more than 100 edges)
 | `journey` | `tasks` | 500 | tasks |
 | `journey` | `rows` | 1000 | rows of the drawing |
 | `journey` | `columns` | 700 | columns of the drawing |
+| `eventmodeling` | `frames` | 200 | frames |
+| `eventmodeling` | `links` | 400 | arrows between frames, those of Mermaid's inference included |
+| `eventmodeling` | `rows` | 1000 | rows of the drawing |
+| `eventmodeling` | `columns` | 700 | columns of the drawing |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

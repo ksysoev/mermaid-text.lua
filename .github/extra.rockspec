@@ -23,7 +23,7 @@ description = {
 mermaid-text.lua draws Mermaid diagrams as text: the source of a diagram goes in, and lines of box-drawing characters come out. No browser, no Node.js, no external program.
 
 Features:
-- Flowcharts, sequence, state, class, entity relationship, requirement, swimlane, agentflow, C4, use case, architecture, block, treeView and Ishikawa (fishbone) diagrams, mindmaps, kanban boards, git graphs, timelines and user journeys.
+- Flowcharts, sequence, state, class, entity relationship, requirement, swimlane, agentflow, C4, use case, architecture, block, treeView and Ishikawa (fishbone) diagrams, mindmaps, kanban boards, git graphs, timelines, user journeys and event models.
 - Rows as plain strings, and as runs marked node, text or edge for the host to color.
 
 Requirements: Lua 5.1, LuaJIT or Lua 5.4. No dependencies.
