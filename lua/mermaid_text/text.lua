@@ -1,7 +1,7 @@
 ---@brief The text of Mermaid diagrams, as every diagram type reads it: the lines of a label
 --- (`<br>` starts a new one, entity codes such as `#quot;` and `#9829;` become their characters),
---- a line without the white space around it, no-break spaces included, and a piece of the
---- source cut short for an error message. The parsers of the diagram types
+--- a line without the white space around it, no-break spaces included, the type parameters of a
+--- line (`List~T~`), and a piece of the source cut short for an error message. The parsers of the diagram types
 --- (lua/mermaid_text/flowchart.lua, lua/mermaid_text/sequence.lua) share it, so a label
 --- reads the same in each of them.
 
@@ -105,6 +105,26 @@ function M.label_lines(raw)
     from = last + 1
   end
   return not empty and lines or nil
+end
+
+---`Type~T~` as `Type<T>`, also nested: `Map~string, List~int~~`. A tilde before a letter or a digit opens a pair, and
+---so does one before a wildcard (`List~?~`, `List~? extends T~`); any other closes one, also before the `?` of
+---`List~T~?`. A text with a tilde that has no partner stays as it is.
+---@param text string one line
+---@return string
+function M.generics(text)
+  local depth, balanced = 0, true
+  local shown = text:gsub("~()", function(after)
+    local opens = text:find("^[%w_\128-\255]", after)
+      -- In a pair, a `?` may also be the mark of an optional value after the end of an inner one.
+      or (depth == 0 and text:find("^%?", after))
+      or text:find("^%?%s+extends%s", after)
+      or text:find("^%?%s+super%s", after)
+    depth = depth + (opens and 1 or -1)
+    balanced = balanced and depth >= 0
+    return opens and "<" or ">"
+  end)
+  return balanced and depth == 0 and shown or text
 end
 
 return M

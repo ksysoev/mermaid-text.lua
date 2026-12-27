@@ -484,21 +484,6 @@ local function read_entity(scanner, state, name)
   return true
 end
 
----`type~T~` as `type<T>`, also nested: `map~string, list~int~~`. A tilde before a letter or a digit opens a pair, any
----other closes one. A text with a tilde that has no partner stays as it is.
----@param text string
----@return string
-local function generic_type(text)
-  local depth, balanced = 0, true
-  local shown = text:gsub("~()", function(after)
-    local opens = text:find("^[%w_\128-\255]", after) ~= nil
-    depth = depth + (opens and 1 or -1)
-    balanced = balanced and depth >= 0
-    return opens and "<" or ">"
-  end)
-  return balanced and depth == 0 and shown or text
-end
-
 ---Read the type or the name of an attribute at the scanner's position: `` `quoted` `` or a word.
 ---@param scanner mermaid_text.er.Scanner
 ---@return string|nil word nil when there is none
@@ -613,7 +598,7 @@ local function read_attribute(scanner, state, entity)
   -- Split into lines before its tildes are read: `list~BR~` has no line break.
   local kinds = Text.label_lines(kind) or {}
   for index, line in ipairs(kinds) do
-    kinds[index] = generic_type(line)
+    kinds[index] = Text.generics(line)
   end
   entity.attributes[#entity.attributes + 1] = {
     kinds,

@@ -86,6 +86,23 @@ T["read()"]["cuts comments off, but no text"] = function()
   end
 end
 
+T["read()"]["cuts comments off after the relations of a class diagram"] = function()
+  local cases = {
+    { "A <|-- B %% C -- D", "A <|-- B" },
+    { "A *-- B : a %% b -- c", "A *-- B : a" },
+    { "bar ()-- foo %% (a -- b)", "bar ()-- foo" },
+    { "class A { %% uses {b}", "class A {" },
+    -- Text.
+    { 'A "1 %% 2" -- B', 'A "1 %% 2" -- B' },
+    { 'note "a -- %% b"', 'note "a -- %% b"' },
+  }
+  for _, word in ipairs({ "classDiagram", "classDiagram-v2", "classDiagram-beta" }) do
+    for _, case in ipairs(cases) do
+      eq({ case[1], assert(read(word .. "\n" .. case[1])).lines[2] }, case)
+    end
+  end
+end
+
 T["read()"]["leaves out directives"] = function()
   eq(lines_of("%%{init: {}}%%\nA"), { "", "A" })
   eq(lines_of(" %%{wrap}%%\194\160"), { "" })

@@ -13,8 +13,8 @@
 --- not in quotes, brackets, bars or the text of a link (`A -- 50 %% off --> B`) that are closed after it:
 --- `100%%` and `A[50 %% off]` stay whole. In a state diagram, whose `{` and `--` are statements and open no text,
 --- it starts one anywhere but in quotes and in the text after a `:`; in a note of several lines, whose lines are
---- all text, only at the start of a line. In an ER diagram only quotes hold text:
---- its brackets, bars and dashes are those of the relationships (`A ||--o{ B`), which nothing closes.
+--- all text, only at the start of a line. In ER and class diagrams only quotes hold text:
+--- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -52,12 +52,15 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of an ER diagram, among those of a state diagram, or in a note of several lines of one.
+---of an ER or a class diagram, among those of a state diagram, or in a note of several lines of one.
 ---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"states"|"note"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
-local PLACE_WORDS = { quotes = { "erDiagram" }, states = { "stateDiagram", "stateDiagram-v2" } }
+local PLACE_WORDS = {
+  quotes = { "erDiagram", "classDiagram", "classDiagram-v2" },
+  states = { "stateDiagram", "stateDiagram-v2" },
+}
 
 -- The characters `find_skipped()` stops at.
 local STOPS = '["%%;#|%[%({%-=]'

@@ -14,8 +14,8 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence, state, entity relationship (ER), requirement, swimlane and agentflow diagrams are drawn today. The
-[support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
+Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane and agentflow diagrams are drawn
+today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -180,6 +180,11 @@ nil	too_large: too large to draw (more than 100 edges)
 | `state` | `subgraphs` | 50 | composite states, and the regions of those that have several |
 | `state` | `notes` | 50 | notes |
 | `state` | `node_rows` | 100 | lines of a note, and of a state's descriptions after the first |
+| `class` | `nodes` | 100 | classes, the interfaces of lollipops and the notes beside no class; also the relations with a label between two different classes |
+| `class` | `edges` | 100 | relations; one written twice alike is drawn once |
+| `class` | `subgraphs` | 50 | namespaces, with those that only a dotted name makes |
+| `class` | `notes` | 50 | notes |
+| `class` | `node_rows` | 100 | rows of the members in one box, and lines of a note |
 | `requirement` | `nodes` | 100 | requirements and elements; also the relations between two different ones |
 | `requirement` | `edges` | 100 | relations; one written twice is drawn once |
 | `requirement` | `node_rows` | 100 | rows of the fields in one box |
