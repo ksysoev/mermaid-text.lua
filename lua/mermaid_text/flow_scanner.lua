@@ -1,6 +1,6 @@
 ---@brief What the parsers of diagrams in the flowchart's syntax share (lua/mermaid_text/flowchart.lua and
 --- lua/mermaid_text/agentflow.lua): the position in the line being read, the errors about it, and the parts
---- of the syntax that are the same in both: the header, a text in brackets or quotes, the shape of a node,
+--- of the syntax that are the same in both: the header, an id, a text in brackets or quotes, the shape of a node,
 --- a class after it, chains of nodes joined by links, and the statements that only style the diagram. How a
 --- node and a link are read is each parser's own.
 
@@ -41,6 +41,7 @@ M.BAR_TEXT = '^[^|"]*()'
 ---@field pos integer byte index of the next character to read
 ---@field lnum integer the line's number in the diagram, from 1
 ---@field measure mermaid_text.Measure what cuts the text an error quotes
+---@field lines string[] every line of the diagram
 
 ---A syntax error on the scanner's line.
 ---@param scanner mermaid_text.flowchart.Scanner
@@ -85,6 +86,50 @@ function M.skip_spaces(scanner)
   scanner.pos = scanner.text:match("^%s*()", scanner.pos)
 end
 
+---The position after the id at `pos`, or nil when there is none. A `-` is part of an id, but not the
+---dashes of a link after it.
+---@param text string
+---@param pos integer
+---@return integer|nil
+function M.id_end(text, pos)
+  local stop = text:match("^[%w_\128-\255.+*/!?'$]+()", pos)
+  while stop do
+    local longer = text:match("^%-?[%w_\128-\255.+*/!?'$]+()", stop)
+    -- The dots of a link: `A-.-B`.
+    if not longer or text:find("^%-%.", stop) then
+      return stop
+    end
+    stop = longer
+  end
+end
+
+---The error for the quoted text at the scanner's position when it is not drawn: a markdown string, or one that
+---only a line below closes.
+---@param scanner mermaid_text.flowchart.Scanner
+---@param after string a pattern for what follows the closing quote: the next quote below may start another text
+---@return mermaid_text.Error|nil err nil also when no quote is there, or nothing closes it
+function M.quote_error(scanner, after)
+  local text, pos = scanner.text, scanner.pos
+  if text:sub(pos, pos) ~= '"' then
+    return nil
+  end
+  if text:sub(pos + 1, pos + 1) == "`" then
+    return errors.not_supported("markdown strings are", scanner.lnum)
+  end
+  if text:find('"', pos + 1, true) then
+    return nil
+  end
+  for index = scanner.lnum + 1, #scanner.lines do
+    local rest = scanner.lines[index]:match('"(.*)$')
+    if rest then
+      -- A line ends a statement, as `;` does.
+      return (rest .. ";"):find("^%s*" .. after)
+          and errors.not_supported("quoted texts of several lines are", scanner.lnum)
+        or nil
+    end
+  end
+end
+
 ---Read text and the `closer` after it, from the scanner's position: `"quoted"`, which may hold
 ---any character but `"`, or unquoted text of the characters `chars` allows.
 ---@param scanner mermaid_text.flowchart.Scanner
@@ -93,10 +138,13 @@ end
 ---@return string|nil raw the text, without the quotes; nil when there is no such text or on an error
 ---@return mermaid_text.Error|nil err
 function M.read_text(scanner, closer, chars)
-  local text, pos = scanner.text, scanner.pos
-  if text:sub(pos, pos + 1) == '"`' then
-    return M.unsupported(scanner, "markdown strings are")
+  -- A quoted name has no closer: the statement ends after it, or a title or metadata follows.
+  local after = closer == "" and "[;%[@]" or closer:gsub("%p", "%%%0")
+  local err = M.quote_error(scanner, after)
+  if err then
+    return nil, err
   end
+  local text, pos = scanner.text, scanner.pos
   local raw, stop
   if text:sub(pos, pos) == '"' then
     local quote = text:find('"', pos + 1, true)

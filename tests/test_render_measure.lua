@@ -185,9 +185,9 @@ end
 T["opts.measure"]["cuts the source an error quotes, by its characters"] = function()
   local marked = "e" .. "\204\129"
   for _, header in ipairs({ "graph TD", "sequenceDiagram" }) do
-    local source = header .. "\n? " .. marked:rep(30)
-    -- `?`, the space and 18 letters, each with its mark.
-    local reason = ('line 2: cannot parse "? %s…"'):format(marked:rep(18))
+    local source = header .. "\n= " .. marked:rep(30)
+    -- `=`, the space and 18 letters, each with its mark.
+    local reason = ('line 2: cannot parse "= %s…"'):format(marked:rep(18))
     eq({ mermaid.render(source) }, { nil, { kind = "syntax", message = reason } })
     eq({ mermaid.render(source, { measure = neovim }) }, { nil, { kind = "syntax", message = reason } })
     -- By bytes: a host's own characters.
@@ -197,9 +197,9 @@ T["opts.measure"]["cuts the source an error quotes, by its characters"] = functi
       end,
       width = measure.width,
     }
-    eq({ mermaid.render(header .. "\n? " .. ("é"):rep(30), { measure = bytes }) }, {
+    eq({ mermaid.render(header .. "\n= " .. ("é"):rep(30), { measure = bytes }) }, {
       nil,
-      { kind = "syntax", message = ('line 2: cannot parse "? %s…"'):format(("é"):rep(9)) },
+      { kind = "syntax", message = ('line 2: cannot parse "= %s…"'):format(("é"):rep(9)) },
     })
   end
 end
