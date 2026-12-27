@@ -22,6 +22,8 @@ local gitgraph = require("mermaid_text.gitgraph")
 local gitgraph_layout = require("mermaid_text.gitgraph_layout")
 local journey = require("mermaid_text.journey")
 local journey_layout = require("mermaid_text.journey_layout")
+local eventmodeling = require("mermaid_text.eventmodeling")
+local eventmodeling_layout = require("mermaid_text.eventmodeling_layout")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
@@ -222,6 +224,14 @@ local KINDS = {
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
   { "a journey of too many tasks", "journey" .. ("\na: 1"):rep(501), "too_large" },
+  { "an event model with a frame from itself", "eventmodeling\ntf 1 ui A ->> 1", "unsupported" },
+  { "an event model that does not parse", "eventmodeling\ntf 1 A", "syntax" },
+  { "an event model without frames", "eventmodeling", "syntax" },
+  {
+    "an event model of too many rows",
+    "eventmodeling" .. ("\ndata A {\n%s}\ntf 1 ui A [[A]]"):format(("a\n"):rep(999)),
+    "too_large",
+  },
   { "an entity of too many attributes", "erDiagram\na {\n" .. ("int x\n"):rep(101) .. "}", "too_large" },
   { "an architecture diagram with a markdown title", 'architecture\nservice a["`b`"]', "unsupported" },
   { "an architecture diagram that does not parse", "architecture\nservice a b", "syntax" },
@@ -287,6 +297,8 @@ local THROWS = {
   { "the packet layout", packet_layout, "draw", 'packet\n0: "a"' },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
+  { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
+  { "the event modeling layout", eventmodeling_layout, "draw", "eventmodeling\ntf 1 ui A" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -373,6 +385,7 @@ for _, case in ipairs(UNTYPED) do
       ishikawa,
       packet,
       journey,
+      eventmodeling,
     }) do
       replace(parser, "parse", function()
         error("called")

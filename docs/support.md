@@ -322,7 +322,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | yes | A horizontal spine that ends in the effect, with the causes above and below it and their sub-causes listed along them; [styling and the title](#ishikawa) are not drawn |
 | [JSON](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta` | yes | A tree of keys and values downwards, not linked cards as in Mermaid. [Not drawn](#json): colors, the direction, the end of long strings |
 | [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | yes | The same tree as for JSON. [Not drawn](#yaml): tags, complex keys, several documents, the links of aliases, and what is not drawn for JSON |
-| [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | no | A grid: time from left to right, a lane for each kind of step |
+| [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | yes | A grid with a column for each frame, from left to right, and a lane for each kind and namespace, joined by arrows; it goes on in another band below when it is wider than [`opts.width`](../README.md#width). [Not drawn](#event-modeling): frames that come from themselves, notes, specifications, colors, the `swimlane` layout |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
@@ -680,6 +680,52 @@ Not drawn, each an error of the kind `unsupported`: tags (`!!str`, `!name`), com
 key), a quoted key in a sequence (`["a": 1]`), an anchor or an alias of a key outside of brackets, `%YAML` directives,
 and more than one document. A mistake, such as a bad indentation or a quote that is not closed, is an error of the kind
 `syntax` with its line. More than 64 levels are an error of the kind `too_large`, whatever the limits.
+
+### Event modeling
+
+```text
+              │ ┌─────────┐
+UI/Automation │ │ 01 ui   │
+              │ │ Cart    │
+              │ └────┬────┘
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │      │       ┌────────────┐                 ┌─────────┐
+Command/Read  │      └──────►│ 02 cmd     │        ┌───────►│ 04 rmo  │
+Model         │              │ AddItem    │        │        │ Items   │
+              │              ├────────────┤        │        └─────────┘
+              │              │ id: number │        │
+              │              └─────┬──────┘        │
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+              │                    │         ┌─────┴─────┐
+Stream: Shop  │                    └────────►│ 03 evt    │
+              │                              │ ItemAdded │
+              │                              └───────────┘
+```
+
+A frame is a box in a column of its own, with its number, its kind (`ui`, `pcr`, `cmd`, `rmo` or `evt`), its name and,
+below a line, its data. The columns are in the order of the source, whatever the numbers. The lanes are those of
+Mermaid, with its names: `UI/Automation`, `Command/Read Model` and `Events`, and below each of them one for every
+namespace of its kinds, such as `Stream: Inventory` for the events of `Inventory`. Only the lanes that have a frame are there.
+
+The arrows are Mermaid's too. A frame comes from the nearest one before it in another lane, unless it is a reset frame
+(`rf`) or names its sources with `->>`. A source that is not in the diagram, or comes later, draws no arrow. Arrows that
+enter a box at the same place join; otherwise lines that cross do not.
+
+The frames that do not fit in [`opts.width`](../README.md#width) go on in another band below, which has all the lanes
+again. An arrow from one band to another is drawn as two ends with the number of the frame at the other side: `└► 04`
+below the frame it comes from, and `03 ┐` above the one it goes to. The texts of a frame wrap at 30 cells, or less when the
+width is smaller.
+
+As in Mermaid, a `title` in the diagram counts only after something else on its line (`eventmodeling title My model`); a
+`title` at the start of a line is an error of the kind `syntax`. So are two frames of one number, and inline data of
+several lines, which needs a `data` block. `//` and `/* */` are comments too, and all of a `data` block but `%%{...}%%` is text. The type
+of some data (`` `json` ``) is not shown.
+
+Mermaid has no styling in event models. Here classes (`:::name`), icons (`::icon(...)`) and the statements `classDef`,
+`class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, each with the rest of its line.
+
+Not drawn, as in Mermaid: `note`, `gwt` and `entity`. The `config` is ignored, so `layout: swimlane` gives the same drawing.
+A frame that comes from itself (`tf 01 ui Cart ->> 01`) is an error of the kind `unsupported`.
 
 ## Charts
 
