@@ -16,8 +16,8 @@ The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that
 
 Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
 architecture, block, treeView, Ishikawa (fishbone) and packet diagrams, mindmaps, kanban boards, git graphs, timelines,
-user journeys and JSON documents are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of
-Mermaid and what is planned for each.
+user journeys, and JSON and YAML documents are drawn today. The [support matrix](docs/support.md) lists all 34 diagram
+types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -267,6 +267,10 @@ nil	too_large: too large to draw (more than 100 edges)
 | `json` | `nodes` | 500 | keys and items that are drawn, each a row |
 | `json` | `text` | 80 | cells of a string or a key; a longer one is cut with `…`, not an error |
 | `json` | `columns` | 700 | columns of the drawing; each level of the tree takes four |
+| `yaml` | `depth` | 20 | levels of mappings and sequences whose entries are drawn; those below are drawn as `{…}` or `[…]`, not an error |
+| `yaml` | `nodes` | 500 | keys and items that are drawn, each a row, those of an alias included |
+| `yaml` | `text` | 80 | cells of a string or a key; a longer one is cut with `…`, not an error |
+| `yaml` | `columns` | 700 | columns of the drawing; each level of the tree takes four |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

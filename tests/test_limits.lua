@@ -43,6 +43,7 @@ local DEFAULTS = {
   timeline = { periods = 200, events = 500, rows = 1000, columns = 700 },
   journey = { tasks = 500, rows = 1000, columns = 700 },
   json = { depth = 20, nodes = 500, text = 80, columns = 700 },
+  yaml = { depth = 20, nodes = 500, text = 80, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -249,6 +250,8 @@ local CASES = {
   { "journey", "columns", "journey\ntitle abcdefghijklmnopqrst\na: 1", 21, "21 columns" },
   { "json", "nodes", "json\n[1, [2]]", 3, "3 nodes" },
   { "json", "columns", 'json\n{"a": 12}', 7, "7 columns" },
+  { "yaml", "nodes", "yaml\n- 1\n- [2]", 3, "3 nodes" },
+  { "yaml", "columns", "yaml\na: 12", 7, "7 columns" },
 }
 
 for _, case in ipairs(CASES) do

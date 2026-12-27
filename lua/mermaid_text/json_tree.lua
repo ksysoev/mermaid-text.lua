@@ -2,6 +2,7 @@
 --- of an object and each item of an array, with a scalar after it. What is not shown whole has a `…`: a long string, and
 --- an object or an array that is collapsed or nested too deep, which is drawn as `{…}` or `[…]` with the number of its
 --- entries.
+--- The values of YAML diagrams (lua/mermaid_text/yaml.lua) are drawn here too.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -16,6 +17,7 @@ local M = {}
 ---@field depth integer the levels of objects and arrays whose entries are drawn, the document's own the first
 ---@field nodes integer the most entries of the tree
 ---@field text integer the cells of the longest string that is shown whole
+---@field columns integer the widest drawing
 
 ---`text` as a string is shown: in quotes, with a space for each control character, and cut to `width` cells when it is
 ---longer.
@@ -47,7 +49,7 @@ end
 ---@param limits mermaid_text.json_tree.Limits
 ---@return boolean
 local function is_open(value, level, limits)
-  return #value.entries > 0 and not value.collapsed and level <= limits.depth
+  return #value.entries > 0 and not value.collapsed and not value.cyclic and level <= limits.depth
 end
 
 ---What is drawn for a value on one line: a scalar, or an object or an array without its entries.
@@ -81,7 +83,7 @@ function M.entries(root, limits, measure)
   end
   ---@type mermaid_text.tree.Entry[]
   local entries = {}
-  local count = 0
+  local count, partial = 0, false
   ---@param value mermaid_text.json.Value
   ---@param level integer
   local function add(value, level)
@@ -97,16 +99,42 @@ function M.entries(root, limits, measure)
           value = not open and on_one_line(entry.value, limits, measure) or nil,
         }
       end
-      if open then
+      if open and entry.value.alias and count > limits.nodes then
+        -- Aliases of values that have aliases can stand for more entries than there is time to count.
+        partial = true
+      elseif open then
         add(entry.value, level + 1)
       end
     end
   end
   add(root, 1)
   if count > limits.nodes then
-    return nil, errors.too_large(("too large to draw (%d nodes)"):format(count))
+    return nil, errors.too_large(("too large to draw (%s%d nodes)"):format(partial and "more than " or "", count))
   end
   return entries
+end
+
+---Draw a document.
+---@param root mermaid_text.json.Value
+---@param title string|nil
+---@param measure mermaid_text.Measure
+---@param limits mermaid_text.json_tree.Limits
+---@return mermaid_text.Canvas|nil
+---@return mermaid_text.Error|nil err
+function M.draw(root, title, measure, limits)
+  local title_width = title and measure.width(title) or 0
+  if title_width > limits.columns then
+    return nil, errors.too_large(("too large to draw (%d columns)"):format(title_width))
+  end
+  local entries, err = M.entries(root, limits, measure)
+  if not entries then
+    return nil, err
+  end
+  local canvas, draw_err = require("mermaid_text.tree").draw(entries, measure, limits.columns)
+  if canvas and title then
+    canvas:title(title)
+  end
+  return canvas, draw_err
 end
 
 return M
