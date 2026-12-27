@@ -14,7 +14,7 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4 and block
+Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case and block
 diagrams are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned
 for each.
 
@@ -202,6 +202,11 @@ nil	too_large: too large to draw (more than 100 edges)
 | `c4` | `edges` | 100 | relations; one written twice alike is drawn once |
 | `c4` | `subgraphs` | 50 | boundaries and deployment nodes that hold something |
 | `c4` | `node_rows` | 100 | rows of one box: its name, type and description, once wrapped |
+| `usecase` | `nodes` | 100 | actors and use cases, and the boundaries that hold nothing; also the extra ranks of all relations together: one for each extra dash, at least one for a relation with a text, `include` and `extend` ones with them |
+| `usecase` | `edges` | 100 | relations; one written twice alike is drawn once |
+| `usecase` | `subgraphs` | 50 | boundaries that hold something |
+| `usecase` | `notes` | 50 | notes |
+| `usecase` | `node_rows` | 100 | lines of a note, once wrapped |
 | `block` | `blocks` | 100 | blocks, with those that have blocks in them; a `space` is none |
 | `block` | `edges` | 100 | links; also, whatever the limit, `render` gives up when it takes too long to find paths for them |
 | `block` | `block_depth` | 8 | blocks nested in each other |

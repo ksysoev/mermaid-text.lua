@@ -29,6 +29,7 @@ local DEFAULTS = {
   er = { nodes = 100, edges = 100, node_rows = 100 },
   agentflow = { nodes = 100, edges = 100, subgraphs = 50 },
   c4 = { nodes = 100, edges = 100, subgraphs = 50, node_rows = 100 },
+  usecase = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
   block = { blocks = 100, edges = 100, block_depth = 8, rows = 1000, columns = 700 },
 }
 
@@ -178,6 +179,12 @@ local CASES = {
     "more than 1 subgraphs",
   },
   { "c4", "node_rows", 'C4Context\nSystem(a, A, "x<br>y")', 4, "4 rows in a node" },
+  { "usecase", "nodes", "usecase\nactor A\nA --> B", 2, "2 nodes, 1 edges" },
+  { "usecase", "nodes", "usecase\nA -- x --> B\nB ----> A", 3, "links 3 ranks longer than the shortest" },
+  { "usecase", "edges", "usecase\nA --> B\nA --o B\nA --x B", 3, "more than 2 relations" },
+  { "usecase", "subgraphs", "usecase\nsystemBoundary a\nA\nend\nsystemBoundary b\nB\nend", 2, "2 subgraphs" },
+  { "usecase", "notes", 'usecase\nA\nnote for A "x"\nnote for A "y"', 2, "2 notes" },
+  { "usecase", "node_rows", 'usecase\nA\nnote for A "x<br>y"', 2, "2 rows in a note" },
   -- The space does not count, the block around the others does.
   { "block", "blocks", "block\nblock\na space b\nend", 3, "3 blocks, 0 edges" },
   { "block", "edges", "block\na --> b --> a", 2, "2 blocks, 2 edges" },

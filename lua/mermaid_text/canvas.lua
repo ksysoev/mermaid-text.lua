@@ -33,7 +33,7 @@ local M = {}
 ---@alias mermaid_text.canvas.Direction "up"|"down"|"left"|"right"
 
 ---The outline of a box (see mermaid_text.Shape).
----@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"bar"
+---@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"bar"|"actor"
 
 ---A side of a cell, as the bit that stands for it in a cell's mask.
 ---@alias mermaid_text.canvas.Side 1|2|4|8
@@ -135,7 +135,7 @@ local CROWS_FEET = {
 }
 
 ---The fixed glyphs of the shapes of boxes: rounded corners, round and pointed sides, slants, the
----line through a mark, and the cells of a bar.
+---line through a mark, the cells of a bar, and the head and the shoulders of an actor.
 ---@type table<string, string>
 local SHAPE_GLYPHS = {
   top_left = "╭",
@@ -152,6 +152,8 @@ local SHAPE_GLYPHS = {
   line_down = "│",
   bar_across = "━",
   bar_down = "┃",
+  head = "○",
+  shoulders = "┼",
 }
 
 ---The marks of the start and the end of a state diagram.
@@ -362,10 +364,16 @@ end
 ---A start (`●`) and an end (`◉`) are one cell. A longer one, a single row or column, has a line through it
 ---for the edges that meet it: `──◉──`. A bar is a single row or column of thick line. Both stay whole where a
 ---line ends on them.
+---
+---An actor is a stick figure, always three cells wide and high:
+---
+---     ○
+---    ─┼─
+---    ╱ ╲
 ---@param x integer
 ---@param y integer
----@param width integer in cells, the border included; at least 2, at least 5 for a circle or a hexagon, at least 1 for a mark or a bar
----@param height integer in cells, the border included; at least 2, at least 3 for a cylinder, at least 1 for a mark or a bar
+---@param width integer in cells, the border included; at least 2, at least 5 for a circle or a hexagon, at least 1 for a mark or a bar, 3 for an actor
+---@param height integer in cells, the border included; at least 2, at least 3 for a cylinder, at least 1 for a mark or a bar, 3 for an actor
 ---@param shape? mermaid_text.canvas.Shape default "rect"
 function Canvas:box(x, y, width, height, shape)
   local right, bottom = x + width - 1, y + height - 1
@@ -376,6 +384,14 @@ function Canvas:box(x, y, width, height, shape)
     return
   elseif shape == "bar" then
     self:strip(x, y, right, bottom, "bar")
+    return
+  elseif shape == "actor" then
+    self:fixed(x + 1, y, "head")
+    self:fixed(x, y + 1, "line_across")
+    self:fixed(x + 1, y + 1, "shoulders")
+    self:fixed(x + 2, y + 1, "line_across")
+    self:fixed(x, y + 2, "rise")
+    self:fixed(x + 2, y + 2, "fall")
     return
   end
   if shape == "rect" or shape == "subroutine" then

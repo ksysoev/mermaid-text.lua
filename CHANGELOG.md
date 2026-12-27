@@ -25,6 +25,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   their type, technology and description, which wraps at 40 cells, boundaries and deployment nodes as frames, and every
   kind of relation. The [support matrix](docs/support.md#c4-diagrams) says what is not drawn. Their size limits are in
   `opts.limits.c4`.
+- Draws use case diagrams (`usecase`): actors as stick figures, use cases, system boundaries as frames, notes, whose text
+  wraps at 40 cells, and every kind of relation, with `«include»` and `«extend»`. The
+  [support matrix](docs/support.md#use-case-diagrams) says what is not drawn. Their size limits are in
+  `opts.limits.usecase`.
 - Draws block diagrams (`block`): blocks on the grid of columns the source gives, with spans, spaces, block arrows and
   blocks in blocks, and links that go around the blocks between. The limits are `blocks`, `edges`, `block_depth`, `rows`
   and `columns` in `opts.limits.block`. The [support matrix](docs/support.md#block-diagrams) says what is not drawn.

@@ -383,7 +383,9 @@ function M.read_edges(canvas, boxes, frames)
     local side, styles, label = out, {}, nil
     -- The end of the loop, its last cell at `end_x`, `end_y`.
     local function finish(end_x, end_y)
-      if side ~= BACK[out] or box_at(boxes, end_x + STEP[side][1], end_y + STEP[side][2]) ~= box then
+      local reached = box_at(boxes, end_x + STEP[side][1], end_y + STEP[side][2])
+      -- By its id, as the cells of an actor are boxes of their own (see with_actors()).
+      if side ~= BACK[out] or not reached or reached.id ~= box.id then
         return nil
       end
       local head, text = read_end(end_x, end_y, BACK[side])
@@ -488,7 +490,10 @@ function M.read_edges(canvas, boxes, frames)
         local glyph = canvas:get(x, y)
         for side, step in pairs(STEP) do
           local nx, ny = x + step[1], y + step[2]
-          if not box_at(boxes, nx, ny) then
+          if
+            not box_at(boxes, nx, ny)
+            and not (box.within and box_at({ box.within }, nx, ny) and (step[1] ~= 0) ~= box.along)
+          then
             local next_glyph = canvas:get(nx, ny)
             -- Or from a head that points at the box.
             if line_leaves(box, glyph, next_glyph, side) or head_at(canvas, nx, ny, side) then
@@ -1058,8 +1063,88 @@ local function sections_problem(canvas, node, box, area)
   return nil
 end
 
+-- The rows of the stick figure of an actor, from its middle: the glyphs of its cells.
+local FIGURE = { { " ", "○", " " }, { "─", "┼", "─" }, { "╱", " ", "╲" } }
+
+-- What is wrong with the actor `node` in `box`, or nil: its figure is broken, or not in the middle, or its label is not under it.
+local function actor_problem(canvas, node, box)
+  local centre, top = box.x + math.floor((box.width - 1) / 2), box.y
+  while canvas:get(centre, top) ~= "○" or select(2, canvas:get(centre, top)) ~= "node" do
+    top = top + 1
+    if top >= box.y + box.height then
+      return ("%s has no figure"):format(box.id)
+    end
+  end
+  for index, glyphs in ipairs(FIGURE) do
+    for offset, expected in ipairs(glyphs) do
+      local glyph, kind = canvas:get(centre + offset - 2, top + index - 1)
+      if expected ~= " " and (glyph ~= expected or kind ~= "node") then
+        return ("the figure of %s is broken"):format(box.id)
+      end
+    end
+  end
+  for index, line in ipairs(node.label) do
+    local y = top + #FIGURE + index - 1
+    local glyphs = {}
+    local width = neovim.width(line)
+    local first = box.x + 1 + math.floor((box.width - 2 - width) / 2)
+    for x = first, first + width - 1 do
+      local glyph, kind = canvas:get(x, y)
+      if kind ~= "text" then
+        return ("the label of %s is not under it"):format(box.id)
+      end
+      glyphs[#glyphs + 1] = glyph or " "
+    end
+    if vim.trim(table.concat(glyphs)) ~= vim.trim(line) then
+      return ("the label of %s is not under it"):format(box.id)
+    end
+  end
+  return nil
+end
+
+-- `canvas` and `boxes` as read_edges() reads them, whose lines end at boxes. The lines of an actor go on inside its box,
+-- as it has no border: each cell of what is drawn of it, and a blank one on either side, is a box of its own here. A
+-- line that ends anywhere else in the box ends at nothing. Inside the box, lines run only along the way the ranks follow
+-- each other. The dotted line of a note is not one of them, and an actor has no other dotted line.
+local function with_actors(graph, canvas, boxes)
+  local horizontal = graph.direction == "LR" or graph.direction == "RL"
+  local split, solid = {}, {}
+  for _, box in ipairs(boxes) do
+    if box.shape ~= "actor" then
+      split[#split + 1] = box
+    else
+      local function drawn(x, y)
+        local glyph, kind = canvas:get(x, y)
+        return box_at({ box }, x, y) and (kind == "node" or kind == "text" or glyph == "┄" or glyph == "┆")
+      end
+      for y = box.y, box.y + box.height - 1 do
+        for x = box.x, box.x + box.width - 1 do
+          local blank = not canvas:get(x, y) and (drawn(x - 1, y) or drawn(x + 1, y))
+          if drawn(x, y) or blank then
+            solid[x .. "," .. y] = true
+            split[#split + 1] =
+              { id = box.id, shape = "actor", x = x, y = y, width = 1, height = 1, within = box, along = horizontal }
+          end
+        end
+      end
+    end
+  end
+  return {
+    get = function(_, x, y)
+      if solid[x .. "," .. y] then
+        return "actor", "node"
+      end
+      return canvas:get(x, y)
+    end,
+  },
+    split
+end
+
 -- What is wrong with `box`, drawn for `node`, or nil: its border or its inside.
 local function box_problem(canvas, node, box)
+  if node.shape == "actor" then
+    return actor_problem(canvas, node, box)
+  end
   local bare = node.shape == "bar" or MARKS[node.shape] ~= nil
   local bare_err = bare and bare_problem(canvas, node, box)
   if bare_err then
@@ -1157,7 +1242,8 @@ function M.problem(graph)
   if frame_err then
     return frame_err
   end
-  return edges_problem(canvas, boxes, frames, expected)
+  local read_canvas, read_boxes = with_actors(graph, canvas, boxes)
+  return edges_problem(read_canvas, read_boxes, frames, expected)
 end
 
 return M

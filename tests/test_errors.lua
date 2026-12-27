@@ -16,6 +16,7 @@ local neovim = require("tests.neovim_measure")
 local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
+local usecase = require("mermaid_text.usecase")
 
 local eq = MiniTest.expect.equality
 
@@ -125,6 +126,11 @@ local KINDS = {
   { "a boundary that is not closed", "C4Context\nBoundary(a, b) {\nPerson(c, d)", "syntax" },
   { "a C4 diagram without elements", "C4Context", "syntax" },
   { "an element of too many rows", 'C4Context\nPerson(a, b, "' .. ("x<br>"):rep(100) .. 'x")', "too_large" },
+  { "a use case diagram with a JSON table", "usecase\njson a@{}", "unsupported" },
+  { "a use case diagram that does not parse", "usecase\nactor A -> B", "syntax" },
+  { "a system boundary that is not closed", "usecase\nsystemBoundary a\nb", "syntax" },
+  { "a use case diagram without use cases", "usecase", "syntax" },
+  { "a use case diagram of too many notes", "usecase\nA" .. ("\nnote for A x"):rep(51), "too_large" },
   { "an ER diagram with a subgraph", "erDiagram\nsubgraph a\nb\nend", "unsupported" },
   { "an ER diagram that does not parse", "erDiagram\na ||-- b", "syntax" },
   { "an entity that is not closed", "erDiagram\na {", "syntax" },
@@ -179,6 +185,7 @@ local THROWS = {
   { "the requirement parser", requirement, "parse", "requirementDiagram\nelement a {\n}" },
   { "the class parser", class, "parse", "classDiagram\nclass A" },
   { "the C4 parser", c4, "parse", "C4Context\nPerson(a, b)" },
+  { "the use case parser", usecase, "parse", "usecase\nactor A" },
   { "the ER parser", er, "parse", "erDiagram\na" },
   { "the block parser", block, "parse", "block\na" },
   { "the block layout", block_layout, "draw", "block\na" },
