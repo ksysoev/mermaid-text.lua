@@ -16,10 +16,36 @@ Only an [Ishikawa diagram](#ishikawa) takes some of these for text, and so do th
 
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
-| [Flowchart](https://mermaid.js.org/syntax/flowchart.html) | `flowchart`, `graph` | yes | Boxes in ranks, joined by lines with arrowheads; subgraphs are frames |
-| [Sequence](https://mermaid.js.org/syntax/sequenceDiagram.html) | `sequenceDiagram` | yes | Participants in a row, with lifelines down and messages across; blocks are frames |
+| [Flowchart](https://mermaid.js.org/syntax/flowchart.html) | `flowchart`, `graph` | yes | Boxes in ranks, joined by lines with arrowheads; subgraphs are frames. [Some syntax](#flowcharts) is not drawn |
+| [Sequence](https://mermaid.js.org/syntax/sequenceDiagram.html) | `sequenceDiagram` | yes | Participants in a row, with lifelines down and messages across; blocks are frames. [Some syntax](#sequence-diagrams) is not drawn |
 
 Mermaid's `flowchart-elk`, a flowchart with another layout, is not drawn.
+
+### Flowcharts
+
+An id may have letters, digits, `_`, the characters `.`, `+`, `*`, `/`, `!`, `?`, `'` and `$`, and single dashes between
+them: `my-node`, `a.b`. As in Mermaid, a node's id may not start with a keyword and a sign, such as `end-1`.
+The id of a subgraph with a title may be several words: `subgraph one two[Title]`.
+
+Not drawn, each an error of the kind `unsupported`:
+
+- quoted texts of several lines and markdown strings (``"`**text**`"``), in a node, a link or a title;
+- `direction` in a subgraph;
+- the shapes written `@{ ... }`, flags, parallelograms, trapezoids, ellipses and double circles;
+- invisible links (`~~~`), ids of links (`e1@-->`), and a link with a head only at its start (`A <--- B`);
+- a link from a subgraph to itself or to what is in it;
+- an empty subgraph, one without a name, two of one name, and one with the id of a node that has a text;
+- a blank text.
+
+### Sequence diagrams
+
+Not drawn, each an error of the kind `unsupported`:
+
+- half arrows, solid and dotted, in both directions: `-|\`, `-|/`, `-\\`, `-//`, `/|-`, `\|-`, `//-`, `\\-`, and the same
+  with two dashes;
+- arrows with two heads (`<<->>`, `<<-->>`) and central connections (`A->>()B`);
+- participants with a type (`@{ "type": "database" }`), and created and destroyed ones;
+- participant boxes (`box`), background highlights (`rect`), titles and `par_over` blocks.
 
 ### Line ends
 
@@ -138,7 +164,8 @@ Not drawn, each an error of the kind `unsupported`:
 - links to or from a lane as a whole;
 - a diagram without nodes, and an empty subgraph in a lane that has nodes;
 - what is not drawn in a flowchart either: `direction` in a subgraph, the shapes written `@{ ... }`, flags,
-  parallelograms, trapezoids and double circles, markdown strings, invisible links (`~~~`) and ids of links (`e1@-->`).
+  parallelograms, trapezoids and double circles, markdown strings, quoted texts of several lines, invisible links (`~~~`)
+  and ids of links (`e1@-->`).
 
 ### Agentflow
 
@@ -167,9 +194,7 @@ Not drawn, each an error of the kind `unsupported`:
 - shapes of other names, double circles, ellipses, flags and trapezoids;
 - a `flow` without a name;
 - a link from a container to itself or to what is in it, unless the container is collapsed;
-- markdown strings.
-
-A text in brackets that goes on over several lines is an error of the kind `syntax`.
+- markdown strings, and quoted texts of several lines in brackets or in a link.
 
 ### C4 diagrams
 
