@@ -11,6 +11,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Styling = require("mermaid_text.styling")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 
@@ -34,6 +35,7 @@ local ESCAPES = { n = "\n", r = "\r", t = "\t" }
 ---Reads the source from left to right.
 ---@class mermaid_text.railroad.Scanner
 ---@field text string all lines, the one of the keyword included
+---@field classes table<string, boolean> the classes that styling statements define
 ---@field pos integer
 ---@field last integer the position after the last thing that was read
 ---@field measure mermaid_text.Measure
@@ -58,11 +60,14 @@ function Scanner:stop(err, pos)
 end
 
 ---Stop at what is next, which is not what the syntax has there. In a rule, the end of the text or the start of
----another rule means that its `;` is missing.
+---another rule or of a styling statement means that its `;` is missing.
 ---@return nil
 function Scanner:fail()
+  if self.err then
+    return nil
+  end
   local more = self:skip()
-  if self.rule and (not more or self:rule_name()) then
+  if self.rule and (not more or self:rule_name() or self:at_styling()) then
     local message = ('the rule "%s" does not end with `;`'):format(Text.clip(self.rule, self.measure))
     return self:stop(errors.syntax(message), self.last)
   end
@@ -83,6 +88,9 @@ function Scanner:skip()
       if text:find("^{", self.pos + 2) and not self.no_directive then
         last = select(2, text:find("}%%", self.pos + 3, true))
         self.no_directive = not last
+        -- As in the other types, one that another starts in is a comment.
+        local other = text:find("%%{", self.pos + 3, true)
+        last = last and not (other and other < last) and last or nil
       end
       self.pos = last and last + 1 or text:find("\n", self.pos, true) or #text + 1
     elseif closer then
@@ -143,6 +151,17 @@ function Scanner:rule_name(read)
   end
   self.pos, self.last = pos, last
   return nil
+end
+
+---Whether a styling statement starts here, in a rule that is not closed. Its words may be names of rules too, so it must be
+---a line with all the parts of one.
+---@return boolean
+function Scanner:at_styling()
+  local text = self.text
+  if not STYLING[text:match("^%a+", self.pos)] or not text:sub(self.last, self.pos - 1):find("\n", 1, true) then
+    return false
+  end
+  return Styling.is_statement(Text.strip(text:match("^[^\n]*", self.pos)), self.classes)
 end
 
 ---A text in double or single quotes, which may be on several lines.
@@ -208,13 +227,18 @@ function Scanner:group(kind, items)
   return { kind = kind, items = items, height = height + 1 }
 end
 
----The text of a `title` line, or nil when it has none.
+---The text of a `title` line, or nil when it has none. A comment may follow it; in quotes, `%%` is text.
 ---@param line string what follows the word
 ---@return string|nil
 local function read_title(line)
   local title = Text.strip(line)
   local quoted, after = Text.read_quoted(title, 1, ESCAPES)
-  title = quoted and after > #title and quoted or title
+  local rest = quoted and Text.skip_blanks(title, after) or 1
+  if quoted and (rest > #title or title:find("^%%%%", rest)) then
+    title = quoted
+  else
+    title = title:sub(1, (title:find("%%", 1, true) or #title + 1) - 1)
+  end
   title = Text.strip((title:gsub("%s+", " "):gsub("#(%w+);", Text.entity)))
   return title ~= "" and title or nil
 end
@@ -233,20 +257,18 @@ function Scanner:statement(model)
   if STYLING[word] and ends then
     self.pos = line_end
     return true
-  elseif #model.rules > 0 then
-    return false
-  end
-  -- These end where a comment starts.
-  local stop = math.min(text:find("%%", after, true) or line_end, line_end)
-  if word == "title" and ends then
-    model.title, self.pos = read_title(text:sub(after, stop - 1)), stop
+  elseif word == "title" and ends and #model.rules == 0 then
+    model.title, self.pos = read_title(text:sub(after, line_end - 1)), line_end
     return true
-  elseif word == "accTitle" or word == "accDescr" then
+  end
+  -- As in the other types, these are read in any case and anywhere.
+  word = word:lower()
+  if word == "acctitle" or word == "accdescr" then
     local sign = Text.skip_blanks(text, after)
     if text:find("^:", sign) and sign < line_end then
-      self.pos = math.max(stop, sign + 1)
+      self.pos = line_end
       return true
-    elseif word == "accDescr" and text:find("^{", sign) then
+    elseif word == "accdescr" and text:find("^{", sign) then
       local close = text:find("}", sign, true)
       if close then
         self.pos = close + 1
@@ -271,6 +293,7 @@ function M.parse(lines, measure, form, max_depth)
   local start = Text.skip_blanks(text, 1)
   local scanner = setmetatable({
     text = text,
+    classes = Styling.classes(lines),
     pos = text:match("^railroad[%w%-]*()", start) or start,
     last = 1,
     measure = measure,

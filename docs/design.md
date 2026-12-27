@@ -79,7 +79,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `ishikawa.lua` | new | Parser of Ishikawa diagrams, to a model of its own: an effect and a tree of causes |
 | `packet.lua` | new | Parser of packet diagrams, to a model of its own: fields with their bits |
 | `metadata.lua` | new | Reads the metadata of a node (`@{ ... }`), for the parsers of agentflow diagrams and kanban boards |
-| `styling.lua` | new | Tells styling statements from names, for the parsers of treeView diagrams, kanban boards, Ishikawa diagrams, timelines and user journeys |
+| `styling.lua` | new | Tells styling statements from names, for the parsers of treeView diagrams, kanban boards, Ishikawa diagrams, timelines, user journeys and railroad diagrams |
 | `gitgraph.lua` | new | Parser of git graphs, to a model of its own: branches, and commits with those they come from |
 | `timeline.lua` | new | Parser of timelines, to a model of its own: sections with their periods and events |
 | `journey.lua` | new | Parser of user journeys, to a model of its own: sections with their tasks |

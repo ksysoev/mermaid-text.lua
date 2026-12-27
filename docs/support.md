@@ -724,7 +724,12 @@ The `title` of the diagram is drawn above it, rather than the one of the front m
 A rule without its `;` is an error of the kind `syntax`, with the line where it should be.
 
 In some places Mermaid 13 reads EBNF in another way. In `a? b?` it takes `? b?` for a special sequence; here a `?` right
-after an element always makes that one optional. A rule may have a name that starts with `title`, or be called `title`.
+after an element always makes that one optional. So does one after a space, when there is a `|`, a text in double quotes or
+half a pair of brackets before the next `?`; a `,` before a special sequence makes it clear. In `a-"b"` the `-` is the sign
+of an exception, not the end of the name `a-`. A rule may have a name that starts with `title`, or be called `title`.
+
+Two readings are Mermaid's, but not those of the W3C: `a - b*` is `(a - b)*`, for which `a - (b*)` is the way to write the
+other, and `[a-z]` is no class of characters but the rule `a-z`, optional.
 
 Ignored: the `railroad` part of the `config`. Mermaid has no styling in railroad diagrams. Here classes (`:::name`), icons
 (`::icon(...)`) and the statements `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, each

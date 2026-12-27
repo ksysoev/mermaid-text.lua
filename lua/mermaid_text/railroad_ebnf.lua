@@ -23,11 +23,21 @@ local BRACKETS = {
   ["{"] = { closer = "^}", kind = "zero_or_more" },
 }
 
+---Whether `text`, between two `?` that may be the signs of elements, has more of the syntax than words: a `|`, a text in
+---double quotes or a bracket without its partner.
+---@param text string
+---@return boolean
+local function has_syntax(text)
+  local rest = text:gsub("%b()", ""):gsub("%b[]", ""):gsub("%b{}", "")
+  return text:find("|", 1, true) ~= nil or text:find('".-"') ~= nil or rest:find("[%(%)%[%]{}]") ~= nil
+end
+
 ---The special sequence `? text ?` that is next.
 ---@param scanner mermaid_text.railroad.Scanner
+---@param behind? boolean whether it is behind an element without a `,`, where the `?` may be the sign of that one instead
 ---@return string|nil text nil when there is none
 ---@return integer|nil after the position after it
-local function find_special(scanner)
+local function find_special(scanner, behind)
   scanner:skip()
   local text, pos = scanner.text, scanner.pos
   if not text:find("^%?", pos) then
@@ -44,7 +54,7 @@ local function find_special(scanner)
     return nil
   end
   local special = Text.strip(text:sub(pos + 1, found - 1))
-  if special == "" then
+  if special == "" or (behind and has_syntax(special)) then
     return nil
   end
   return (special:gsub("#(%w+);", Text.entity)), found + 1
@@ -71,8 +81,16 @@ local function read_primary(scanner)
     local inner = scanner:enclosed(bracket.closer, read_choice)
     return inner and bracket.kind and scanner:group(bracket.kind, { inner }) or inner
   end
-  local name = not scanner:rule_name() and scanner:name()
-  return name and scanner:leaf("nonterminal", name) or nil
+  local name = not scanner:rule_name() and not scanner:at_styling() and scanner:name()
+  if not name then
+    return nil
+  end
+  if name:find("[^%-]%-$") and scanner.text:find("^[\"'%(%[{]", scanner.pos) then
+    -- The sign of an exception, `a-"b"`, and no part of the name.
+    name = name:sub(1, -2)
+    scanner.pos, scanner.last = scanner.pos - 1, scanner.last - 1
+  end
+  return scanner:leaf("nonterminal", name)
 end
 
 ---An element with the signs after it.
@@ -85,7 +103,7 @@ local function read_term(scanner)
     local after = scanner.last
     scanner:skip()
     -- Right after an element, `?` is its sign. After white space it may start a special sequence.
-    if scanner.pos > after and find_special(scanner) then
+    if scanner.pos > after and find_special(scanner, true) then
       return node
     end
     local sign = scanner:take("^[?*+%-]")
