@@ -1,5 +1,6 @@
 -- The examples of https://mermaid.js.org/syntax/sequenceDiagram.html (MIT) that this package does not draw yet, for
--- tests/test_docs.lua, as they are on the page. The ones it draws are in tests/diagram_samples.lua.
+-- tests/test_docs.lua, as they are on the page. The page of Mermaid 13 has 36; the ones it draws are in
+-- tests/diagram_samples.lua.
 
 ---@type mermaid_text.test.Unsupported[]
 local unsupported = {
