@@ -342,4 +342,22 @@ T["parts"]["are the outermost subgraphs with a direction, each a node of the gra
   eq(described(parts[1].graph), { "TB", { "a in two", "b in two", "c" }, { "a b", "c two" }, { "two RL" } })
 end
 
+-- The columns of several subgraphs side by side would add up, and a drawing from left to right would change.
+T["a direction of its own"]["is drawn as narrow as it can be, with a bend for two columns"] = function()
+  eq(lines_of("graph LR\nsubgraph S\ndirection TB\nN2 --> N4\nN3 --> N4\nN3 --> N1\nend"), {
+    "┌─ S ──────────────────┐",
+    "│                      │",
+    "│ ┌────┐   ┌────┐      │",
+    "│ │ N2 │   │ N3 │      │",
+    "│ └─┬──┘   └─┬──┘      │",
+    "│   └┐ ┌─────┴────┐    │",
+    "│    ▼ ▼          ▼    │",
+    "│  ┌────┐       ┌────┐ │",
+    "│  │ N4 │       │ N1 │ │",
+    "│  └────┘       └────┘ │",
+    "│                      │",
+    "└──────────────────────┘",
+  })
+end
+
 return T

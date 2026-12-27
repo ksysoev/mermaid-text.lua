@@ -235,11 +235,11 @@ T["edges"]["enter a box apart when they come from different forks"] = function()
     " ┌───┐   ┌───┐",
     " │ A │   │ B │",
     " └─┬─┘   └─┬─┘",
-    "   │ ┌─────┴───┐",
-    "   ▼ ▼         ▼",
-    "┌─────┐      ┌───┐",
-    "│  C  │      │ D │",
-    "└─────┘      └───┘",
+    "   │ ┌─────┴─────┐",
+    "   ▼ ▼           ▼",
+    "┌─────┐        ┌───┐",
+    "│  C  │        │ D │",
+    "└─────┘        └───┘",
   })
 end
 
@@ -274,12 +274,12 @@ T["edges"]["pass over the lines they cross"] = function()
     "         ┌───┐   ┌───┐",
     "         │ A │   │ C │",
     "         └─┬─┘   └─┬─┘",
-    "           │ ┌─────┴────┐",
-    "  ┌────────┼─│────────┐ │",
-    "  ▼        ▼ ▼        ▼ ▼",
-    "┌───┐   ┌─────┐    ┌─────┐",
-    "│ E │   │  B  │    │  D  │",
-    "└───┘   └─────┘    └─────┘",
+    "           │ ┌─────┴─────┐",
+    "  ┌────────┼─│─────────┐ │",
+    "  ▼        ▼ ▼         ▼ ▼",
+    "┌───┐   ┌─────┐     ┌─────┐",
+    "│ E │   │  B  │     │  D  │",
+    "└───┘   └─────┘     └─────┘",
   })
 end
 
@@ -2911,6 +2911,42 @@ for name, case in pairs(DRIFTING) do
       before = width
     end
   end
+end
+
+T["layout"]["keeps a line straight for two columns"] = function()
+  expect_drawing("graph TD\nN2 --> N4\nN3 --> N4\nN3 --> N1", {
+    "┌────┐   ┌────┐",
+    "│ N2 │   │ N3 │",
+    "└─┬──┘   └─┬──┘",
+    "  │ ┌──────┴──────┐",
+    "  ▼ ▼             ▼",
+    "┌────┐          ┌────┐",
+    "│ N4 │          │ N1 │",
+    "└────┘          └────┘",
+  })
+  expect_drawing("graph BT\nN2 --> N4\nN3 --> N4\nN3 --> N1", {
+    "┌────┐          ┌────┐",
+    "│ N4 │          │ N1 │",
+    "└────┘          └────┘",
+    "  ▲ ▲             ▲",
+    "  │ └──────┬──────┘",
+    "┌─┴──┐   ┌─┴──┐",
+    "│ N2 │   │ N3 │",
+    "└────┘   └────┘",
+  })
+end
+
+T["layout"]["is as narrow as it can be when the last round takes three columns more"] = function()
+  expect_drawing("graph TD\nN1 -.-> N4\nN2 --> N3\nN1 --> N3", {
+    "┌────┐       ┌────┐",
+    "│ N1 │       │ N2 │",
+    "└─┬─┬┘       └─┬──┘",
+    "  ┆ └──────┬───┘",
+    "  ▼        ▼",
+    "┌────┐   ┌────┐",
+    "│ N4 │   │ N3 │",
+    "└────┘   └────┘",
+  })
 end
 
 T["layout"]["is not compiled by LuaJIT on macOS arm64"] = function()
