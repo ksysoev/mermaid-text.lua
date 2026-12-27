@@ -42,11 +42,11 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/requirement.lua`, `types/er.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
-| `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own) |
+| `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `requirement.lua`, `er.lua` | new | Parsers of requirement and ER diagrams, to the model of a flowchart |
-| `graph.lua` | same | Model of a flowchart, a requirement diagram and an ER diagram: nodes, with or without compartments, edges with a head and a text at each end, and subgraphs |
+| `graph.lua` | same | Model of a flowchart, a requirement diagram and an ER diagram: nodes, with or without compartments, edges with a head and a text at each end, and subgraphs, which may be lanes |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |

@@ -39,6 +39,7 @@ M.TYPES = {
   (require("mermaid_text.types.flowchart")),
   (require("mermaid_text.types.sequence")),
   (require("mermaid_text.types.requirement")),
+  (require("mermaid_text.types.swimlane")),
   (require("mermaid_text.types.er")),
 }
 

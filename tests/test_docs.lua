@@ -37,6 +37,11 @@ local CHECKS = {
     local graph = assert(requirement.parse(assert(read(source, neovim)).lines, neovim))
     eq(check.problem(graph), nil)
   end,
+  swimlane = function(source)
+    local lines = assert(read(source, neovim)).lines
+    local graph = assert(flowchart.parse(lines, neovim, nil, { keywords = { "swimlane" }, lanes = true }))
+    eq(check.problem(graph), nil)
+  end,
 }
 
 local T = MiniTest.new_set()

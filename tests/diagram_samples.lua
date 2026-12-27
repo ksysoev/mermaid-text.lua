@@ -5,8 +5,9 @@
 -- Neovim's. A text the two measure differently does not belong here: see tests/measure_samples.lua.
 --
 -- The examples are those of Mermaid's documentation (https://mermaid.js.org/syntax/flowchart.html,
--- https://mermaid.js.org/syntax/sequenceDiagram.html, https://mermaid.js.org/syntax/requirementDiagram.html and
--- https://mermaid.js.org/syntax/entityRelationshipDiagram.html, MIT) that use only syntax this package draws. They
+-- https://mermaid.js.org/syntax/sequenceDiagram.html, https://mermaid.js.org/syntax/requirementDiagram.html,
+-- https://mermaid.js.org/syntax/entityRelationshipDiagram.html and https://mermaid.js.org/syntax/swimlanes.html,
+-- MIT) that use only syntax this package draws. They
 -- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
 -- code block. The other diagrams are our own.
 
@@ -3014,6 +3015,644 @@ flowchart LR
 └───┘ │         ┌───┐       ┌───┐
       └─ no ───○│ C │◄─────×│ D │
                 └───┘       └───┘
+]],
+  },
+  {
+    name = "swimlane example 1",
+    docs = { type = "swimlane", example = 1 },
+    source = [[
+swimlane LR
+  subgraph Customer
+    request[Request service]
+    receive[Receive update]
+  end
+
+  subgraph Support
+    triage[Triage request]
+    answer[Send answer]
+  end
+
+  subgraph Engineering
+    investigate[Investigate issue]
+    fix[Prepare fix]
+  end
+
+  request --> triage
+  triage -->|Known issue| answer
+  triage -->|Needs code change| investigate
+  investigate --> fix --> answer
+  answer --> receive
+]],
+    drawing = [[
+┌─ Customer ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                                                                 │
+│ ┌─────────────────┐                                                                                                          ┌────────────────┐ │
+│ │ Request service ├─┐                                                                                                      ┌►│ Receive update │ │
+│ └─────────────────┘ │                                                                                                      │ └────────────────┘ │
+│                     │                                                                                                      │                    │
+└─────────────────────│──────────────────────────────────────────────────────────────────────────────────────────────────────│────────────────────┘
+                      │                                                                                                      │
+┌─ Support ───────────│──────────────────────────────────────────────────────────────────────────────────────────────────────│────────────────────┐
+│                     │                                                                                                      │                    │
+│                     │ ┌────────────────┐                                                                   ┌─────────────┐ │                    │
+│                     └►│ Triage request ├─┬─────────────────────────── Known issue ───────────────────────┬►│ Send answer ├─┘                    │
+│                       └────────────────┘ │                                                               │ └─────────────┘                      │
+│                                          │                                                               │                                      │
+└──────────────────────────────────────────│───────────────────────────────────────────────────────────────│──────────────────────────────────────┘
+                                           │                                                               │
+                                           └─ Needs code change ─┐                                         │
+                                                                 │                                         │
+┌─ Engineering ──────────────────────────────────────────────────│─────────────────────────────────────────│──────────────────────────────────────┐
+│                                                                │                                         │                                      │
+│                                                                │ ┌───────────────────┐   ┌─────────────┐ │                                      │
+│                                                                └►│ Investigate issue ├──►│ Prepare fix ├─┘                                      │
+│                                                                  └───────────────────┘   └─────────────┘                                        │
+│                                                                                                                                                 │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "swimlane example 4",
+    docs = { type = "swimlane", example = 4 },
+    source = [[
+swimlane
+  subgraph Sales
+    lead[Qualify lead]
+    quote[Prepare quote]
+  end
+]],
+    drawing = [[
+┌─ Sales ──────────────────────────────┐
+│                                      │
+│ ┌──────────────┐   ┌───────────────┐ │
+│ │ Qualify lead │   │ Prepare quote │ │
+│ └──────────────┘   └───────────────┘ │
+│                                      │
+└──────────────────────────────────────┘
+]],
+  },
+  {
+    name = "swimlane example 5",
+    docs = { type = "swimlane", example = 5 },
+    source = [[
+swimlane LR
+  subgraph sales [Sales team]
+    lead[Qualify lead]
+    quote[Prepare quote]
+  end
+
+  subgraph finance [Finance team]
+    review[Review terms]
+    approve[Approve quote]
+  end
+
+  lead --> quote --> review --> approve
+]],
+    drawing = [[
+┌─ Sales team ────────────────────────────────────────────────────────────────┐
+│                                                                             │
+│ ┌──────────────┐   ┌───────────────┐                                        │
+│ │ Qualify lead ├──►│ Prepare quote ├─┐                                      │
+│ └──────────────┘   └───────────────┘ │                                      │
+│                                      │                                      │
+└──────────────────────────────────────│──────────────────────────────────────┘
+                                       │
+┌─ Finance team ───────────────────────│──────────────────────────────────────┐
+│                                      │                                      │
+│                                      │ ┌──────────────┐   ┌───────────────┐ │
+│                                      └►│ Review terms ├──►│ Approve quote │ │
+│                                        └──────────────┘   └───────────────┘ │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "swimlane example 6",
+    docs = { type = "swimlane", example = 6 },
+    source = [[
+swimlane LR
+  subgraph Intake
+    start([Start])
+    task[Do work]
+    fix[Fix issues]
+  end
+
+  subgraph Review
+    decision{Ready?}
+  end
+
+  subgraph Complete
+    done((Done))
+  end
+
+  start --> task --> decision
+  decision -->|Yes| done
+  decision -->|No| fix
+  fix --> task
+]],
+    drawing = [[
+┌─ Intake ──────────────────────────────────────────────────────┐
+│                                                               │
+│ ╭───────╮   ┌─────────┐                        ┌────────────┐ │
+│ ( Start )──►│ Do work │◄───────────────────────┤ Fix issues │ │
+│ ╰───────╯   │         ├─┐                    ┌►│            │ │
+│             └─────────┘ │                    │ └────────────┘ │
+│                         │                    │                │
+└─────────────────────────│────────────────────│────────────────┘
+                          │                    │
+                          │            ┌─ No ──┘
+                          │            │
+┌─ Review ────────────────│────────────│────────────────────────┐
+│                         │            │                        │
+│                         │ ╱────────╲ │                        │
+│                         └►< Ready? >─┤                        │
+│                           ╲────────╱ │                        │
+│                                      │                        │
+└──────────────────────────────────────│────────────────────────┘
+                                       │
+                                       └─ Yes ─┐
+                                               │
+┌─ Complete ───────────────────────────────────│────────────────┐
+│                                              │                │
+│                                              │     ╭────╮     │
+│                                              └───►( Done )    │
+│                                                    ╰────╯     │
+│                                                               │
+└───────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "swimlane example 7",
+    docs = { type = "swimlane", example = 7 },
+    source = [[
+swimlane LR
+  subgraph Buyer
+    choose[Choose product]
+    pay[Pay invoice]
+  end
+
+  subgraph Store
+    reserve[Reserve stock]
+    ship[Ship product]
+  end
+
+  choose --> reserve
+  reserve -->|Invoice ready| pay
+  pay --> ship
+]],
+    drawing = [[
+┌─ Buyer ───────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                               │
+│ ┌────────────────┐                                         ┌─────────────┐                    │
+│ │ Choose product ├─┐                                     ┌►│ Pay invoice ├─┐                  │
+│ └────────────────┘ │                                     │ └─────────────┘ │                  │
+│                    │                                     │                 │                  │
+└────────────────────│─────────────────────────────────────│─────────────────│──────────────────┘
+                     │                                     │                 │
+                     │                   ┌─ Invoice ready ─┘                 │
+                     │                   │                                   │
+┌─ Store ────────────│───────────────────│───────────────────────────────────│──────────────────┐
+│                    │                   │                                   │                  │
+│                    │ ┌───────────────┐ │                                   │ ┌──────────────┐ │
+│                    └►│ Reserve stock ├─┘                                   └►│ Ship product │ │
+│                      └───────────────┘                                       └──────────────┘ │
+│                                                                                               │
+└───────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "swimlane example 8",
+    docs = { type = "swimlane", example = 8 },
+    source = [[
+swimlane LR
+  accTitle: Support escalation
+  accDescr: A request starts with the customer, is triaged by support, and may be escalated to engineering.
+
+  subgraph Customer
+    request[Open request]
+  end
+
+  subgraph Support
+    triage[Triage]
+  end
+
+  subgraph Engineering
+    resolve[Resolve]
+  end
+
+  request --> triage --> resolve
+]],
+    drawing = [[
+┌─ Customer ──────────────────────────────────┐
+│                                             │
+│ ┌──────────────┐                            │
+│ │ Open request ├─┐                          │
+│ └──────────────┘ │                          │
+│                  │                          │
+└──────────────────│──────────────────────────┘
+                   │
+┌─ Support ────────│──────────────────────────┐
+│                  │                          │
+│                  │ ┌────────┐               │
+│                  └►│ Triage ├─┐             │
+│                    └────────┘ │             │
+│                               │             │
+└───────────────────────────────│─────────────┘
+                                │
+┌─ Engineering ─────────────────│─────────────┐
+│                               │             │
+│                               │ ┌─────────┐ │
+│                               └►│ Resolve │ │
+│                                 └─────────┘ │
+│                                             │
+└─────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "swimlane example 9",
+    docs = { type = "swimlane", example = 9 },
+    source = [[
+swimlane LR
+  subgraph Customer
+    submit[Submit order]
+    confirm[Confirm delivery]
+  end
+
+  subgraph Store
+    check[Check order]
+    pack[Pack items]
+  end
+
+  subgraph Carrier
+    collect[Collect package]
+    deliver[Deliver package]
+  end
+
+  submit --> check --> pack --> collect --> deliver --> confirm
+]],
+    drawing = [[
+┌─ Customer ─────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                                        │
+│ ┌──────────────┐                                                                                  ┌──────────────────┐ │
+│ │ Submit order ├─┐                                                                              ┌►│ Confirm delivery │ │
+│ └──────────────┘ │                                                                              │ └──────────────────┘ │
+│                  │                                                                              │                      │
+└──────────────────│──────────────────────────────────────────────────────────────────────────────│──────────────────────┘
+                   │                                                                              │
+┌─ Store ──────────│──────────────────────────────────────────────────────────────────────────────│──────────────────────┐
+│                  │                                                                              │                      │
+│                  │ ┌─────────────┐   ┌────────────┐                                             │                      │
+│                  └►│ Check order ├──►│ Pack items ├─┐                                           │                      │
+│                    └─────────────┘   └────────────┘ │                                           │                      │
+│                                                     │                                           │                      │
+└─────────────────────────────────────────────────────│───────────────────────────────────────────│──────────────────────┘
+                                                      │                                           │
+┌─ Carrier ───────────────────────────────────────────│───────────────────────────────────────────│──────────────────────┐
+│                                                     │                                           │                      │
+│                                                     │ ┌─────────────────┐   ┌─────────────────┐ │                      │
+│                                                     └►│ Collect package ├──►│ Deliver package ├─┘                      │
+│                                                       └─────────────────┘   └─────────────────┘                        │
+│                                                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "swimlane example 10",
+    docs = { type = "swimlane", example = 10 },
+    source = [[
+swimlane LR
+  subgraph Applicant
+    apply[Submit application]
+    sign[Sign agreement]
+  end
+
+  subgraph Reviewer
+    screen[Screen application]
+    decide{Approved?}
+  end
+
+  subgraph System
+    create[Create account]
+    notify[Send welcome email]
+  end
+
+  apply -->|Application received| screen
+  screen --> decide
+  decide -->|Approved| create --> notify --> sign
+  decide -->|Needs changes| apply
+]],
+    drawing = [[
+┌─ Applicant ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                                                                                           │
+│ ┌────────────────────┐                                                                                                                                                    │
+│ │ Submit application │◄─┐                                                                                                                              ┌────────────────┐ │
+│ │                    ├─┐│                                                                                                                            ┌►│ Sign agreement │ │
+│ └────────────────────┘ ││                                                                                                                            │ └────────────────┘ │
+│                        ││                                                                                                                            │                    │
+└────────────────────────││────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│────────────────────┘
+                         ││                                                                                                                            │
+                         │└──── Needs changes ──────────────────────────────┐                                                                          │
+                         │                                                  │                                                                          │
+                         └── Application received ─┐                        │                                                                          │
+                                                   │                        │                                                                          │
+┌─ Reviewer ───────────────────────────────────────│────────────────────────│──────────────────────────────────────────────────────────────────────────│────────────────────┐
+│                                                  │                        │                                                                          │                    │
+│                                                  │                        │ ╱───────────╲                                                            │                    │
+│                                                  │ ┌────────────────────┐ └─< Approved? >─┐                                                          │                    │
+│                                                  └►│ Screen application ├──►<           > │                                                          │                    │
+│                                                    └────────────────────┘   ╲───────────╱ │                                                          │                    │
+│                                                                                           │                                                          │                    │
+└───────────────────────────────────────────────────────────────────────────────────────────│──────────────────────────────────────────────────────────│────────────────────┘
+                                                                                            │                                                          │
+                                                                                            └─ Approved ─┐                                             │
+                                                                                                         │                                             │
+┌─ System ───────────────────────────────────────────────────────────────────────────────────────────────│─────────────────────────────────────────────│────────────────────┐
+│                                                                                                        │                                             │                    │
+│                                                                                                        │ ┌────────────────┐   ┌────────────────────┐ │                    │
+│                                                                                                        └►│ Create account ├──►│ Send welcome email ├─┘                    │
+│                                                                                                          └────────────────┘   └────────────────────┘                      │
+│                                                                                                                                                                           │
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "swimlane example 11",
+    docs = { type = "swimlane", example = 11 },
+    source = [[
+swimlane TB
+  subgraph Intake
+    collect[Collect request]
+    validate[Validate details]
+  end
+
+  subgraph Review
+    review[Review request]
+    decide{Ready?}
+  end
+
+  subgraph Delivery
+    schedule[Schedule work]
+    complete[Complete work]
+  end
+
+  collect --> validate --> review --> decide
+  decide -->|Yes| schedule --> complete
+  decide -->|No| collect
+]],
+    drawing = [[
+┌─ Intake ─────────────┐        ┌─ Review ───────────┐         ┌─ Delivery ────────┐
+│                      │        │                    │         │                   │
+│ ┌─────────────────┐  │        │                    │         │                   │
+│ │ Collect request │  │        │                    │         │                   │
+│ └────────┬────────┘  │        │                    │         │                   │
+│          │ ▲         │        │                    │         │                   │
+│          │ └─────────────┐    │                    │         │                   │
+│          ▼           │   │    │                    │         │                   │
+│ ┌──────────────────┐ │   │    │                    │         │                   │
+│ │ Validate details │ │   No   │                    │         │                   │
+│ └────────┬─────────┘ │   │    │                    │         │                   │
+│          │           │   │    │                    │         │                   │
+│          └───────────────│──────────────┐          │         │                   │
+│                      │   │    │         ▼          │         │                   │
+│                      │   │    │ ┌────────────────┐ │         │                   │
+│                      │   │    │ │ Review request │ │         │                   │
+│                      │   │    │ └───────┬────────┘ │         │                   │
+│                      │   │    │         │          │         │                   │
+│                      │   └────────────┐ │          │         │                   │
+│                      │        │       │ ▼          │         │                   │
+│                      │        │   ╱───┴────╲       │         │                   │
+│                      │        │   < Ready? >       │         │                   │
+│                      │        │   ╲───┬────╱       │         │                   │
+│                      │        │       └─────────────────┐    │                   │
+│                      │        │                    │    │    │                   │
+│                      │        │                    │   Yes   │                   │
+│                      │        │                    │    └──────────────┐         │
+│                      │        │                    │         │         ▼         │
+│                      │        │                    │         │ ┌───────────────┐ │
+│                      │        │                    │         │ │ Schedule work │ │
+│                      │        │                    │         │ └───────┬───────┘ │
+│                      │        │                    │         │         │         │
+│                      │        │                    │         │         ▼         │
+│                      │        │                    │         │ ┌───────────────┐ │
+│                      │        │                    │         │ │ Complete work │ │
+│                      │        │                    │         │ └───────────────┘ │
+│                      │        │                    │         │                   │
+└──────────────────────┘        └────────────────────┘         └───────────────────┘
+]],
+  },
+  {
+    name = "swimlane example 12",
+    docs = { type = "swimlane", example = 12 },
+    source = [[
+swimlane LR
+  subgraph ops [Operations]
+    intake[Receive request]
+    plan[Plan work]
+  end
+
+  subgraph legal [Legal]
+    review[Review contract]
+  end
+
+  intake --> plan --> review
+
+  classDef attention fill:#fff2cc,stroke:#d6a500,color:#111;
+  class review attention;
+]],
+    drawing = [[
+┌─ Operations ──────────────────────────────────────────────┐
+│                                                           │
+│ ┌─────────────────┐   ┌───────────┐                       │
+│ │ Receive request ├──►│ Plan work ├─┐                     │
+│ └─────────────────┘   └───────────┘ │                     │
+│                                     │                     │
+└─────────────────────────────────────│─────────────────────┘
+                                      │
+┌─ Legal ─────────────────────────────│─────────────────────┐
+│                                     │                     │
+│                                     │ ┌─────────────────┐ │
+│                                     └►│ Review contract │ │
+│                                       └─────────────────┘ │
+│                                                           │
+└───────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "swimlane example 13",
+    docs = { type = "swimlane", example = 13 },
+    source = [[
+swimlane LR
+  subgraph Support
+    classify{Can support solve it?}
+    respond[Respond to customer]
+  end
+
+  subgraph Product
+    prioritize[Prioritize fix]
+  end
+
+  subgraph Engineering
+    implement[Implement fix]
+  end
+
+  classify -->|Yes| respond
+  classify -->|No| prioritize --> implement --> respond
+]],
+    drawing = [[
+┌─ Support ───────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                     │
+│ ╱───────────────────────╲                                                   ┌─────────────────────┐ │
+│ < Can support solve it? >─┬────────────── Yes ────────────────────────────┬►│ Respond to customer │ │
+│ ╲───────────────────────╱ │                                               │ └─────────────────────┘ │
+│                           │                                               │                         │
+└───────────────────────────│───────────────────────────────────────────────│─────────────────────────┘
+                            │                                               │
+                            └─ No ─┐                                        │
+                                   │                                        │
+┌─ Product ────────────────────────│────────────────────────────────────────│─────────────────────────┐
+│                                  │                                        │                         │
+│                                  │ ┌────────────────┐                     │                         │
+│                                  └►│ Prioritize fix ├─┐                   │                         │
+│                                    └────────────────┘ │                   │                         │
+│                                                       │                   │                         │
+└───────────────────────────────────────────────────────│───────────────────│─────────────────────────┘
+                                                        │                   │
+┌─ Engineering ─────────────────────────────────────────│───────────────────│─────────────────────────┐
+│                                                       │                   │                         │
+│                                                       │ ┌───────────────┐ │                         │
+│                                                       └►│ Implement fix ├─┘                         │
+│                                                         └───────────────┘                           │
+│                                                                                                     │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "a handoff over a lane, top-down",
+    source = [[
+swimlane TB
+  subgraph one [First]
+    a[Ask] --> b[Wait]
+  end
+  subgraph two [Second]
+    c[Work] --> d[Rest]
+  end
+  subgraph three [Third]
+    e[Answer]
+  end
+  a -->|skip| e
+  a --> c
+  e --> b
+]],
+    drawing = [[
+┌─ First ──┐          ┌─ Second ─┐   ┌─ Third ────┐
+│          │          │          │   │            │
+│ ┌─────┐  │          │          │   │            │
+│ │ Ask │  │          │          │   │            │
+│ └──┬──┘  │          │          │   │            │
+│    ├──────────┬──────────┐     │   │            │
+│    │     │    │     │    ▼     │   │            │
+│    │     │    │     │ ┌──────┐ │   │            │
+│    │     │   skip   │ │ Work │ │   │            │
+│    │     │    │     │ └──┬───┘ │   │            │
+│    │     │    └──────────│───────────────┐      │
+│    │     │          │    ▼     │   │     ▼      │
+│    │     │          │ ┌──────┐ │   │ ┌────────┐ │
+│    │     │          │ │ Rest │ │   │ │ Answer │ │
+│    │     │          │ └──────┘ │   │ └───┬────┘ │
+│    ├─────────────────────────────────────┘      │
+│    ▼     │          │          │   │            │
+│ ┌──────┐ │          │          │   │            │
+│ │ Wait │ │          │          │   │            │
+│ └──────┘ │          │          │   │            │
+│          │          │          │   │            │
+└──────────┘          └──────────┘   └────────────┘
+]],
+  },
+  {
+    name = "lanes with a frame, a shared node, an empty lane and a node in none, bottom-up",
+    source = [[
+swimlane-beta BT
+  subgraph shop [Shop]
+    subgraph desk [Desk]
+      take[Take order]
+    end
+    take --> pay{Paid?}
+  end
+  subgraph gone [Not drawn]
+    pay
+  end
+  subgraph store [Store]
+    pack[(Pack)]
+  end
+  pay -->|yes| pack
+  pack -.-> courier
+]],
+    drawing = [[
+┌─ Shop ─────────────┐         ┌─ Store ──┐
+│                    │         │          │
+│                    │         │          │   ┌─────────┐
+│                    │         │          │   │ courier │
+│                    │         │          │   └─────────┘
+│                    │         │          │        ▲
+│                    │         │    ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘
+│                    │         │ ╭──┴───╮ │
+│                    │         │ ├──────┤ │
+│                    │         │ │ Pack │ │
+│                    │         │ ╰──────╯ │
+│                    │         │    ▲     │
+│                    │    ┌─────────┘     │
+│                    │   yes   │          │
+│                    │    │    │          │
+│         ┌───────────────┘    │          │
+│     ╱───┴───╲      │         │          │
+│     < Paid? >      │         │          │
+│     ╲───────╱      │         │          │
+│         ▲          │         │          │
+│         │          │         │          │
+│ ┌───────│─ Desk ─┐ │         │          │
+│ │       │        │ │         │          │
+│ │ ┌─────┴──────┐ │ │         │          │
+│ │ │ Take order │ │ │         │          │
+│ │ └────────────┘ │ │         │          │
+│ │                │ │         │          │
+│ └────────────────┘ │         │          │
+│                    │         │          │
+└────────────────────┘         └──────────┘
+]],
+  },
+  {
+    name = "lanes, right to left",
+    source = [[
+swimlane RL
+  subgraph Client
+    send --> read
+  end
+  subgraph Server
+    work --> work
+  end
+  send ==> work -->|reply| read
+]],
+    drawing = [[
+┌─ Client ─────────────────────────────────┐
+│                                          │
+│ ┌──────┐                        ┌──────┐ │
+│ │ read │◄┬──────────────────────┤ send │ │
+│ └──────┘ │                    ┏━┤      │ │
+│          │                    ┃ └──────┘ │
+│          │                    ┃          │
+└──────────│────────────────────┃──────────┘
+           │                    ┃
+           └─ reply ─┐          ┃
+                     │          ┃
+┌─ Server ───────────│──────────┃──────────┐
+│                    │          ┃          │
+│                    │ ┌──────┐ ┃          │
+│                    └─┤ work │◄┛          │
+│                      └────┬─┘            │
+│                         ▲ │              │
+│                         └─┘              │
+│                                          │
+└──────────────────────────────────────────┘
 ]],
   },
 }

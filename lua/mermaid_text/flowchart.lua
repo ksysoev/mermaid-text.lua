@@ -15,6 +15,9 @@
 --- a subgraph is that subgraph wherever it is used, also in a link written before the subgraph.
 --- A subgraph at the top that another one's body names is nested in that one, the first to end
 --- that names it, as in Mermaid: `subgraph two; one; end` puts the subgraph `one` in `two`.
+---
+--- A type written in this syntax with rules of its own passes them as a dialect: the lanes of a swimlane
+--- diagram are the subgraphs at the top. A lane without nodes is left out.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -34,6 +37,14 @@ local M = {}
 ---The words a flowchart may start with.
 ---@type string[]
 M.KEYWORDS = { "flowchart", "graph" }
+
+---What another diagram type written in this syntax changes.
+---@class mermaid_text.flowchart.Dialect
+---@field keywords string[] the words its diagrams start with
+---@field lanes? boolean the subgraphs at the top are lanes; default false
+
+---@type mermaid_text.flowchart.Dialect
+local FLOWCHART = { keywords = M.KEYWORDS }
 
 ---The directions of the header, and what the graph calls them (`TD` is another name of `TB`).
 ---@type table<string, mermaid_text.Direction>
@@ -713,11 +724,12 @@ end
 
 ---Read the header: the diagram's keyword and its direction.
 ---@param scanner mermaid_text.flowchart.Scanner
+---@param keywords string[]
 ---@return mermaid_text.Direction|nil
 ---@return mermaid_text.Error|nil err
-local function read_header(scanner)
+local function read_header(scanner, keywords)
   local word, stop = scanner.text:match("^([^%s;]+)()")
-  if not Source.is_keyword(word, M.KEYWORDS) then
+  if not Source.is_keyword(word, keywords) then
     return nil, errors.unknown_type(word, scanner.measure)
   end
   scanner.pos = stop
@@ -738,6 +750,54 @@ local function read_header(scanner)
     return cannot_parse(scanner)
   end
   return DIRECTIONS[direction]
+end
+
+---Whether a node is in `subgraph`, at any depth.
+---@param subgraph mermaid_text.Subgraph
+---@return boolean
+local function has_nodes(subgraph)
+  if #subgraph.nodes > 0 then
+    return true
+  end
+  for _, child in ipairs(subgraph.children) do
+    if has_nodes(child) then
+      return true
+    end
+  end
+  return false
+end
+
+---Take the lanes without nodes out of the graph. A link to or from a lane as a whole is an error: a lane
+---is as long as the diagram, so no line can meet its start or its end.
+---@param state mermaid_text.flowchart.State
+---@return boolean|nil ok
+---@return mermaid_text.Error|nil err
+local function resolve_lanes(state)
+  local graph = state.graph
+  for _, edge in ipairs(graph.edges) do
+    for _, id in ipairs({ edge.from, edge.to }) do
+      local subgraph = graph:subgraph(id)
+      if subgraph and not subgraph.parent then
+        return nil, errors.not_supported("links to or from a lane are", state.links[edge.from .. "\0" .. edge.to])
+      end
+    end
+  end
+  -- A lane without nodes stays when a link leads to a subgraph in it, which is refused as an empty one.
+  ---@type table<mermaid_text.Subgraph, boolean>
+  local linked = {}
+  for _, edge in ipairs(graph.edges) do
+    for _, id in ipairs({ edge.from, edge.to }) do
+      local subgraph = graph:subgraph(id)
+      while subgraph do
+        linked[subgraph] = true
+        subgraph = subgraph.parent
+      end
+    end
+  end
+  graph:remove_subgraphs(function(lane)
+    return not linked[lane] and not has_nodes(lane)
+  end)
+  return true
 end
 
 ---Give the subgraphs their members, now that every id is known to be a node or a subgraph: each
@@ -762,18 +822,11 @@ local function resolve_subgraphs(state)
       end
     end
   end
-  ---@param subgraph mermaid_text.Subgraph
-  ---@return boolean
-  local function has_nodes(subgraph)
-    if #subgraph.nodes > 0 then
-      return true
+  if graph.lanes then
+    local ok, err = resolve_lanes(state)
+    if not ok then
+      return nil, err
     end
-    for _, child in ipairs(subgraph.children) do
-      if has_nodes(child) then
-        return true
-      end
-    end
-    return false
   end
   for _, subgraph in ipairs(graph.subgraphs) do
     if not has_nodes(subgraph) then
@@ -797,14 +850,16 @@ local function resolve_subgraphs(state)
   return true
 end
 
----Parse a flowchart.
+---Parse a flowchart, or a diagram of another type in its syntax.
 ---@param lines string[] the lines of the diagram, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure
 ---@param max_edges? integer the most edges to read: the parse stops at one more, with the reason
 ---"too large to draw (more than … edges)"; nil for no limit
+---@param dialect? mermaid_text.flowchart.Dialect the rules of another type; nil for a flowchart
 ---@return mermaid_text.Graph|nil graph
 ---@return mermaid_text.Error|nil err a short reason, with the line it is about when there is one
-function M.parse(lines, measure, max_edges)
+function M.parse(lines, measure, max_edges, dialect)
+  dialect = dialect or FLOWCHART
   ---@type mermaid_text.flowchart.State|nil
   local state
   for lnum, line in ipairs(lines) do
@@ -813,7 +868,7 @@ function M.parse(lines, measure, max_edges)
       ---@type mermaid_text.flowchart.Scanner
       local scanner = { text = text, pos = 1, lnum = lnum, measure = measure }
       if not state then
-        local direction, err = read_header(scanner)
+        local direction, err = read_header(scanner, dialect.keywords)
         if not direction then
           return nil, err
         end
@@ -825,6 +880,7 @@ function M.parse(lines, measure, max_edges)
           links = {},
           max_edges = max_edges,
         }
+        state.graph.lanes = dialect.lanes
       end
       local ok, err = read_statements(scanner, state)
       if not ok then
@@ -843,6 +899,10 @@ function M.parse(lines, measure, max_edges)
     return nil, err
   end
   if #state.graph.nodes == 0 then
+    if dialect.lanes then
+      -- Mermaid draws lanes without nodes, and a diagram without lanes.
+      return nil, errors.unsupported("the diagram has no nodes")
+    end
     return nil, errors.syntax("the diagram has no nodes")
   end
   return state.graph

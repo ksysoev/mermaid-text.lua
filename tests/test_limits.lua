@@ -23,6 +23,7 @@ local DEFAULTS = {
     columns = 700,
   },
   requirement = { nodes = 100, edges = 100, node_rows = 100 },
+  swimlane = { nodes = 100, edges = 100, subgraphs = 50 },
   er = { nodes = 100, edges = 100, node_rows = 100 },
 }
 
@@ -108,6 +109,16 @@ local CASES = {
     'requirementDiagram\nelement a {\ntype: "x<br>y"\ndocref: z\n}',
     3,
     "3 rows in a node",
+  },
+  { "swimlane", "nodes", "swimlane\nsubgraph L\nA\nB\nC\nend", 3, "3 nodes, 0 edges" },
+  { "swimlane", "edges", "swimlane\nsubgraph L\nA --> B --> C --> D\nend", 3, "more than 2 edges" },
+  -- The empty lane does not count.
+  {
+    "swimlane",
+    "subgraphs",
+    "swimlane\nsubgraph L\nsubgraph S\nA\nend\nend\nsubgraph M\nend\nsubgraph N\nB\nend",
+    3,
+    "3 subgraphs",
   },
   { "er", "nodes", "erDiagram\na\nb\nc", 3, "3 nodes, 0 edges" },
   { "er", "nodes", ER_PAIR, 3, "links 3 ranks longer than the shortest" },
