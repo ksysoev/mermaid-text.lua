@@ -118,7 +118,13 @@ T["read()"]["keeps the lines in the braces of a class but comments"] = function(
     { 'class `a}{b`["{"]:::s <<x>> {\na %% b', 'class `a}{b`["{"]:::s <<x>> {\na %% b' },
     { "namespace N { class A { x } class B {\na %% b", "namespace N { class A { x } class B {\na %% b" },
     { "namespace N {\nclass\194\160A {\na %% b\n}}\naccTitle: x", "namespace N {\nclass\194\160A {\na %% b\n}}\n" },
+    { "class A { +x %% note } %% c", "class A { +x %% note }" },
+    { "namespace N { class A { x; accTitle: y %% z } } %% c", "namespace N { class A { x; accTitle: y %% z } }" },
+    { "class\194\160A\194\160{ x %% y } %% c", "class\194\160A\194\160{ x %% y }" },
+    { "class `a %% b` %% c", "class `a %% b`" },
+    { "`a %% b` --> C : it`s %% c", "`a %% b` --> C : it`s" },
     -- No braces of a class are open after the first line.
+    { "class A : x {\na %% b", "class A : x {\na" },
     { "class A { x }\na %% b", "class A { x }\na" },
     { "class A {}\naccTitle: x", "class A {}\n" },
     { 'class A["{"]\na %% b', 'class A["{"]\na' },

@@ -9,8 +9,9 @@
 --- the first type parameter (`Name~T~`) given with its name.
 ---
 --- From top to bottom, a relation with a triangle at its second end only is turned around, so that a parent is
---- above its children however it is written: `Duck --|> Animal` is `Animal <|-- Duck`. In the other directions a relation
---- is laid out as it is written, as in Mermaid.
+--- above its children however it is written: `Duck --|> Animal` is `Animal <|-- Duck`. So is any other relation from a
+--- class to one of its ancestors: `Duck o-- Animal` is `Animal --o Duck`. A cycle through other classes may still put a
+--- parent lower. In the other directions a relation is laid out as it is written, as in Mermaid.
 ---
 --- Styles, classes of styles and click actions are read and left out. Errors are returned, not thrown.
 
@@ -852,20 +853,64 @@ local function add_namespaces(state, graph, floating)
   return subgraphs
 end
 
----Turn the relations to a parent around, which are then from the parent: it is laid out above.
+---What turns the relations of a diagram around that would put a parent below its child: those with a triangle at their
+---second end only, and any other that leads from a class to one of its ancestors.
 ---@param state mermaid_text.class.State
-local function put_parents_first(state)
+---@return fun(relation: mermaid_text.class.Relation) put_parent_first changes the relation in place
+local function parent_sorter(state)
+  ---@type table<string, string[]>
+  local parents = {}
   for _, each in ipairs(state.relations) do
-    if each.head == "triangle" and each.tail ~= "triangle" then
-      each.from, each.to = each.to, each.from
-      each.tail, each.head = each.head, each.tail
-      each.tail_label, each.head_label = each.head_label, each.tail_label
+    if (each.head == "triangle") ~= (each.tail == "triangle") then
+      local child, parent = each.from.id, each.to.id
+      if each.tail == "triangle" then
+        child, parent = parent, child
+      end
+      parents[child] = parents[child] or {}
+      table.insert(parents[child], parent)
+    end
+  end
+  -- Looked for once for each class, and only when a relation needs them. Inheritance may be a cycle.
+  ---@type table<string, table<string, boolean>>
+  local ancestors = {}
+  ---@param id string
+  ---@return table<string, boolean>
+  local function ancestors_of(id)
+    if ancestors[id] then
+      return ancestors[id]
+    end
+    ---@type table<string, boolean>
+    local found = {}
+    local queue = { id }
+    local index = 1
+    while queue[index] do
+      for _, parent in ipairs(parents[queue[index]] or {}) do
+        if not found[parent] then
+          found[parent] = true
+          queue[#queue + 1] = parent
+        end
+      end
+      index = index + 1
+    end
+    ancestors[id] = found
+    return found
+  end
+  return function(relation)
+    local turn = relation.head == "triangle"
+    if (relation.head == "triangle") == (relation.tail == "triangle") then
+      local from, to = relation.from.id, relation.to.id
+      turn = not relation.interface and ancestors_of(from)[to] and not ancestors_of(to)[from]
+    end
+    if turn then
+      relation.from, relation.to = relation.to, relation.from
+      relation.tail, relation.head = relation.head, relation.tail
+      relation.tail_label, relation.head_label = relation.head_label, relation.tail_label
     end
   end
 end
 
----Why a class is too large to draw, if one is. Its annotations count as rows here, as they are lines of the node's label,
----which the check of the graph does not look at.
+---Why a class is too large to draw, if one is. Its annotations count as rows here, as they are lines of the node's
+---label, which the check of the graph does not look at.
 ---@param state mermaid_text.class.State
 ---@return mermaid_text.Error|nil
 local function too_many_rows(state)
@@ -890,9 +935,7 @@ local function build(state)
     return nil, rows_err
   end
   local graph = Graph.new(state.direction)
-  if state.direction == "TB" then
-    put_parents_first(state)
-  end
+  local put_parent_first = state.direction == "TB" and parent_sorter(state)
   -- A note for a name that is no class is one for none.
   local floating = util.filter(state.notes, function(note)
     return not state.by_id[note.target]
@@ -921,6 +964,9 @@ local function build(state)
     put(NOTE_ID .. index, note.namespace)
   end
   for index, relation in ipairs(state.relations) do
+    if put_parent_first then
+      put_parent_first(relation)
+    end
     local from, to = relation.from.id, relation.to.id
     if relation.interface then
       local at_start = relation.interface == "from"

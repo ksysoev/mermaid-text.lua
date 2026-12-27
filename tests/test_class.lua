@@ -228,6 +228,37 @@ T["member"]["may be named as a text for screen readers, or have percent signs"] 
   })
 end
 
+-- lua/mermaid_text/source.lua finds the braces of a class before the parser does.
+for _, opening in ipairs({
+  "class A {",
+  "class A{",
+  "class A <<x: y>> {",
+  "class A <<x`y>> {",
+  "class A~T:U~ {",
+  'class A~T"~{',
+  'class A["a: {b}`"] {',
+  'class A:::s ["x"]:::t-u <<y>> {',
+  "class `A`{",
+  "class`A` {",
+  "namespace N.M { class A {",
+  'namespace `N {` [ "x: {" ] { class A~{~ {',
+}) do
+  T["member"]["is text after `" .. opening .. "`"] = function()
+    local closing = opening:find("^namespace") and "} }" or "}"
+    local expected = { { "accTitle: x", "a %% b" } }
+    eq(rows_of(opening, "accTitle: x", "a %% b", closing), expected)
+    eq(rows_of(opening .. " accTitle: x", "a %% b " .. closing .. " %% c"), expected)
+    eq(rows_of(opening .. " a %% b " .. closing .. " %% c"), { { "a %% b" } })
+  end
+end
+
+T["class"]["may have percent signs in its name in backticks"] = function()
+  eq(
+    draw("class `a %% b` %% c"),
+    { "┌────────┐", "│ a %% b │", "└────────┘" }
+  )
+end
+
 T["member"]["after a name may have entity codes and line breaks"] = function()
   eq(rows_of("A : x #quot;y#quot;", "A : one<br>two"), { { 'x "y"', "one", "two" } })
 end
@@ -338,6 +369,46 @@ T["relation"]["to a parent is laid out as written in the other directions"] = fu
     check.edge_key("A", "B", "triangle", nil, "normal"),
     check.edge_key("B", "A", nil, "triangle", "normal"),
   })
+end
+
+-- Where the box of a class is in a drawing: the row of its name.
+local function row_of(lines, name)
+  for row, line in ipairs(lines) do
+    if line:find("│ +" .. name .. " +│") then
+      return row
+    end
+  end
+  error("no box of " .. name)
+end
+
+-- { what, the lines, classes from the top down }
+local PARENTS = {
+  { "a decorator", { "Decorator --|> Component", "Decorator o-- Component" }, { "Component", "Decorator" } },
+  { "a composite", { "Composite o-- Component : has", "Component <|-- Composite" }, { "Component", "Composite" } },
+  { "a grandparent", { "C ..|> B", "B --|> A", 'C "1" --> "2" A : x' }, { "A", "B", "C" } },
+  { "two triangles", { "B --|> A", "B <|--|> A" }, { "A", "B" } },
+  {
+    "a class named first that leads to the child",
+    { "Client --> Decorator", "Decorator --|> Component", "Decorator --> Component" },
+    { "Component", "Decorator" },
+  },
+}
+
+for _, case in ipairs(PARENTS) do
+  T["relation"]["puts a parent above its child also with another relation: " .. case[1]] = function()
+    local lines = draw(unpack(case[2]))
+    for index = 2, #case[3] do
+      eq(row_of(lines, case[3][index - 1]) < row_of(lines, case[3][index]), true)
+    end
+  end
+end
+
+T["relation"]["from a child to its parent keeps its ends and texts"] = function()
+  eq(draw("Duck --|> Animal", 'Duck "1" o-- "*" Animal'), draw("Animal <|-- Duck", 'Animal "*" --o "1" Duck'))
+end
+
+T["relation"]["may be in a cycle of inheritance"] = function()
+  eq(#graph_of("A <|-- B", "B <|-- A", "A --> B", "A <|-- A", "A --> A").edges, 5)
 end
 
 T["relation"]["may have a head at both ends"] = function()

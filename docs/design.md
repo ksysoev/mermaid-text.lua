@@ -206,7 +206,7 @@ Made on 2026-12-26.
    Mermaid's own layout and look, which do not apply to text. The title is found by its line, without a YAML parser.
 8. **Comments:** `%%` ends a line after white space, except in quotes, brackets, bars or the text of a link,
    where it may be text. In ER and class diagrams, whose relations are written with brackets, bars and dashes that
-   nothing closes, only quotes count. In a class's braces every line is text, and only a line that starts with `%%` is a
-   comment.
+   nothing closes, only quotes count, and in a class diagram backticks and the braces of a class: on the lines between
+   those, only one that starts with `%%` is a comment.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).
