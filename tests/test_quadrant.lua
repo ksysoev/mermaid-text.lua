@@ -276,7 +276,7 @@ T["draws"]["within any width, or says which one it needs"] = function()
       eq(diagram.width <= width, true)
       eq(width >= needed, true)
     else
-      assert(err)
+      assert(err, "no drawing and no error")
       needed = tonumber(err.message:match("^too large to draw %(needs a width of (%d+)%)$"))
       eq({ err.kind, needed > width }, { "too_large", true })
     end
