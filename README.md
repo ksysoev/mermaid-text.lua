@@ -15,7 +15,7 @@ flowchart LR
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
 Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
-architecture, block and treeView diagrams, mindmaps and git graphs are drawn today. The
+architecture, block and treeView diagrams, mindmaps, kanban boards and git graphs are drawn today. The
 [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
@@ -106,13 +106,26 @@ Returns the drawn diagram, or `nil` and an [error](#errors). `source` is the dia
 | Option | What |
 | --- | --- |
 | `measure` | How to measure text: a table of two functions, `chars(text)`, the list of a text's characters, and `width(text)`, the cells a text takes. Default: the package's own, `require("mermaid_text.measure")` |
+| `width` | The [width](#width) in cells of a drawing that is made to fill one, a positive integer. Default: 80 |
 | `limits` | [Size limits](#limits) to change for this call, by diagram type |
 
-A `measure` without both functions is a mistake in the host's code, and `render` throws an error.
+A `measure` without both functions, or a `width` that is not a positive integer, is a mistake in the host's code, and
+`render` throws an error.
 
 `render` keeps nothing between calls: each call draws the diagram again, and its result is yours to change. A host that
 redraws often should keep the results on its side, by source, and drop them when its `measure` gives other widths, as
 Neovim's does after a change of `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
+
+### Width
+
+The drawing of a scaled type fills `opts.width` and is never wider, and its texts wrap to fit. The scaled types are:
+
+- `kanban`: the columns share the width equally. The cells that are left over stay unused.
+
+Every other type is as wide as its diagram needs and ignores the option.
+
+A scaled type cannot be drawn in any width: a kanban board needs 11 cells for each column, less one. Below that the
+error is of the kind `"too_large"`, and its message has the width that is needed.
 
 ### The diagram
 
@@ -132,7 +145,7 @@ fit to show to a user, and a `kind`:
 | --- | --- |
 | `"unsupported"` | Mermaid knows the diagram type or the syntax, but it is not drawn yet; also any unknown type |
 | `"syntax"` | The source cannot be parsed, or has nothing to draw; Mermaid syntax the parser does not recognize gives this too |
-| `"too_large"` | The diagram exceeds a size limit of its type (`opts.limits`) |
+| `"too_large"` | The diagram exceeds a size limit of its type (`opts.limits`), or does not fit in `opts.width` |
 | `"glyph_width"` | The box characters are not one cell wide by `opts.measure`, as with Neovim's when `'ambiwidth'` is `double` |
 | `"internal"` | A bug in a parser or a layout; `detail` has the original error and its traceback, to log |
 
@@ -222,6 +235,9 @@ nil	too_large: too large to draw (more than 100 edges)
 | `mindmap` | `nodes` | 1000 | nodes, with the root |
 | `mindmap` | `rows` | 1000 | rows of the drawing |
 | `mindmap` | `columns` | 700 | columns of the drawing |
+| `kanban` | `tasks` | 200 | tasks |
+| `kanban` | `rows` | 1000 | rows of the drawing |
+| `kanban` | `columns` | 700 | columns of the drawing, not of the board |
 | `gitgraph` | `commits` | 500 | commits, with merges and cherry-picks |
 | `gitgraph` | `rows` | 1000 | rows of the drawing |
 | `gitgraph` | `columns` | 700 | columns of the drawing; in a graph from left to right each commit takes four or more |

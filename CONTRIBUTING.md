@@ -46,7 +46,7 @@ returns a table (`mermaid_text.Type`):
 | `name` | The type's name, also its key in `opts.limits` |
 | `keywords` | The words its diagrams start with. Leave out the `-beta` form of a keyword: it is read for every type |
 | `limits` | Its size limits by name, with their defaults |
-| `draw(source, measure, limits)` | Returns a canvas (`lua/mermaid_text/canvas.lua`), or nil and an error |
+| `draw(source, measure, limits, width)` | Returns a canvas (`lua/mermaid_text/canvas.lua`), or nil and an error |
 
 `types/flowchart.lua` is the example to copy. The parser and the layout are modules of their own, in
 `lua/mermaid_text/`. A type whose diagrams are nodes and edges fills the model of `graph.lua`, checks its size with
@@ -57,6 +57,11 @@ diagram, the one with the keyword included, and an index in it is the line numbe
 `%%{...}%%` directives, `%%` comments, `accTitle` and `accDescr` are blank there: a parser has no code for them.
 `source.title` is the title of the front matter, or nil. A type that shows it calls `canvas:title(source.title)` last,
 which puts it above the drawing. The title counts in a limit on rows or columns.
+
+**The width**, `opts.width`, is for the scaled types only: those whose drawing has no size of its own, such as columns that
+share a width. Such a drawing fills it and is never wider, its title included, and its texts wrap with `Text.wrap()`.
+When the width is too small, the error is `errors.too_large()` with the width that is needed. The README lists these types
+under [Width](README.md#width). Any other type leaves the argument out.
 
 **The parser** starts with the keyword's line, and compares the word with `Source.is_keyword()`, so that the `-beta`
 form passes. It returns errors, made by `lua/mermaid_text/errors.lua`, and never throws one:
