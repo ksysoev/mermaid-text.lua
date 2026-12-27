@@ -20,6 +20,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Directions = require("mermaid_text.directions")
 local Graph = require("mermaid_text.graph")
 local Source = require("mermaid_text.source")
@@ -83,7 +84,8 @@ local DECLARED_ID = '^([^%s:{};"<%[]+)()'
 
 ---What the parser keeps while it reads.
 ---@class mermaid_text.state.State
----@field text string the line being read, trimmed
+---@field text string the line being read, trimmed, with plain spaces for its other blanks: what the syntax is matched in
+---@field raw string the same as it is written, as long as `text`: what the labels are cut out of
 ---@field lower string `text` in lower case
 ---@field pos integer byte index of the next character to read
 ---@field lnum integer the line's number in the diagram, from 1
@@ -123,7 +125,7 @@ end
 ---@return nil
 ---@return mermaid_text.Error
 local function cannot_parse(state)
-  return nil, errors.cannot_parse(state.text:sub(state.pos), state.measure, state.lnum)
+  return nil, errors.cannot_parse(state.raw:sub(state.pos), state.measure, state.lnum)
 end
 
 ---@param state mermaid_text.state.State
@@ -170,7 +172,7 @@ local function read_rest(state)
     stop = text:find(";", stop + 1, true)
   end
   state.pos = stop or #text + 1
-  return util.trim(text:sub(from, state.pos - 1))
+  return (Blanks.strip(state.raw:sub(from, state.pos - 1)))
 end
 
 ---The lines of `raw`, in which a written `\n` breaks a line too.
@@ -183,7 +185,7 @@ local function read_lines(state, raw, quoted)
   if raw:find(quoted and "^`[^`]*`$" or '^"`[^`]*`"$') then
     return unsupported(state, "markdown strings are")
   end
-  return Text.label_lines((raw:gsub("\\n", "<br>"))) or false
+  return Text.label_lines(Text.without_blank_lines((raw:gsub("\\n", "<br>")))) or false
 end
 
 ---Whether `scope` is in the composite state `record`, at any depth.
@@ -361,7 +363,7 @@ local function read_declaration(state)
   ---@type string[]|false|nil
   local title = false
   local err
-  local quoted, after = text:match('^"([^"]*)"()', state.pos)
+  local quoted, after = state.raw:match('^"([^"]*)"()', state.pos)
   if quoted then
     title, err = read_lines(state, quoted, true)
     if title == nil then
@@ -482,7 +484,7 @@ local function read_note(state)
     return true
   end
   state.note = { record = record, side = side, text = {}, lnum = state.lnum }
-  local first = util.trim(state.text:sub(state.pos))
+  local first = Blanks.strip(state.raw:sub(state.pos))
   if first ~= "" then
     state.note.text[1] = first
   end
@@ -496,13 +498,13 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_note_line(state)
   if state.left_out[state.lnum] then
-    -- It may have a wide space, which is no white space to the statements.
+    -- Nothing of it is left to read.
     state.pos = #state.text + 1
     return true
   end
   local note = state.note --[[@as { record: mermaid_text.state.Record, side: "left"|"right", text: string[], lnum: integer }]]
   if not accept(state, "end%s+note%f[^%w_]") then
-    note.text[#note.text + 1] = state.text
+    note.text[#note.text + 1] = state.raw
     state.pos = #state.text + 1
     return true
   end
@@ -836,16 +838,17 @@ function M.parse(lines, measure, limits, left_out)
   ---@type mermaid_text.state.State|nil
   local state
   for lnum, line in ipairs(lines) do
-    -- A no-break space is white space to Mermaid.
-    local text = util.trim((line:gsub(Text.NBSP, " ")))
+    local raw = Blanks.strip(line)
+    local text = Blanks.mask(raw)
     if not state and text ~= "" then
       local word = text:match("^[^%s;]+") or text
       if not Source.is_keyword(word, M.KEYWORDS) then
         return nil, errors.unknown_type(word, measure)
       end
-      text = text:sub(#word + 1)
+      text, raw = text:sub(#word + 1), raw:sub(#word + 1)
       state = {
         text = "",
+        raw = "",
         lower = "",
         pos = 1,
         lnum = lnum,
@@ -864,7 +867,7 @@ function M.parse(lines, measure, limits, left_out)
       }
     end
     if state then
-      state.text, state.lower, state.pos, state.lnum = text, text:lower(), 1, lnum
+      state.text, state.raw, state.lower, state.pos, state.lnum = text, raw, text:lower(), 1, lnum
       local ok, err = read_line(state)
       if not ok then
         return nil, err

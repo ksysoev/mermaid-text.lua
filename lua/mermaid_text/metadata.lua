@@ -1,12 +1,16 @@
 ---@brief The metadata of nodes, `@{ key: value }`, on one line or several: the YAML that Mermaid's documentation uses
 --- there, read without a YAML parser. The parsers of agentflow diagrams (lua/mermaid_text/agentflow.lua) and kanban
 --- boards (lua/mermaid_text/kanban.lua) share it; what a key means is each one's own.
+---
+--- Inside the braces only ASCII white space is a blank, as in Mermaid, which has a reader of its own for this YAML: any
+--- other is a part of the value. Around them the blanks are those of lua/mermaid_text/blanks.lua.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Scan = require("mermaid_text.flow_scanner")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
@@ -179,13 +183,23 @@ local function read_scalar(value)
   return not NO_VALUE[value] and value
 end
 
+---What a scanner leaves out at the end of its line: a blank that is not of ASCII is a part of the metadata.
+---@param scanner mermaid_text.metadata.Scanner
+---@return string
+local function line_end(scanner)
+  local line = util.trim(scanner.lines[scanner.lnum])
+  local first = Blanks.skip(line, 1)
+  return line:sub(first + #Blanks.strip(line))
+end
+
 ---Read a block of metadata from after its `@{` at the scanner's position to its `}`. Quoted text may hold a
 ---`}`, and may go on over lines.
 ---@param scanner mermaid_text.metadata.Scanner
 ---@return string[]|nil rows its text, by line; a quoted text of several lines is on one, with `<br>` in it
 ---@return mermaid_text.Error|nil err
 local function read_rows(scanner)
-  local text, pos, lnum = scanner.text, scanner.pos + 2, scanner.lnum
+  -- As it is written: there are plain spaces for other blanks in the scanner's `text`.
+  local text, pos, lnum = scanner.raw, scanner.pos + 2, scanner.lnum
   ---@type string[]
   local rows = {}
   -- The row being read, in pieces.
@@ -198,7 +212,8 @@ local function read_rows(scanner)
       pieces[#pieces + 1] = text:sub(pos, found - 1)
       rows[#rows + 1] = table.concat(pieces)
       if lnum > scanner.lnum then
-        scanner.text, scanner.pos, scanner.lnum = util.trim(text:sub(found + 1)), 1, lnum
+        Scan.set_text(scanner, text:sub(found + 1))
+        scanner.lnum = lnum
       else
         scanner.pos = found + 1
       end
@@ -209,6 +224,9 @@ local function read_rows(scanner)
       pos = found + 1
       quoted = not quoted
     else
+      if lnum == scanner.lnum then
+        pieces[#pieces + 1] = line_end(scanner)
+      end
       repeat
         lnum = lnum + 1
       until not (scanner.left_out and scanner.left_out[lnum])

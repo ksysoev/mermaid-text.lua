@@ -16,11 +16,11 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Graph = require("mermaid_text.graph")
 local Source = require("mermaid_text.source")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
-local util = require("mermaid_text.util")
 
 local M = {}
 
@@ -86,11 +86,12 @@ local IGNORED =
 local DIRECTIONS = { TB = "TB", BT = "BT", LR = "LR", RL = "RL" }
 
 -- An unquoted name or text: a letter, a digit, `_` or any non-ASCII character, then all but what ends it.
-local UNQUOTED = "^([%w_\128-\255][^:,{<>%-=]*)()"
+local UNQUOTED = "^[%w_\128-\255][^:,{<>%-=]*()"
 
 ---The line being read, and how far it is read.
 ---@class mermaid_text.requirement.Scanner
----@field text string the line, trimmed
+---@field text string the line, trimmed, with plain spaces for its other blanks: what the syntax is matched in
+---@field raw string the same as it is written, as long as `text`: what the labels are cut out of
 ---@field pos integer byte index of the next character to read
 ---@field lnum integer the line's number in the diagram, from 1
 ---@field measure mermaid_text.Measure what cuts the text an error quotes
@@ -121,9 +122,9 @@ local UNQUOTED = "^([%w_\128-\255][^:,{<>%-=]*)()"
 ---@return nil
 ---@return mermaid_text.Error
 local function cannot_parse(scanner, pos)
-  local rest = scanner.text:sub(pos or scanner.pos)
+  local rest = scanner.raw:sub(pos or scanner.pos)
   if rest == "" then
-    rest = scanner.text
+    rest = scanner.raw
   end
   return nil, errors.cannot_parse(rest, scanner.measure, scanner.lnum)
 end
@@ -182,18 +183,18 @@ local function read_text(scanner)
   skip_spaces(scanner)
   local text, pos = scanner.text, scanner.pos
   if text:sub(pos, pos) ~= '"' then
-    local raw, stop = text:match(UNQUOTED, pos)
-    if not raw then
+    local stop = text:match(UNQUOTED, pos)
+    if not stop then
       return cannot_parse(scanner)
     end
     scanner.pos = stop
-    return util.trim(raw)
+    return (Blanks.strip(scanner.raw:sub(pos, stop - 1)))
   end
   local quote = text:find('"', pos + 1, true)
   if not quote then
     return not_closed(scanner)
   end
-  local raw = text:sub(pos + 1, quote - 1)
+  local raw = scanner.raw:sub(pos + 1, quote - 1)
   if raw == "" then
     return cannot_parse(scanner)
   end
@@ -245,7 +246,7 @@ local function open_box(scanner, state, kind)
   if not accept(scanner, "{") or not at_end(scanner) then
     return cannot_parse(scanner)
   end
-  local lines = Text.label_lines(name)
+  local lines = Text.label_lines(Text.without_blank_lines(name))
   if not lines then
     -- Mermaid draws it.
     return nil, errors.at_line(errors.unsupported("a name is blank"), scanner.lnum)
@@ -256,7 +257,7 @@ local function open_box(scanner, state, kind)
     label[#label + 1] = line
   end
   state.open = {
-    id = (element and "element:" or "requirement:") .. name,
+    id = (element and "element:" or "requirement:") .. Blanks.spaced(name),
     label = label,
     element = element,
     lnum = scanner.lnum,
@@ -318,7 +319,7 @@ local function read_body(scanner, state, box)
         if not raw then
           return nil, err
         end
-        lines = Text.label_lines(raw) or { "" }
+        lines = Text.label_lines(Text.without_blank_lines(raw)) or { "" }
       end
       if not at_end(scanner) then
         return cannot_parse(scanner)
@@ -444,7 +445,7 @@ local function add_relations(state)
     end
   end
   for _, relation in ipairs(state.relations) do
-    local from, to = id_of(relation.from), id_of(relation.to)
+    local from, to = id_of(Blanks.spaced(relation.from)), id_of(Blanks.spaced(relation.to))
     if from and to then
       graph:add_edge(from, to, { line = RELATIONS[relation.kind], head = "arrow", label = { relation.kind } })
     end
@@ -460,10 +461,9 @@ function M.parse(lines, measure)
   ---@type mermaid_text.requirement.State|nil
   local state
   for lnum, line in ipairs(lines) do
-    -- A no-break space is white space to Mermaid.
-    local text = util.trim((line:gsub(Text.NBSP, " ")))
+    local raw = Blanks.strip(line)
     ---@type mermaid_text.requirement.Scanner
-    local scanner = { text = text, pos = 1, lnum = lnum, measure = measure, lines = lines }
+    local scanner = { text = Blanks.mask(raw), raw = raw, pos = 1, lnum = lnum, measure = measure, lines = lines }
     if state then
       local ok, err = read_line(scanner, state)
       if not ok then

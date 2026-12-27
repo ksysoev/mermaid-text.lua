@@ -176,6 +176,12 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   drawn as `<0.01` on Neovim 0.12 too. A bug in its LuaJIT made it a huge number, or an error about the width.
 - Flowcharts and swimlane diagrams with thousands of subgraphs named in the body of another one are refused quickly. With
   20,000 nested ones, the error is `too_large` also when another subgraph names the outermost; it was `internal`.
+- As in Mermaid, no-break spaces, the spaces of typography such as an em space, the wide space of Chinese and Japanese and
+  a byte order mark are white space between words, around statements and after the keyword. This goes for flowcharts,
+  swimlane, sequence, state, class, requirement, block, C4 (but not `c4-beta`), agentflow, Ishikawa and event modeling
+  diagrams, mindmaps, kanban boards, timelines, user journeys, and XY, gantt and quadrant charts. In a label they stay as
+  they are, and inside metadata (`@{ ... }`), which is YAML, nothing changes. Before the keyword they are skipped in every
+  type, so a file that starts with a byte order mark is drawn.
 
 ## 0.1.0
 

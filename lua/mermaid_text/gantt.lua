@@ -11,6 +11,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Dates = require("mermaid_text.dates")
 local Source = require("mermaid_text.source")
 local Styling = require("mermaid_text.styling")
@@ -90,18 +91,11 @@ local function with_entities(text)
   return (text:gsub(HIDDEN, SHOWN_ENTITY))
 end
 
----`text` with plain spaces for the no-break and wide ones in it, which are white space to Mermaid too.
----@param text string
----@return string
-local function plain(text)
-  return (text:gsub(Text.NBSP, " "):gsub(Text.WIDE_SPACE, " "))
-end
-
 ---`text`, a value, with the characters of its entity codes.
 ---@param text string
 ---@return string
 local function decode(text)
-  return plain((with_entities(text):gsub("#(%w+);", Text.entity)))
+  return Blanks.spaced((with_entities(text):gsub("#(%w+);", Text.entity)))
 end
 
 ---The error for what comes after the value of a statement, if it is one: a `#` starts a comment, and Mermaid reads nothing
@@ -111,7 +105,7 @@ end
 ---@param lnum integer
 ---@return mermaid_text.Error|nil
 local function check_rest(rest, measure, lnum)
-  if rest:sub(1, 1) == ";" and Text.strip(rest:sub(2)) ~= "" then
+  if rest:sub(1, 1) == ";" and Blanks.strip(rest:sub(2)) ~= "" then
     return errors.cannot_parse(with_entities(rest), measure, lnum)
   end
   return nil
@@ -123,7 +117,7 @@ end
 local function split_fields(data)
   local fields = {}
   for index, field in ipairs(util.split(data, ",")) do
-    fields[index] = Text.strip(decode(field))
+    fields[index] = Blanks.strip(decode(field))
   end
   return fields
 end
@@ -164,7 +158,7 @@ end
 ---@param classes table<string, boolean> the classes that are defined
 ---@return boolean
 local function is_styling(text, classes)
-  text = plain(text)
+  text = Blanks.spaced(text)
   local lower = text:lower()
   local action = lower:match("^click%s+%S+%s+()")
   if
@@ -195,7 +189,7 @@ end
 ---@return string[]|nil lines
 ---@return mermaid_text.Error|nil err
 local function read_label(raw, lnum)
-  raw = Text.strip(raw)
+  raw = Blanks.strip(raw)
   if raw:find('^"`.*`"$') then
     return nil, errors.not_supported("markdown strings are", lnum)
   end
@@ -269,16 +263,16 @@ end
 
 ---Read all such settings that `text` starts with. As in Mermaid, another statement may follow on their line.
 ---@param chart mermaid_text.gantt.Draft changed in place
----@param text string
----@return string|nil rest what comes after them; nil when there are none
+---@param text string with plain spaces for its other blanks
+---@return integer|nil after where what comes after them starts; nil when there are none
 local function read_switches(chart, text)
   local pos = 1
   local after = read_switch(chart, text, pos)
   while after do
-    pos = Text.skip_blanks(text, after)
+    pos = Blanks.skip(text, after)
     after = read_switch(chart, text, pos)
   end
-  return pos > 1 and text:sub(pos) or nil
+  return pos > 1 and pos or nil
 end
 
 ---Read a task into the last section.
@@ -291,7 +285,7 @@ local function read_task(chart, text, measure, lnum)
   local raw_name, data, rest = text:gsub(ENTITY, HIDDEN_ENTITY):match("^([^:]*):([^#;]*)(.*)$")
   if not raw_name then
     return errors.cannot_parse(text, measure, lnum)
-  elseif Text.strip(raw_name) == "" then
+  elseif Blanks.strip(raw_name) == "" then
     return mistake("a task has no name before its `:`", lnum)
   end
   local err = check_rest(rest, measure, lnum)
@@ -345,7 +339,7 @@ local function read_statement(chart, text, measure, lnum)
     return nil
   end
   local word = text:match("^%a*")
-  local from, blanks = Text.skip_blanks(text, #word + 1)
+  local from, blanks = Blanks.skip(text, #word + 1)
   local value = blanks > 0 and text:sub(from) or nil
   word = (value or word == text) and word:lower() or ""
   if word == "title" or word == "section" then
@@ -365,7 +359,7 @@ local function read_statement(chart, text, measure, lnum)
     return nil
   elseif SETTINGS[word] and value then
     local setting, rest = value:gsub(ENTITY, HIDDEN_ENTITY):match("^([^#;]*)(.*)$")
-    setting = Text.strip(decode(setting))
+    setting = Blanks.strip(decode(setting))
     if setting == "" then
       return errors.cannot_parse(text, measure, lnum)
     end
@@ -375,18 +369,18 @@ local function read_statement(chart, text, measure, lnum)
     return mistake("`gantt` may only start the diagram", lnum)
   end
 
-  local after = read_switches(chart, plain(text))
+  local after = read_switches(chart, Blanks.mask(text))
   if after then
-    after = Text.strip(after)
-    if after:find("^[#;]") then
-      return check_rest(after, measure, lnum)
+    local rest = text:sub(after)
+    if rest:find("^[#;]") then
+      return check_rest(rest, measure, lnum)
     end
-    return nil, after
+    return nil, rest
   elseif text:find("^%d%d%d%d%-%d%d%-%d%d%f[^%w_]") then
     return errors.cannot_parse(text, measure, lnum)
   end
   -- Classes and icons.
-  text = Text.strip((text:gsub(":::[%a_][%w_%-]*", ""):gsub("::icon%b()", "")))
+  text = Blanks.strip((text:gsub(":::[%a_][%w_%-]*", ""):gsub("::icon%b()", "")))
   return text ~= "" and read_task(chart, text, measure, lnum) or nil
 end
 
@@ -397,15 +391,20 @@ end
 ---@return mermaid_text.Error|nil err
 function M.parse(source, measure)
   local first = 1
-  while source[first] and Text.strip(source[first]) == "" do
+  while source[first] and Blanks.strip(source[first]) == "" do
     first = first + 1
   end
-  local header = Text.strip(source[first] or "")
-  local word = header:match("^%S*")
+  local header = Blanks.strip(source[first] or "")
+  local word = Blanks.mask(header):match("^%S*")
   if not Source.is_keyword(word, { "gantt" }) then
     return nil, errors.cannot_parse(header, measure, first)
   end
 
+  ---@type string[]
+  local masked = {}
+  for lnum, line in ipairs(source) do
+    masked[lnum] = Blanks.mask(line)
+  end
   ---@type mermaid_text.gantt.Draft
   local chart = {
     sections = {},
@@ -418,13 +417,13 @@ function M.parse(source, measure)
     inclusive = false,
     date_format = DEFAULT_DATE_FORMAT,
     format_lnum = first,
-    classes = Styling.classes(source),
+    classes = Styling.classes(masked),
     unnamed = 0,
   }
   for lnum = first, #source do
     -- The first statement may be on the line of the keyword.
     ---@type string|nil
-    local text = Text.strip(lnum == first and header:sub(#word + 1) or source[lnum])
+    local text = Blanks.strip(lnum == first and header:sub(#word + 1) or source[lnum])
     while text and text ~= "" do
       local err
       err, text = read_statement(chart, text, measure, lnum)

@@ -12,6 +12,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Source = require("mermaid_text.source")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
@@ -123,7 +124,7 @@ Scanner.__index = Scanner
 function Scanner:is_behind()
   -- Looked for once for each line, which may have many statements after many blanks.
   if self.text_lnum ~= self.lnum then
-    self.text_lnum, self.text_pos = self.lnum, (Text.skip_blanks(self.lines[self.lnum], 1))
+    self.text_lnum, self.text_pos = self.lnum, (Blanks.skip(self.lines[self.lnum], 1))
   end
   return self.text_pos < self.pos
 end
@@ -154,7 +155,7 @@ end
 function Scanner:skip()
   while self.lnum <= #self.lines do
     local line = self.lines[self.lnum]
-    self.pos = Text.skip_blanks(line, self.pos)
+    self.pos = Blanks.skip(line, self.pos)
     local two = line:sub(self.pos, self.pos + 1)
     local from = self.pos
     if two == "/*" then
@@ -165,7 +166,7 @@ function Scanner:skip()
       end
     elseif from > #line or two == "//" or two == "%%" then
       self:next_line()
-    elseif not line:find("^%-%-%-%s*$", from) or not self:skip_yaml() then
+    elseif not line:find("^%-%-%-", from) or Blanks.skip(line, from + 3) <= #line or not self:skip_yaml() then
       return true
     end
   end
@@ -176,8 +177,9 @@ end
 ---@return boolean found
 function Scanner:skip_yaml()
   for lnum = self.lnum + 1, #self.lines do
-    local after = self.lines[lnum]:match("^%s*%-%-%-()%f[%s]") or self.lines[lnum]:match("^%s*%-%-%-()$")
-    if after then
+    local line = self.lines[lnum]
+    local after = line:match("^%-%-%-()", (Blanks.skip(line, 1)))
+    if after and (after > #line or Blanks.after(line, after)) then
       self.lnum, self.pos = lnum, after
       return true
     end
@@ -307,14 +309,17 @@ end
 ---A data block: `{` at the end of its line, and `}` at the start of a line below.
 ---@return string[]|nil
 function Scanner:block()
-  if not self:skip_data_type() or not self:take("^{%s*$") then
+  if not self:skip_data_type() or not self:take("^{") then
+    return nil
+  elseif Blanks.skip(self.lines[self.lnum], self.pos) <= #self.lines[self.lnum] then
     return nil
   end
   local lines = {}
   for lnum = self.lnum + 1, #self.lines do
     local line = self.lines[lnum]
-    local brace, indent = Text.skip_blanks(line, 1)
-    if indent <= self.indent and (line:find("^}%s", brace) or line:sub(brace) == "}") then
+    local brace, indent = Blanks.skip(line, 1)
+    local closes = line:sub(brace, brace) == "}" and (brace == #line or Blanks.after(line, brace + 1) ~= nil)
+    if indent <= self.indent and closes then
       self.lnum, self.pos = lnum, brace + 1
       return data_lines(lines, self.measure)
     end
@@ -409,16 +414,19 @@ end
 ---@return boolean found
 local function read_text(scanner, statements)
   local line = scanner.lines[scanner.lnum]
-  local title = scanner:is_behind()
-    and (line:match("^title%s(.*)$", scanner.pos) or line:match("^title(%s*)$", scanner.pos))
-  if title then
-    title = Text.trim(title:match("^(.-)%%%%") or title)
+  ---@type integer|nil
+  local title_pos = scanner:is_behind() and line:match("^title()", scanner.pos) or nil
+  if title_pos and (title_pos > #line or Blanks.after(line, title_pos)) then
+    local title = line:sub(title_pos)
+    title = Blanks.strip(title:match("^(.-)%%%%") or title)
     if title ~= "" then
-      statements.title = table.concat(Text.label_lines(title) or {}, " ")
+      statements.title = table.concat(Text.label_lines(Blanks.breaks(title)) or {}, " ")
     end
   else
     -- In any case, as in the other types.
-    local word, sign = line:match("^(%a+)%s*([:{])", scanner.pos)
+    local word, after = line:match("^(%a+)()", scanner.pos)
+    local sign_pos = word and Blanks.skip(line, after)
+    local sign = sign_pos and line:sub(sign_pos, sign_pos)
     word = word and word:lower()
     if word == "accdescr" and sign == "{" then
       return scanner:skip_to("}")
@@ -590,15 +598,15 @@ function M.parse(source, measure)
   local word = scanner:take("^[%w%-]+")
   if not word or not Source.is_keyword(word, { "eventmodeling" }) then
     local lnum = math.min(scanner.lnum, math.max(#source, 1))
-    return nil, errors.cannot_parse(Text.trim(source[lnum] or ""), measure, lnum)
+    return nil, errors.cannot_parse(Blanks.strip(source[lnum] or ""), measure, lnum)
   end
   ---@type mermaid_text.eventmodeling.Statements
   local statements = { frames = {}, blocks = {} }
-  scanner.indent = select(2, Text.skip_blanks(source[scanner.lnum], 1))
+  scanner.indent = select(2, Blanks.skip(source[scanner.lnum], 1))
   while scanner:skip() do
     local lnum, pos = scanner.lnum, scanner.pos
     if not read_statement(scanner, statements) then
-      return nil, errors.cannot_parse(Text.trim(scanner.lines[lnum]:sub(pos)), measure, lnum)
+      return nil, errors.cannot_parse(Blanks.strip(scanner.lines[lnum]:sub(pos)), measure, lnum)
     end
   end
   if #statements.frames == 0 then

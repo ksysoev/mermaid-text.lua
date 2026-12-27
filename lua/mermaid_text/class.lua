@@ -20,6 +20,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Graph = require("mermaid_text.graph")
 local Source = require("mermaid_text.source")
 local Text = require("mermaid_text.text")
@@ -63,11 +64,13 @@ local NAMESPACE_ID = "`namespace:"
 ---A name as it is written at one place.
 ---@class mermaid_text.class.Name
 ---@field id string
+---@field text string the id as it is written
 ---@field generic? string its type parameter, on one line
 
 ---What the statements say about a class.
 ---@class mermaid_text.class.Record
 ---@field id string
+---@field text string the id as it is written the first time
 ---@field label? string[]
 ---@field generic? string
 ---@field annotations string[][] the lines of each
@@ -100,7 +103,8 @@ local NAMESPACE_ID = "`namespace:"
 
 ---What the parser keeps while it reads.
 ---@class mermaid_text.class.State
----@field text string the line being read, trimmed
+---@field text string the line being read, trimmed, with plain spaces for its other blanks: what the syntax is matched in
+---@field raw string the same as it is written, as long as `text`: what the labels are cut out of
 ---@field pos integer byte index of the next character to read
 ---@field lnum integer the line's number in the diagram, from 1
 ---@field ended boolean whether a statement was read on the line: only a `}` may follow
@@ -138,8 +142,8 @@ end
 ---@return nil
 ---@return mermaid_text.Error
 local function cannot_parse(state)
-  local rest = util.trim(state.text:sub(state.pos))
-  return nil, errors.cannot_parse(rest ~= "" and rest or state.text, state.measure, state.lnum)
+  local rest = Blanks.strip(state.raw:sub(state.pos))
+  return nil, errors.cannot_parse(rest ~= "" and rest or state.raw, state.measure, state.lnum)
 end
 
 ---@param state mermaid_text.class.State
@@ -174,7 +178,7 @@ local function read_lines(state, raw, quoted)
   if raw:find(quoted and "^`[^`]*`$" or '^"`[^`]*`"$') then
     return unsupported(state, "markdown strings are")
   end
-  return Text.label_lines((raw:gsub("\\n", "<br>"))) or false
+  return Text.label_lines(Text.without_blank_lines((raw:gsub("\\n", "<br>")))) or false
 end
 
 ---The error for a quote that nothing on its line closes. Mermaid lets a quoted text go on over the lines below.
@@ -204,7 +208,7 @@ local function read_quoted(state)
     return not_closed(state)
   end
   state.pos = quote + 1
-  return state.text:sub(first, quote - 1)
+  return state.raw:sub(first, quote - 1)
 end
 
 ---Read a text after its `:`, if there is one: to the end of the line, or to a `:` or a `;` that ends no entity code,
@@ -229,7 +233,7 @@ local function read_text(state)
     stop = text:find("[:;]", stop + 1)
   end
   state.pos = stop or #text + 1
-  return util.trim(text:sub(from, state.pos - 1))
+  return (Blanks.strip(state.raw:sub(from, state.pos - 1)))
 end
 
 ---The position after the unquoted name at `pos`, or nil when there is none: words with a dot or a dash between
@@ -261,8 +265,10 @@ end
 local function read_name(state)
   accept(state, "")
   local text = state.text
-  local id, after = text:match("^`([^`]+)`()", state.pos)
-  if id and not Text.label_lines(id) then
+  local written, after = state.raw:match("^`([^`]+)`()", state.pos)
+  local id = written and Blanks.spaced(written)
+  written = written and Text.without_blank_lines(written)
+  if written and not Text.label_lines(written) then
     -- Mermaid draws it.
     return nil, errors.at_line(errors.unsupported("a name is blank"), state.lnum)
   elseif not id then
@@ -273,12 +279,14 @@ local function read_name(state)
     id = text:sub(state.pos, after - 1)
   end
   state.pos = after
-  local generic
-  generic, after = text:match("^%s*~([^~]*)~()", state.pos)
+  ---@type integer|nil, integer|nil
+  local first, last
+  first, last, after = text:match("^%s*~()[^~]*()~()", state.pos)
+  local generic = first and state.raw:sub(first, last - 1)
   state.pos = after or state.pos
   skip_style(state)
-  local lines = generic and Text.label_lines(generic)
-  return { id = id, generic = lines and table.concat(lines, " ") or nil }
+  local lines = generic and Text.label_lines(Text.without_blank_lines(generic))
+  return { id = id, text = written or id, generic = lines and table.concat(lines, " ") or nil }
 end
 
 ---The record of the class `name`, made when it is new.
@@ -288,7 +296,7 @@ end
 local function name_class(state, name)
   local record = state.by_id[name.id]
   if not record then
-    record = { id = name.id, annotations = {}, attributes = {}, methods = {} }
+    record = { id = name.id, text = name.text, annotations = {}, attributes = {}, methods = {} }
     state.by_id[name.id] = record
     state.records[#state.records + 1] = record
   end
@@ -300,7 +308,8 @@ end
 ---@param record mermaid_text.class.Record
 ---@param raw string
 local function annotate(record, raw)
-  record.annotations[#record.annotations + 1] = Text.label_lines("«" .. util.trim(raw) .. "»")
+  record.annotations[#record.annotations + 1] =
+    Text.label_lines("«" .. Blanks.label(Text.without_blank_lines(raw)) .. "»")
 end
 
 ---Add a member: an annotation (`<<name>>`), a method, which has a `)`, or an attribute.
@@ -310,7 +319,7 @@ end
 ---@return boolean|nil ok
 ---@return mermaid_text.Error|nil err
 local function add_member(state, record, raw)
-  raw = util.trim(raw)
+  raw = Blanks.strip(raw)
   local annotation = raw:match("^<<(.*)>>$")
   if annotation then
     annotate(record, annotation)
@@ -320,10 +329,11 @@ local function add_member(state, record, raw)
   end
   local rows = raw:find(")", 2, true) and record.methods or record.attributes
   -- Split into lines before its tildes are read: `List~BR~` has no line break.
-  for index, line in ipairs(Text.label_lines(raw) or {}) do
+  for index, line in ipairs(Text.label_lines(Text.without_blank_lines(raw)) or {}) do
     -- The sign of the visibility may be a tilde too.
     local sign = index == 1 and line:match("^[#+~%-]") or ""
-    rows[#rows + 1] = { sign .. Text.generics(line:sub(#sign + 1)) }
+    local member = line:sub(#sign + 1)
+    rows[#rows + 1] = { sign .. Text.generics(member, Blanks.mask(member)) }
   end
   return true
 end
@@ -356,9 +366,10 @@ end
 ---@param state mermaid_text.class.State
 ---@return string|nil raw
 local function read_annotation(state)
-  local raw, after = state.text:match("^%s*<<([^<>]*)>>()", state.pos)
+  local first, last, after = state.text:match("^%s*<<()[^<>]*()>>()", state.pos)
+  local raw = first and state.raw:sub(first, last - 1)
   -- Not in the pattern, which would take quadratic time on a long text that is not closed.
-  if not raw or not raw:find("%S") then
+  if not raw or Text.trim(raw) == "" then
     return nil
   end
   state.pos = after
@@ -425,7 +436,7 @@ local function read_member(state, record)
   if brace and text:sub(brace, brace) == "{" then
     return cannot_parse(state)
   end
-  local ok, err = add_member(state, record, text:sub(state.pos, (brace or 0) - 1))
+  local ok, err = add_member(state, record, state.raw:sub(state.pos, (brace or 0) - 1))
   if not ok then
     return nil, err
   end
@@ -439,18 +450,19 @@ end
 ---The namespace `id`, made when it is new, with the ones its dotted name puts it in.
 ---@param state mermaid_text.class.State
 ---@param id string
+---@param text string the id as it is written
 ---@return mermaid_text.class.Namespace|nil
 ---@return mermaid_text.Error|nil err
-local function name_namespace(state, id)
+local function name_namespace(state, id, text)
   ---@type mermaid_text.class.Namespace|nil
   local namespace
-  local path = ""
+  local path, written = "", util.split(text, ".")
   for index, part in ipairs(util.split(id, ".")) do
     path = index == 1 and part or path .. "." .. part
     local parent = namespace
     namespace = state.namespace_by_id[path]
     if not namespace then
-      namespace = { id = path, title = Text.label_lines(part) or { path }, parent = parent }
+      namespace = { id = path, title = Text.label_lines(written[index]) or { path }, parent = parent }
       state.namespace_by_id[path] = namespace
       state.namespaces[#state.namespaces + 1] = namespace
       local err = over_limit(state, "subgraphs", #state.namespaces, "namespaces")
@@ -485,7 +497,8 @@ local function read_namespace(state)
   count_item(state)
   local outer = current_namespace(state)
   local namespace
-  namespace, err = name_namespace(state, (outer and outer.id .. "." or "") .. name.id)
+  local prefix = outer and outer.id .. "." or ""
+  namespace, err = name_namespace(state, prefix .. name.id, prefix .. name.text)
   if not namespace then
     return nil, err
   end
@@ -815,7 +828,7 @@ local function texts_of(record)
     util.extend(label, lines)
   end
   -- No name is blank.
-  local name = record.label or Text.label_lines(record.id) --[[@as string[] ]]
+  local name = record.label or Text.label_lines(record.text) --[[@as string[] ]]
   util.extend(label, with_generic(name, record.generic))
   ---@type mermaid_text.Section[]
   local sections = {}
@@ -972,7 +985,7 @@ local function build(state)
       local at_start = relation.interface == "from"
       local name, owner = at_start and relation.from or relation.to, at_start and to or from
       local id = INTERFACE_ID .. index
-      local lines = Text.label_lines(name.id) --[[@as string[] ]]
+      local lines = Text.label_lines(name.text) --[[@as string[] ]]
       graph:add_node(id, with_generic(lines, name.generic), "circle")
       put(id, state.by_id[owner].namespace)
       from, to = at_start and id or from, at_start and to or id
@@ -1006,8 +1019,8 @@ function M.parse(lines, measure, limits)
   ---@type mermaid_text.class.State|nil
   local state
   for lnum, line in ipairs(lines) do
-    -- A no-break space is white space to Mermaid.
-    local text = util.trim((line:gsub(Text.NBSP, " ")))
+    local raw = Blanks.strip(line)
+    local text = Blanks.mask(raw)
     local pos = 1
     if not state and text ~= "" then
       local word = text:match("^[^%s;]+") or text
@@ -1017,6 +1030,7 @@ function M.parse(lines, measure, limits)
       pos = #word + 1
       state = {
         text = "",
+        raw = "",
         pos = 1,
         lnum = lnum,
         ended = false,
@@ -1034,7 +1048,7 @@ function M.parse(lines, measure, limits)
       }
     end
     if state then
-      state.text, state.pos, state.lnum = text, pos, lnum
+      state.text, state.raw, state.pos, state.lnum = text, raw, pos, lnum
       -- Nothing may follow the keyword on its line.
       state.ended = pos > 1
       local ok, err = read_line(state)

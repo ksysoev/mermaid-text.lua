@@ -11,6 +11,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Source = require("mermaid_text.source")
 local Styling = require("mermaid_text.styling")
 local Text = require("mermaid_text.text")
@@ -38,23 +39,11 @@ local MIN_SCORE, MAX_SCORE = 1, 5
 local ENTITY, HIDDEN_ENTITY = "#([%w_]+);", "\1%1\2"
 local HIDDEN, SHOWN_ENTITY = "\1([%w_]+)\2", "#%1;"
 
--- U+3000, the space of Chinese and Japanese input methods, in UTF-8: white space to Mermaid.
-local IDEOGRAPHIC_SPACE = "\227\128\128"
-
----`text` without the white space around it, wide spaces included.
+---`text` without the white space around it.
 ---@param text string
 ---@return string
 local function trim(text)
-  while true do
-    text = Text.trim(text)
-    if text:sub(1, #IDEOGRAPHIC_SPACE) == IDEOGRAPHIC_SPACE then
-      text = text:sub(#IDEOGRAPHIC_SPACE + 1)
-    elseif text:sub(-#IDEOGRAPHIC_SPACE) == IDEOGRAPHIC_SPACE then
-      text = text:sub(1, -#IDEOGRAPHIC_SPACE - 1)
-    else
-      return text
-    end
-  end
+  return (Blanks.strip(text))
 end
 
 ---`text` without the comment that a `#` starts, and with its entity codes hidden.
@@ -80,9 +69,8 @@ local function after_keyword(text, word)
     return nil
   end
   local rest = text:sub(#word + 1)
-  local value = trim(rest)
   -- White space, of any kind, is between the two.
-  return (rest == "" or rest:sub(1, 1) ~= value:sub(1, 1)) and value or nil
+  return (rest == "" or Blanks.after(rest, 1)) and trim(rest) or nil
 end
 
 ---The score that `text` is, or nil when it is none.
@@ -110,7 +98,7 @@ end
 ---Whether `text`, a line, is a statement that styles something or makes it clickable. To Mermaid a line with a number
 ---after its `:` is a task whatever it starts with: `style guide review: 4: Me`. Here it is none when it only sets a
 ---property: `style a stroke-width: 4`, `style a opacity:1`.
----@param text string without white space around it
+---@param text string without white space around it, with plain spaces for its other blanks
 ---@return boolean
 local function is_styling(text)
   if text:find("^classDef%s+%S+%s+%S") or text:find("^linkStyle%s+%S+%s+%S") then
@@ -213,7 +201,7 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_statement(journey, line, measure, lnum)
   -- A `%` alone starts a comment here too.
-  if is_styling(line) or line:find("^%%[^{]") or line == "%" then
+  if is_styling(Blanks.mask(line)) or line:find("^%%[^{]") or line == "%" then
     return nil
   end
   local text = without_comment(line)
@@ -274,7 +262,7 @@ function M.parse(source, measure)
     first = first + 1
   end
   local header = trim(source[first] or "")
-  local word = header:match("^%S*")
+  local word = Blanks.mask(header):match("^%S*")
   if not Source.is_keyword(word, { "journey" }) then
     return nil, errors.cannot_parse(header, measure, first)
   end

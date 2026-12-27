@@ -11,6 +11,10 @@
 --- of them. In a text over several lines a blank line would be drawn, so the blanks that were none in it are listed too.
 --- It also finds the word a diagram starts with, which tells its type.
 ---
+--- White space before that word is all of lua/mermaid_text/blanks.lua in every type, and after it in the types of
+--- `BLANK_WORDS`. The others have no-break spaces and U+3000 at most (lua/mermaid_text/text.lua). A byte order mark that
+--- starts the source is dropped in every type: it is no indentation.
+---
 --- `%%` may be text too. It starts a comment only at the start of a statement or after white space, and
 --- not in quotes, brackets, bars or the text of a link (`A -- 50 %% off --> B`) that are closed after it:
 --- `100%%` and `A[50 %% off]` stay whole. In a state diagram, whose `{` and `--` are statements and open no text,
@@ -42,6 +46,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Styling = require("mermaid_text.styling")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
@@ -52,7 +57,7 @@ local M = {}
 ---The source of a diagram, read.
 ---@class mermaid_text.Source
 ---@field lines string[] its lines, as many as were given; what every type skips is blank
----@field raw string[] its lines as they were given
+---@field raw string[] its lines as they were given, without a byte order mark at their start
 ---@field left_out table<integer, boolean> those of its blank lines that are no part of the text they are in, by their
 ---number: all but one of the lines that a directive goes on over, and in a mindmap's node or a note of a state diagram a
 ---comment, with the blank lines right above it
@@ -147,6 +152,40 @@ local WHOLE_LINE_WORDS = {
   "c4-beta",
 }
 
+-- U+FEFF in UTF-8.
+local BYTE_ORDER_MARK = "\239\187\191"
+
+---Those of the types whose grammar has all the white space of lua/mermaid_text/blanks.lua between words. The others have
+---less of it, which their parsers know.
+---@type string[]
+local BLANK_WORDS = {
+  "flowchart",
+  "graph",
+  "swimlane",
+  "sequenceDiagram",
+  "stateDiagram",
+  "stateDiagram-v2",
+  "classDiagram",
+  "classDiagram-v2",
+  "requirementDiagram",
+  "block",
+  "C4Context",
+  "C4Container",
+  "C4Component",
+  "C4Dynamic",
+  "C4Deployment",
+  "agentflow",
+  "mindmap",
+  "kanban",
+  "timeline",
+  "journey",
+  "ishikawa",
+  "eventmodeling",
+  "xychart",
+  "gantt",
+  "quadrantChart",
+}
+
 ---The words of the statements of a git graph that have texts in quotes. In a title, an apostrophe opens none.
 ---@type table<string, boolean>
 local COMMIT_WORDS =
@@ -169,6 +208,8 @@ local TAGGED_PLACES = { "fields", "domains", "slices", "points", "tiles" }
 ---Where the reading of a git graph, a packet or a cynefin diagram, a pie or a quadrant chart or a treemap is, whose quoted
 ---texts may be on several lines.
 ---@class mermaid_text.source.Quotes
+---@field wide boolean whether the source may have a blank that Lua's `%s` does not find: without one, all types read it alike
+---@field blanks boolean whether it has, and its type has all the white space of lua/mermaid_text/blanks.lua
 ---@field allowed boolean whether a quote opens a text in what is being read: a statement, or in a cynefin diagram a line
 ---@field open? string the quote that opened the text being read, or in a treemap the `;` that ends it, or in a kanban
 ---board what closes it
@@ -204,12 +245,16 @@ function M.is_keyword(word, keywords)
   return util.contains(keywords, word) or util.contains(keywords, (word:gsub("%-beta$", "")))
 end
 
----The first word in `text`. The keyword of a cynefin diagram ends with its `:`, and before a comment, as those of a pie
----chart, a quadrant, an XY and a radar chart, a wardley map and a Venn diagram do. A `:` may follow the one of a radar
----chart, and is not part of it. That of a treemap also ends before a name.
+-- More bytes than any first word of a diagram has with the blank after it. No more are looked at for it: many directives
+-- without a plain space between them are one word, looked at for each of them.
+local WORD_LENGTH = 40
+
+---The word that `text` starts with, to a plain space or a `;`. The keyword of a cynefin diagram ends with its `:`, and
+---before a comment, as those of a pie chart, a quadrant, an XY and a radar chart, a wardley map and a Venn diagram do. A
+---`:` may follow the one of a radar chart, and is not part of it. That of a treemap also ends before a name.
 ---@param text string without white space before it
 ---@return string|nil
-local function first_word(text)
+local function plain_word(text)
   return text:match("^cynefin[%w%-]*:")
     or text:match("^(cynefin[%w%-]*)%%%%")
     or text:match("^(pie[%w%-]*)%%%%")
@@ -225,12 +270,43 @@ local function first_word(text)
     or text:match("^[^%s;]+")
 end
 
+---The first word in `text`. Any blank ends the keyword of a type that has all of them between its words.
+---@param text string without white space before it
+---@return string|nil
+local function first_word(text)
+  local word = plain_word(text)
+  local cut = word and Blanks.mask(word):match("^%S+")
+  return cut and M.is_keyword(cut, BLANK_WORDS) and cut or word
+end
+
+---Whether the lines of a diagram of `word` are read with all the white space of lua/mermaid_text/blanks.lua.
+---@param word string|nil
+---@param wide boolean see mermaid_text.source.Quotes
+---@return boolean
+local function has_blanks(word, wide)
+  return wide and word ~= nil and M.is_keyword(word, BLANK_WORDS)
+end
+
+---`text` with plain spaces for the blanks it starts with, one for each. Before the first word of a diagram they are
+---white space in every type, whose parser reads that line again.
+---@param text string
+---@return string
+local function plain_start(text)
+  local after = Blanks.skip(text, 1)
+  return Blanks.spaced(text:sub(1, after - 1)) .. text:sub(after)
+end
+
 ---The position of the first character at `pos` or after it that is no white space, no-break spaces
 ---included; after the end of `line` when there is none.
 ---@param line string
 ---@param pos integer
 ---@return integer
 local function skip_spaces(line, pos)
+  -- Most often none is there: told by one byte.
+  local byte = line:byte(pos)
+  if byte and byte > 32 and byte < 128 then
+    return pos
+  end
   while true do
     pos = line:match("^%s*()", pos)
     if line:sub(pos, pos + #Text.NBSP - 1) ~= Text.NBSP then
@@ -243,8 +319,13 @@ end
 ---`text` without the white space at its end, no-break spaces included. The white space at its start stays:
 ---it is the structure of some types.
 ---@param text string
+---@param blanks? boolean whether the type has all the white space of lua/mermaid_text/blanks.lua
 ---@return string
-local function trim_end(text)
+local function trim_end(text, blanks)
+  if blanks then
+    local start = Blanks.skip(text, 1)
+    return start > #text and "" or text:sub(1, start - 1) .. Blanks.strip(text)
+  end
   local kept = Text.trim(text)
   if kept == "" then
     return ""
@@ -320,7 +401,7 @@ end
 ---@return mermaid_text.source.Place
 local function place_on_line(line, start, place)
   if place == "header" then
-    local word = line:match("^[^%s;]*", start)
+    local word = line:sub(start, start + WORD_LENGTH - 1):match("^[^%s;]*")
     for _, name in ipairs({ "services", "causes" }) do
       if M.is_keyword(word, PLACE_WORDS[name]) then
         return name
@@ -437,7 +518,7 @@ end
 ---@param line string
 ---@return boolean
 local function opens_note(line)
-  local text = line:gsub(Text.NBSP, " "):lower()
+  local text = Blanks.mask(line):lower()
   local from = 1
   while from do
     local after = text:match('^%s*note%s+left%s+of%s+[^%s:%-{};"]+()', from)
@@ -483,11 +564,7 @@ end
 ---@return table<integer, integer> closed the position of the `}`, by the one of the `{`, of those closed on the line
 ---@return boolean open whether the line ends in the braces of a class
 local function find_members(line)
-  -- As long as the line, so that the positions are the same.
-  local text = line
-  if line:find(Text.NBSP, 1, true) then
-    text = line:gsub(Text.NBSP, "  ")
-  end
+  local text = Blanks.mask(line)
   local closed = {}
   local pos = 1
   while true do
@@ -542,21 +619,23 @@ end
 ---Where the text of a node starts in `line` of a mindmap: after its first bracket. An icon, a class and a line of
 ---styling have none.
 ---@param line string
+---@param masked string `line` with plain spaces for its blanks, see `mask()` of lua/mermaid_text/blanks.lua
 ---@param root? integer the indentation of the root, when it is above the line
 ---@return integer|nil
-local function shape_text(line, root)
-  local start, indent = Text.skip_blanks(line, 1)
-  local pos = line:find("[%[%]%(%){}]", start)
+local function shape_text(line, masked, root)
+  -- The indentation counts in characters.
+  local start, indent = Blanks.skip(line, 1)
+  local pos = masked:find("[%[%]%(%){}]", start)
   if
     not pos
-    or line:find("^[%]}]", pos)
-    or line:find("^:::", start)
-    or line:find("^::[iI][cC][oO][nN]%(", start)
-    or Styling.is_mindmap_statement(line:sub(start), root ~= nil and indent <= root)
+    or masked:find("^[%]}]", pos)
+    or masked:find("^:::", start)
+    or masked:find("^::[iI][cC][oO][nN]%(", start)
+    or Styling.is_mindmap_statement(masked:sub(start), root ~= nil and indent <= root)
   then
     return nil
   end
-  return after_bracket(line, pos)
+  return after_bracket(masked, pos)
 end
 
 ---The indentation of the root of a mindmap, when it starts on `line`.
@@ -564,8 +643,9 @@ end
 ---@param has_word boolean whether the word of the diagram is on it
 ---@return integer|nil
 local function root_indent(line, has_word)
-  local text, indent = Text.strip(has_word and line:gsub("^%s*[^%s;]+;?", "", 1) or line)
-  if text ~= "" and not text:find("^:::") and not Styling.is_mindmap_statement(text, false) then
+  local after = has_word and Blanks.mask(line):match("^%s*[^%s;]+;?()") or 1
+  local text, indent = Blanks.strip(line:sub(after))
+  if text ~= "" and not text:find("^:::") and not Styling.is_mindmap_statement(Blanks.mask(text), false) then
     return indent
   end
 end
@@ -627,7 +707,7 @@ local function after_shape(text, state, pos)
     state, pos = "closing", found + #closer
   end
   if state == "closing" then
-    pos = Text.skip_blanks(text, pos)
+    pos = Blanks.skip(text, pos)
   else
     pos = text:find("[%)%]%(}]", pos) or #text + 1
   end
@@ -734,6 +814,7 @@ end
 
 ---The first thing in `line` that draws nothing in any type, or before it a text that may go on over lines.
 ---@param line string
+---@param masked string `line` as its syntax is matched, see shape_text(); `line` itself in a type with fewer blanks
 ---@param place mermaid_text.source.Place
 ---@param texts mermaid_text.source.Texts|nil
 ---@param inside boolean whether the line starts after a text, in a statement
@@ -741,19 +822,19 @@ end
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after
-local function find_skipped_or_text(line, place, texts, inside, root)
+local function find_skipped_or_text(line, masked, place, texts, inside, root)
   if place == "note" or place == "members" then
-    local what, first, after = find_skipped_in_note(line)
-    local close = place == "members" and what ~= "line" and line:find("}", 1, true)
+    local what, first, after = find_skipped_in_note(masked)
+    local close = place == "members" and what ~= "line" and masked:find("}", 1, true)
     if not close or (first and first < close) then
       return what, first, after
     end
     -- Statements again after the brace.
-    what, first, after = find_skipped(line:sub(close + 1), "classes")
+    what, first, after = find_skipped(masked:sub(close + 1), "classes")
     return what, first and first + close, after and after + close
   end
-  local what, first, after = find_skipped(line, place, texts == "metadata", inside)
-  local text = texts == "shape" and shape_text(line, root)
+  local what, first, after = find_skipped(masked, place, texts == "metadata", inside)
+  local text = texts == "shape" and shape_text(line, masked, root)
   if text and (not first or first >= text) then
     return "text", text
   end
@@ -782,14 +863,14 @@ local function find_skipped_in_use_cases(line, at_start)
 end
 
 ---The first thing in `line` of an Ishikawa diagram that draws nothing in any type: a comment on a line of its own, or a
----directive anywhere. Wide spaces are white space here, as the indentation of a cause may have them.
+---directive anywhere.
 ---@param line string without the first word of the diagram
 ---@param at_start boolean whether only white space is kept of what was before `line` on its line
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after for a directive: the position after its opening part
 local function find_skipped_in_causes(line, at_start)
-  local start = Text.skip_blanks(line, 1)
+  local start = Blanks.skip(line, 1)
   if at_start and line:find("^%%%%", start) and line:sub(start + 2, start + 2) ~= "{" then
     return "line", start
   end
@@ -942,7 +1023,7 @@ end
 ---@param kept string
 ---@return integer|nil
 local function first_statement(line, kept)
-  kept = Text.strip(kept)
+  kept = Blanks.strip(kept)
   if kept == "" then
     return line:match("^quadrantChart[%w%-]*()", (Text.skip_blanks(line, 1))) or 1
   elseif kept:find("^quadrantChart[%w%-]*$") or (kept:sub(-1) == ";" and not ends_code(kept, #kept)) then
@@ -989,7 +1070,7 @@ local function find_skipped_in_points(line, kept, quotes)
       class = head:find("^classdef%f[^%w_]") ~= nil
       styles = class
       -- The parser takes the rest of the line for a title, and for styling that is no point.
-      local styling = not class and Text.STYLING_WORDS[line:match("^%a+%f[%s\194\227]", first)]
+      local styling = not class and Text.STYLING_WORDS[line:match("^%a+%f[%s]", first)]
       quotes.allowed = not (head:find("^title%f[^%w_]") or (styling and not line:find(":%s*%[", first)))
       pos, start = first, nil
     end
@@ -1130,7 +1211,7 @@ local function read_open_text(raw, lnum, pos, texts, inside, comments)
   local pieces, at_start = {}, false
   while raw[lnum] do
     local line = raw[lnum]
-    local first = Text.skip_blanks(line, pos)
+    local first = Blanks.skip(line, pos)
     ---@type integer|nil, integer|nil
     local closer, next_pos
     local directive = line:find("%%{", pos, true)
@@ -1142,7 +1223,7 @@ local function read_open_text(raw, lnum, pos, texts, inside, comments)
       comments[lnum] = true
     end
     if #lines > 0 and #pieces == 0 then
-      inside[lnum] = state == "quoted" or state == "markdown" or (texts == "shape" and Text.trim(line) ~= "")
+      inside[lnum] = state == "quoted" or state == "markdown" or (texts == "shape" and Blanks.skip(line, 1) <= #line)
     end
     -- One that nothing closes is text.
     local part = line:sub(pos, directive and (closer and directive - 1 or directive + 2))
@@ -1155,9 +1236,9 @@ local function read_open_text(raw, lnum, pos, texts, inside, comments)
     elseif state == "wrong" or state == "unbracketed" then
       return nil, nil, state == "wrong"
     end
-    at_start = at_start and Text.skip_blanks(part, 1) > #part
+    at_start = at_start and Blanks.skip(part, 1) > #part
     if closer and next_pos then
-      part = trim_end(part)
+      part = trim_end(part, texts == "shape")
       pieces[#pieces + 1] = part ~= "" and part .. " " or ""
       for _ = lnum, closer - 1 do
         lines[#lines + 1] = table.concat(pieces)
@@ -1195,7 +1276,7 @@ local function read_causes(raw, lines, lnum, pos, word)
     local rest = raw[lnum]:sub(pos)
     local what, first, after = find_skipped_in_causes(rest, at_start)
     local before = what and rest:sub(1, first - 1) or rest
-    at_start = at_start and Text.skip_blanks(before, 1) > #before
+    at_start = at_start and Blanks.skip(before, 1) > #before
     ---@type integer|nil, integer|nil
     local closer, next_pos
     if what == "directive" then
@@ -1245,7 +1326,7 @@ end
 
 ---Read the front matter that line `opener` starts. No YAML is parsed: the title is a line `title: …`
 ---that is indented like the first one, so no key of a mapping such as `config`.
----@param lines string[]
+---@param lines string[] the line `opener` with plain spaces for the blanks it starts with
 ---@param opener integer
 ---@return integer|nil closer the line that ends it, nil when none does
 ---@return string|nil title
@@ -1256,8 +1337,8 @@ local function read_front_matter(lines, opener)
   ---@type string|nil
   local title
   for lnum = opener + 1, #lines do
-    local line = lines[lnum]
-    local text = Text.trim(line)
+    local line = plain_start(lines[lnum])
+    local text = Blanks.strip(line)
     local before = line:match("^[^%-]*")
     -- A `---` indented in another way is part of a text of several lines.
     if text == "---" and (before == fence or before == "") then
@@ -1273,13 +1354,56 @@ local function read_front_matter(lines, opener)
   end
 end
 
+---Where what follows `word` on its line is, in a type whose first statement may be there.
+---@param word string the first word of the diagram
+---@return mermaid_text.source.Place|nil
+local function place_after(word)
+  for _, name in ipairs(WHOLE_PLACES) do
+    if M.is_keyword(word, PLACE_WORDS[name]) then
+      return name
+    end
+  end
+end
+
+---What texts may go on over lines in a type.
+---@param word string the first word of the diagram
+---@return mermaid_text.source.Texts|nil
+local function texts_after(word)
+  for name, words in pairs(TEXT_WORDS) do
+    if M.is_keyword(word, words) then
+      return name
+    end
+  end
+end
+
+---`raw` with the attributes of HTML tags in single quotes, where the parser of the type reads them so: a tag may be on
+---several lines. Each line stays as long as it was.
+---@param raw string[]
+---@param place mermaid_text.source.Place
+---@param texts mermaid_text.source.Texts|nil
+---@return string[]
+local function with_quoted_attributes(raw, place, texts)
+  if not util.contains(TAGGED_PLACES, place) and texts ~= "shape" then
+    return raw
+  end
+  return util.split(Text.quote_attributes(table.concat(raw, "\n")), "\n")
+end
+
+---Whether a directive that nothing closes is text that the parser of the type knows, not a comment.
+---@param place mermaid_text.source.Place
+---@param kept string what is kept of what is before it on its line
+---@return boolean
+local function keeps_unclosed(place, kept)
+  return place == "cards" or (place == "usecases" and kept ~= "")
+end
+
 ---Read line `lnum` of `raw` into `lines`, and the lines below it that a directive or a block that starts
 ---on it goes on over.
----@param raw string[]
+---@param raw string[] before the first word of the diagram, plain spaces take the place of the blanks after a directive
 ---@param lines string[] gets a line for each line read
 ---@param lnum integer
 ---@param place mermaid_text.source.Place
----@param quotes mermaid_text.source.Quotes of a type whose texts may be on several lines, changed in place
+---@param quotes mermaid_text.source.Quotes changed in place
 ---@return integer|nil last the last line read
 ---@return integer|nil unclosed the line of an `accDescr` that nothing closes
 local function read_line(raw, lines, lnum, place, quotes)
@@ -1290,13 +1414,28 @@ local function read_line(raw, lines, lnum, place, quotes)
   local kept, rest = "", raw[lnum]
   -- The texts that `rest` may have.
   local texts = quotes.texts
-  -- Whether something is taken out before `rest`.
-  local cut = false
+  -- Whether something is taken out before `rest`, and the first word of the diagram is before it.
+  local cut, begun = false, false
+  -- The line that `rest` is the end of, and its mask: made once, as a line may have many directives.
+  ---@type string|nil, string
+  local line, masked = nil, ""
+  ---`rest` with plain spaces for its blanks, as many as each has bytes, in a type that has all of them.
+  ---@return string
+  local function masked_rest()
+    if not quotes.blanks then
+      return rest
+    elseif line ~= raw[lnum] then
+      line = raw[lnum]
+      masked = Blanks.mask(line)
+    end
+    return masked == line and rest or masked:sub(#masked - #rest + 1)
+  end
   while true do
     if place == "header" and kept == "" then
       local start = skip_spaces(rest, 1)
-      if place_on_line(rest, start, place) == "causes" then
-        local word = rest:match("^[^%s;]*;?", start)
+      local text = Blanks.mask(rest:sub(start, start + WORD_LENGTH - 1))
+      if place_on_line(text, 1, place) == "causes" then
+        local word = text:match("^[^%s;]*;?")
         -- `rest` is the end of the line.
         return read_causes(raw, lines, lnum, #raw[lnum] - #rest + start + #word, word)
       end
@@ -1305,41 +1444,36 @@ local function read_line(raw, lines, lnum, place, quotes)
     local what, first, after
     -- The keyword of a type with quoted places may come after a directive, and a statement after the keyword.
     if place == "header" then
-      local word = first_word(kept .. Text.trim(rest)) or ""
+      local start = skip_spaces(rest, 1)
+      local word = first_word(kept .. Text.trim(rest:sub(start, start + WORD_LENGTH - 1))) or ""
+      if not begun then
+        quotes.blanks = has_blanks(word, quotes.wide)
+      end
       if M.is_keyword(word, WHOLE_LINE_WORDS) then
         lines[lnum] = kept .. rest
         return lnum
       end
-      for _, name in ipairs(WHOLE_PLACES) do
-        place = M.is_keyword(word, PLACE_WORDS[name]) and name or place
+      place = place_after(word) or place
+      local kind = quotes.texts == nil and texts_after(word) or nil
+      if kind then
+        quotes.texts, texts = kind, kind
       end
-      if util.contains(TAGGED_PLACES, place) then
-        -- As the parser reads them. It is as long as it was.
-        raw = util.split(Text.quote_attributes(table.concat(raw, "\n")), "\n")
-        rest = raw[lnum]:sub(#raw[lnum] - #rest + 1)
-      end
-      for name, words in pairs(TEXT_WORDS) do
-        if not quotes.texts and M.is_keyword(word, words) then
-          quotes.texts, texts = name, name
-          -- As the parser reads them. It is as long as it was.
-          raw = name == "shape" and util.split(Text.quote_attributes(table.concat(raw, "\n")), "\n") or raw
-          rest = raw[lnum]:sub(#raw[lnum] - #rest + 1)
-        end
-      end
+      raw = with_quoted_attributes(raw, place, kind)
+      rest = raw[lnum]:sub(#raw[lnum] - #rest + 1)
     end
     if place == "usecases" then
-      what, first, after = find_skipped_in_use_cases(rest, kept == "")
+      what, first, after = find_skipped_in_use_cases(masked_rest(), kept == "")
     elseif place == "cards" then
       -- Only a directive.
-      what, first, after = find_skipped_in_use_cases(rest, false)
+      what, first, after = find_skipped_in_use_cases(masked_rest(), false)
     elseif place == "points" then
-      what, first, after = find_skipped_in_points(rest, kept, quotes)
+      what, first, after = find_skipped_in_points(masked_rest(), kept, quotes)
     elseif place == "tiles" then
       what, first, after = find_skipped_in_tiles(rest, kept, quotes)
     elseif util.contains(QUOTED_PLACES, place) then
       what, first, after = find_skipped_after_quotes(rest, kept, quotes, place)
     else
-      what, first, after = find_skipped_or_text(rest, place, texts, false, quotes.root)
+      what, first, after = find_skipped_or_text(rest, masked_rest(), place, texts, false, quotes.root)
       local inside = false
       while what == "text" do
         ---@cast first integer
@@ -1359,16 +1493,16 @@ local function read_line(raw, lines, lnum, place, quotes)
         end
         -- A line of a mindmap has one node.
         texts = text and texts == "metadata" and texts or nil
-        what, first, after = find_skipped_or_text(rest, place, texts, inside)
+        what, first, after = find_skipped_or_text(rest, masked_rest(), place, texts, inside)
       end
     end
     if not what then
-      lines[lnum] = kept .. (cut and trim_end(rest) or rest)
+      lines[lnum] = kept .. (cut and trim_end(rest, quotes.blanks) or rest)
       return lnum
     end
     local before = kept
     -- No-break spaces are part of a name to a parser that does not know them: none stay before a cut.
-    kept = trim_end(kept .. rest:sub(1, first - 1))
+    kept = trim_end(kept .. rest:sub(1, first - 1), quotes.blanks)
     ---@type integer|nil, integer|nil
     local closer, next_pos
     if what ~= "line" then
@@ -1384,13 +1518,16 @@ local function read_line(raw, lines, lnum, place, quotes)
       end
     end
     if not closer then
-      -- Also a directive that nothing closes: it is a comment, or text that the parser of the type knows.
-      local whole = place == "cards" or (place == "usecases" and kept ~= "")
-      lines[lnum] = whole and before .. rest or kept
+      -- Also a directive that nothing closes.
+      lines[lnum] = keeps_unclosed(place, kept) and before .. rest or kept
       if place == "note" and kept == "" then
         quotes.comments[lnum] = true
       end
       return lnum
+    end
+    if place == "header" and not begun and kept ~= "" then
+      -- What is after the directive may be on another line, without the word.
+      begun, quotes.blanks = true, has_blanks(first_word(kept), quotes.wide)
     end
     if closer > lnum then
       lines[lnum] = kept
@@ -1401,6 +1538,11 @@ local function read_line(raw, lines, lnum, place, quotes)
     end
     ---@cast next_pos integer
     rest, cut = raw[closer]:sub(next_pos), true
+    if place == "header" and not begun then
+      rest = plain_start(rest)
+      -- `rest` stays the end of the line.
+      raw[closer] = raw[closer]:sub(1, next_pos - 1) .. rest
+    end
     if kept ~= "" and Text.trim(rest) ~= "" then
       kept = kept .. " "
     end
@@ -1433,29 +1575,31 @@ end
 ---Join line `lnum` with those that directives of several lines go on over.
 ---@param raw string[]
 ---@param lnum integer
+---@param blanks boolean whether the type has all the white space of lua/mermaid_text/blanks.lua
 ---@return string line
 ---@return mermaid_text.source.Span span
-local function join_line(raw, lnum)
+local function join_line(raw, lnum, blanks)
   local pieces, first, pos = {}, lnum, 1
   local home = lnum
   while true do
     local start, closer, after = open_directive(raw, lnum, pos)
     if not start or not closer or not after then
       local rest = raw[lnum]:sub(pos)
-      local ends = lnum > first and Text.trim(rest) == ""
-      local text = rest:find("^%s*%%%%") and trim_end(table.concat(pieces)) or nil
+      local ends = lnum > first and trim_end(rest, blanks) == ""
+      local comment = (blanks and Blanks.mask(rest) or rest):find("^%s*%%%%")
+      local text = comment and trim_end(table.concat(pieces), blanks) or nil
       pieces[#pieces + 1] = rest
       return table.concat(pieces), { count = lnum - first + 1, home = home - first + 1, ends = ends, text = text }
     end
     local before, rest = raw[lnum]:sub(pos, start - 1), raw[closer]:sub(after)
-    local kept = trim_end(before)
+    local kept = trim_end(before, blanks)
     if kept ~= "" then
       home = lnum
     end
-    if kept == before and skip_spaces(rest, 1) == 1 then
+    if kept == before and (blanks and Blanks.skip or skip_spaces)(rest, 1) == 1 then
       -- The directive is in a word: it is no white space.
       pieces[#pieces + 1] = kept
-    elseif Text.trim(rest) == "" then
+    elseif trim_end(rest, blanks) == "" then
       pieces[#pieces + 1] = before
     else
       -- As around a directive on one line.
@@ -1468,15 +1612,16 @@ end
 ---Join the lines around directives of several lines, from line `from` on.
 ---@param raw string[]
 ---@param from integer
+---@param blanks boolean whether the type has all the white space of lua/mermaid_text/blanks.lua
 ---@return string[]|nil joined nil when there are no such directives
 ---@return mermaid_text.source.Span[] spans what each of its lines was
-local function join_lines(raw, from)
+local function join_lines(raw, from, blanks)
   local joined, spans = {}, {}
   local lnum = 1
   while lnum <= #raw do
     local line, span = raw[lnum], { count = 1, home = 1, ends = false }
     if lnum >= from then
-      line, span = join_line(raw, lnum)
+      line, span = join_line(raw, lnum, blanks)
     end
     joined[#joined + 1], spans[#spans + 1] = line, span
     lnum = lnum + span.count
@@ -1489,16 +1634,17 @@ end
 ---@param lines string[]
 ---@param spans mermaid_text.source.Span[]
 ---@param inside table<integer, boolean> see mermaid_text.source.Quotes
+---@param blanks boolean whether the type has all the white space of lua/mermaid_text/blanks.lua
 ---@return string[] placed
 ---@return integer[] numbers the new number of each line
 ---@return table<integer, boolean> added the numbers of the blank lines
-local function place_lines(lines, spans, inside)
+local function place_lines(lines, spans, inside, blanks)
   -- How many blank lines are above and below each line, and the line on which the text starts that a line is in.
   local above, below = {}, {}
   local start = 1
   for index, span in ipairs(spans) do
     start = inside[index] and start or index
-    local stays = not inside[index + 1] and (span.ends or (span.text and trim_end(lines[index]) == span.text))
+    local stays = not inside[index + 1] and (span.ends or (span.text and trim_end(lines[index], blanks) == span.text))
     below[index] = stays and span.count - span.home or 0
     above[index] = 0
     above[start] = above[start] + span.count - 1 - below[index]
@@ -1509,7 +1655,7 @@ local function place_lines(lines, spans, inside)
       placed[#placed + 1] = ""
       added[#placed] = true
     end
-    placed[#placed + 1] = spans[index].ends and inside[index + 1] == nil and trim_end(line) or line
+    placed[#placed + 1] = spans[index].ends and inside[index + 1] == nil and trim_end(line, blanks) or line
     numbers[index] = #placed
     for _ = 1, below[index] do
       placed[#placed + 1] = ""
@@ -1519,7 +1665,7 @@ local function place_lines(lines, spans, inside)
   return placed, numbers, added
 end
 
----The lines of a text that are no part of it: comments, with the blank lines right above each as in Mermaid, and `added`.
+---The lines of a text of a mindmap, a kanban board or a state diagram that are no part of it: comments, with the blank lines right above each as in Mermaid, and `added`.
 ---@param lines string[]
 ---@param comments table<integer, boolean> the numbers of those that are, or were, comments
 ---@param added? table<integer, boolean> see place_lines()
@@ -1528,7 +1674,7 @@ function M.left_out(lines, comments, added)
   local left_out = {}
   local below = false
   for lnum = #lines, 1, -1 do
-    below = comments[lnum] or (below and Text.skip_blanks(lines[lnum], 1) > #lines[lnum])
+    below = comments[lnum] or (below and Blanks.skip(lines[lnum], 1) > #lines[lnum])
     if below or (added and added[lnum]) then
       left_out[lnum] = true
     end
@@ -1542,7 +1688,7 @@ end
 ---@return string|nil
 local function open_card(line, open)
   local pos = 1
-  if not open and line:find("^%s*%%%%") then
+  if not open and line:find("^%%%%", (Blanks.skip(line, 1))) then
     return nil
   end
   while true do
@@ -1585,14 +1731,15 @@ end
 ---@field comments table<integer, boolean> see mermaid_text.source.Quotes
 
 ---Read the lines of a diagram.
----@param raw string[]
+---@param raw string[] before the first word, plain spaces take the place of its blanks
 ---@param from integer|nil the first line below the front matter, when that is read already
 ---@param head boolean whether to stop after the line of the first word
 ---@param number fun(lnum: integer): integer the number of a line, for an error
+---@param wide boolean see mermaid_text.source.Quotes
 ---@param measure mermaid_text.Measure
 ---@return mermaid_text.source.Reading|nil
 ---@return mermaid_text.Error|nil err
-local function read_lines(raw, from, head, number, measure)
+local function read_lines(raw, from, head, number, wide, measure)
   ---@type string[]
   local lines = {}
   for index = 1, (from or 1) - 1 do
@@ -1605,12 +1752,15 @@ local function read_lines(raw, from, head, number, measure)
   ---@type mermaid_text.source.Place
   local place = "header"
   ---@type mermaid_text.source.Quotes
-  local quotes = { allowed = false, inside = {}, comments = {} }
+  local quotes = { wide = wide, blanks = false, allowed = false, inside = {}, comments = {} }
   local lnum = from
   while lnum <= #raw and not (head and word) do
     ---@type integer|nil
     local last
-    if not word and not front_matter and Text.trim(raw[lnum]) == "---" then
+    if not word then
+      raw[lnum] = plain_start(raw[lnum])
+    end
+    if not word and not front_matter and Blanks.strip(raw[lnum]) == "---" then
       front_matter = true
       last, title = read_front_matter(raw, lnum)
       if not last then
@@ -1625,7 +1775,7 @@ local function read_lines(raw, from, head, number, measure)
     else
       ---@type integer|nil
       local unclosed
-      if place == "note" and Text.trim(raw[lnum]):lower():find("^end%s+note%f[^%w_]") then
+      if place == "note" and Blanks.mask(raw[lnum]):lower():find("^%s*end%s+note%f[^%w_]") then
         place = "states"
       end
       last, unclosed = read_line(raw, lines, lnum, place, quotes)
@@ -1655,10 +1805,7 @@ local function read_lines(raw, from, head, number, measure)
     end
     if word and place == "header" then
       place = place_of(word)
-      if util.contains(TAGGED_PLACES, place) or quotes.texts == "shape" then
-        -- As the parser reads them: a tag may be on several lines.
-        raw = util.split(Text.quote_attributes(table.concat(raw, "\n")), "\n")
-      end
+      raw = with_quoted_attributes(raw, place, quotes.texts)
     end
     for index = lnum, last do
       if quotes.texts == "shape" and not quotes.root then
@@ -1684,38 +1831,61 @@ local function read_lines(raw, from, head, number, measure)
   }
 end
 
+---The lines of a diagram of `word`, with plain spaces for the blanks in their line breaks where the type has them. As one
+---text, since a tag may go on over lines.
+---@param lines string[]
+---@param word string
+---@param wide boolean see mermaid_text.source.Quotes
+---@return string[]
+local function with_plain_breaks(lines, word, wide)
+  -- The data of an event modeling diagram is shown as it is written.
+  if not has_blanks(word, wide) or M.is_keyword(word, { "eventmodeling" }) then
+    return lines
+  end
+  local text = table.concat(lines, "\n")
+  local plain = Blanks.breaks(text)
+  return plain == text and lines or util.split(plain, "\n")
+end
+
 ---Read the source of a diagram.
 ---@param text string its lines joined by "\n"
 ---@param measure mermaid_text.Measure what cuts the text an error quotes
 ---@return mermaid_text.Source|nil
 ---@return mermaid_text.Error|nil err
 function M.read(text, measure)
+  -- One that starts the text is no part of it. Anywhere else it is a blank.
+  if text:sub(1, #BYTE_ORDER_MARK) == BYTE_ORDER_MARK then
+    text = text:sub(#BYTE_ORDER_MARK + 1)
+  end
   local given = util.split(text, "\n")
+  -- A copy, as what is before the first word changes in it.
+  local raw = util.copy(given)
+  local wide = Blanks.may_have_wide(text)
   local function same(lnum)
     return lnum
   end
-  local head, err = read_lines(given, nil, true, same, measure)
+  local head, err = read_lines(raw, nil, true, same, wide, measure)
   if not head then
     return nil, err
   end
   if not head.word then
     return nil, errors.syntax("the diagram is empty")
   end
-  local place = place_of(head.word)
+  local place, blanks = place_of(head.word), has_blanks(head.word, wide)
   ---@type string[]|nil, mermaid_text.source.Span[]|nil
   local joined, spans
   -- The parsers of the other types read their directives, and read_causes() does.
   if place ~= "values" and place ~= "causes" then
-    joined, spans = join_lines(given, head.from)
+    joined, spans = join_lines(raw, head.from, blanks)
   end
   if not joined or not spans then
     local reading
-    reading, err = read_lines(given, nil, false, same, measure)
+    reading, err = read_lines(raw, nil, false, same, wide, measure)
     if not reading then
       return nil, err
     end
     return {
-      lines = reading.lines,
+      lines = with_plain_breaks(reading.lines, head.word, wide),
       raw = given,
       left_out = M.left_out(reading.lines, reading.comments),
       title = head.title,
@@ -1731,19 +1901,19 @@ function M.read(text, measure)
   local reading
   reading, err = read_lines(joined, head.from, false, function(lnum)
     return ends[lnum]
-  end, measure)
+  end, wide, measure)
   if not reading then
     return nil, err
   elseif not reading.word then
     return nil, errors.syntax("the diagram is empty")
   end
-  local lines, numbers, added = place_lines(reading.lines, spans, reading.inside)
+  local lines, numbers, added = place_lines(reading.lines, spans, reading.inside, blanks)
   local comments = {}
   for index in pairs(reading.comments) do
     comments[numbers[index]] = true
   end
   return {
-    lines = lines,
+    lines = with_plain_breaks(lines, reading.word, wide),
     raw = given,
     left_out = M.left_out(lines, comments, added),
     title = head.title,

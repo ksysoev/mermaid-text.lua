@@ -9,6 +9,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Source = require("mermaid_text.source")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
@@ -42,11 +43,33 @@ local ID_CHARS = "^[%w_\128-\255.+*/!?'$#%%&,\\`]+()"
 
 ---The line being read, and how far it is read.
 ---@class mermaid_text.flowchart.Scanner
----@field text string the line, trimmed
+---@field text string the line, trimmed, with plain spaces for its other blanks: what the syntax is matched in
+---@field raw string the same as it is written, as long as `text`: what the labels are cut out of
 ---@field pos integer byte index of the next character to read
 ---@field lnum integer the line's number in the diagram, from 1
 ---@field measure mermaid_text.Measure what cuts the text an error quotes
 ---@field lines string[] every line of the diagram
+
+---Set the text the scanner reads.
+---@param scanner mermaid_text.flowchart.Scanner
+---@param line string as it is written
+function M.set_text(scanner, line)
+  scanner.raw = Blanks.strip(line)
+  scanner.text, scanner.pos = Blanks.mask(scanner.raw), 1
+end
+
+---A scanner at the start of a line.
+---@param line string as it is written
+---@param lnum integer
+---@param measure mermaid_text.Measure
+---@param lines string[] every line of the diagram
+---@return mermaid_text.flowchart.Scanner
+function M.new(line, lnum, measure, lines)
+  ---@type mermaid_text.flowchart.Scanner
+  local scanner = { text = "", raw = "", pos = 1, lnum = lnum, measure = measure, lines = lines }
+  M.set_text(scanner, line)
+  return scanner
+end
 
 ---A syntax error on the scanner's line.
 ---@param scanner mermaid_text.flowchart.Scanner
@@ -83,7 +106,7 @@ end
 ---@return nil
 ---@return mermaid_text.Error
 function M.cannot_parse(scanner, known)
-  return nil, errors.cannot_parse(scanner.text:sub(scanner.pos), scanner.measure, scanner.lnum, known)
+  return nil, errors.cannot_parse(scanner.raw:sub(scanner.pos), scanner.measure, scanner.lnum, known)
 end
 
 ---@param scanner mermaid_text.flowchart.Scanner
@@ -130,7 +153,7 @@ function M.quote_error(scanner, after)
     local rest = scanner.lines[index]:match('"(.*)$')
     if rest then
       -- A line ends a statement, as `;` does.
-      return (rest .. ";"):find("^%s*" .. after)
+      return (Blanks.mask(rest) .. ";"):find("^%s*" .. after)
           and errors.not_supported("quoted texts of several lines are", scanner.lnum)
         or nil
     end
@@ -188,11 +211,11 @@ function M.read_text(scanner, closer, chars)
   if text:sub(pos, pos) == '"' then
     local quote = text:find('"', pos + 1, true)
     if quote then
-      raw, stop = text:sub(pos + 1, quote - 1), quote + 1
+      raw, stop = scanner.raw:sub(pos + 1, quote - 1), quote + 1
     end
   else
     stop = text:match(chars, pos)
-    raw = text:sub(pos, stop - 1)
+    raw = scanner.raw:sub(pos, stop - 1)
   end
   if not raw or text:sub(stop, stop + #closer - 1) ~= closer then
     if text:sub(pos, pos) == '"' then
