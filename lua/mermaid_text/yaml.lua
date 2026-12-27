@@ -18,6 +18,22 @@ local M = {}
 ---@type table<string, boolean>
 local KEYWORDS = { direction = true, classDef = false, class = true, style = false, click = true }
 
+---Whether `line` is a statement for a path that is none, as it needs quotes: `runs-on` or `a key`.
+---@param line string
+---@return boolean
+local function has_bad_path(line)
+  local at = line:find("@{", 1, true)
+  if not at then
+    return line:find("^[^ \t:#]+:::[ \t]*[%w_%-]+$") ~= nil
+  end
+  -- Not an item, brackets, quotes or a comment.
+  local path = line:sub(1, at - 1)
+  return path:find("^[^:#\"'%[%]{},]+$") ~= nil
+    and not path:find("^%-[ \t]")
+    and line:find("}", at, true) == #line
+    and line:find(":", at, true) ~= nil
+end
+
 ---Whether a statement is at the position of `state`, and not the first line of the document: the key of a mapping may be
 ---one of the keywords, or start with one.
 ---@param state mermaid_text.json.State
@@ -31,8 +47,7 @@ local function is_statement(state)
   line = Text.trim((line:gsub("%%%%.*", "")))
   if after_path > 1 and line:find("^:::[ \t]*[%w_%-]+$", after_path) then
     return true
-  elseif line:find("^[^:]+@{[^}]*:[^}]*}$") or line:find("^[^ \t:]+:::[ \t]*[%w_%-]+$") then
-    -- A path that is none, such as `runs-on` or `a key`.
+  elseif has_bad_path(line) then
     return true
   end
   local word, rest = line:match("^(%a+)(.*)$")
@@ -72,6 +87,9 @@ local function rest_of(state)
     else
       break
     end
+  end
+  if text:sub(start - 1, start - 1) ~= "\n" then
+    start = state.pos
   end
   local lines = util.split(text:sub(start), "\n")
   for index, line in ipairs(lines) do

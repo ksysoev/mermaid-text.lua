@@ -481,6 +481,8 @@ local function read_flow_collection(reader, level)
     elseif char == "," then
       reader.pos = reader.pos + 1
       char = skip_space(reader)
+    elseif char == ":" and not is_mapping then
+      return nil, not_supported(reader, "keys in `[...]` are", key_pos)
     elseif char ~= closer then
       return nil, json.expected(reader, ("`,` or `%s`"):format(closer))
     end

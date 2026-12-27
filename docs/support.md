@@ -677,9 +677,9 @@ double-quoted scalars, block scalars (`|`, `>`), comments, anchors and aliases.
   Mermaid.
 
 Not drawn, each an error of the kind `unsupported`: tags (`!!str`, `!name`), complex keys (`? key`, or a collection as a
-key), an anchor or an alias of a key outside of brackets, `%YAML` directives, and more than one document. A mistake,
-such as a bad indentation or a quote that is not closed, is an error of the kind `syntax` with its line. More than 64
-levels are an error of the kind `too_large`, whatever the limits.
+key), a quoted key in a sequence (`["a": 1]`), an anchor or an alias of a key outside of brackets, `%YAML` directives,
+and more than one document. A mistake, such as a bad indentation or a quote that is not closed, is an error of the kind
+`syntax` with its line. More than 64 levels are an error of the kind `too_large`, whatever the limits.
 
 ## Charts
 

@@ -333,6 +333,10 @@ reads("statement", {
   },
   { "may be a key of the document", "class: 1\nstyle: 2\ndirection: 3", "{class: 1, style: 2, direction: 3}" },
   { "may be the start of a key", "class size: 1\nstyle-guide: 2", "{class size: 1, style-guide: 2}" },
+  { "in a comment is none", "# a.b@{ view: collapsed }\na: 1", "{a: 1}" },
+  { "of a class in a comment is none", "#a:::hot\na: 1", "{a: 1}" },
+  { "in an item is none", "- a b@{ view: 1 }", '[{a b@{ view: "1 }"}]' },
+  { "may end on the first line of the document", "%%{init: {}}%% a: 1\nb: 2", "{a: 1, b: 2}" },
   { "may be the start of the first key", "click rate in %: 1", "{click rate in %: 1}" },
   { "is part of the document below `---`", "---\naccTitle: 1\nclass a b: 2", "{accTitle: 1, class a b: 2}" },
   { "is part of the document after its first line", "a: 1\ndirection: LR", '{a: 1, direction: "LR"}' },
@@ -350,6 +354,7 @@ refuses("statement", {
 local KEYS = "anchors and aliases of keys are not supported yet"
 
 refuses("complex key", {
+  { "in a sequence in brackets", '["a": 1]', "line 2: keys in `[...]` are not supported yet", "unsupported" },
   { "that is a collection in a block", "a:\n  [1, 2]: 3", "line 3: complex keys are not supported yet", "unsupported" },
   {
     "that is a collection after a key",
@@ -487,6 +492,7 @@ T["size"]["does not make the reading slow"] = function()
   render('"' .. ("\\\\"):rep(100000) .. '"')
   render("a: b" .. (" "):rep(200000) .. "c")
   render("a: b\n" .. ("  c\n"):rep(50000))
+  render(("@{"):rep(50000) .. (":"):rep(50000))
   eq((vim.uv.hrtime() - start) / 1e9 < 5, true)
 end
 
