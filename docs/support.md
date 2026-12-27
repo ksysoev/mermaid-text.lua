@@ -775,14 +775,16 @@ A call (`A.method()`) is a message with a filled arrowhead (`►`), and an async
 
 - A call with a block `{ ... }` activates its receiver, and a reply ends that: the `return` that ends the block, or one
   without a text, which Mermaid does not draw. A call without a block has no activation, unless its value is assigned:
-  `x = A.method()` has the reply `x`.
+  `x = A.method()` has the reply `x`, after that of a `return` in its block, as in Mermaid.
 - `new A(x)` is a message `«create» (x)`. `A` is at the top like every participant, not at the row of the message.
+  As in Mermaid, the participant of `a = new A()` is `a:A`, and `a.run()` is a call of another one, `a`.
 - `while`, `for`, `forEach` and `loop` are frames titled `loop`, and `if` is one titled `alt`. `opt`, `par`, `critical`,
   `section`, `frame` and `try` with `catch` and `finally` are frames too.
 - An annotator (`@Database`) and a stereotype (`<<main>>`) are marks above the name: `«database»`. `@Actor` has round
   corners too.
 - A `// comment` is a note over the participants of the message below it, or of the first message in the block below it.
-  Its markdown is drawn as plain text. Comments in other places are ignored, as in Mermaid.
+  The marks of bold and italic text go, other markdown stays as it is written. Comments in other places are
+  ignored, as in Mermaid.
 
 Ignored: colors and widths of participants, icons before a name (`[rocket]Web`; in a text they stay as they are written),
 the numbers of messages, `/* ... */` comments, and the statements `classDef`, `class`, `style`, `linkStyle`, `click`,

@@ -170,17 +170,17 @@ function Scanner:text_end(pos)
   if self.braces == 0 then
     return last
   end
+  -- Only this line is looked through: the next brace may be far below it.
+  local text = self.source:sub(pos, last)
   local open = 0
-  local brace = self.source:find("[{}]", pos)
-  while brace and brace <= last do
-    if self.source:sub(brace, brace) == "{" then
+  for at, brace in text:gmatch("()([{}])") do
+    if brace == "{" then
       open = open + 1
     elseif open == 0 then
-      return brace - 1
+      return pos + at - 2
     else
       open = open - 1
     end
-    brace = self.source:find("[{}]", brace + 1)
   end
   return last
 end
@@ -197,8 +197,14 @@ end
 ---@param text string
 ---@return boolean
 local function is_styling(text)
-  text = Text.trim(text)
-  if Styling.is_statement(text, {}) or text:find("^linkStyle%s+[%d,]+%s") or text:find("^links?%s+[%w_]+%s*:") then
+  -- A name in quotes stands for any other, and a comment may follow.
+  text = Text.trim(text):gsub('^(%a+%s+)"[^"]*"', "%1x"):gsub("%s+//.*$", "")
+  if
+    Styling.is_statement(text, {})
+    or text:find("^linkStyle%s+[%d,]+%s")
+    or text:find("^linkStyle%s+default%s")
+    or text:find("^links?%s+[%w_]+%s*:")
+  then
     return true
   end
   local target, after = text:match("^class%s+([^%s\"'=]+)%s+([%w_%-]+)%s*;?$")

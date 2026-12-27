@@ -827,15 +827,21 @@ function Parser:read_try(context)
   local comments = self:take_comments()
   self.pos = self.pos + 1
   local block = self:open_block(context, "try")
-  if not self:read_part(context, block, nil, "", true) then
+  local ok, replied = self:read_part(context, block, nil, "", true)
+  if not ok then
     return false
   end
   while self:next_part("catch") do
     self.pos = self.pos + 1
     local label = self:read_condition()
-    if not label or not self:read_part(context, block, "catch", label, true) then
+    if not label then
       return false
     end
+    local part_ok, part_replied = self:read_part(context, block, "catch", label, true)
+    if not part_ok then
+      return false
+    end
+    replied = replied and part_replied
   end
   if self:next_part("finally") then
     self.pos = self.pos + 1
@@ -843,6 +849,7 @@ function Parser:read_try(context)
       return false
     end
   end
+  context.replied = replied
   self:comment_block(context, block, comments)
   return true
 end
@@ -864,8 +871,9 @@ end
 
 ---Read a block of one part: `while (x) { … }`, `opt { … }`, `section "Checkout" { … }`, or `{ … }` alone.
 ---@param type mermaid_text.sequence.BlockType
+---@param always? boolean whether what is in it always happens, so that a reply that ends it ends the block around it
 ---@return fun(self: mermaid_text.zenuml.Parser, context: mermaid_text.zenuml.Context): boolean
-local function single(type)
+local function single(type, always)
   return function(self, context)
     local comments = self:take_comments()
     if self:kind() ~= "{" then
@@ -876,9 +884,11 @@ local function single(type)
       return false
     end
     local block = self:open_block(context, type)
-    if not self:read_part(context, block, nil, label) then
+    local ok, replied = self:read_part(context, block, nil, label)
+    if not ok then
       return false
     end
+    context.replied = always and replied
     self:comment_block(context, block, comments)
     return true
   end
@@ -917,9 +927,9 @@ local READERS = {
   loop = single("loop"),
   opt = single("opt"),
   par = single("par"),
-  critical = single("critical"),
-  section = single("section"),
-  ["{"] = single("section"),
+  critical = single("critical", true),
+  section = single("section", true),
+  ["{"] = single("section", true),
   group = not_drawn("participant groups are"),
   ref = not_drawn("references (`ref`) are"),
   divider = not_drawn("dividers (`==`) are"),

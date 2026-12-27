@@ -139,6 +139,31 @@ local MESSAGES = {
     "A.m() { if(a) { return 1 } }",
     { "*->>+A: m()", "alt [a]", "  A-->>*: 1", "A-->>-*" },
   },
+  {
+    "a `try` in which every part returns",
+    "A.m() { try { return 1 } catch(e) { return 2 } finally { B.n() } }",
+    { "*->>+A: m()", "try", "  A-->>*: 1", "catch [e]", "  A-->>*: 2", "finally", "  A->>B: n()", "deactivate A" },
+  },
+  {
+    "a `try` in which a part does not return",
+    "A.m() { try { return 1 } catch { B.n() } }",
+    { "*->>+A: m()", "try", "  A-->>*: 1", "catch", "  A->>B: n()", "A-->>-*" },
+  },
+  {
+    "a section that returns",
+    "A.m() { section x { return 1 } }",
+    { "*->>+A: m()", "section [x]", "  A-->>*: 1", "deactivate A" },
+  },
+  {
+    "a loop that returns",
+    "A.m() { loop { return 1 } }",
+    { "*->>+A: m()", "loop", "  A-->>*: 1", "A-->>-*" },
+  },
+  {
+    "an assignment of a call that returns",
+    "x = A.m() { return y }",
+    { "*->>+A: m()", "A-->>*: y", "A-->>-*: x" },
+  },
   { "an assignment", "x = A.m()", { "*->>+A: m()", "A-->>-*: x" } },
   { "an assignment with a type", "T x = A.m()", { "*->>+A: m()", "A-->>-*: x" } },
   { "an assignment with a modifier", "const x = await A.m()", { "*->>+A: m()", "A-->>-*: x" } },
@@ -297,6 +322,11 @@ T["what draws nothing"]["is styling, links and icons"] = function()
     "class A,B hot;",
     "style A fill:#bbf",
     "linkStyle 0 stroke:red",
+    "linkStyle default stroke:red,fill:none",
+    'style "My A" fill:#fff // x',
+    'class "My A" hot // x',
+    'click "My A" callback',
+    'link "My A": Docs @ https://example.com',
     'click A "https://example.com" "tip"',
     "click A call open()",
     'click A href "https://example.com"',
@@ -393,6 +423,13 @@ T["errors"]["returns one for any text, and throws for none"] = function()
     local _, err = mermaid.render(table.concat(text), { measure = neovim })
     eq({ text, err ~= nil and err.kind == "internal" }, { text, false })
   end
+end
+
+T["errors"]["take no longer for a brace that is far below"] = function()
+  -- As many messages take a fraction of this; when each looked for the brace, they took half a minute.
+  local started = os.clock()
+  eq(err_of("A.m() {" .. ("\nA->B: x"):rep(20000)), "syntax: line 2: a block is not closed")
+  eq(os.clock() - started < 10, true)
 end
 
 T["render()"] = MiniTest.new_set()
