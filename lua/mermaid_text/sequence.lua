@@ -293,8 +293,8 @@ local function declaration(actor)
     local id, alias = rest:match("^(.-)%s+[aA][sS]%s+(.+)$")
     id = trim(id or rest)
     if not is_id(id) then
-      -- With a type (`A@{ "type": "database" }`), Mermaid draws it.
-      return cannot_parse(state, id:find("^[^@{}]+@{.*}$") ~= nil)
+      -- With a type (`A@{ "type": "database" }`), which may go on over the next lines, Mermaid draws it.
+      return cannot_parse(state, rest:find("^[^@{}]+@{") ~= nil)
     end
     local known = state.by_id[id] ~= nil
     local declared = participant(state, id)

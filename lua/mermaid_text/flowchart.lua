@@ -38,7 +38,7 @@ local DIRECTIONS = { TD = "TB", TB = "TB", BT = "BT", LR = "LR", RL = "RL" }
 
 ---Mermaid's other names of the directions, which this package does not read.
 ---@type table<string, boolean>
-local OTHER_DIRECTIONS = { [">"] = true, ["<"] = true, ["^"] = true, v = true }
+local OTHER_DIRECTIONS = { [">"] = true, ["<"] = true, ["^"] = true, v = true, BR = true }
 
 ---Statements that are not nodes and links and that this package does not read, and what to call them in
 ---an error.
