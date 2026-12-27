@@ -417,8 +417,8 @@ local function read_statement(reader)
   local keyword = keyword_at(text, pos)
   local starts, indented = place_on_line(reader)
   local above = starts and indented and keyword == "text" and reader.above or nil
-  if starts then
-    -- Any other line ends the texts below a set.
+  if starts and keyword then
+    -- Any other statement of Mermaid ends the texts below a set. What only this package ignores does not.
     reader.above = above
   end
   if keyword == "set" then

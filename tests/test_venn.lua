@@ -73,6 +73,11 @@ local READS = {
     { "A = a1 | a2", "B = b1" },
     "T",
   },
+  {
+    "indented texts below lines that are ignored",
+    'set A\n  classDef r x\n  text a\naccTitle: x\n  text b\nclick A "x"\n  text c\nstyle A x:y\n  text A d',
+    { "A = a | b | c | d" },
+  },
   { "a text above its set", "text B b\nset A\nset B", { "A", "B = b" } },
   {
     "texts of an area that is not declared",
