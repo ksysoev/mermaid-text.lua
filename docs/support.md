@@ -325,7 +325,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | yes | A grid with a column for each frame, from left to right, and a lane for each kind and namespace, joined by arrows; it goes on in another band below when it is wider than [`opts.width`](../README.md#width). [Not drawn](#event-modeling): frames that come from themselves, notes, specifications, colors, the `swimlane` layout |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
-| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
+| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | yes | As a [sequence diagram](#flowcharts-and-sequence-diagrams): calls activate the participant they go to, and blocks are frames. [Not drawn](#zenuml): groups, references, dividers, colors, icons, a box where a participant is created |
 
 ### Mindmaps
 
@@ -726,6 +726,72 @@ Mermaid has no styling in event models. Here classes (`:::name`), icons (`::icon
 
 Not drawn, as in Mermaid: `note`, `gwt` and `entity`. The `config` is ignored, so `layout: swimlane` gives the same drawing.
 A frame that comes from itself (`tf 01 ui Cart ->> 01`) is an error of the kind `unsupported`.
+
+### ZenUML
+
+```text
+zenuml
+  @Actor Client
+  // Place an order
+  Client->Shop.checkout(cart) {
+    if (cart.isEmpty()) {
+      return "nothing"
+    }
+    order = new Order(cart)
+    Mail->Client: thanks
+  }
+```
+
+```text
+╭─────────╮        ┌──────┐      ┌─────────────┐  ┌──────┐
+│ «actor» │        │ Shop │      │ order:Order │  │ Mail │
+│ Client  │        │      │      │             │  │      │
+╰────┬────╯        └──┬───┘      └──────┬──────┘  └──┬───┘
+     │                │                 │            │
+   ┌─┴────────────────┴─┐               │            │
+   │   Place an order   │               │            │
+   └─┬────────────────┬─┘               │            │
+     │ checkout(cart) │                 │            │
+     │───────────────►┃                 │            │
+     │                ┃                 │            │
+   ┌─ alt [cart.isEmpty()] ─┐           │            │
+   │ │    nothing     ┃     │           │            │
+   │ │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃     │           │            │
+   └────────────────────────┘           │            │
+     │                ┃ «create» (cart) │            │
+     │                ┃────────────────►┃            │
+     │                ┃      order      ┃            │
+     │                ┃◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃            │
+     │                ┃                 │     thanks │
+     │<──────────────────────────────────────────────│
+     │                ┃                 │            │
+     │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃                 │            │
+     │                │                 │            │
+```
+
+A call (`A.method()`) is a message with a filled arrowhead (`►`), and an async message (`A->B: text`) has an open one
+(`>`). Replies are dotted. A call comes from the participant whose block it is in; at the top it comes from the one of
+`@Starter`, or from a caller without a name, which is a `●` beside the boxes.
+
+- A call with a block `{ ... }` activates its receiver, and a reply ends that: the `return` that ends the block, or one
+  without a text, which Mermaid does not draw. A call without a block has no activation, unless its value is assigned:
+  `x = A.method()` has the reply `x`.
+- `new A(x)` is a message `«create» (x)`. `A` is at the top like every participant, not at the row of the message.
+- `while`, `for`, `forEach` and `loop` are frames titled `loop`, and `if` is one titled `alt`. `opt`, `par`, `critical`,
+  `section`, `frame` and `try` with `catch` and `finally` are frames too.
+- An annotator (`@Database`) and a stereotype (`<<main>>`) are marks above the name: `«database»`. `@Actor` has round
+  corners too.
+- A `// comment` is a note over the participants of the message below it, or of the first message in the block below it.
+  Its markdown is drawn as plain text. Comments in other places are ignored, as in Mermaid.
+
+Ignored: colors and widths of participants, icons before a name (`[rocket]Web`; in a text they stay as they are written),
+the numbers of messages, `/* ... */` comments, and the statements `classDef`, `class`, `style`, `linkStyle`, `click`,
+`link`, `links` and `:::name`, each at the start of a line and with all its parts. Mermaid has no such statements in
+ZenUML, so `style.apply()` is a call.
+
+Not drawn, each an error of the kind `unsupported`: participant groups (`group`), references (`ref`) and dividers
+(`== text ==`). A `{`, a `(` or a quote that nothing closes is an error of the kind `syntax`, where Mermaid draws what
+there is.
 
 ## Charts
 

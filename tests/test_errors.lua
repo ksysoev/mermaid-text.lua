@@ -40,6 +40,8 @@ local timeline_layout = require("mermaid_text.timeline_layout")
 local usecase = require("mermaid_text.usecase")
 local yaml = require("mermaid_text.yaml")
 local yaml_reader = require("mermaid_text.yaml_reader")
+local zenuml = require("mermaid_text.zenuml")
+local zenuml_scanner = require("mermaid_text.zenuml_scanner")
 
 local eq = MiniTest.expect.equality
 
@@ -173,6 +175,14 @@ local KINDS = {
   { "a JSON diagram without a value", "json", "syntax" },
   { "a JSON diagram of too many nodes", "json\n[1" .. (",1"):rep(500) .. "]", "too_large" },
   { "a JSON diagram that is nested too deep", "json\n" .. ("["):rep(257), "too_large" },
+  { "a ZenUML diagram that does not parse", "zenuml\nA ) B", "syntax" },
+  { "a ZenUML diagram with a block that is not closed", "zenuml\nA.m() {", "syntax" },
+  { "a ZenUML diagram without participants", "zenuml", "syntax" },
+  { "a ZenUML diagram with a group", "zenuml\ngroup G { A }", "unsupported" },
+  { "a ZenUML diagram with a reference", 'zenuml\nref("x", A)', "unsupported" },
+  { "a ZenUML diagram with a divider", "zenuml\nA->B\n== x ==", "unsupported" },
+  { "a ZenUML diagram of too many messages", "zenuml" .. ("\nA->B"):rep(201), "too_large" },
+  { "a ZenUML diagram that is nested too deep", "zenuml\n" .. ("A.m() {"):rep(21), "too_large" },
   { "a YAML diagram that does not parse", "yaml\na: 'b", "syntax" },
   { "a YAML diagram with a bad statement", "yaml\na@{ b: c }\n1", "syntax" },
   { "a YAML diagram without a value", "yaml", "syntax" },
@@ -280,6 +290,8 @@ local THROWS = {
   { "the timeline layout", timeline_layout, "draw", "timeline\na" },
   { "the JSON parser", json, "parse", "json\n1" },
   { "the entries of a JSON diagram", json_tree, "entries", "json\n1" },
+  { "the ZenUML parser", zenuml, "parse", "zenuml\nA->B" },
+  { "the ZenUML scanner", zenuml_scanner, "scan", "zenuml\nA->B" },
   { "the YAML parser", yaml, "parse", "yaml\n1" },
   { "the YAML reader", yaml_reader, "read", "yaml\n1" },
   { "the ER parser", er, "parse", "erDiagram\na" },

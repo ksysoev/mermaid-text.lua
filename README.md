@@ -14,7 +14,7 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
+Flowcharts, sequence, ZenUML, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
 architecture, block, treeView, Ishikawa (fishbone) and packet diagrams, mindmaps, kanban boards, git graphs, timelines,
 user journeys, JSON and YAML documents and event models are drawn today. The [support matrix](docs/support.md) lists all
 34 diagram types of Mermaid and what is planned for each.
@@ -278,6 +278,12 @@ nil	too_large: too large to draw (more than 100 edges)
 | `eventmodeling` | `links` | 400 | arrows between frames, those of Mermaid's inference included |
 | `eventmodeling` | `rows` | 1000 | rows of the drawing |
 | `eventmodeling` | `columns` | 700 | columns of the drawing |
+| `zenuml` | `participants` | 30 | participants |
+| `zenuml` | `items` | 200 | messages, replies and comments together |
+| `zenuml` | `blocks` | 50 | blocks (`if`, `while`, ...) |
+| `zenuml` | `block_depth` | 20 | `{ ... }` nested in each other, those of calls and of blocks |
+| `zenuml` | `rows` | 1000 | rows of the drawing |
+| `zenuml` | `columns` | 700 | columns of the drawing |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

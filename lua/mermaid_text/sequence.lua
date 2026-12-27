@@ -40,13 +40,14 @@ M.KEYWORD = "sequenceDiagram"
 ---What the end of a message has: a filled arrowhead, nothing, a cross or an open arrowhead.
 ---@alias mermaid_text.sequence.Head "arrow"|"none"|"cross"|"open"
 
----@alias mermaid_text.sequence.BlockType "loop"|"alt"|"opt"|"par"|"critical"|"break"
+---@alias mermaid_text.sequence.BlockType "loop"|"alt"|"opt"|"par"|"critical"|"break"|"try"|"section"
 
 ---A participant: a column of the diagram.
 ---@class mermaid_text.sequence.Participant
 ---@field id string the name the statements use
 ---@field label string[] the lines of its text: its alias, or its id
 ---@field actor boolean declared with `actor`
+---@field start? boolean the caller without a name of a ZenUML diagram: a mark, not a box
 
 ---A message from a participant to another one, or to itself.
 ---@class mermaid_text.sequence.Message
@@ -74,6 +75,7 @@ M.KEYWORD = "sequenceDiagram"
 ---A part of a block: the block's own, or the one an `else`, `and` or `option` starts.
 ---@class mermaid_text.sequence.Section
 ---@field label string its text, "" when it has none
+---@field word? string the word on the line that divides it from the part before it; default the one of its kind of block
 ---@field items mermaid_text.sequence.Item[]
 
 ---A block: a frame around its items.
@@ -95,8 +97,9 @@ M.KEYWORD = "sequenceDiagram"
 ---@field blocks integer
 ---@field depth integer how deep its blocks are nested: 1 for a block in no other
 
----A sequence diagram.
+---A sequence diagram. The parser of ZenUML diagrams (lua/mermaid_text/zenuml.lua) returns one too.
 ---@class mermaid_text.Sequence
+---@field title? string only of a ZenUML diagram, "" for an empty one
 ---@field participants mermaid_text.sequence.Participant[] in the order of their columns
 ---@field items mermaid_text.sequence.Item[] in the order of the source
 ---@field counts mermaid_text.sequence.Counts

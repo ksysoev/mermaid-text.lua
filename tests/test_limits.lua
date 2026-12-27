@@ -45,6 +45,7 @@ local DEFAULTS = {
   json = { depth = 20, nodes = 500, text = 80, columns = 700 },
   yaml = { depth = 20, nodes = 500, text = 80, columns = 700 },
   eventmodeling = { frames = 200, links = 400, rows = 1000, columns = 700 },
+  zenuml = { participants = 30, items = 200, blocks = 50, block_depth = 20, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -255,6 +256,13 @@ local CASES = {
   { "yaml", "columns", "yaml\na: 12", 7, "7 columns" },
   { "eventmodeling", "frames", "eventmodeling tf 1 ui A tf 2 ui B", 2, "2 frames" },
   { "eventmodeling", "links", "eventmodeling tf 1 ui A tf 2 cmd B tf 3 evt C ->> 1 ->> 2", 3, "3 links" },
+  { "zenuml", "participants", "zenuml\nA B C", 3, "3 participants, 0 messages and notes" },
+  { "zenuml", "items", "zenuml\n// c\nA->B\nx = A.m()", 4, "3 participants, 4 messages and notes" },
+  { "zenuml", "blocks", "zenuml\nopt { A->B }\npar { A->B }", 2, "2 blocks" },
+  { "zenuml", "block_depth", "zenuml\nA.m() { if(x) { B.n() } }", 2, "blocks nested 2 deep" },
+  { "zenuml", "rows", "zenuml\ntitle T\nA->B: x", 8, "8 rows" },
+  { "zenuml", "columns", "zenuml\nA->B: " .. ("x"):rep(12), 20, "20 columns" },
+  { "zenuml", "columns", "zenuml\ntitle " .. ("x"):rep(20) .. "\nA->B", 20, "20 columns" },
   { "eventmodeling", "rows", "eventmodeling title T\ntf 1 ui A { b }", 7, "7 rows" },
   { "eventmodeling", "columns", "eventmodeling tf 1 evt A", 20, "20 columns" },
 }

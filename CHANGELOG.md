@@ -72,6 +72,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   namespace, the data of the frames, and arrows between them. What does not fit in `opts.width` goes on in another band
   below. The limits are `frames`, `links`, `rows` and `columns` in `opts.limits.eventmodeling`. The
   [support matrix](docs/support.md#event-modeling) says what is not drawn.
+- Draws ZenUML diagrams (`zenuml`) as sequence diagrams: calls with their activations and replies, async messages,
+  creations, `if`, loops, `opt`, `par` and `try` as frames, annotators as marks (`«actor»`) and comments as notes. The
+  limits are `participants`, `items`, `blocks`, `block_depth`, `rows` and `columns` in `opts.limits.zenuml`. The
+  [support matrix](docs/support.md#zenuml) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
