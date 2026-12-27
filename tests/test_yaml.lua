@@ -553,6 +553,18 @@ reads("directive", {
     [[{a: "-'tis", b: 1, c: "%%{b}%%"}]],
   },
   { "in quotes below the marker is text", "%%{a}%%---\n'%%{b}%%'", '"%%{b}%%"' },
+  {
+    "is text below a marker with a blank, a comment or a directive after it",
+    "--- %%{a}%% # b\na: |\n  %%{a}%%\nb:\n- '%%{b}%%'",
+    '{a: "%%{a}%%\n", b: ["%%{b}%%"]}',
+  },
+  {
+    "is skipped on a line that is less indented than the block scalar around it",
+    "a: |\n  b\n%%{a\n}%%\n  'tis %%{b}%%\n%%{a}%%  c %%{c}%%\n%%{a}%%d: '%%{d}%%'",
+    '{a: "b\n\n\'tis %%{b}%%\nc %%{c}%%\n", d: "%%{d}%%"}',
+  },
+  { "in quotes after an anchor with a `*` is text", 'a: &b%*c "%%{a}%%"', '{a: "%%{a}%%"}' },
+  { "in quotes after an alias in braces is text", "- &a%b c\n- {*a%b :'%%{b}%%'}", '["c", {c: "%%{b}%%"}]' },
   { "that nothing closes is text", "a: 1 %%{b\nc: 2", '{a: "1 %%{b", c: 2}' },
 })
 

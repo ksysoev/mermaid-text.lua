@@ -882,28 +882,6 @@ local function split_line(line, parent)
   return indent, (cut_comment((text:gsub("^&[^ \t]+[ \t]*", ""))))
 end
 
----The position after the block scalar whose lines start at `pos`.
----@param text string
----@param pos integer
----@param width integer the indentation of its lines, at least
----@param exact boolean|nil whether it is that one, not the first line's
----@return integer after that of the line break at its end, or after the end of `text`
-local function after_block_scalar(text, pos, width, exact)
-  while pos <= #text do
-    local first, spaces_end, stop = pos, text:match("^ *()[^\n]*()", pos)
-    local spaces = spaces_end - first
-    if text:find("^[ \t]*[^ \t\n]", first) then
-      if spaces < width then
-        return first - 1
-      elseif not exact then
-        width, exact = spaces, true
-      end
-    end
-    pos = stop + 1
-  end
-  return #text + 1
-end
-
 ---Take the directives, `%%{…}%%`, out of a document. As in Mermaid, what is around one is on one line then, also when the
 ---directive is on several. Those in quotes and in block scalars stay, as they are text.
 ---@param lines string[]
@@ -921,8 +899,8 @@ function M.without_directives(lines)
   local pieces, length = {}, 0
   -- Whether a value or a key may start here, whether a comment may, whether this is one, and in how many brackets it is.
   local fresh, spaced, commented, depth = true, true, false, 0
-  -- What the last part was that is no white space: a colon or a dash, after which a blank starts a value, a quoted text
-  -- in brackets, where the colon after it needs no blank, or an anchor, whose name goes on until a blank.
+  -- What the last part was that is no white space: a colon or a dash, after which a blank starts a value, a quoted text or
+  -- an alias in brackets, where the colon after it needs no blank, or an anchor, whose name goes on until a blank.
   local before_value, after_quotes, in_anchor = false, false, false
   -- Whether the line has a part yet, and whether it is one of blocks, not of a value that started above it.
   local started, structural = false, true
@@ -930,6 +908,10 @@ function M.without_directives(lines)
   local parent = -1
   ---@type integer|nil
   local plain
+  -- The indentation that the next line of a block scalar has at least, and whether a line above it or a digit set it.
+  ---@type integer|nil
+  local width
+  local exact = false
   ---@type table<string, boolean> the quotes that nothing closes from here on
   local unclosed = {}
 
@@ -955,6 +937,24 @@ function M.without_directives(lines)
 
   local pos = 1
   while pos <= #text do
+    if width and not started then
+      local spaces_end, first, line_end = text:match("^ *()[ \t]*()[^\n]*()", pos)
+      local spaces = length + spaces_end - pos
+      if first < line_end and spaces >= width then
+        width, exact = exact and width or spaces, true
+        keep(text:sub(pos, line_end - 1))
+        pos, started, structural = line_end, true, false
+      elseif first < line_end and not json.after_directive(text, first) then
+        width = nil
+      else
+        -- A blank line, or one that may be blank or a part of the scalar without its directive.
+        keep(text:sub(pos, first - 1))
+        pos = first
+      end
+    end
+    if pos > #text then
+      break
+    end
     local char = text:sub(pos, pos)
     local after = char == "%" and json.after_directive(text, pos) or nil
     if after then
@@ -970,20 +970,11 @@ function M.without_directives(lines)
         local value
         parent, value = split_line(line, parent)
         local marks = value:match("^[|>]([%d%+%-]*)$")
-        if line:find("^[ \t]*%-%-%-$") then
+        if value == "---" and line:find("^[ \t]*%-%-%-") then
           parent = -1
         elseif marks then
           local digit = marks:match("%d")
-          local width = parent + (digit and tonumber(digit) or 1)
-          local stop = after_block_scalar(text, after, width, digit ~= nil)
-          if stop > after then
-            keep_lines(text:sub(after, stop - 1))
-            after = stop
-            if stop <= #text then
-              keep_line()
-              after = stop + 1
-            end
-          end
+          width, exact = parent + (digit and tonumber(digit) or 1), digit ~= nil
         elseif value ~= "" and not value:find("^[\"'%[{*]") then
           plain = parent
         end
@@ -1017,6 +1008,13 @@ function M.without_directives(lines)
       end
       if quoted and after then
         keep_lines(text:sub(pos, after - 1))
+        fresh, before_value, after_quotes = false, false, depth > 0
+      elseif fresh and not in_anchor and char == "*" then
+        after = text:match("^[^ \t\n,%[%]{}%%]+()", pos)
+        while text:find("^%%", after) and not json.after_directive(text, after) do
+          after = text:match("^[^ \t\n,%[%]{}%%]*()", after + 1)
+        end
+        keep(text:sub(pos, after - 1))
         fresh, before_value, after_quotes = false, false, depth > 0
       elseif in_anchor then
         after = text:match("^[^ \t\n,%[%]{}%%]+()", pos) or pos + 1
