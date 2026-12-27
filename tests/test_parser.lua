@@ -43,7 +43,7 @@ end
 local function parse(source)
   local graph, err = flowchart.parse(vim.split(source, "\n", { plain = true }), neovim)
   if not graph then
-    return { err = err }
+    return { err = err and err.message }
   end
   local nodes, edges = {}, {}
   for index, node in ipairs(graph.nodes) do
@@ -376,12 +376,18 @@ T["edges"]["stop the parse at an edge past the limit"] = function()
   end
   local lines = { "graph TD", table.concat(froms, " & ") .. " --> " .. table.concat(tos, " & ") }
   local start = vim.uv.hrtime()
-  eq({ flowchart.parse(lines, neovim, 100) }, { nil, "too large to draw (more than 100 edges)" })
+  eq(
+    { flowchart.parse(lines, neovim, 100) },
+    { nil, { kind = "too_large", message = "too large to draw (more than 100 edges)" } }
+  )
   -- A million pairs would take a second.
   eq((vim.uv.hrtime() - start) / 1e6 < 100, true)
   local chain = { "graph TD", "a --> b & c & d" }
   eq(#assert(flowchart.parse(chain, neovim, 3)).edges, 3)
-  eq({ flowchart.parse(chain, neovim, 2) }, { nil, "too large to draw (more than 2 edges)" })
+  eq(
+    { flowchart.parse(chain, neovim, 2) },
+    { nil, { kind = "too_large", message = "too large to draw (more than 2 edges)" } }
+  )
   -- A node named twice in a group is linked once.
   eq(#assert(flowchart.parse({ "graph TD", "a & a & a --> b & b" }, neovim, 1)).edges, 1)
 end
@@ -725,8 +731,11 @@ T["graph"]["adds an edge as it looks, and no other one between the same nodes"] 
     { from = "b", to = "c", line = "normal", length = 1 },
   })
   eq(graph:add_edge("a", "b", { line = "thick", tail = "circle", head = "circle", length = 2 }), true)
-  eq({ graph:add_edge("a", "b") }, { nil, "parallel edges are not supported yet" })
-  eq({ graph:add_edge("b", "c", { label = { "x" } }) }, { nil, "parallel edges are not supported yet" })
+  eq({ graph:add_edge("a", "b") }, { nil, { kind = "unsupported", message = "parallel edges are not supported yet" } })
+  eq(
+    { graph:add_edge("b", "c", { label = { "x" } }) },
+    { nil, { kind = "unsupported", message = "parallel edges are not supported yet" } }
+  )
   -- The other way round is another edge.
   eq(graph:add_edge("b", "a"), true)
   eq(#graph.edges, 3)
@@ -740,10 +749,10 @@ T["graph"]["nests subgraphs and keeps a node in one of them"] = function()
   local graph = Graph.new()
   local outer = assert(graph:add_subgraph("outer", { "Outer" }))
   local inner = assert(graph:add_subgraph("inner", nil, outer))
-  eq({ graph:add_subgraph("outer") }, { nil, 'two subgraphs are named "outer"' })
+  eq({ graph:add_subgraph("outer") }, { nil, { kind = "unsupported", message = 'two subgraphs are named "outer"' } })
   graph:add_node("a")
   graph:add_node("b")
-  eq({ graph:add_subgraph("a") }, { nil, '"a" names a node and a subgraph' })
+  eq({ graph:add_subgraph("a") }, { nil, { kind = "unsupported", message = '"a" names a node and a subgraph' } })
   eq(graph:add_member(inner, "a"), true)
   eq(graph:add_member(outer, "a"), false)
   eq(graph:add_member(outer, "missing"), false)

@@ -437,7 +437,8 @@ local FALLBACKS = {
 
 for _, example in ipairs(FALLBACKS) do
   T["leaves example " .. example[1] .. " as its source"] = function()
-    eq({ render(table.concat(example[2], "\n")) }, { nil, example[3] })
+    local diagram, err = render(table.concat(example[2], "\n"))
+    eq({ diagram, err and err.message }, { nil, example[3] })
   end
 end
 

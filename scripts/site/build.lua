@@ -106,7 +106,7 @@ end
 local function draw(source)
   local diagram, err = require("mermaid_text").render(source)
   if not diagram then
-    return nil, "the diagram cannot be drawn: " .. (err or "unknown reason")
+    return nil, "the diagram cannot be drawn: " .. (err and err.message or "unknown reason")
   end
   return (
     '<figure class="diagram"><pre class="drawing">%s</pre>\n<details><summary>Mermaid source</summary>'

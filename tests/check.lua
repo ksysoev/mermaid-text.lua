@@ -483,7 +483,8 @@ end
 function M.problem(graph)
   local drawn, boxes, frames = layout.draw(graph, neovim)
   if not drawn then
-    return ("the graph is not drawn: %s"):format(boxes)
+    ---@cast boxes mermaid_text.Error
+    return ("the graph is not drawn: %s"):format(boxes.message)
   end
   ---@cast boxes mermaid_text.layout.Box[]
   frames = frames or {}

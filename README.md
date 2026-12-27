@@ -23,6 +23,54 @@ The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that
 - Neovim, LuaJIT and plain Lua, with no dependencies.
 - Rows as plain strings, and as runs marked `node`, `text` or `edge` for the host to color.
 
+## API
+
+```lua
+local diagram, err = require("mermaid_text").render(source)
+
+if diagram then
+  print(table.concat(diagram.lines, "\n"))
+elseif err.kind == "internal" then
+  log(err.message, err.detail) -- `log` is yours: this is a bug in the package
+else
+  print(err.message)           -- line 2: invisible links are not supported yet
+end
+```
+
+`source` is the diagram's text, its lines joined by `"\n"`.
+
+A drawing lines up when the package and the screen agree on how many cells each character takes. By default the
+package measures text itself, as most terminals show it. A host that knows better passes its own functions as
+`opts.measure`. In Neovim:
+
+```lua
+local measure = {
+  chars = function(text) return vim.fn.split(text, [[\zs]]) end, -- the characters of a text
+  width = vim.api.nvim_strwidth,                                 -- the cells a text takes
+}
+local diagram, err = require("mermaid_text").render(source, { measure = measure })
+```
+
+Make the table once, not for each call: a drawing is remembered for the functions that measured it. A `measure`
+without both functions is a mistake in the host's code, and `render` throws an error.
+
+A drawn `diagram` has:
+
+- `lines`: its rows, as strings.
+- `chunks`: its rows as lists of runs, `{ text, kind }`, where the kind is `"node"`, `"text"`, `"edge"` or nil.
+- `width` and `height`: its size, in cells and rows.
+
+`render` does not throw on a bad diagram. It returns `nil` and an error, a table with a `message`, which is short and
+fit to show to a user, and a `kind`:
+
+| `kind` | When |
+| --- | --- |
+| `"unsupported"` | Mermaid knows the diagram type or the syntax, but it is not drawn yet; also any unknown type |
+| `"syntax"` | The source cannot be parsed, or has nothing to draw; Mermaid syntax the parser does not recognize gives this too |
+| `"too_large"` | The diagram exceeds a size limit |
+| `"glyph_width"` | The box characters are not one cell wide by `opts.measure`, as with Neovim's when `'ambiwidth'` is `double` |
+| `"internal"` | A bug in a parser or a layout; `detail` has the original error and its traceback, to log |
+
 ## Development
 
 Install [mise](https://mise.jdx.dev), then run `mise trust && mise install` once.

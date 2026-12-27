@@ -1,13 +1,14 @@
 ---@brief Mermaid diagrams as text: the source of a diagram in, the lines of a Unicode drawing
 --- out. `render()` finds the diagram's type from its first word, parses it, lays it out and
 --- draws it, all in Lua and at once, and remembers the result until the text changes. A diagram of
---- a type this package does not draw, or one it cannot parse, gives a short reason instead. A
---- diagram type is a parser and a layout (see TYPES): of flowcharts
+--- a type this package does not draw, or one it cannot parse, gives an error instead
+--- (lua/mermaid_text/errors.lua). A diagram type is a parser and a layout (see TYPES): of flowcharts
 --- (lua/mermaid_text/flowchart.lua, layout.lua, with the model in graph.lua) and of sequence
 --- diagrams (lua/mermaid_text/sequence.lua, sequence_layout.lua). The canvas
 --- (lua/mermaid_text/canvas.lua) and the reading of labels (lua/mermaid_text/text.lua) are shared.
 --- Nothing here touches a buffer: the host shows the drawing.
 
+local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
 
 local M = {}
@@ -16,7 +17,7 @@ local M = {}
 ---@class mermaid_text.Type
 ---@field name string
 ---@field keywords string[] the words a diagram of the type starts with
----@field draw fun(lines: string[], measure: mermaid_text.Measure): mermaid_text.Canvas|nil, string|nil the canvas, or nil and a reason
+---@field draw fun(lines: string[], measure: mermaid_text.Measure): mermaid_text.Canvas|nil, mermaid_text.Error|nil the canvas, or nil and why there is none
 
 ---A drawn diagram.
 ---@class mermaid_text.Diagram
@@ -33,9 +34,9 @@ local M = {}
 ---that measured it. A call with other ones draws the text anew.
 ---@class mermaid_text.Entry
 ---@field diagram? mermaid_text.Diagram
----@field err? string
----@field chars fun(text: string): string[]
----@field width fun(text: string): integer
+---@field err? mermaid_text.Error
+---@field chars? fun(text: string): string[]
+---@field width? fun(text: string): integer
 
 ---The largest graph that is laid out. The layout is done at once, while the editor waits, and
 ---its time grows faster than the graph: the worst graphs of this size (long edges that cross
@@ -85,27 +86,27 @@ end
 ---@param lines string[]
 ---@param measure mermaid_text.Measure
 ---@return mermaid_text.Canvas|nil
----@return string|nil err
+---@return mermaid_text.Error|nil err
 local function draw_flowchart(lines, measure)
   local graph, err = require("mermaid_text.flowchart").parse(lines, measure, M.MAX_EDGES)
   if not graph then
     return nil, err
   end
   if #graph.nodes > M.MAX_NODES or #graph.edges > M.MAX_EDGES then
-    return nil, ("too large to draw (%d nodes, %d edges)"):format(#graph.nodes, #graph.edges)
+    return nil, errors.too_large(("too large to draw (%d nodes, %d edges)"):format(#graph.nodes, #graph.edges))
   end
   if #graph.subgraphs > M.MAX_SUBGRAPHS then
-    return nil, ("too large to draw (%d subgraphs)"):format(#graph.subgraphs)
+    return nil, errors.too_large(("too large to draw (%d subgraphs)"):format(#graph.subgraphs))
   end
   -- Each rank a long link crosses is laid out like a node: a few links of a thousand dashes
   -- would take seconds under the limits above.
   local ranks = long_link_ranks(graph)
   if ranks > M.MAX_NODES then
-    return nil, ("too large to draw (links %d ranks longer than the shortest)"):format(ranks)
+    return nil, errors.too_large(("too large to draw (links %d ranks longer than the shortest)"):format(ranks))
   end
   local canvas, boxes = require("mermaid_text.layout").draw(graph, measure)
   if not canvas then
-    return nil, boxes --[[@as string]]
+    return nil, boxes --[[@as mermaid_text.Error]]
   end
   return canvas
 end
@@ -149,7 +150,7 @@ end
 ---@param lines string[]
 ---@param measure mermaid_text.Measure
 ---@return mermaid_text.Canvas|nil
----@return string|nil err
+---@return mermaid_text.Error|nil err
 local function draw_sequence(lines, measure)
   local sequence, err = require("mermaid_text.sequence").parse(lines, measure)
   if not sequence then
@@ -158,26 +159,25 @@ local function draw_sequence(lines, measure)
   local counts = sequence.counts
   if #sequence.participants > M.MAX_PARTICIPANTS or counts.items > M.MAX_SEQUENCE_ITEMS then
     local reason = "too large to draw (%d participants, %d messages and notes)"
-    return nil, reason:format(#sequence.participants, counts.items)
+    return nil, errors.too_large(reason:format(#sequence.participants, counts.items))
   end
   if counts.blocks > M.MAX_BLOCKS then
-    return nil, ("too large to draw (%d blocks)"):format(counts.blocks)
+    return nil, errors.too_large(("too large to draw (%d blocks)"):format(counts.blocks))
   end
   if counts.depth > M.MAX_BLOCK_DEPTH then
-    return nil, ("too large to draw (blocks nested %d deep)"):format(counts.depth)
+    return nil, errors.too_large(("too large to draw (blocks nested %d deep)"):format(counts.depth))
   end
   if counts.activations > M.MAX_ACTIVATIONS then
-    return nil, ("too large to draw (%d activations)"):format(counts.activations)
+    return nil, errors.too_large(("too large to draw (%d activations)"):format(counts.activations))
   end
   local rows = sequence_rows(sequence)
   if rows > M.MAX_SEQUENCE_ROWS then
-    return nil, ("too large to draw (%d rows)"):format(rows)
+    return nil, errors.too_large(("too large to draw (%d rows)"):format(rows))
   end
   return require("mermaid_text.sequence_layout").draw(sequence, measure, M.MAX_SEQUENCE_COLUMNS)
 end
 
----The diagram types this package draws. The first one also gets a text that is of none of them: its
----parser words the reason.
+---The diagram types this package draws.
 ---@type mermaid_text.Type[]
 M.TYPES = {
   { name = "flowchart", keywords = { "flowchart", "graph" }, draw = draw_flowchart },
@@ -196,9 +196,6 @@ local cached = 0
 local cached_env
 local stats = { hits = 0, misses = 0 }
 
----Why nothing is drawn while a box-drawing character takes two screen cells.
-local WIDTH_REASON = "needs single-width box characters"
-
 ---What the number of screen cells a character takes depends on, as one string: 'ambiwidth', 'emoji'
 ---and setcellwidths(). Neovim has no event for the last one.
 ---@return string
@@ -206,67 +203,107 @@ local function cell_env()
   return table.concat({ vim.o.ambiwidth, tostring(vim.o.emoji), vim.json.encode(vim.fn.getcellwidths()) }, "|")
 end
 
----The first word of a diagram, which names its type: of the first line that is not blank and
----not a `%%` comment. No-break spaces around a line are white space, as they are to the parser
----of sequence diagrams.
+---The type of the diagram `lines`, by its first word: of the first line that is not blank and not a
+---`%%` comment. No-break spaces around a line are white space, as they are to the parser of
+---sequence diagrams.
 ---@param lines string[]
----@return string|nil
-local function keyword(lines)
-  for _, line in ipairs(lines) do
-    local text = require("mermaid_text.text").trim(line)
+---@param measure mermaid_text.Measure
+---@return mermaid_text.Type|nil
+---@return mermaid_text.Error|nil err
+local function type_of(lines, measure)
+  local Text = require("mermaid_text.text")
+  for lnum, line in ipairs(lines) do
+    local text = Text.trim(line)
     if text ~= "" and not util.starts_with(text, "%%") then
-      return text:match("^[^%s;]+")
+      local word = text:match("^[^%s;]+")
+      if not word then
+        return nil, errors.at_line(errors.syntax(('cannot parse "%s"'):format(Text.clip(text, measure))), lnum)
+      end
+      if word == "---" then
+        return nil, errors.at_line(errors.unsupported("front matter is not supported yet"), lnum)
+      end
+      for _, kind in ipairs(M.TYPES) do
+        if util.contains(kind.keywords, word) then
+          return kind
+        end
+      end
+      return nil, errors.unsupported(('"%s" is not supported'):format(Text.clip(word, measure)))
     end
   end
-  return nil
+  return nil, errors.syntax("the diagram is empty")
 end
 
----@param lines string[]
----@return mermaid_text.Type|nil
-local function type_of(lines)
-  local word = keyword(lines)
-  for _, kind in ipairs(M.TYPES) do
-    if util.contains(kind.keywords, word) then
-      return kind
-    end
-  end
-  return nil
+---`measure`, with each width it gives remembered. A drawing asks for the width of a line several times and
+---of a character for each of its cells, and measuring in Lua is slow. Made anew for every drawing, so
+---no width outlasts it.
+---@param measure mermaid_text.Measure
+---@return mermaid_text.Measure
+local function remembering(measure)
+  ---@type table<string, integer>
+  local widths = {}
+  return {
+    chars = measure.chars,
+    width = function(text)
+      local width = widths[text]
+      if not width then
+        width = measure.width(text)
+        widths[text] = width
+      end
+      return width
+    end,
+  }
 end
 
 ---Draw the diagram `text`, without the cache.
 ---@param text string
 ---@param measure mermaid_text.Measure
----@return mermaid_text.Diagram|nil diagram
----@return string|nil err
+---@return mermaid_text.Entry
 local function build(text, measure)
   local lines = util.split(text, "\n")
-  -- A text that is no flowchart goes to the flowchart parser too: it words the reason.
-  local kind = type_of(lines) or M.TYPES[1]
-  -- A layout that fails must not take the rest of the buffer's rendering with it.
-  local ok, canvas, err = pcall(kind.draw, lines, measure)
-  if not ok then
-    return nil, "cannot draw the diagram"
+  local kind, type_err = type_of(lines, measure)
+  if not kind then
+    return { err = type_err }
   end
+  local canvas, err = kind.draw(lines, measure)
   if not canvas then
-    return nil, err or "cannot draw the diagram"
+    return { err = err or errors.internal("cannot draw the diagram", kind.name .. ": no drawing and no error") }
   end
   local chunks = canvas:chunks()
-  return { lines = canvas:lines(chunks), chunks = chunks, width = canvas:width(), height = canvas:height() }
+  return {
+    diagram = { lines = canvas:lines(chunks), chunks = chunks, width = canvas:width(), height = canvas:height() },
+  }
+end
+
+---`build()`, with an error thrown in it as an `internal` one: a bug in a parser or a layout must not take
+---the rest of the host's rendering with it.
+---@param text string
+---@param measure mermaid_text.Measure
+---@return mermaid_text.Entry
+local function safe_build(text, measure)
+  local ok, result = xpcall(function()
+    return build(text, remembering(measure))
+  end, function(thrown)
+    return debug.traceback(tostring(thrown))
+  end)
+  if ok then
+    return result --[[@as mermaid_text.Entry]]
+  end
+  return { err = errors.internal("cannot draw the diagram", tostring(result)) }
 end
 
 ---Why no diagram can be drawn at all now, or nil when one can: the glyphs of a drawing must take
 ---one screen cell each. Asked on every call, as the answer may change with an option of the host.
 ---@param measure mermaid_text.Measure
----@return string|nil
+---@return mermaid_text.Error|nil
 local function unfit(measure)
   if require("mermaid_text.canvas").single_width(measure) then
     return nil
   end
-  return WIDTH_REASON
+  return errors.glyph_width("needs single-width box characters")
 end
 
 ---The measure `opts` asks for. One that is not complete is a mistake in the host's code, not in a
----diagram: an error, raised where the host called `render()`.
+---diagram: an error, thrown where the host called `render()`.
 ---@param opts mermaid_text.Options|nil
 ---@return mermaid_text.Measure
 local function measure_of(opts)
@@ -285,23 +322,21 @@ local function measure_of(opts)
   return measure
 end
 
----Draw a Mermaid diagram as text. The result, a reason included, is cached by `text`, for the
----functions that measured it: a host that passes the same ones on every call, not new closures,
----gets the cached drawing. The cache is dropped when the widths of characters change in Neovim
----('emoji', setcellwidths()): a drawing is laid out by them. No diagram is drawn while the
----box-drawing characters are not one screen cell wide.
----
----The drawing lines up where the screen gives text the widths `opts.measure` does: how to pass
----Neovim's is in docs/design.md, Text measuring. A measure without both functions is an error.
+---Draw a Mermaid diagram as text. A bad diagram gives an error, returned and never thrown; an
+---`opts.measure` without both of its functions throws one. The result, an error included, is cached by
+---`text`, for the functions that measured it: a host that passes the same ones on every call, not new
+---closures, gets the cached drawing. The cache is dropped when the widths of characters change in Neovim
+---('emoji', setcellwidths()): a drawing is laid out by them. No diagram is drawn while the box-drawing
+---characters are not one screen cell wide.
 ---@param text string the diagram's source, its lines joined by "\n"
 ---@param opts? mermaid_text.Options
 ---@return mermaid_text.Diagram|nil diagram the same table for the same text and measure, while it is cached
----@return string|nil err a short reason when there is no diagram
+---@return mermaid_text.Error|nil err why there is no diagram
 function M.render(text, opts)
   local measure = measure_of(opts)
-  local reason = unfit(measure)
-  if reason then
-    return nil, reason
+  local width_err = unfit(measure)
+  if width_err then
+    return nil, width_err
   end
   local env = cell_env()
   if env ~= cached_env then
@@ -310,18 +345,19 @@ function M.render(text, opts)
   local entry = cache[text]
   if entry and entry.chars == measure.chars and entry.width == measure.width then
     stats.hits = stats.hits + 1
-    return entry.diagram, entry.err
-  end
-  stats.misses = stats.misses + 1
-  if not entry then
-    if cached >= M.CACHE_SIZE then
-      cache, cached = {}, 0
+  else
+    stats.misses = stats.misses + 1
+    if not entry then
+      if cached >= M.CACHE_SIZE then
+        cache, cached = {}, 0
+      end
+      cached = cached + 1
     end
-    cached = cached + 1
+    entry = safe_build(text, measure)
+    entry.chars, entry.width = measure.chars, measure.width
+    cache[text] = entry
   end
-  local diagram, err = build(text, measure)
-  cache[text] = { diagram = diagram, err = err, chars = measure.chars, width = measure.width }
-  return diagram, err
+  return entry.diagram, entry.err
 end
 
 ---How often `render()` found its text in the cache, and how often it did not, since `reset()`.

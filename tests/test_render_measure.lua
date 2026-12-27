@@ -14,7 +14,7 @@ local T = MiniTest.new_set({ hooks = { pre_case = mermaid.reset } })
 -- Draw `source` with no options: its rows.
 local function draw(source)
   local diagram, err = mermaid.render(source)
-  return assert(diagram, err).lines
+  return assert(diagram, err and err.message).lines
 end
 
 T["the default measure"] = MiniTest.new_set()
@@ -96,6 +96,23 @@ T["the default measure"]["is used for options without one"] = function()
   eq(assert(mermaid.render(source, {})).lines, draw(source))
 end
 
+T["the default measure"]["keeps a combining mark that starts a label"] = function()
+  local mark = "\204\129"
+  eq(draw("graph TD\nA[" .. mark .. "x]"), { "┌───┐", "│ " .. mark .. "x │", "└───┘" })
+end
+
+T["the default measure"]["draws the largest text it accepts without a long pause"] = function()
+  local lines = { "sequenceDiagram" }
+  local line = ("日本語"):rep(110)
+  for _ = 1, 190 do
+    lines[#lines + 1] = "A->>B: " .. table.concat({ line, line, line, line }, "<br>")
+  end
+  local start = vim.uv.hrtime()
+  eq(#draw(table.concat(lines, "\n")), 955)
+  -- Some hundred milliseconds on a developer's machine; the bound leaves room for a slow CI runner.
+  eq((vim.uv.hrtime() - start) / 1e6 < 5000, true)
+end
+
 T["opts.measure"] = MiniTest.new_set()
 
 -- A measure that gives the letters a, b, h and i two cells, and anything else one.
@@ -166,7 +183,10 @@ T["opts.measure"]["draws nothing when box characters take two cells"] = function
   for _, source in ipairs({ "graph TD\nA", "sequenceDiagram\nA->>B: x" }) do
     -- Drawn before with another measure: the refusal is not from the text alone.
     draw(source)
-    eq({ mermaid.render(source, { measure = double }) }, { nil, "needs single-width box characters" })
+    eq({ mermaid.render(source, { measure = double }) }, {
+      nil,
+      { kind = "glyph_width", message = "needs single-width box characters" },
+    })
     draw(source)
   end
 end
@@ -177,8 +197,8 @@ T["opts.measure"]["cuts the source an error quotes, by its characters"] = functi
     local source = header .. "\n? " .. marked:rep(30)
     -- `?`, the space and 18 letters, each with its mark.
     local reason = ('line 2: cannot parse "? %s…"'):format(marked:rep(18))
-    eq({ mermaid.render(source) }, { nil, reason })
-    eq({ mermaid.render(source, { measure = neovim }) }, { nil, reason })
+    eq({ mermaid.render(source) }, { nil, { kind = "syntax", message = reason } })
+    eq({ mermaid.render(source, { measure = neovim }) }, { nil, { kind = "syntax", message = reason } })
     -- By bytes: a host's own characters.
     local bytes = {
       chars = function(text)
@@ -188,9 +208,23 @@ T["opts.measure"]["cuts the source an error quotes, by its characters"] = functi
     }
     eq({ mermaid.render(header .. "\n? " .. ("é"):rep(30), { measure = bytes }) }, {
       nil,
-      ('line 2: cannot parse "? %s…"'):format(("é"):rep(9)),
+      { kind = "syntax", message = ('line 2: cannot parse "? %s…"'):format(("é"):rep(9)) },
     })
   end
+end
+
+T["opts.measure"]["that throws gives an internal error with what it threw"] = function()
+  local broken = {
+    chars = measure.chars,
+    width = function(text)
+      assert(text ~= "foo", "made to fail")
+      return measure.width(text)
+    end,
+  }
+  local diagram, err = mermaid.render("graph TD\nfoo", { measure = broken })
+  assert(err, "no error")
+  eq({ diagram, err.kind }, { nil, "internal" })
+  eq(err.detail:match("made to fail") ~= nil, true)
 end
 
 T["opts.measure"]["without both functions is an error of the caller"] = function()

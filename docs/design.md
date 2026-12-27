@@ -42,6 +42,7 @@ source ─► init ─► parser ─► model ─► layout ─► canvas ─►
 | `graph.lua` | same | Model of nodes, edges and subgraphs |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
+| `errors.lua` | new | Why a diagram is not drawn: the kinds and their messages |
 | `text.lua` | same | Labels: `<br>`, entity codes, trimming |
 | `measure.lua` | new | Default character splitting and width |
 | `unicode.lua` | new, generated | The character ranges `measure.lua` reads |
@@ -64,13 +65,14 @@ local diagram, err = mermaid.render(source, opts)
 
 -- err.kind        "unsupported" | "syntax" | "too_large" | "glyph_width" | "internal"
 -- err.message     string              short, fit to show to a user
+-- err.detail      string?             of "internal": the original error and its traceback
 
 -- opts.measure    { chars = fun(s): string[], width = fun(s): integer }
 -- opts.limits     table               overrides of the size limits
 ```
 
-- `render()` never raises on a bad diagram. A bug inside a layout is caught and returned as `internal`, so the host can
-  log it as an error. Today rubric's logger is called from inside the renderer.
+- `render()` never raises on a bad diagram. A bug inside a parser or a layout is caught and returned as `internal`, so
+  the host can log its `detail` as an error. Today rubric's logger is called from inside the renderer.
 - `diagram` has the shape rubric uses today, so its display code barely changes.
 - `render()` is synchronous. The size limits exist because an editor waits for it; the defaults are today's.
 - No state is kept between calls. The cache moves to rubric, which knows when it goes stale: widths change with
@@ -152,7 +154,8 @@ Made on 2026-12-26.
 
 1. **Distribution:** each plugin copies in a pinned release, under its own module prefix. LuaRocks serves everyone else.
 2. **Git history:** imported from rubric with `git filter-repo`, since the layout's reasons are in its commits.
-3. **Errors:** `err` is a table with a `kind` and a `message`, so hosts need not match on text.
+3. **Errors:** `err` is a table with a `kind` and a `message`, so hosts need not match on text. **Done.** A
+   construct the parser recognizes and Mermaid accepts is `unsupported`; what cannot be parsed is `syntax`.
 4. **duet:** this package draws by default, and a program set in `diagrams.cmd` wins over it. duet no longer picks up
    `mmdflux` or `mermaid-ascii` from `PATH` by itself: the same diagram then looks the same on every machine.
 5. **Lua versions:** 5.1, LuaJIT and 5.4 from 0.1.0. The trial above needed one small fix for 5.4, and CI keeps it so.

@@ -353,10 +353,13 @@ function Canvas:text(x, y, text, kind)
         next_cell.kind, next_cell.glyph = kind, ""
       end
       x = x + width
-    elseif x > 0 and self.rows[y] and self.rows[y][x - 1] and self.rows[y][x - 1].glyph then
-      -- A combining character belongs to the cell before it.
-      local before = self.rows[y][x - 1]
-      before.glyph = before.glyph .. char
+    elseif x > 0 then
+      -- A combining character belongs to the cell before it, a blank one at the start of a text. A
+      -- line there stays as it is.
+      local before = self:cell(x - 1, y, kind)
+      if before.glyph or before.mask == 0 then
+        before.glyph = (before.glyph or " ") .. char
+      end
     end
   end
 end

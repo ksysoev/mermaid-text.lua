@@ -9,6 +9,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
 
 local M = {}
@@ -135,7 +136,7 @@ end
 ---@param to string
 ---@param opts? mermaid_text.EdgeOptions what the edge looks like; nil for a `-->` link
 ---@return true|nil ok
----@return string|nil err
+---@return mermaid_text.Error|nil err
 function Graph:add_edge(from, to, opts)
   for _, id in ipairs({ from, to }) do
     if not self.subgraph_by_id[id] then
@@ -161,7 +162,7 @@ function Graph:add_edge(from, to, opts)
   local seen = self.seen[key]
   if seen then
     if not same_look(seen, edge) then
-      return nil, "parallel edges are not supported yet"
+      return nil, errors.unsupported("parallel edges are not supported yet")
     end
     return true
   end
@@ -202,13 +203,13 @@ end
 ---@param title? string[] the lines of its title; nil for its id
 ---@param parent? mermaid_text.Subgraph
 ---@return mermaid_text.Subgraph|nil subgraph nil when the graph has a subgraph or a node of that id
----@return string|nil err
+---@return mermaid_text.Error|nil err
 function Graph:add_subgraph(id, title, parent)
   if self.subgraph_by_id[id] then
-    return nil, ('two subgraphs are named "%s"'):format(id)
+    return nil, errors.unsupported(('two subgraphs are named "%s"'):format(id))
   end
   if self.by_id[id] then
-    return nil, ('"%s" names a node and a subgraph'):format(id)
+    return nil, errors.unsupported(('"%s" names a node and a subgraph'):format(id))
   end
   ---@type mermaid_text.Subgraph
   local subgraph = { id = id, title = title or { id }, parent = parent, children = {}, nodes = {} }
