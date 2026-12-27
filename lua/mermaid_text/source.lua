@@ -204,7 +204,8 @@ local TAGGED_PLACES = { "fields", "domains", "slices", "points", "tiles" }
 ---Where the reading of a git graph, a packet or a cynefin diagram, a pie or a quadrant chart or a treemap is, whose quoted
 ---texts may be on several lines.
 ---@class mermaid_text.source.Quotes
----@field blanks boolean whether the type has all the white space of lua/mermaid_text/blanks.lua
+---@field wide boolean whether the source has a blank that Lua's `%s` does not find: without one, all types read it alike
+---@field blanks boolean whether it has, and its type has all the white space of lua/mermaid_text/blanks.lua
 ---@field allowed boolean whether a quote opens a text in what is being read: a statement, or in a cynefin diagram a line
 ---@field open? string the quote that opened the text being read, or in a treemap the `;` that ends it, or in a kanban
 ---board what closes it
@@ -271,6 +272,14 @@ local function first_word(text)
   local word = plain_word(text)
   local cut = word and Blanks.mask(word):match("^%S+")
   return cut and M.is_keyword(cut, BLANK_WORDS) and cut or word
+end
+
+---Whether the lines of a diagram of `word` are read with all the white space of lua/mermaid_text/blanks.lua.
+---@param word string|nil
+---@param wide boolean see mermaid_text.source.Quotes
+---@return boolean
+local function has_blanks(word, wide)
+  return wide and word ~= nil and M.is_keyword(word, BLANK_WORDS)
 end
 
 ---`text` with plain spaces for the blanks it starts with, one for each. Before the first word of a diagram they are
@@ -1399,7 +1408,7 @@ local function read_line(raw, lines, lnum, place, quotes)
       line = raw[lnum]
       masked = Blanks.mask(line)
     end
-    return masked:sub(#masked - #rest + 1)
+    return masked == line and rest or masked:sub(#masked - #rest + 1)
   end
   while true do
     if place == "header" and kept == "" then
@@ -1418,7 +1427,7 @@ local function read_line(raw, lines, lnum, place, quotes)
       local start = skip_spaces(rest, 1)
       local word = first_word(kept .. Text.trim(rest:sub(start, start + WORD_LENGTH - 1))) or ""
       if not begun then
-        quotes.blanks = M.is_keyword(word, BLANK_WORDS)
+        quotes.blanks = has_blanks(word, quotes.wide)
       end
       if M.is_keyword(word, WHOLE_LINE_WORDS) then
         lines[lnum] = kept .. rest
@@ -1495,7 +1504,7 @@ local function read_line(raw, lines, lnum, place, quotes)
     end
     if place == "header" and not begun and kept ~= "" then
       -- What is after the directive may be on another line, without the word.
-      begun, quotes.blanks = true, M.is_keyword(first_word(kept) or "", BLANK_WORDS)
+      begun, quotes.blanks = true, has_blanks(first_word(kept), quotes.wide)
     end
     if closer > lnum then
       lines[lnum] = kept
@@ -1682,10 +1691,11 @@ end
 ---@param from integer|nil the first line below the front matter, when that is read already
 ---@param head boolean whether to stop after the line of the first word
 ---@param number fun(lnum: integer): integer the number of a line, for an error
+---@param wide boolean see mermaid_text.source.Quotes
 ---@param measure mermaid_text.Measure
 ---@return mermaid_text.source.Reading|nil
 ---@return mermaid_text.Error|nil err
-local function read_lines(raw, from, head, number, measure)
+local function read_lines(raw, from, head, number, wide, measure)
   ---@type string[]
   local lines = {}
   for index = 1, (from or 1) - 1 do
@@ -1698,7 +1708,7 @@ local function read_lines(raw, from, head, number, measure)
   ---@type mermaid_text.source.Place
   local place = "header"
   ---@type mermaid_text.source.Quotes
-  local quotes = { blanks = false, allowed = false, inside = {} }
+  local quotes = { wide = wide, blanks = false, allowed = false, inside = {} }
   local lnum = from
   while lnum <= #raw and not (head and word) do
     ---@type integer|nil
@@ -1779,7 +1789,9 @@ local function with_plain_breaks(lines, word)
   if not M.is_keyword(word, BLANK_WORDS) or M.is_keyword(word, { "eventmodeling" }) then
     return lines
   end
-  return util.split(Blanks.breaks(table.concat(lines, "\n")), "\n")
+  local text = table.concat(lines, "\n")
+  local plain = Blanks.breaks(text)
+  return plain == text and lines or util.split(plain, "\n")
 end
 
 ---Read the source of a diagram.
@@ -1795,17 +1807,18 @@ function M.read(text, measure)
   local given = util.split(text, "\n")
   -- A copy, as what is before the first word changes in it.
   local raw = util.copy(given)
+  local wide = Blanks.mask(text) ~= text
   local function same(lnum)
     return lnum
   end
-  local head, err = read_lines(raw, nil, true, same, measure)
+  local head, err = read_lines(raw, nil, true, same, wide, measure)
   if not head then
     return nil, err
   end
   if not head.word then
     return nil, errors.syntax("the diagram is empty")
   end
-  local place, blanks = place_of(head.word), M.is_keyword(head.word, BLANK_WORDS)
+  local place, blanks = place_of(head.word), has_blanks(head.word, wide)
   ---@type string[]|nil, mermaid_text.source.Span[]|nil
   local joined, spans
   -- The parsers of the other types read their directives, and read_causes() does.
@@ -1814,7 +1827,7 @@ function M.read(text, measure)
   end
   if not joined or not spans then
     local reading
-    reading, err = read_lines(raw, nil, false, same, measure)
+    reading, err = read_lines(raw, nil, false, same, wide, measure)
     if not reading then
       return nil, err
     end
@@ -1829,7 +1842,7 @@ function M.read(text, measure)
   local reading
   reading, err = read_lines(joined, head.from, false, function(lnum)
     return ends[lnum]
-  end, measure)
+  end, wide, measure)
   if not reading then
     return nil, err
   elseif not reading.word then

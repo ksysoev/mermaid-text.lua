@@ -75,6 +75,9 @@ end
 ---@param text string
 ---@return string
 function M.breaks(text)
+  if not text:find(LEAD_BYTES) then
+    return text
+  end
   return (
     text:gsub("(<[bB][rR])([^<>]+>)", function(name, rest)
       local masked = M.mask(rest)
@@ -118,7 +121,9 @@ function M.skip(text, pos, in_line)
   while true do
     -- LuaJIT would start before a position after the end.
     local after = pos <= #text and text:match(ascii, pos) or pos
-    local size = wide_at(text, after)
+    -- Most often none is there: told without a call, as this is asked for every part of a line.
+    local byte = text:byte(after)
+    local size = byte and byte >= 128 and wide_at(text, after) or nil
     count = count + after - pos + (size and 1 or 0)
     if not size then
       return after, count
