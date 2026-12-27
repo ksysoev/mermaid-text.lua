@@ -246,6 +246,23 @@ local METADATA = {
   { "a comment of YAML", "@{\n  shape: tool # a kind\n}", "subroutine a" },
   { "a quoted text over two lines", '@{ label: "A\n  B", shape: tool }', "subroutine A|B" },
   { "escaped quotes", [[@{ label: "say \"a, b\" \\", shape: tool }]], [[subroutine say "a, b" \]] },
+  { "a tag", '@{ label: "x <b c="d">y</b>", shape: tool }', "subroutine x <b c='d'>y</b>" },
+  { "a tag over two lines", '@{ label: "x <b\n c="d">y</b>", shape: tool }', "subroutine x <b|c='d'>y</b>" },
+  { "a tag that ends on the next line", '@{ label: "x <b c="d"\n>y</b>" }', "round x <b c='d'|>y</b>" },
+  { "a brace in a tag", '@{ label: "x <b c="}">y</b>", shape: tool }', "subroutine x <b c='}'>y</b>" },
+  { "a brace in a tag over lines", '@{\n label: "<b\n c="a }">y"\n shape: tool\n}', "subroutine <b|c='a }'>y" },
+  { "a `%%` after a brace in a tag", '@{ label: "<b c="}">5 %% d" }', "round <b c='}'>5 %% d" },
+  { "a `%%` after a brace in a tag over lines", '@{ label: "<b\n c="}">5 %% d" }', "round <b|c='}'>5 %% d" },
+  {
+    "a wide space at the end of a line in a tag",
+    '@{ label: "<b c="d\227\128\128\n e">f" }',
+    "round <b c='d\227\128\128|e'>f",
+  },
+  { "a directive in a tag", '@{ label: "<b %%{init: {"a": "b"}}%% c="}">5 %% d" }', "round <b c='}'>5 %% d" },
+  { "a tag with escaped quotes", [[@{ label: "<b c=\"d\" e="f">g", shape: tool }]], [[subroutine <b c="d" e='f'>g]] },
+  { "a tag in single quotes", "@{ label: 'x <b c=\"d, e\">y', shape: tool }", 'subroutine x <b c="d, e">y' },
+  { "a tag over lines in single quotes", "@{ label: 'x <b c=\"d,\n e\">y' }", 'round x <b c="d,|e">y' },
+  { "a tag without quotes around it", '@{\n label: x <b c="d">y\n}', 'round x <b c="d">y' },
   { "a comma after a doubled quote", "@{ label: 'it''s, b', shape: tool }", "subroutine it's, b" },
   { "a quoted text that starts with a quote", "@{ label: '''a'' b' }", "round 'a' b" },
   { "empty quotes", "@{ label: '', shape: '' }", "round a" },
@@ -284,6 +301,39 @@ T["metadata"]["may be followed by a link, a node or a statement"] = function()
   local graph = parse(body)
   eq(nodes(graph), { "a subroutine a", "b stadium b", "c round c", "d round d" })
   eq(edges(graph), { "a>b", "a>c" })
+end
+
+T["metadata"]["does not join signs like those of a tag in several nodes"] = function()
+  local expected = { "a round x <n k=", "b round > y" }
+  for _, between in ipairs({ " }\n", " } --> ", " }; ", "\n}\n\n%% c\n" }) do
+    eq(nodes(parse('a@{ label: "x <n k="' .. between .. 'b@{ label: "> y" }')), expected)
+    eq(nodes(parse('a@{ label: "x <n k="' .. between .. 'b["> y"]')), expected)
+  end
+  for _, below in ipairs({ "b@{ label: '\"> y\"' }", 'b[/"> y"/]', "b@{ label: 'c\"> y\"' }" }) do
+    eq(#nodes(parse('a@{ label: "x <n k=" }\n' .. below)), 2)
+  end
+  -- Two texts of one node are joined, as in Mermaid, which reads the tags before the keys.
+  eq(nodes(parse('a@{ label: "x <n k=", note: "> y" }')), { "a round x <n k=', note: '> y" })
+  eq(nodes(parse('a@{ label: "x <n k=", shape: tool }\na --> b')), { "a subroutine x <n k=", "b round b" })
+end
+
+T["metadata"]["takes many open tags in linear time"] = function()
+  local start = vim.uv.hrtime()
+  for _, piece in ipairs({ "<i ", '<i c="d" ', '<i c="}{" ', "<i\n", '<i c="\n', '="}', "{", "%%{ " }) do
+    for _, ending in ipairs({ "", '" }', '>" }' }) do
+      render('a@{ label: "<b ' .. piece:rep(20000) .. ending)
+    end
+  end
+  render(('a@{ label: "<n k=" }\n'):rep(20000))
+  render(('a@{ label: "<n k=" }; '):rep(5000))
+  eq((vim.uv.hrtime() - start) / 1e9 < 10, true)
+end
+
+T["metadata"]["keeps the line numbers of what follows a tag over lines"] = function()
+  eq({ render('a@{ label: "<b\n c="}"\n>d" }\ne ==> f') }, {
+    nil,
+    { kind = "syntax", message = 'line 5: cannot parse "==> f"' },
+  })
 end
 
 T["metadata"]["keeps the line numbers of what follows"] = function()

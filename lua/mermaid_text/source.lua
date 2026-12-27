@@ -212,7 +212,7 @@ local TAGGED_PLACES = { "fields", "domains", "slices", "points", "tiles" }
 ---@field blanks boolean whether it has, and its type has all the white space of lua/mermaid_text/blanks.lua
 ---@field allowed boolean whether a quote opens a text in what is being read: a statement, or in a cynefin diagram a line
 ---@field open? string the quote that opened the text being read, or in a treemap the `;` that ends it, or in a kanban
----board what closes it
+---board what closes it, or where in metadata the reading is
 ---@field texts? mermaid_text.source.Texts in an agentflow and a mindmap, until a text that nothing closes
 ---@field root? integer the characters of white space before the root of a mindmap, when it is read
 ---@field inside table<integer, boolean> the lines that start in a text, of which a blank line above them would be part;
@@ -651,27 +651,65 @@ local function root_indent(line, has_word)
 end
 
 ---Where the reading of a text that may go on over lines is: at its start, in what no quotes are around, in quotes, in a
----markdown string, after the quotes and before the bracket that closes a shape, after them where something else is, such as
----a comment, or where no text of a shape can go on.
----@alias mermaid_text.source.TextState "start"|"plain"|"quoted"|"markdown"|"closing"|"unbracketed"|"wrong"
+---markdown string, in an HTML tag in quotes, after the quotes and before the bracket that closes a shape, after them where
+---something else is, such as a comment, or where no text of a shape can go on.
+---@alias mermaid_text.source.TextState "start"|"plain"|"quoted"|"markdown"|"tag"|"closing"|"unbracketed"|"wrong"
 
----Look for the `}` that ends metadata. As in Mermaid, only double quotes hide one.
+---`text` without its directives.
+---@param text string
+---@return string
+local function without_directives(text)
+  local pieces, pos = {}, 1
+  while true do
+    local first = text:find("%%{", pos, true)
+    local _, last = text:find("}%%", first or #text + 1, true)
+    if not first or not last then
+      pieces[#pieces + 1] = text:sub(pos)
+      return table.concat(pieces)
+    end
+    pieces[#pieces + 1] = text:sub(pos, first - 1)
+    pos = last + 1
+  end
+end
+
+---Whether an HTML tag starts at `pos` of `line`, in a text in double quotes in metadata, whose attributes do not end that
+---text: the same tags as in lua/mermaid_text/metadata.lua.
+---@param line string line `lnum`, or what is kept of it
+---@param pos integer
+---@param lines string[]
+---@param lnum integer
+---@param left_out? fun(lnum: integer): boolean whether a line below is no part of the text
+---@return boolean
+local function is_quoted_tag(line, pos, lines, lnum, left_out)
+  local tag = Text.open_tag(line, pos, lines, lnum, left_out)
+  return tag ~= nil and Text.mark_attributes(without_directives(tag)) ~= nil
+end
+
+---Look for the `}` that ends metadata. As in Mermaid, only double quotes hide one, and those around the attributes of a
+---tag in quotes are none.
 ---@param text string
 ---@param state mermaid_text.source.TextState
 ---@param pos integer
+---@param is_tag fun(pos: integer): boolean whether the `<` at `pos` of `text`, in quotes, starts a tag
 ---@return integer|nil after the position after it
 ---@return mermaid_text.source.TextState state at the end of `text`, when it has none
-local function after_metadata(text, state, pos)
+local function after_metadata(text, state, pos, is_tag)
   while true do
-    local found = text:find(state == "quoted" and '"' or '["}]', pos)
+    local found = text:find(state == "tag" and ">" or state == "quoted" and '["<]' or '["}]', pos)
     if not found then
       return nil, state
     end
     pos = found + 1
-    if text:sub(found, found) == "}" then
+    local char = text:sub(found, found)
+    if char == "}" then
       return pos, state
+    elseif char == "<" then
+      state = is_tag(found) and "tag" or state
+    elseif char == ">" then
+      state = "quoted"
+    else
+      state = state == "quoted" and "plain" or "quoted"
     end
-    state = state == "quoted" and "plain" or "quoted"
   end
 end
 
@@ -680,7 +718,10 @@ end
 ---@param pos integer after its `@{`
 ---@return integer|nil
 local function after_whole_metadata(line, pos)
-  local after = after_metadata(line, "start", pos)
+  local after = after_metadata(line, "start", pos, function(found)
+    -- One that may go on over lines does not end here: read_open_text() has the lines.
+    return not line:find("[<>]", found + 1) or is_quoted_tag(line, found, {}, 1)
+  end)
   return after and not line:sub(pos, after - 1):find("%%{", 1, true) and after or nil
 end
 
@@ -718,7 +759,7 @@ local function after_shape(text, state, pos)
   return after, after and state or state == "closing" and "unbracketed" or "wrong"
 end
 
----@type table<mermaid_text.source.Texts, fun(text: string, state: mermaid_text.source.TextState, pos: integer): integer|nil, mermaid_text.source.TextState>
+---@type table<mermaid_text.source.Texts, fun(text: string, state: mermaid_text.source.TextState, pos: integer, is_tag: fun(pos: integer): boolean): integer|nil, mermaid_text.source.TextState>
 local AFTER_TEXT = { metadata = after_metadata, shape = after_shape }
 
 ---The first thing in `line`, one of statements, that draws nothing in any type.
@@ -1223,12 +1264,16 @@ local function read_open_text(raw, lnum, pos, texts, inside, comments)
       comments[lnum] = true
     end
     if #lines > 0 and #pieces == 0 then
-      inside[lnum] = state == "quoted" or state == "markdown" or (texts == "shape" and Blanks.skip(line, 1) <= #line)
+      local in_quotes = state == "quoted" or state == "markdown" or state == "tag"
+      inside[lnum] = in_quotes or (texts == "shape" and Blanks.skip(line, 1) <= #line)
     end
     -- One that nothing closes is text.
     local part = line:sub(pos, directive and (closer and directive - 1 or directive + 2))
     local after
-    after, state = AFTER_TEXT[texts](part, state, 1)
+    local before, number = pos - 1, lnum
+    after, state = AFTER_TEXT[texts](part, state, 1, function(found)
+      return is_quoted_tag(line, before + found, raw, number)
+    end)
     if after then
       pieces[#pieces + 1] = part:sub(1, after - 1)
       lines[#lines + 1] = table.concat(pieces)
@@ -1682,28 +1727,56 @@ function M.left_out(lines, comments, added)
   return left_out
 end
 
----What closes the text that is open at the end of `line` of a kanban board, if any: quotes or a bracket.
----@param line string
----@param open string|nil what closes the one that is open at its start
----@return string|nil
-local function open_card(line, open)
+---What closes the text that is open at the end of `line` of a kanban board, if any: quotes or a bracket. For metadata it is
+---where in it the line ends.
+---@param line string line `lnum`, as it is kept
+---@param open string|mermaid_text.source.TextState|nil what closes the one that is open at its start
+---@param raw string[]
+---@param lnum integer
+---@return string|mermaid_text.source.TextState|nil
+local function open_card(line, open, raw, lnum)
   local pos = 1
-  if not open and line:find("^%%%%", (Blanks.skip(line, 1))) then
-    return nil
+  local in_metadata = open == "plain" or open == "quoted" or open == "tag"
+  if (not open or in_metadata) and line:find("^%%%%", (Blanks.skip(line, 1))) then
+    return open
   end
+  -- Where the next comment is that ends the line, if no text is around it.
+  local masked = Blanks.mask(line)
+  local comment = masked:find("%s%%%%")
   while true do
-    if open then
+    if in_metadata then
+      ---@cast open mermaid_text.source.TextState
+      local after, state = after_metadata(line, open, pos, function(found)
+        return is_quoted_tag(line, found, raw, lnum, function(number)
+          -- A line that starts with a whole directive is no comment.
+          local start = Blanks.skip(raw[number], 1)
+          return raw[number]:find("^%%%%", start) ~= nil and not raw[number]:find("^%%%%{.-}%%%%", start)
+        end)
+      end)
+      if not after then
+        return state
+      end
+      open, pos, in_metadata = nil, after, false
+    elseif open then
       local close = line:find(open == '"' and '"' or "[%])}]", pos)
       if not close then
         return open
       end
       open, pos = nil, close + 1
     else
-      local quote, after = line:match('[%[%({]+("?)()', pos)
-      if not quote then
+      while comment and comment < pos do
+        comment = masked:find("%s%%%%", comment + 1)
+      end
+      local first, quote, after = line:match('()[%[%({]+("?)()', pos)
+      if not first or (comment and comment < first) or (pos > 1 and line:find("^%%%%", pos)) then
         return nil
       end
-      open, pos = quote == '"' and '"' or "]", after
+      in_metadata = line:find("^@{", first - 1) ~= nil
+      if in_metadata then
+        open, pos = "plain", first + 1
+      else
+        open, pos = quote == '"' and '"' or "]", after
+      end
     end
   end
 end
@@ -1812,7 +1885,7 @@ local function read_lines(raw, from, head, number, wide, measure)
         quotes.root = root_indent(lines[index], index == word_lnum)
       end
       if place == "cards" then
-        quotes.open = open_card(lines[index], quotes.open)
+        quotes.open = open_card(lines[index], quotes.open, raw, index)
       end
     end
     if quotes.open and quotes.open ~= ";" then

@@ -188,6 +188,80 @@ local TEXTS = {
     { { "a", 'x <b class="k">y</b>', 'x <b c="d|e">y</b>' } },
   },
   {
+    "tags over lines in double quotes in metadata",
+    [[a
+ b@{ label: "x <b
+ c="d">y</b>" }
+ e@{ label: "x <b c="d"
+ >y</b>", ticket: 1 }
+ f@{
+  label: "x <b
+   c="}" d="e
+   }">y</b> <i
+   f="g">z</i>"
+  ticket: 2
+ }
+ h]],
+    { { "a", "x <b|c='d'>y</b>", "x <b c='d'|>y</b>|#1", "x <b|c='}' d='e|}'>y</b> <i|f='g'>z</i>|#2", "h" } },
+  },
+  { "a comment in a tag in metadata", 'a@{ label: "<b\n %% "> }\n c="d">e</b>" }\n f', { { "<b|c='d'>e</b>", "f" } } },
+  {
+    "tags in single quotes in metadata",
+    [[a@{ label: 'x <b c="d,
+ e">y</b>', ticket: 1 }
+ b@{ label: 'say "<b
+ c="d">"' }]],
+    { { 'x <b c="d,|e">y</b>', 'say "<b|c="d">"' } },
+  },
+  {
+    "signs like those of a tag in the metadata of several items",
+    [[a@{ label: "count <n k=" }
+ b@{ label: "> c" }
+ d@{ label: "e <n k=" }
+ f["> g"]
+ h@{
+  label: "i <n k="
+ }
+ j@{ label: "d->e" }
+ k@{ label: "l <n" }
+ b@{ label: "q <n k=" }
+ b[5"> r"]
+ b@{ label: "s <n k=" }
+ b 5" > t
+ m@{ label: "o="p">" }]],
+    {
+      {
+        "count <n k=",
+        "> c",
+        "e <n k=",
+        "> g",
+        "i <n k=",
+        "d->e",
+        "l <n",
+        "q <n k=",
+        '5"> r"',
+        "s <n k=",
+        'b 5" > t',
+        "o=",
+      },
+    },
+  },
+  {
+    "a directive over lines after a tag with a brace in metadata",
+    'a@{ label: "<b\n c="}">d\n e %%{f\n}%% g" }\n h',
+    { { "<b|c='}'>d|e g", "h" } },
+  },
+  {
+    "a comment with a blank line above it in a tag in metadata",
+    'a@{ label: "<b\n\n%% "> }\n c="}">d</b>" }\n e',
+    { { "<b|c='}'>d</b>", "e" } },
+  },
+  {
+    "a directive before the rest of a tag in metadata",
+    'a@{ label: "<b\n %%{a}%% c="}">d\n e %%{f\n}%% g" }\n h',
+    { { "<b|c='}'>d|e g", "h" } },
+  },
+  {
     "tags over lines in quoted texts",
     [[a["<b
  class="k" id=""
@@ -233,9 +307,12 @@ T["reads"]["many lines in linear time"] = function()
   local start = vim.uv.hrtime()
   eq(kanban.parse(vim.split("kanban\n" .. lines, "\n"), neovim), nil)
   eq(#kanban.parse(vim.split("kanban\na[" .. lines .. "]", "\n"), neovim).columns, 1)
-  for _, line in ipairs({ ' click x "s" @{', ' click x "s" [y', ' b["<i c="d"' }) do
+  local label = 'a@{ label: "' .. ('<i c="d"\n'):rep(20000) .. '>" }'
+  eq(#kanban.parse(vim.split("kanban\n" .. label, "\n"), neovim).columns, 1)
+  for _, line in ipairs({ ' click x "s" @{', ' click x "s" [y', ' b["<i c="d"', ' b@{ label: "<i c="d"' }) do
     eq(kanban.parse(vim.split("kanban\na\n" .. (line .. "\n"):rep(20000), "\n"), neovim), nil)
   end
+  assert(read('kanban\na@{ label: "' .. ("%%{a}%% <i\n"):rep(20000) .. '" }', neovim))
   eq((vim.uv.hrtime() - start) / 1e9 < 10, true)
 end
 
@@ -312,6 +389,14 @@ local REFUSES = {
     "syntax",
     "line 3: `@{` is not closed, or has a line that is no `key: value`",
   },
+  { "a bad item after a tag over lines", 'a@{ label: "<b\n c="}">d" }\n e[f]g', "syntax", 'line 4: cannot parse "g"' },
+  {
+    "a bad item before a directive over lines, after a comment with signs of metadata",
+    "a\n b %% see @{ x\n c[d]%% @{\n e[f]g\n k %%{init: {\n }}%%\n h",
+    "syntax",
+    'line 5: cannot parse "g"',
+  },
+  { "a text after a tag over lines", 'a@{ label: "<b\n c="}">d" } e', "syntax", 'line 3: cannot parse "e"' },
   { "a shape that is none", "a@{ shape: Rect }", "syntax", 'line 2: "Rect" is no node shape' },
   {
     "an item left of the first column",
