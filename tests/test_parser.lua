@@ -772,6 +772,8 @@ local UNSUPPORTED = {
   { "a quoted name of several lines", 'subgraph "first\nsecond"\nb\nend', SEVERAL_LINES },
   { "a label of several lines in a thick link", 'A == "first\nsecond" ==> B', SEVERAL_LINES },
   { "a quote before another text", 'A["Start]\nB["Done"]', 'line 2: cannot parse "["Start]"' },
+  { "a quote before a name", 'subgraph "one\nA["x"]\nend', 'line 2: cannot parse ""one"' },
+  { "a quoted name of several lines before a semicolon", 'subgraph "a\nb" ; c\nend', SEVERAL_LINES },
   { "a quote in a link before a text", 'A -- "yes --> B\nB["Done"]', 'line 2: cannot parse "-- "yes --> B"' },
   { "a quoted label that nothing closes", 'A["first\nB', 'line 2: cannot parse "["first"' },
   { "a quoted label in bars that nothing closes", 'A -->|"first| B\nC', 'line 2: cannot parse "-->|"first| B"' },

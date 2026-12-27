@@ -122,7 +122,9 @@ function M.quote_error(scanner, after)
   for index = scanner.lnum + 1, #scanner.lines do
     local rest = scanner.lines[index]:match('"(.*)$')
     if rest then
-      return rest:find("^%s*" .. after) and errors.not_supported("quoted texts of several lines are", scanner.lnum)
+      -- A line ends a statement, as `;` does.
+      return (rest .. ";"):find("^%s*" .. after)
+          and errors.not_supported("quoted texts of several lines are", scanner.lnum)
         or nil
     end
   end
@@ -136,7 +138,9 @@ end
 ---@return string|nil raw the text, without the quotes; nil when there is no such text or on an error
 ---@return mermaid_text.Error|nil err
 function M.read_text(scanner, closer, chars)
-  local err = M.quote_error(scanner, (closer:gsub("%p", "%%%0")))
+  -- A quoted name has no closer: the statement ends after it, or a title or metadata follows.
+  local after = closer == "" and "[;%[@]" or closer:gsub("%p", "%%%0")
+  local err = M.quote_error(scanner, after)
   if err then
     return nil, err
   end
