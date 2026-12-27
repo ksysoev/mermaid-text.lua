@@ -3,10 +3,7 @@
 Draw [Mermaid](https://mermaid.js.org) diagrams as text, in pure Lua: the source of a diagram in, lines of
 box-drawing characters out. No browser, no Node.js, no external program.
 
-> [!NOTE]
-> Not released yet. The renderer was imported from [rubric.nvim](https://github.com/ksysoev/rubric.nvim) and now runs
-> without Neovim, on Lua 5.1, LuaJIT and Lua 5.4. The API will change before 0.1.0. See the
-> [design](docs/design.md).
+It runs on Lua 5.1, LuaJIT and Lua 5.4, with no dependencies, so a script, a server or an editor plugin can use it.
 
 ```mermaid
 flowchart LR
@@ -17,47 +14,153 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-## Planned for the first release
+Flowcharts and sequence diagrams are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of
+Mermaid and what is planned for each.
 
-- Flowcharts and sequence diagrams, as rubric.nvim draws them today.
-- Neovim, LuaJIT and plain Lua, with no dependencies.
-- Rows as plain strings, and as runs marked `node`, `text` or `edge` for the host to color.
+## Install
 
-## API
+```sh
+luarocks install mermaid-text.lua
+```
+
+Or copy `lua/mermaid_text/` of a release into your project: it is all there is to the package.
+
+## Usage
 
 ```lua
-local diagram, err = require("mermaid_text").render(source)
+local mermaid = require("mermaid_text")
 
+local source = [[
+flowchart LR
+    draft[Write a draft] --> review{Approved?}
+    review -->|Yes| publish[Publish]
+    review -->|No| revise[Revise]
+]]
+
+local diagram, err = mermaid.render(source)
 if diagram then
   print(table.concat(diagram.lines, "\n"))
 elseif err.kind == "internal" then
-  log(err.message, err.detail) -- `log` is yours: this is a bug in the package
+  io.stderr:write(err.message, "\n", err.detail, "\n") -- a bug in the package: please report it
 else
-  print(err.message)           -- line 2: invisible links are not supported yet
+  print(err.message) -- such as: line 2: invisible links are not supported yet
 end
 ```
 
-`source` is the diagram's text, its lines joined by `"\n"`.
+It prints:
+
+```text
+                                            ┌─────────┐
+                                  ┌─ Yes ──►│ Publish │
+┌───────────────┐   ╱───────────╲ │         └─────────┘
+│ Write a draft ├──►< Approved? >─┤
+└───────────────┘   ╲───────────╱ │         ┌────────┐
+                                  └─ No ───►│ Revise │
+                                            └────────┘
+```
+
+### In Neovim
 
 A drawing lines up when the package and the screen agree on how many cells each character takes. By default the
-package measures text itself, as most terminals show it. A host that knows better passes its own functions as
-`opts.measure`. In Neovim:
+package measures text itself, as most terminals show it. Neovim knows better how it shows a text, so pass its own
+functions as `opts.measure`:
 
 ```lua
 local measure = {
   chars = function(text) return vim.fn.split(text, [[\zs]]) end, -- the characters of a text
   width = vim.api.nvim_strwidth,                                 -- the cells a text takes
 }
+
+local source = [[
+sequenceDiagram
+    Alice->>Bob: こんにちは 👋
+    Bob-->>Alice: Hi!
+]]
+
 local diagram, err = require("mermaid_text").render(source, { measure = measure })
+print(diagram and table.concat(diagram.lines, "\n") or err.message)
 ```
 
+It prints:
+
+```text
+┌───────┐        ┌─────┐
+│ Alice │        │ Bob │
+└───┬───┘        └──┬──┘
+    │               │
+    │ こんにちは 👋 │
+    │──────────────►│
+    │      Hi!      │
+    │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
+    │               │
+```
+
+## API
+
+### `render(source, opts)`
+
+Returns the drawn diagram, or `nil` and an [error](#errors). `source` is the diagram's text, its lines joined by `"\n"`.
+`opts` may be left out, and so may each option in it:
+
+| Option | What |
+| --- | --- |
+| `measure` | How to measure text: a table of two functions, `chars(text)`, the list of a text's characters, and `width(text)`, the cells a text takes. Default: the package's own, `require("mermaid_text.measure")` |
+| `limits` | [Size limits](#limits) to change for this call, by diagram type |
+
 A `measure` without both functions is a mistake in the host's code, and `render` throws an error.
+
+`render` keeps nothing between calls: each call draws the diagram again, and its result is yours to change. A host that
+redraws often should keep the results on its side, by source, and drop them when its `measure` gives other widths, as
+Neovim's does after a change of `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
+
+### The diagram
+
+A drawn `diagram` has:
+
+- `lines`: its rows, as strings.
+- `chunks`: its rows as lists of runs, `{ text, kind }`, where the kind is `"node"`, `"text"`, `"edge"` or nil, for the
+  host to color.
+- `width` and `height`: its size, in cells and rows.
+
+### Errors
+
+`render` does not throw on a bad diagram. It returns `nil` and an error, a table with a `message`, which is short and
+fit to show to a user, and a `kind`:
+
+| `kind` | When |
+| --- | --- |
+| `"unsupported"` | Mermaid knows the diagram type or the syntax, but it is not drawn yet; also any unknown type |
+| `"syntax"` | The source cannot be parsed, or has nothing to draw; Mermaid syntax the parser does not recognize gives this too |
+| `"too_large"` | The diagram exceeds a size limit of its type (`opts.limits`) |
+| `"glyph_width"` | The box characters are not one cell wide by `opts.measure`, as with Neovim's when `'ambiwidth'` is `double` |
+| `"internal"` | A bug in a parser or a layout; `detail` has the original error and its traceback, to log |
+
+### Limits
 
 `render` works at once, while the host waits, so each diagram type limits the size of what it draws. A larger diagram
 gives an error of the kind `"too_large"`. A host changes the limits for a call with `opts.limits`:
 
 ```lua
-local diagram, err = require("mermaid_text").render(source, { limits = { flowchart = { nodes = 200, edges = 300 } } })
+local mermaid = require("mermaid_text")
+
+local lines = { "flowchart TD" }
+for i = 1, 150 do
+  lines[#lines + 1] = ("n%d --> n%d"):format(i, i + 1)
+end
+local source = table.concat(lines, "\n")
+
+local diagram, err = mermaid.render(source)
+print(diagram, err.kind .. ": " .. err.message)
+
+diagram = mermaid.render(source, { limits = { flowchart = { nodes = 200, edges = 200 } } })
+print(diagram.height .. " rows")
+```
+
+It prints:
+
+```text
+nil	too_large: too large to draw (more than 100 edges)
+753 rows
 ```
 
 | Type | Limit | Default | The most |
@@ -76,43 +179,30 @@ local diagram, err = require("mermaid_text").render(source, { limits = { flowcha
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.
 
-A drawn `diagram` has:
+## Versions
 
-- `lines`: its rows, as strings.
-- `chunks`: its rows as lists of runs, `{ text, kind }`, where the kind is `"node"`, `"text"`, `"edge"` or nil.
-- `width` and `height`: its size, in cells and rows.
-
-`render` does not throw on a bad diagram. It returns `nil` and an error, a table with a `message`, which is short and
-fit to show to a user, and a `kind`:
-
-| `kind` | When |
-| --- | --- |
-| `"unsupported"` | Mermaid knows the diagram type or the syntax, but it is not drawn yet; also any unknown type |
-| `"syntax"` | The source cannot be parsed, or has nothing to draw; Mermaid syntax the parser does not recognize gives this too |
-| `"too_large"` | The diagram exceeds a size limit of its type (`opts.limits`) |
-| `"glyph_width"` | The box characters are not one cell wide by `opts.measure`, as with Neovim's when `'ambiwidth'` is `double` |
-| `"internal"` | A bug in a parser or a layout; `detail` has the original error and its traceback, to log |
-
-`render` keeps nothing between calls: each call draws the diagram again, and its result is yours to change. A host that
-redraws often should keep the results on its side, by source, and drop them when its `measure` gives other widths, as
-Neovim's does after a change of `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
+The package follows [Semantic Versioning](https://semver.org) from 0.1.0. Until 1.0.0, a change that breaks a host's code
+comes only with a new minor version (0.1.x to 0.2.0) and is in the [changelog](CHANGELOG.md); a patch version is safe to
+take. The promise covers what [API](#api) describes. It does not cover the other modules, the wording of messages, or the
+look of a drawing, which may improve in any version.
 
 ## Development
 
-Install [mise](https://mise.jdx.dev), then run `mise trust && mise install` once.
+Only the tools need Neovim: the specs and the site's generator run in it. Install
+[mise](https://mise.jdx.dev), then run `mise trust && mise install` once.
 
 ```sh
 mise run fmt            # format with StyLua
 mise run lint           # StyLua check, selene and the lua-language-server type check
 mise run test           # the specs (mini.test, in headless Neovim), all or the files named
-mise run test-portable  # a set of diagrams on Lua 5.1, LuaJIT and Lua 5.4, without Neovim
+mise run test-portable  # a set of diagrams and this page's plain Lua examples on Lua 5.1, LuaJIT and Lua 5.4
 mise run site           # build the documentation site into .site/
 mise run unicode        # generate the table of character widths from Unicode's data files
 ```
 
 ## Contributing and releasing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), which also explains how to cut a release.
+See [CONTRIBUTING.md](CONTRIBUTING.md), which also explains how to cut a release, and the [design](docs/design.md).
 
 ## License
 

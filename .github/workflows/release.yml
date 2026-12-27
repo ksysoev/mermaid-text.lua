@@ -99,7 +99,6 @@ jobs:
           # labels input says the same.
           template: .github/extra.rockspec
           labels: |
-            neovim
             diagram
             mermaid
 
@@ -122,7 +121,6 @@ jobs:
           name: mermaid-text.lua
           template: .github/extra.rockspec
           labels: |
-            neovim
             diagram
             mermaid
 

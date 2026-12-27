@@ -15,10 +15,10 @@ There are two ways to run tests, and CI runs both, on Linux and macOS:
 - **In Neovim**: `mise run test` runs every spec, `tests/test_*.lua`, with
   [mini.test](https://github.com/nvim-mini/mini.test) in headless Neovim; `mise run test tests/test_layout.lua` runs
   one. It takes the `nvim` on `PATH`, or the one `$MERMAID_TEXT_NVIM_BIN` names.
-- **On a plain Lua**: `mise run test-portable` runs `tests/measure_portable.lua` and `tests/diagrams_portable.lua` on
-  each target Lua, with no Neovim and no test framework. `mise run test-portable:lua5.1`, `test-portable:luajit` and
-  `test-portable:lua5.4` run them on one. mise installs an interpreter on its first run, and builds Lua 5.1 and 5.4
-  from source, which needs a C compiler and `make`, and on Linux the headers of readline
+- **On a plain Lua**: `mise run test-portable` runs `tests/measure_portable.lua`, `tests/diagrams_portable.lua` and
+  `tests/readme_portable.lua` on each target Lua, with no Neovim and no test framework. `mise run test-portable:lua5.1`,
+  `test-portable:luajit` and `test-portable:lua5.4` run them on one. mise installs an interpreter on its first run, and
+  builds Lua 5.1 and 5.4 from source, which needs a C compiler and `make`, and on Linux the headers of readline
   (`libreadline-dev` on Debian and Ubuntu). With a Lua of your own: `lua tests/diagrams_portable.lua`, from the
   repository root.
 
@@ -27,11 +27,21 @@ its source with an empty `drawing`, run a portable test, check the drawing it pr
 it in. A text that the default measure and Neovim measure differently does not belong there, but in
 `tests/measure_samples.lua`.
 
+Both also run the README's Lua examples as written, and compare what each prints with the `text` block that follows it.
+An example that uses `vim` runs in Neovim only.
+
+### Documentation
+
+`docs/support.md` lists every diagram type of Mermaid. A change that adds a type updates its row:
+`tests/test_support.lua` fails when the rows marked as drawn are not the types of `lua/mermaid_text/init.lua`. A change
+that a user of the package can notice adds a line to `CHANGELOG.md`.
+
 ## Releasing
 
 A tag is a release, and the tag is the only version: no file in the repository holds one (the rockspec is generated).
 `.github/workflows/release.yml` runs on a pushed `v*` tag.
 
+- **Before a release**, check that `CHANGELOG.md` on `main` has a section for the version.
 - **Cut a release**: tag a commit of `main` whose CI ran, and push the tag. CI runs on the last commit of each push to
   `main` only, so tag one of those.
 

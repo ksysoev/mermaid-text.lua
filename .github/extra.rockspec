@@ -22,9 +22,9 @@ Features:
 - Flowcharts and sequence diagrams.
 - Rows as plain strings, and as runs marked node, text or edge for the host to color.
 
-Requirements: Neovim 0.11 or later. The renderer was imported from rubric.nvim and still needs Neovim to run; plain Lua comes next. The API will change before 0.1.0.
+Requirements: Lua 5.1, LuaJIT or Lua 5.4. No dependencies.
 
-Install with rocks.nvim: :Rocks install mermaid-text.lua
+Install: luarocks install mermaid-text.lua
 
 Documentation and source: https://github.com/ksysoev/mermaid-text.lua
 Issues: https://github.com/ksysoev/mermaid-text.lua/issues]],
@@ -32,5 +32,5 @@ Issues: https://github.com/ksysoev/mermaid-text.lua/issues]],
   homepage = "https://ksysoev.github.io/mermaid-text.lua/",
   issues_url = "https://github.com/ksysoev/mermaid-text.lua/issues",
   maintainer = "Kirill Sysoev <k.sysoev@me.com>",
-  labels = { "neovim", "mermaid", "diagram" },
+  labels = { "mermaid", "diagram" },
 }
