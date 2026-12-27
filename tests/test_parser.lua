@@ -150,6 +150,22 @@ T["nodes"]["need text in their label"] = function()
   eq(err_of("graph TD\nA[open"), 'line 2: cannot parse "[open"')
 end
 
+T["nodes"]["have ids with dashes, dots and other signs"] = function()
+  for _, id in ipairs({ "my-node", "a.b", "A/b", "a-b-c", "1.5", "a+b", "a*b", "a!", "b?", "it's", "$x", "я-ж" }) do
+    eq(parse("graph TD\n" .. id .. " --> B"), {
+      direction = "TB",
+      nodes = { id .. "=" .. id, "B=B" },
+      edges = { id .. ">B" },
+    })
+    eq(parse("graph TD\nB --> " .. id .. "[Text]:::hot & c").nodes, { "B=B", id .. "=Text", "c=c" })
+  end
+end
+
+T["nodes"]["may have an id that starts like a keyword or a head"] = function()
+  eq(parse("graph TD\nend-1 --> style-a --> subgraph.b").edges, { "end-1>style-a", "style-a>subgraph.b" })
+  eq(parse("graph TD\nx-a --- o-b --> x.c").edges, { "x-a>o-b head=none", "o-b>x.c" })
+end
+
 T["nodes"]["have a shape by their brackets"] = function()
   eq(
     parse(
@@ -246,6 +262,32 @@ end
 
 T["edges"]["are separated by lines or semicolons"] = function()
   eq(parse("graph TD\nA --> B; B --> C;\n;C --> D").edges, { "A>B", "B>C", "C>D" })
+end
+
+T["edges"]["end the id right before them, also one with a dash or a dot"] = function()
+  local links = {
+    { "-->", "" },
+    { "---", " head=none" },
+    { "-.->", " line=dotted" },
+    { "-.-", " line=dotted head=none" },
+    { "==>", " line=thick" },
+    { "===", " line=thick head=none" },
+    { "--o", " head=circle" },
+    { "--x", " head=cross" },
+    { "<-->", " tail=arrow" },
+    { "---->", " length=3" },
+    { "-- yes -->", " label=yes" },
+    { "-. yes .->", " line=dotted label=yes" },
+  }
+  for _, id in ipairs({ "A", "my-node", "a.b", "a." }) do
+    for _, link in ipairs(links) do
+      eq(parse("graph TD\n" .. id .. link[1] .. "B"), {
+        direction = "TB",
+        nodes = { id .. "=" .. id, "B=B" },
+        edges = { id .. ">B" .. link[2] },
+      })
+    end
+  end
 end
 
 T["edges"]["are kept once"] = function()
@@ -447,6 +489,13 @@ T["styles"]["add the node a style is for"] = function()
   eq(parse("graph TD\nstyle one fill:#f00\nsubgraph one\n  a\nend").nodes, { "a=a" })
 end
 
+T["styles"]["are for ids with a dash or a dot too"] = function()
+  local source = "graph TD\nmy-node --> a.b\nstyle my-node fill:#fff\nclass my-node,a.b hot\n"
+  eq(parse(source .. 'click my-node "https://example.com"').nodes, { "my-node=my-node", "a.b=a.b" })
+  eq(parse("graph TD\nA\nstyle my-node fill:#fff").nodes, { "A=A", "my-node=my-node" })
+  eq(parse("graph TD\nsubgraph my-sub\n  a\nend\nstyle my-sub fill:#f00").nodes, { "a=a" })
+end
+
 T["subgraphs"] = MiniTest.new_set()
 
 T["subgraphs"]["are named by an id, an id and a title, a quoted title or words"] = function()
@@ -483,6 +532,21 @@ T["subgraphs"]["are named by an id, an id and a title, a quoted title or words"]
     "Title with spaces=Title with spaces: f",
     "six=one|two & more: g",
   })
+end
+
+T["subgraphs"]["may have an id with dashes or of several words before the title"] = function()
+  local cases = {
+    { "my-sub[Title]", "my-sub" },
+    { "my.sub [Title]", "my.sub" },
+    { "x-axis[Title]", "x-axis" },
+    { "one two[Title]", "one two" },
+    { 'one two three ["Title"]', "one two three" },
+  }
+  for _, case in ipairs(cases) do
+    eq(parse("graph TB\nsubgraph " .. case[1] .. "\na\nend").subgraphs, { case[2] .. "=Title: a" })
+  end
+  eq(parse("graph TB\nsubgraph my-sub[Title]\na\nend\nb --> my-sub").edges, { "b>my-sub" })
+  eq(parse("graph TB\nsubgraph o-one\na\nend\nb --> o-one").edges, { "b>o-one" })
 end
 
 T["subgraphs"]["end their header at a semicolon, and statements may follow it"] = function()
@@ -598,6 +662,7 @@ local SUBGRAPH_ERRORS = {
   { "a subgraph with an empty title", "subgraph one[ ]\na\nend", "line 2: a subgraph has an empty title" },
   { "text after the title", "subgraph one[T] x\na\nend", 'line 2: cannot parse "x"' },
   { "brackets in a title of words", "subgraph one two(x)\na\nend", 'line 2: cannot parse "(x)"' },
+  { "a link in the id before a title", "subgraph a --> b[T]\nc\nend", 'line 2: cannot parse "[T]"' },
   { "a markdown title", 'subgraph one["`**b**`"]\na\nend', "line 2: markdown strings are not supported yet" },
   {
     "two subgraphs of one name",
@@ -670,6 +735,8 @@ end
 
 T["unsupported syntax"] = MiniTest.new_set()
 
+local SEVERAL_LINES = "line 2: quoted texts of several lines are not supported yet"
+
 -- Every construct this package does not draw yet is an error that names its line, never a guess.
 local UNSUPPORTED = {
   { "a double circle", "A(((text)))", "line 2: node shapes are not supported yet" },
@@ -684,10 +751,22 @@ local UNSUPPORTED = {
   { "a label in bars without the closing bar", "A -->|yes B", 'line 2: cannot parse "-->|yes B"' },
   { "an invisible link", "A ~~~ B", "line 2: invisible links are not supported yet" },
   { "an edge id", "A e1@--> B", "line 2: edge ids are not supported yet" },
+  { "an edge id with a dash", "A e-1@--> B", "line 2: edge ids are not supported yet" },
   { "a direction statement", "direction LR", "line 2: direction statements are not supported yet" },
   { "text after a node", "A B", 'line 2: cannot parse "B"' },
   { "text after a label", "A[a]b", 'line 2: cannot parse "b"' },
-  { "other text", "?", 'line 2: cannot parse "?"' },
+  { "a dash without a link", "A - B", 'line 2: cannot parse "- B"' },
+  { "other text", "=", 'line 2: cannot parse "="' },
+  { "a label of several lines", 'A["first\nsecond"]', SEVERAL_LINES },
+  { "a round label of several lines", 'A("first\nsecond\nthird") --> B', SEVERAL_LINES },
+  { "a label of several lines in bars", 'A -->|"first\nsecond"| B', SEVERAL_LINES },
+  { "a label of several lines in a link", 'A -- "first\nsecond" --> B', SEVERAL_LINES },
+  { "a label of several lines in a dotted link", 'A -. "first\nsecond" .-> B', SEVERAL_LINES },
+  { "a title of several lines", 'subgraph a["first\nsecond"]\nb\nend', SEVERAL_LINES },
+  { "a quoted name of several lines", 'subgraph "first\nsecond"\nb\nend', SEVERAL_LINES },
+  { "a quoted label that nothing closes", 'A["first\nB', 'line 2: cannot parse "["first"' },
+  { "a quoted label in bars that nothing closes", 'A -->|"first| B\nC', 'line 2: cannot parse "-->|"first| B"' },
+  { "a quoted label in a link that nothing closes", 'A -- "first --> B\nC', 'line 2: cannot parse "-- "first --> B"' },
 }
 
 for _, case in ipairs(UNSUPPORTED) do

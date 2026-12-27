@@ -51,8 +51,7 @@ local M = {}
 ---@field count integer the blocks, without spaces and the root
 
 ---The position in the source: that of the flowchart's scanner, whose line is one of `lines`.
----@class mermaid_text.block.Scanner: mermaid_text.flowchart.Scanner
----@field lines string[]
+---@alias mermaid_text.block.Scanner mermaid_text.flowchart.Scanner
 
 ---A composite whose `end` is still to come.
 ---@class mermaid_text.block.Open

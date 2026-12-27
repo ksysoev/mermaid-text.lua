@@ -139,6 +139,14 @@ local ARROWS = {
   { "->", "normal", "none" },
 }
 
+---The heads of the half arrows, which are not drawn: after one or two dashes (`-|\`, `--|\`).
+---@type table<string, boolean>
+local HALF_HEADS = { ["|\\"] = true, ["|/"] = true, ["\\\\"] = true, ["//"] = true }
+
+---The heads of the half arrows in the other direction, before the dashes (`/|-`, `/|--`).
+---@type table<string, boolean>
+local HALF_TAILS = { ["/|"] = true, ["\\|"] = true, ["\\\\"] = true, ["//"] = true }
+
 ---The keywords that start another part of a block, and the block each belongs to.
 ---@type table<string, mermaid_text.sequence.BlockType>
 local DIVIDERS = { ["else"] = "alt", ["and"] = "par", option = "critical" }
@@ -512,17 +520,28 @@ local HANDLERS = {
   autonumber = autonumber,
 }
 
+---An arrow, as in ARROWS. A half arrow has no style.
+---@alias mermaid_text.sequence.Arrow { [1]: string, [2]?: mermaid_text.sequence.Style, [3]?: mermaid_text.sequence.Head }
+
 ---The arrow of a message in `head`, the part of a statement before its `:`: the first one from
 ---the left. A `-` that starts no arrow is part of a name (`web-app->>db`).
 ---@param head string
 ---@return integer|nil first the position of the arrow
----@return { [1]: string, [2]: mermaid_text.sequence.Style, [3]: mermaid_text.sequence.Head }|nil arrow
+---@return mermaid_text.sequence.Arrow|nil arrow
 local function find_arrow(head)
   local pos = 1
   while true do
     local dash = head:find("-", pos, true)
     if not dash then
       return nil
+    end
+    local dashes = head:match("^%-%-?", dash)
+    if dash > 2 and HALF_TAILS[head:sub(dash - 2, dash - 1)] then
+      return dash - 2, { head:sub(dash - 2, dash - 1) .. dashes }
+    end
+    local half = head:sub(dash + #dashes, dash + #dashes + 1)
+    if HALF_HEADS[half] then
+      return dash, { dashes .. half }
     end
     for _, arrow in ipairs(ARROWS) do
       if head:sub(dash, dash + #arrow[1] - 1) == arrow[1] then
@@ -569,6 +588,9 @@ local function message(state)
   -- Mermaid ends a name where an arrow starts: with a second arrow, this is no message.
   if not is_id(from) or not is_id(to) or find_arrow(to) then
     return cannot_parse(state)
+  end
+  if not arrow[2] then
+    return unsupported(state, "half arrows are")
   end
   participant(state, from)
   participant(state, to)

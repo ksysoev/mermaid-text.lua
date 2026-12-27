@@ -438,6 +438,8 @@ end
 T["errors"] = MiniTest.new_set()
 
 -- { the lines after the keyword, kind, message }
+local SEVERAL_LINES = "line 2: quoted texts of several lines are not supported yet"
+
 local ERRORS = {
   { "a\ndirection LR", "unsupported", "line 3: direction statements are not supported yet" },
   { "flow f\ndirection TB\na\nend", "unsupported", "line 3: direction statements are not supported yet" },
@@ -462,6 +464,13 @@ local ERRORS = {
   { "a@{ shape: Tool }", "syntax", 'line 2: "Tool" is no node shape' },
   { "b\na@{\nshape: tool", "syntax", "line 3: `@{` is not closed" },
   { 'a@{ x: "}\nb', "syntax", "line 2: `@{` is not closed" },
+  { 'a["first\nsecond"]', "unsupported", SEVERAL_LINES },
+  { 'a[/"first\nsecond"/]', "unsupported", SEVERAL_LINES },
+  { 'a -->|"first\nsecond"| b', "unsupported", SEVERAL_LINES },
+  { 'a -- "first\nsecond" --> b', "unsupported", SEVERAL_LINES },
+  { 'flow f["first\nsecond"]\na\nend', "unsupported", SEVERAL_LINES },
+  { 'a["first\nb', "syntax", 'line 2: cannot parse "["first"' },
+  { 'a -- "first --> b', "syntax", 'line 2: cannot parse "-- "first --> b"' },
   { "a ==> b", "syntax", 'line 2: cannot parse "==> b"' },
   { "a -.-> b", "syntax", 'line 2: cannot parse "> b"' },
   { "a --- b", "syntax", 'line 2: cannot parse "--- b"' },

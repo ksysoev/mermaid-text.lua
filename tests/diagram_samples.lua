@@ -798,6 +798,26 @@ flowchart TD
 ]],
   },
   {
+    name = "a flowchart with dashes and dots in its ids, and a subgraph id of several words",
+    source = [[
+flowchart LR
+    subgraph order flow[Orders]
+        my-node-->a.b
+    end
+    a.b-.->x-1/2[Done]
+    style my-node fill:#fff
+]],
+    drawing = [[
+┌─ Orders ──────────────┐
+│                       │
+│ ┌─────────┐   ┌─────┐ │   ┌──────┐
+│ │ my-node ├──►│ a.b ├┄┄┄┄►│ Done │
+│ └─────────┘   └─────┘ │   └──────┘
+│                       │
+└───────────────────────┘
+]],
+  },
+  {
     name = "sequence example 1",
     docs = { type = "sequence", example = 1 },
     source = [[
