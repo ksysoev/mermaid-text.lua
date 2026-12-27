@@ -16321,6 +16321,405 @@ venn
  └─────────────────────────────────┘
 ]],
   },
+  {
+    name = "sankey example 1",
+    docs = { type = "sankey", example = 1 },
+    source = [[
+---
+config:
+  sankey:
+    showValues: false
+---
+sankey
+
+Agricultural 'waste',Bio-conversion,124.729
+Bio-conversion,Liquid,0.597
+Bio-conversion,Losses,26.862
+Bio-conversion,Solid,280.322
+Bio-conversion,Gas,81.144
+Biofuel imports,Liquid,35
+Biomass imports,Solid,35
+Coal imports,Coal,11.606
+Coal reserves,Coal,63.965
+Coal,Solid,75.571
+District heating,Industry,10.639
+District heating,Heating and cooling - commercial,22.505
+District heating,Heating and cooling - homes,46.184
+Electricity grid,Over generation / exports,104.453
+Electricity grid,Heating and cooling - homes,113.726
+Electricity grid,H2 conversion,27.14
+Electricity grid,Industry,342.165
+Electricity grid,Road transport,37.797
+Electricity grid,Agriculture,4.412
+Electricity grid,Heating and cooling - commercial,40.858
+Electricity grid,Losses,56.691
+Electricity grid,Rail transport,7.863
+Electricity grid,Lighting & appliances - commercial,90.008
+Electricity grid,Lighting & appliances - homes,93.494
+Gas imports,Ngas,40.719
+Gas reserves,Ngas,82.233
+Gas,Heating and cooling - commercial,0.129
+Gas,Losses,1.401
+Gas,Thermal generation,151.891
+Gas,Agriculture,2.096
+Gas,Industry,48.58
+Geothermal,Electricity grid,7.013
+H2 conversion,H2,20.897
+H2 conversion,Losses,6.242
+H2,Road transport,20.897
+Hydro,Electricity grid,6.995
+Liquid,Industry,121.066
+Liquid,International shipping,128.69
+Liquid,Road transport,135.835
+Liquid,Domestic aviation,14.458
+Liquid,International aviation,206.267
+Liquid,Agriculture,3.64
+Liquid,National navigation,33.218
+Liquid,Rail transport,4.413
+Marine algae,Bio-conversion,4.375
+Ngas,Gas,122.952
+Nuclear,Thermal generation,839.978
+Oil imports,Oil,504.287
+Oil reserves,Oil,107.703
+Oil,Liquid,611.99
+Other waste,Solid,56.587
+Other waste,Bio-conversion,77.81
+Pumped heat,Heating and cooling - homes,193.026
+Pumped heat,Heating and cooling - commercial,70.672
+Solar PV,Electricity grid,59.901
+Solar Thermal,Heating and cooling - homes,19.263
+Solar,Solar Thermal,19.263
+Solar,Solar PV,59.901
+Solid,Agriculture,0.882
+Solid,Thermal generation,400.12
+Solid,Industry,46.477
+Thermal generation,Electricity grid,525.531
+Thermal generation,Losses,787.129
+Thermal generation,District heating,79.329
+Tidal,Electricity grid,9.452
+UK land based bioenergy,Bio-conversion,182.01
+Wave,Electricity grid,19.013
+Wind,Electricity grid,289.366
+]],
+    drawing = [[
+ Agricultural 'waste'    ──► Bio-conversion             ██▍              124.729
+ Bio-conversion          ──► Liquid                     ▏                  0.597
+                         ──► Losses                     ▌                 26.862
+                         ──► Solid                      █████▍           280.322
+                         ──► Gas                        █▌                81.144
+ Biofuel imports         ──► Liquid                     ▋                 35.000
+ Biomass imports         ──► Solid                      ▋                 35.000
+ Coal imports            ──► Coal                       ▎                 11.606
+ Coal reserves           ──► Coal                       █▎                63.965
+ Coal                    ──► Solid                      █▌                75.571
+ District heating        ──► Industry                   ▎                 10.639
+                         ──► Heating and cooling - co…  ▍                 22.505
+                         ──► Heating and cooling - ho…  ▉                 46.184
+ Electricity grid        ──► Over generation / exports  ██               104.453
+                         ──► Heating and cooling - ho…  ██▏              113.726
+                         ──► H2 conversion              ▌                 27.140
+                         ──► Industry                   ██████▌          342.165
+                         ──► Road transport             ▊                 37.797
+                         ──► Agriculture                ▏                  4.412
+                         ──► Heating and cooling - co…  ▊                 40.858
+                         ──► Losses                     █▏                56.691
+                         ──► Rail transport             ▏                  7.863
+                         ──► Lighting & appliances -…   █▊                90.008
+                         ──► Lighting & appliances -…   █▊                93.494
+ Gas imports             ──► Ngas                       ▊                 40.719
+ Gas reserves            ──► Ngas                       █▋                82.233
+ Gas                     ──► Heating and cooling - co…  ▏                  0.129
+                         ──► Losses                     ▏                  1.401
+                         ──► Thermal generation         ██▉              151.891
+                         ──► Agriculture                ▏                  2.096
+                         ──► Industry                   ▉                 48.580
+ Geothermal              ──► Electricity grid           ▏                  7.013
+ H2 conversion           ──► H2                         ▍                 20.897
+                         ──► Losses                     ▏                  6.242
+ H2                      ──► Road transport             ▍                 20.897
+ Hydro                   ──► Electricity grid           ▏                  6.995
+ Liquid                  ──► Industry                   ██▎              121.066
+                         ──► International shipping     ██▌              128.690
+                         ──► Road transport             ██▋              135.835
+                         ──► Domestic aviation          ▎                 14.458
+                         ──► International aviation     ███▉             206.267
+                         ──► Agriculture                ▏                  3.640
+                         ──► National navigation        ▋                 33.218
+                         ──► Rail transport             ▏                  4.413
+ Marine algae            ──► Bio-conversion             ▏                  4.375
+ Ngas                    ──► Gas                        ██▍              122.952
+ Nuclear                 ──► Thermal generation         ████████████████ 839.978
+ Oil imports             ──► Oil                        █████████▋       504.287
+ Oil reserves            ──► Oil                        ██               107.703
+ Oil                     ──► Liquid                     ███████████▋     611.990
+ Other waste             ──► Solid                      █▏                56.587
+                         ──► Bio-conversion             █▌                77.810
+ Pumped heat             ──► Heating and cooling - ho…  ███▋             193.026
+                         ──► Heating and cooling - co…  █▍                70.672
+ Solar PV                ──► Electricity grid           █▏                59.901
+ Solar Thermal           ──► Heating and cooling - ho…  ▍                 19.263
+ Solar                   ──► Solar Thermal              ▍                 19.263
+                         ──► Solar PV                   █▏                59.901
+ Solid                   ──► Agriculture                ▏                  0.882
+                         ──► Thermal generation         ███████▋         400.120
+                         ──► Industry                   ▉                 46.477
+ Thermal generation      ──► Electricity grid           ██████████       525.531
+                         ──► Losses                     ███████████████  787.129
+                         ──► District heating           █▌                79.329
+ Tidal                   ──► Electricity grid           ▏                  9.452
+ UK land based bioenergy ──► Bio-conversion             ███▌             182.010
+ Wave                    ──► Electricity grid           ▍                 19.013
+ Wind                    ──► Electricity grid           █████▌           289.366
+ ───────────────────────────────────────────────────────────────────────────────
+ Totals                                    in       out
+ Agricultural 'waste'                   0.000   124.729
+ Bio-conversion                       388.924   388.925
+ Liquid                               647.587   647.587
+ Losses                               878.325     0.000
+ Solid                                447.480   447.479
+ Gas                                  204.096   204.097
+ Biofuel imports                        0.000    35.000
+ Biomass imports                        0.000    35.000
+ Coal imports                           0.000    11.606
+ Coal                                  75.571    75.571
+ Coal reserves                          0.000    63.965
+ District heating                      79.329    79.328
+ Industry                             568.927     0.000
+ Heating and cooling - commercial     134.164     0.000
+ Heating and cooling - homes          372.199     0.000
+ Electricity grid                     917.271   918.607
+ Over generation / exports            104.453     0.000
+ H2 conversion                         27.140    27.139
+ Road transport                       194.529     0.000
+ Agriculture                           11.030     0.000
+ Rail transport                        12.276     0.000
+ Lighting & appliances - commercial    90.008     0.000
+ Lighting & appliances - homes         93.494     0.000
+ Gas imports                            0.000    40.719
+ Ngas                                 122.952   122.952
+ Gas reserves                           0.000    82.233
+ Thermal generation                  1391.989  1391.989
+ Geothermal                             0.000     7.013
+ H2                                    20.897    20.897
+ Hydro                                  0.000     6.995
+ International shipping               128.690     0.000
+ Domestic aviation                     14.458     0.000
+ International aviation               206.267     0.000
+ National navigation                   33.218     0.000
+ Marine algae                           0.000     4.375
+ Nuclear                                0.000   839.978
+ Oil imports                            0.000   504.287
+ Oil                                  611.990   611.990
+ Oil reserves                           0.000   107.703
+ Other waste                            0.000   134.397
+ Pumped heat                            0.000   263.698
+ Solar PV                              59.901    59.901
+ Solar Thermal                         19.263    19.263
+ Solar                                  0.000    79.164
+ Tidal                                  0.000     9.452
+ UK land based bioenergy                0.000   182.010
+ Wave                                   0.000    19.013
+ Wind                                   0.000   289.366
+]],
+  },
+  {
+    name = "sankey example 2",
+    docs = { type = "sankey", example = 2 },
+    source = [[
+sankey
+
+%% source,target,value
+Electricity grid,Over generation / exports,104.453
+Electricity grid,Heating and cooling - homes,113.726
+Electricity grid,H2 conversion,27.14
+]],
+    drawing = [[
+ Electricity grid ──► Over generation / exports    ███████████████████▎  104.453
+                  ──► Heating and cooling - homes  █████████████████████ 113.726
+                  ──► H2 conversion                █████                  27.140
+ ───────────────────────────────────────────────────────────────────────────────
+ Totals                            in      out
+ Electricity grid               0.000  245.319
+ Over generation / exports    104.453    0.000
+ Heating and cooling - homes  113.726    0.000
+ H2 conversion                 27.140    0.000
+]],
+  },
+  {
+    name = "sankey example 3",
+    docs = { type = "sankey", example = 3 },
+    source = [[
+sankey
+
+Bio-conversion,Losses,26.862
+
+Bio-conversion,Solid,280.322
+
+Bio-conversion,Gas,81.144
+]],
+    drawing = [[
+ Bio-conversion ──► Losses  ████▎                                         26.862
+                ──► Solid   ████████████████████████████████████████████ 280.322
+                ──► Gas     ████████████▊                                 81.144
+ ───────────────────────────────────────────────────────────────────────────────
+ Totals               in      out
+ Bio-conversion    0.000  388.328
+ Losses           26.862    0.000
+ Solid           280.322    0.000
+ Gas              81.144    0.000
+]],
+  },
+  {
+    name = "sankey example 4",
+    docs = { type = "sankey", example = 4 },
+    source = [[
+sankey
+
+Pumped heat,"Heating and cooling, homes",193.026
+Pumped heat,"Heating and cooling, commercial",70.672
+]],
+    drawing = [[
+ Pumped heat ──► Heating and cooling, homes       ██████████████████████ 193.026
+             ──► Heating and cooling, commercial  ████████                70.672
+ ───────────────────────────────────────────────────────────────────────────────
+ Totals                                in      out
+ Pumped heat                        0.000  263.698
+ Heating and cooling, homes       193.026    0.000
+ Heating and cooling, commercial   70.672    0.000
+]],
+  },
+  {
+    name = "sankey example 5",
+    docs = { type = "sankey", example = 5 },
+    source = [[
+sankey
+
+Pumped heat,"Heating and cooling, ""homes""",193.026
+Pumped heat,"Heating and cooling, ""commercial""",70.672
+]],
+    drawing = [[
+ Pumped heat ──► Heating and cooling, "homes"       ████████████████████ 193.026
+             ──► Heating and cooling, "commercial"  ███████▍              70.672
+ ───────────────────────────────────────────────────────────────────────────────
+ Totals                                  in      out
+ Pumped heat                          0.000  263.698
+ Heating and cooling, "homes"       193.026    0.000
+ Heating and cooling, "commercial"   70.672    0.000
+]],
+  },
+  {
+    name = "sankey example 6",
+    docs = { type = "sankey", example = 6 },
+    source = [[
+---
+config:
+  sankey:
+    showValues: false
+    labelStyle: outlined
+---
+sankey
+
+Electricity grid,Heating and cooling - homes,113.726
+Electricity grid,Industry,342.165
+Electricity grid,Losses,56.691
+]],
+    drawing = [[
+ Electricity grid ──► Heating and cooling - homes  ███████               113.726
+                  ──► Industry                     █████████████████████ 342.165
+                  ──► Losses                       ███▌                   56.691
+ ───────────────────────────────────────────────────────────────────────────────
+ Totals                            in      out
+ Electricity grid               0.000  512.582
+ Heating and cooling - homes  113.726    0.000
+ Industry                     342.165    0.000
+ Losses                        56.691    0.000
+]],
+  },
+  {
+    name = "sankey example 7",
+    docs = { type = "sankey", example = 7 },
+    source = [[
+---
+config:
+  sankey:
+    showValues: false
+    nodeWidth: 15
+    nodePadding: 20
+---
+sankey
+
+Electricity grid,Heating and cooling - homes,113.726
+Electricity grid,Industry,342.165
+Electricity grid,Losses,56.691
+]],
+    drawing = [[
+ Electricity grid ──► Heating and cooling - homes  ███████               113.726
+                  ──► Industry                     █████████████████████ 342.165
+                  ──► Losses                       ███▌                   56.691
+ ───────────────────────────────────────────────────────────────────────────────
+ Totals                            in      out
+ Electricity grid               0.000  512.582
+ Heating and cooling - homes  113.726    0.000
+ Industry                     342.165    0.000
+ Losses                        56.691    0.000
+]],
+  },
+  {
+    name = "sankey example 8",
+    docs = { type = "sankey", example = 8 },
+    source = [[
+---
+config:
+  sankey:
+    showValues: false
+    nodeColors:
+      Electricity grid: "#4e79a7"
+      Industry: "#e15759"
+      Losses: "#bab0ab"
+---
+sankey
+
+Electricity grid,Heating and cooling - homes,113.726
+Electricity grid,Industry,342.165
+Electricity grid,Losses,56.691
+]],
+    drawing = [[
+ Electricity grid ──► Heating and cooling - homes  ███████               113.726
+                  ──► Industry                     █████████████████████ 342.165
+                  ──► Losses                       ███▌                   56.691
+ ───────────────────────────────────────────────────────────────────────────────
+ Totals                            in      out
+ Electricity grid               0.000  512.582
+ Heating and cooling - homes  113.726    0.000
+ Industry                     342.165    0.000
+ Losses                        56.691    0.000
+]],
+  },
+  {
+    name = "a sankey diagram with wide characters and names that are cut",
+    width = 40,
+    source = [[
+sankey-beta
+%% exports of tea, in tonnes
+京都,"東京, 大阪",40.5
+京都,"The ""Tea"" House",12.25
+Shizuoka,"東京, 大阪",96
+Shizuoka,Lost on the way there,0
+]],
+    drawing = [[
+ 京都     ──► 東京, 大阪    ██▌    40.50
+          ──► The "Tea" H…  ▊      12.25
+ Shizuoka ──► 東京, 大阪    ██████ 96.00
+          ──► Lost on the…          0.00
+ ───────────────────────────────────────
+ Totals                     in    out
+ 京都                     0.00  52.75
+ 東京, 大阪             136.50   0.00
+ The "Tea" House         12.25   0.00
+ Shizuoka                 0.00  96.00
+ Lost on the way there    0.00   0.00
+]],
+  },
 }
 
 -- Each text above ends with a line break, so that its closing bracket has a line of its own.

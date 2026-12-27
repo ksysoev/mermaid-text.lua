@@ -50,6 +50,8 @@ local treemap = require("mermaid_text.treemap")
 local treemap_layout = require("mermaid_text.treemap_layout")
 local venn = require("mermaid_text.venn")
 local venn_layout = require("mermaid_text.venn_layout")
+local sankey = require("mermaid_text.sankey")
+local sankey_layout = require("mermaid_text.sankey_layout")
 local railroad = require("mermaid_text.railroad")
 local railroad_abnf = require("mermaid_text.railroad_abnf")
 local railroad_ebnf = require("mermaid_text.railroad_ebnf")
@@ -315,6 +317,12 @@ local KINDS = {
   { "a treemap with a negative value", 'treemap\n"a": -1', "syntax" },
   { "a treemap of too many nodes", "treemap" .. ('\n"a": 1'):rep(501), "too_large" },
   { "a treemap of too many rows", 'treemap\n"a": 1\ntitle ' .. ("a "):rep(40000), "too_large" },
+  { "a sankey diagram that does not parse", "sankey\na,b", "syntax" },
+  { "a sankey diagram with a value that is no number", "sankey\na,b,c", "syntax" },
+  { "a sankey diagram without flows", "sankey", "syntax" },
+  { "a sankey diagram with a block of YAML in it", "sankey\n---\na: b\n---\na,b,1", "unsupported" },
+  { "a sankey diagram with a value too large for a number", "sankey\na,b,1e999", "too_large" },
+  { "a sankey diagram of too many flows", "sankey" .. ("\na,b,1"):rep(501), "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
@@ -417,6 +425,8 @@ local THROWS = {
   { "the treemap layout", treemap_layout, "draw", 'treemap\n"a": 1' },
   { "the Venn parser", venn, "parse", "venn\nset A" },
   { "the Venn layout", venn_layout, "draw", "venn\nset A" },
+  { "the sankey parser", sankey, "parse", "sankey\na,b,1" },
+  { "the sankey layout", sankey_layout, "draw", "sankey\na,b,1" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
@@ -482,7 +492,7 @@ local UNTYPED = {
   { "a blank source", " \n\t\n\194\160", "syntax", "the diagram is empty" },
   { "a source of only comments", "%% one\n\n  %% two", "syntax", "the diagram is empty" },
   { "an unknown first word", "\nfoo bar", "unsupported", '"foo" is not supported' },
-  { "a type not drawn yet", "%% x\nsankey\na,b,1", "unsupported", '"sankey" is not supported' },
+  { "a word of no type after a comment", "%% x\nchart\na,b,1", "unsupported", '"chart" is not supported' },
   { "a long first word", ("x"):rep(30), "unsupported", '"' .. ("x"):rep(20) .. '…" is not supported' },
   { "a word with an alias's end", "foo-beta TD", "unsupported", '"foo-beta" is not supported' },
   {
@@ -520,6 +530,7 @@ for _, case in ipairs(UNTYPED) do
       wardley,
       treemap,
       venn,
+      sankey,
       journey,
       eventmodeling,
       railroad,

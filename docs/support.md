@@ -1,8 +1,8 @@
 # Supported diagram types
 
 The 34 diagram types of Mermaid v13.0.0 and what this package does with each. A type is a page of Mermaid's
-documentation; JSON and YAML diagrams share one and have a row each. The types that are not drawn give an error of the kind
-`unsupported`; for them, the last column is the plan, which may change until the type is drawn.
+documentation; JSON and YAML diagrams share one and have a row each. All of them are drawn. The last column says
+how, and what of each is not drawn.
 
 In Mermaid the bare keyword is the official one, and the form with `-beta`, where there is one, is an alias of it. This
 package reads a keyword of every type it draws with `-beta` too.
@@ -923,7 +923,7 @@ what there is. The numbers that Mermaid gives the messages are not drawn either.
 ## Charts
 
 A chart fills a width in cells. Its series are told apart by the fills `█ ▓ ▒ ░` and a legend. Four types have no
-faithful shape in text, so a substitute shows their data, or will: pie, radar, venn and sankey.
+faithful shape in text, so a substitute shows their data: pie, radar, venn and sankey.
 
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
@@ -935,7 +935,7 @@ faithful shape in text, so a substitute shows their data, or will: pie, radar, v
 | [Pie](https://mermaid.js.org/syntax/pie.html) | `pie`, `pie-beta` | yes | Substitute: a bar for each slice, with its percentage, as wide as [`opts.width`](../README.md#width). [Not drawn](#pie): the circle and its hole, the colors, a highlighted slice |
 | [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | yes | Substitute: a group of bars for each axis, one bar with its value for each curve, as wide as [`opts.width`](../README.md#width). [Not drawn](#radar): the axes around a point, the graticule and its ticks, the colors |
 | [Venn](https://mermaid.js.org/syntax/venn.html) | `venn`, `venn-beta` | yes | Substitute: a list of the regions in a frame, each with its sets, label, size and texts, at most as wide as [`opts.width`](../README.md#width). [Not drawn](#venn): the circles and how they overlap, the colors |
-| [Sankey](https://mermaid.js.org/syntax/sankey.html) | `sankey`, `sankey-beta` | no | Substitute: a list of the flows by source, with bars proportional to their values |
+| [Sankey](https://mermaid.js.org/syntax/sankey.html) | `sankey`, `sankey-beta` | yes | Substitute: a list of the flows by source, with bars proportional to their values, and a table of the totals of the nodes, as wide as [`opts.width`](../README.md#width). [Not drawn](#sankey): the bands between the nodes, the colors |
 
 ### Gantt
 
@@ -1381,3 +1381,50 @@ Not drawn: the circles, how large they are and how they overlap, the overlaps th
 needs quotes, in Mermaid too (`font-family:"Open Text Sans"`). Mermaid has no other styling in Venn diagrams. Here `classDef`, `class`,
 `linkStyle`, `click`, `link` and `links` are ignored too, and so are a class (`:::name`) and an icon (`::icon(...)`) after an
 id, a label or a size.
+
+### Sankey
+
+```text
+ Coal ──► Electricity  █████████████████████ 127.9
+      ──► Industry     █████                  30.1
+ Gas  ──► Electricity  ████████▍              51.0
+ ─────────────────────────────────────────────────
+ Totals          in    out
+ Coal           0.0  158.0
+ Electricity  178.9    0.0
+ Industry      30.1    0.0
+ Gas            0.0   51.0
+```
+
+The flows by source, in the order of the first flow of each, with a bar and the value for every one. Below them is a table of
+the nodes, in the order in which they are first named, with the sums of what flows in and out of them. The drawing is as wide
+as [`opts.width`](../README.md#width).
+
+All bars are on one scale, exact to an eighth of a cell, and the one of the largest flow takes all the room that the texts
+leave. A flow of 0 has none. A quarter of what the arrows and the numbers leave is kept for the bars. Names that do not fit in
+the rest are cut with `…`, so two of them may look the same in a narrow drawing; the table has more room for them.
+
+All numbers have as many decimals as the value that has the most, but not more than three, so that the totals are the sums of
+the values above. One that would be rounded to 0 is shown as `<0.001`, and one from 10^15 on with an exponent.
+
+As in Mermaid, the body is CSV with the three columns source, target and value. A name with a comma, a quote or a line break
+is in double quotes, with `""` for a quote. Empty lines are skipped, and a flow that is there twice is drawn twice. Unlike in
+Mermaid, a name may have any characters, not only those of ASCII, there may be white space around quotes, and flows may go
+around in a circle. The value must be a number as a whole, such as `12.5` or `1.5e3`, where Mermaid leaves out what follows
+one and so reads `"1,000"` as 1. A negative one, which Mermaid draws as 0, is an error of the kind `syntax`, like a missing
+one. A value or a total too large for a number (from about 1.8 * 10^308 on) is an error of the kind `too_large`.
+
+A blank name is shown as `""`.
+
+A comment is a line that starts with `%%`, or follows a value. In a name `%%` is text, but as in
+Mermaid, a line of it that starts with `%%` is a comment.
+
+The title of the front matter is drawn above the flows. Mermaid does not show it.
+
+Not drawn: the bands between the nodes, and the colors. The `config` is ignored: `linkColor`, `nodeAlignment`, `nodeColors`,
+the sizes, `prefix` and `suffix`, and `showValues`, as the values are always shown. Mermaid has no styling in sankey diagrams.
+Here `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, unless the line is a flow, and so
+are a class (`:::name`) and an icon (`::icon(...)`) after a name or a value. A `class` statement with several nodes needs a
+`classDef` of its class.
+
+A block between two lines `---` below the keyword, which Mermaid skips, is an error of the kind `unsupported`.

@@ -17,8 +17,9 @@
 --- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
 --- In a C4 diagram the brackets of a macro hold text too, but not the braces of a boundary.
 --- In an architecture diagram quotes, `'` too, and brackets hold text, but not its lines (`a:R -- L:b`).
---- In a use case diagram and a kanban board only comments on a line of their own are taken out: their parsers, which
---- know where a statement ends and what is a label, a stereotype or metadata, skip those after a statement.
+--- In a use case and a sankey diagram and a kanban board only comments on a line of their own are taken out: their
+--- parsers, which know where a statement ends and what is a label, a stereotype, metadata or a name, skip those after a
+--- statement.
 --- In a git graph, a packet or a cynefin diagram and a pie chart only quotes hold text, `'` too, with escapes and over
 --- several lines.
 --- In a quadrant chart only double quotes hold text, over several lines, and none do in a title.
@@ -71,7 +72,7 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of an ER diagram, among those of a C4 diagram, among those of a use case diagram or a kanban board, among those of an
+---of an ER diagram, among those of a C4 diagram, among those of a use case or a sankey diagram or a kanban board, among those of an
 ---architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
 ---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
 ---graph, among those of a packet diagram, among those of a cynefin diagram, among those of a pie chart, among those
@@ -85,7 +86,7 @@ local PLACE_WORDS = {
   quotes = { "erDiagram" },
   macros = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment" },
   services = { "architecture" },
-  usecases = { "usecase", "kanban" },
+  usecases = { "usecase", "kanban", "sankey" },
   names = { "treeView" },
   classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
@@ -580,7 +581,7 @@ local function find_skipped(line, place)
   end
 end
 
----The first thing in `line` of a use case diagram or a kanban board that draws nothing in any type. Only a directive may be anywhere: a
+---The first thing in `line` of a use case or a sankey diagram or a kanban board that draws nothing in any type. Only a directive may be anywhere: a
 ---comment and a text for screen readers are lines of their own.
 ---@param line string
 ---@param at_start boolean whether nothing is kept of what was before `line` on its line
