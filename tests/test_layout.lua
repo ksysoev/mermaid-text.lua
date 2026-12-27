@@ -2645,8 +2645,32 @@ local function crowded_graph(random, direction)
   return graph
 end
 
-for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
-  T["invariants"]["hold for generated graphs with self-loops and parallel edges drawn " .. direction] = function()
+-- Such a graph with an edge from the first node to itself and some notes, one of them on its right.
+local function noted_graph(random, direction)
+  local graph = crowded_graph(random, direction)
+  local texts = { { "n" }, { "A longer note" }, { "a", "b", "c", "d", "e" } }
+  graph:add_edge("N1", "N1", { line = "normal", head = "arrow", length = 1, label = EDGE_LABELS[random(1, 8)] })
+  graph:add_note("N1", "right", texts[random(1, #texts)])
+  for _ = 1, random(0, 3) do
+    local node = graph.nodes[random(1, #graph.nodes)]
+    graph:add_note(node.id, random(1, 3) == 1 and "left" or "right", texts[random(1, #texts)])
+  end
+  return graph
+end
+
+for _, case in ipairs({
+  { "TB", crowded_graph, "" },
+  { "BT", crowded_graph, "" },
+  { "LR", crowded_graph, "" },
+  { "RL", crowded_graph, "" },
+  { "TB", noted_graph, "with notes, " },
+  { "BT", noted_graph, "with notes, " },
+  { "LR", noted_graph, "with notes, " },
+  { "RL", noted_graph, "with notes, " },
+}) do
+  local direction, generated_graph, what = case[1], case[2], case[3]
+  local name = ("hold for generated graphs with self-loops and parallel edges, %sdrawn %s"):format(what, direction)
+  T["invariants"][name] = function()
     local seed = 20261228
     local function random(low, high)
       seed = (seed * 1103515245 + 12345) % 2147483648
@@ -2654,7 +2678,7 @@ for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
     end
     local drawn = 0
     for _ = 1, 300 do
-      local graph = crowded_graph(random, direction)
+      local graph = generated_graph(random, direction)
       local found = problem(graph)
       if found ~= "the graph is not drawn: a link to a subgraph would not end at its frame" then
         drawn = drawn + 1

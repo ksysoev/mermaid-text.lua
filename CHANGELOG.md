@@ -134,6 +134,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   drawn in both types.
 - The dashed line of a note in a state, class or use case diagram always meets the note beside its text. It met a corner of
   some notes of one line, next to something taller.
+- The dashed line of a note in a state or use case diagram is also drawn when the state, use case or actor has an edge to
+  itself: it runs past that edge, and the box is a row or a column larger where it needs one.
 
 ## 0.1.0
 
