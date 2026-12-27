@@ -1,8 +1,9 @@
 -- The examples of Mermaid's documentation (https://mermaid.js.org, MIT), for each type of
 -- lua/mermaid_text/init.lua. An example that uses only syntax this package draws is in tests/diagram_samples.lua,
 -- with its expected drawing and its number on the page, in `docs`: it must be drawn. Any other is in the
--- list tests/docs/<type>.lua, with the reason: it must be `unsupported`, for that reason. The modules touch no
--- buffer: the cases run in the runner, without a child Neovim.
+-- list tests/docs/<type>.lua, with the reason: it must be `unsupported`, for that reason. For a type in TOTALS,
+-- every example of the page must be in one of the two, once. The modules touch no buffer: the cases run in the
+-- runner, without a child Neovim.
 
 local MiniTest = require("mini.test")
 
@@ -27,6 +28,55 @@ local eq = MiniTest.expect.equality
 ---An example that is not drawn, or several with one reason: their numbers on the page, the lines of one, or
 ---of what stops it, and the message of the error.
 ---@alias mermaid_text.test.Unsupported { [1]: string, [2]: string[], [3]: string }
+
+---How many examples the page of a type has, in Mermaid 13. The types that are not here may leave some out.
+---@type table<string, integer>
+local TOTALS = {
+  flowchart = 116,
+}
+
+---What is wrong with the numbers of a page's examples, each of which must be there once: nothing when the list is
+---empty.
+---@param total integer how many examples the page has
+---@param entries string[] numbers, ranges and lists of both, such as "14", "23-71" and "5, 106"
+---@return string[]
+local function numbering_problems(total, entries)
+  local problems = {}
+  local counts = {}
+  for _, entry in ipairs(entries) do
+    for part in vim.gsplit(entry, ",", { plain = true }) do
+      local number = vim.trim(part)
+      local first, last = number:match("^(%d+)%-(%d+)$")
+      if not first then
+        first = number:match("^%d+$")
+        last = first
+      end
+      first, last = tonumber(first), tonumber(last)
+      if not first or not last or first > last then
+        problems[#problems + 1] = ("cannot read %q"):format(entry)
+      else
+        for example = first, last do
+          counts[example] = (counts[example] or 0) + 1
+        end
+      end
+    end
+  end
+  for example = 1, total do
+    if not counts[example] then
+      problems[#problems + 1] = ("%d is missing"):format(example)
+    end
+  end
+  local numbers = vim.tbl_keys(counts)
+  table.sort(numbers)
+  for _, example in ipairs(numbers) do
+    if example < 1 or example > total then
+      problems[#problems + 1] = ("%d is not on the page"):format(example)
+    elseif counts[example] > 1 then
+      problems[#problems + 1] = ("%d is there %d times"):format(example, counts[example])
+    end
+  end
+  return problems
+end
 
 ---What else must hold for a drawn example, by type.
 ---@type table<string, fun(source: string)>
@@ -95,9 +145,11 @@ for _, kind in ipairs(mermaid.TYPES) do
   T[name] = MiniTest.new_set()
 
   local drawn = 0
+  local numbers = {}
   for _, sample in ipairs(samples) do
     if sample.docs and sample.docs.type == name then
       drawn = drawn + 1
+      numbers[#numbers + 1] = tostring(sample.docs.example)
       T[name]["draws example " .. sample.docs.example] = function()
         local diagram, err = render(sample.source)
         eq(err, nil)
@@ -116,11 +168,40 @@ for _, kind in ipairs(mermaid.TYPES) do
   ---@type mermaid_text.test.Unsupported[]
   local unsupported = require("tests.docs." .. name)
   for _, example in ipairs(unsupported) do
+    numbers[#numbers + 1] = example[1]
     T[name]["does not draw example " .. example[1]] = function()
       local diagram, err = render(table.concat(example[2], "\n"))
       eq({ diagram, err }, { nil, { kind = "unsupported", message = example[3] } })
     end
   end
+
+  if TOTALS[name] then
+    T[name]["has every example of the page once"] = function()
+      eq(numbering_problems(TOTALS[name], numbers), {})
+    end
+  end
+end
+
+T["numbering_problems()"] = MiniTest.new_set({
+  parametrize = {
+    { { "1", "2-4", "5, 6" }, {} },
+    { { "5, 2-4", "6", "1" }, {} },
+    { { "1", "3-4", "6" }, { "2 is missing", "5 is missing" } },
+    { { "1-6", "2" }, { "2 is there 2 times" } },
+    { { "1-4", "3-6" }, { "3 is there 2 times", "4 is there 2 times" } },
+    { { "0-7" }, { "0 is not on the page", "7 is not on the page" } },
+    { { "1-6", "9, 9" }, { "9 is not on the page" } },
+    { { "1-5", "6a" }, { 'cannot read "6a"', "6 is missing" } },
+    { { "1-4", "6-5" }, { 'cannot read "6-5"', "5 is missing", "6 is missing" } },
+    { { "1-6," }, { 'cannot read "1-6,"' } },
+  },
+})
+
+T["numbering_problems()"]["finds what is missing, repeated, not on the page or not a number"] = function(
+  entries,
+  expected
+)
+  eq(numbering_problems(6, entries), expected)
 end
 
 T["samples are of types that are drawn"] = function()
