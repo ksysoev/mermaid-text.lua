@@ -287,7 +287,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
 | [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | no | A tree that grows to the right from its root |
-| [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | no | A tree of lines downwards, like a listing of folders |
+| [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | yes | A tree of lines downwards, like a listing of folders, with the descriptions in a column. [Not drawn](#treeview): icons, highlights, markdown strings, quoted texts of several lines |
 | [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | no | Columns side by side, with a box for each task |
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | no | A list down a vertical line, a point for each period |
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | no | Tasks by section, each with its score as a bar and its actors |
@@ -299,6 +299,38 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
+
+### TreeView
+
+```text
+├── src/
+│   ├── index.ts  entry point
+│   └── utils.ts
+└── README.md     read me first
+```
+
+The levels are given by indentation, or by connectors: `├──`, `└──` and `│`, or the heavy `┣━━`, `┗━━` and `┃`. A
+diagram with a connector at the start of any line is read the second way. A single root has no connector, several have
+one each. A description (`## text`) is drawn in a column beside all names, and a `title` statement before the first
+entry above the tree. Names are drawn as they are written, with their spaces and the `/` of a directory; a `<br>` in one
+is text.
+
+The levels are checked, where Mermaid takes any indentation. Each of these is an error of the kind `syntax`:
+
+- tabs and spaces mixed in the indentation, on one line or in the diagram (among connectors, a tab goes to the next
+  multiple of four columns);
+- an entry further below its parent than the first step to the right in the diagram, which skips a level;
+- an entry to the left of the one above it that is in line with no level above;
+- in a diagram with connectors, an indented name without one.
+
+Icons (`icon(name)`) and classes (`:::name`) are ignored, so `:::highlight` marks nothing. The styling statements of
+other diagrams are names to Mermaid here. This package ignores them when they are complete: `classDef name fill:#f00`,
+`style name fill:#f00`, `click name "url"` (or `href`, `call`), and `class name other` when `other` has a
+`classDef`. In quotes, such a text is a name. As in the other types, ` %%` ends a name or a description, where to Mermaid
+it is text; in quotes, a name keeps it.
+
+Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), quoted texts of several lines
+and blank names.
 
 ## Charts
 

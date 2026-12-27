@@ -9,10 +9,10 @@
 -- https://mermaid.js.org/syntax/requirementDiagram.html,
 -- https://mermaid.js.org/syntax/classDiagram.html, https://mermaid.js.org/syntax/entityRelationshipDiagram.html,
 -- https://mermaid.js.org/syntax/swimlanes.html, https://mermaid.js.org/syntax/c4.html,
--- https://mermaid.js.org/syntax/usecase.html, https://mermaid.js.org/syntax/agentflow.html and
--- https://mermaid.js.org/syntax/block.html, MIT) that use only syntax this package draws. They
--- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
--- code block. The other diagrams are our own.
+-- https://mermaid.js.org/syntax/usecase.html, https://mermaid.js.org/syntax/agentflow.html,
+-- https://mermaid.js.org/syntax/block.html and https://mermaid.js.org/syntax/treeView.html, MIT) that use only syntax
+-- this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of
+-- the page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -7809,6 +7809,395 @@ block
 │  ╰────────╯    └────────┘  │    │           │
 │                            │    │           │
 └────────────────────────────┘    └───────────┘
+]],
+  },
+  {
+    name = "treeview example 1",
+    docs = { type = "treeview", example = 1 },
+    source = [[
+treeView
+    my-project/
+        src/
+            index.js
+        package.json
+        README.md
+]],
+    drawing = [[
+my-project/
+├── src/
+│   └── index.js
+├── package.json
+└── README.md
+]],
+  },
+  {
+    name = "treeview example 2",
+    docs = { type = "treeview", example = 2 },
+    source = [[
+treeView
+    "my project"
+        "folder with spaces"
+            "file.js"
+]],
+    drawing = [[
+my project
+└── folder with spaces
+    └── file.js
+]],
+  },
+  {
+    name = "treeview example 3",
+    docs = { type = "treeview", example = 3 },
+    source = [[
+treeView
+├── src/
+│   ├── index.ts
+│   └── utils.ts
+├── package.json
+└── README.md
+]],
+    drawing = [[
+├── src/
+│   ├── index.ts
+│   └── utils.ts
+├── package.json
+└── README.md
+]],
+  },
+  {
+    name = "treeview example 4",
+    docs = { type = "treeview", example = 4 },
+    source = [[
+treeView
+├── src/
+│   ├── App.tsx :::highlight icon(logos:react) ## main component
+│   └── index.ts ## entry point
+├── .env ## environment variables
+├── Dockerfile
+└── package.json
+]],
+    drawing = [[
+├── src/
+│   ├── App.tsx   main component
+│   └── index.ts  entry point
+├── .env          environment variables
+├── Dockerfile
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 5",
+    docs = { type = "treeview", example = 5 },
+    source = [[
+treeView
+├── packages/
+│   ├── mermaid/
+│   │   ├── src/
+│   │   │   ├── parser.ts
+│   │   │   └── renderer.ts
+│   │   └── package.json
+│   └── parser/
+│       └── src/
+└── README.md
+]],
+    drawing = [[
+├── packages/
+│   ├── mermaid/
+│   │   ├── src/
+│   │   │   ├── parser.ts
+│   │   │   └── renderer.ts
+│   │   └── package.json
+│   └── parser/
+│       └── src/
+└── README.md
+]],
+  },
+  {
+    name = "treeview example 6",
+    docs = { type = "treeview", example = 6 },
+    source = [[
+treeView
+    src/
+        App.tsx :::highlight
+        index.js
+    package.json
+]],
+    drawing = [[
+├── src/
+│   ├── App.tsx
+│   └── index.js
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 7",
+    docs = { type = "treeview", example = 7 },
+    source = [[
+treeView
+    src/
+        index.js ## app entry point
+        config.ts ## runtime configuration
+    package.json ## project manifest
+]],
+    drawing = [[
+├── src/
+│   ├── index.js   app entry point
+│   └── config.ts  runtime configuration
+└── package.json   project manifest
+]],
+  },
+  {
+    name = "treeview example 8",
+    docs = { type = "treeview", example = 8 },
+    source = [[
+---
+config:
+  treeView:
+    showIcons: true
+---
+treeView
+    src/
+        index.js
+    package.json
+]],
+    drawing = [[
+├── src/
+│   └── index.js
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 9",
+    docs = { type = "treeview", example = 9 },
+    source = [[
+---
+config:
+  treeView:
+    showIcons: true
+    defaultIconPack: material-icon-theme
+    filenameIcons:
+      Dockerfile: docker
+    extensionIcons:
+      .ts: typescript
+      .tsx: react-ts
+      .txt: none
+---
+treeView
+    src/
+        App.tsx
+        utils.ts
+    Dockerfile
+    notes.txt
+    README.md
+]],
+    drawing = [[
+├── src/
+│   ├── App.tsx
+│   └── utils.ts
+├── Dockerfile
+├── notes.txt
+└── README.md
+]],
+  },
+  {
+    name = "treeview example 10",
+    docs = { type = "treeview", example = 10 },
+    source = [[
+treeView
+    src/
+        App.tsx icon(logos:react)
+        index.js
+    package.json
+]],
+    drawing = [[
+├── src/
+│   ├── App.tsx
+│   └── index.js
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 11",
+    docs = { type = "treeview", example = 11 },
+    source = [[
+---
+config:
+  treeView:
+    showIcons: true
+---
+treeView
+    src/
+        index.js icon(none)
+    package.json
+]],
+    drawing = [[
+├── src/
+│   └── index.js
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 12",
+    docs = { type = "treeview", example = 12 },
+    source = [[
+treeView
+    my-project/
+        src/
+            App.tsx :::highlight icon(logos:react) ## main component
+            index.js ## entry point
+        .env ## environment variables
+        Dockerfile
+        package.json
+]],
+    drawing = [[
+my-project/
+├── src/
+│   ├── App.tsx   main component
+│   └── index.js  entry point
+├── .env          environment variables
+├── Dockerfile
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 13",
+    docs = { type = "treeview", example = 13 },
+    source = [[
+treeView
+    %% Generated files — do not edit
+    src/
+        generated/
+        index.js
+]],
+    drawing = [[
+src/
+├── generated/
+└── index.js
+]],
+  },
+  {
+    name = "treeview example 14",
+    docs = { type = "treeview", example = 14 },
+    source = [[
+treeView
+    "packages"
+        "mermaid"
+            "src"
+        "parser"
+]],
+    drawing = [[
+packages
+├── mermaid
+│   └── src
+└── parser
+]],
+  },
+  {
+    name = "treeview example 15",
+    docs = { type = "treeview", example = 15 },
+    source = [[
+treeView
+    🚀 rocket-app/
+        📦 packages/
+            🎨 ui/
+            🛠️ utils/
+        🧪 tests/
+        📝 README.md
+        ⚙️ config.yaml
+]],
+    drawing = [[
+🚀 rocket-app/
+├── 📦 packages/
+│   ├── 🎨 ui/
+│   └── 🛠️ utils/
+├── 🧪 tests/
+├── 📝 README.md
+└── ⚙️ config.yaml
+]],
+  },
+  {
+    name = "treeview example 16",
+    docs = { type = "treeview", example = 16 },
+    source = [[
+---
+config:
+    treeView:
+        rowIndent: 80
+        lineThickness: 3
+    themeVariables:
+        treeView:
+            labelFontSize: '20px'
+            labelColor: '#FF0000'
+            lineColor: '#00FF00'
+---
+treeView
+    "packages"
+        "mermaid"
+            "src"
+        "parser"
+]],
+    drawing = [[
+packages
+├── mermaid
+│   └── src
+└── parser
+]],
+  },
+  {
+    name = "treeview last child with children",
+    source = [[
+treeView
+    docs/
+        guide/
+            install.md
+            usage.md
+        index.md
+    lua/
+        mermaid/
+            init.lua
+    LICENSE
+    tests/
+        unit/
+            parser_spec.lua
+]],
+    drawing = [[
+├── docs/
+│   ├── guide/
+│   │   ├── install.md
+│   │   └── usage.md
+│   └── index.md
+├── lua/
+│   └── mermaid/
+│       └── init.lua
+├── LICENSE
+└── tests/
+    └── unit/
+        └── parser_spec.lua
+]],
+  },
+  {
+    name = "treeview from a listing below its folder",
+    source = [[
+---
+title: The package
+---
+treeView
+my-project/
+┣━━ src/ ## 日本語 and more
+┃   ┣━━ "main file.ts" :::highlight ## where it starts
+┃   ┗━━ lib/
+┃       ┗━━ a#35;b.ts icon(logos:typescript)
+┃
+┗━━ README.md ## read me first
+]],
+    drawing = [[
+             The package
+my-project/
+├── src/              日本語 and more
+│   ├── main file.ts  where it starts
+│   └── lib/
+│       └── a#b.ts
+└── README.md         read me first
 ]],
   },
 }

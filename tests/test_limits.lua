@@ -31,6 +31,7 @@ local DEFAULTS = {
   c4 = { nodes = 100, edges = 100, subgraphs = 50, node_rows = 100 },
   usecase = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
   block = { blocks = 100, edges = 100, block_depth = 8, rows = 1000, columns = 700 },
+  treeview = { nodes = 500, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -191,6 +192,8 @@ local CASES = {
   { "block", "block_depth", "block\nblock\nblock\na\nend\nend", 2, "blocks nested 2 deep" },
   { "block", "rows", "block\ncolumns 1\na b", 7, "7 rows" },
   { "block", "columns", "block\na b", 12, "12 columns" },
+  { "treeview", "nodes", "treeView\na\n b\n c", 3, "3 nodes" },
+  { "treeview", "columns", "treeView\na\n b ## x", 8, "8 columns" },
 }
 
 for _, case in ipairs(CASES) do
