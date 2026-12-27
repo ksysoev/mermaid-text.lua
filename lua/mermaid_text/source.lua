@@ -157,6 +157,7 @@ local QUOTED_PLACES = { "commits", "fields", "domains", "slices" }
 local WHOLE_PLACES = { "commits", "fields", "domains", "slices", "cards", "points", "tiles" }
 
 ---Those whose parsers read the quotes of attributes in the whole text, as a tag may be on several lines.
+---As in Mermaid, that is before the comments are taken out: a tag may start in one.
 ---@type mermaid_text.source.Place[]
 local TAGGED_PLACES = { "fields", "domains", "slices", "points", "tiles" }
 

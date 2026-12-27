@@ -55,6 +55,11 @@ T["read()"]["knows the quotes of a tag over several lines in a packet diagram"] 
   end
 end
 
+T["read()"]["reads a tag that starts in a comment of a packet diagram, as Mermaid does"] = function()
+  local source = assert(read('packet\n%% a <b\n0: "c="\n1: "d>"'))
+  eq(source.lines, { "packet", "", "0: \"c='", "1: 'd>\"" })
+end
+
 T["read()"]["knows the quotes of an attribute that starts on the line of the keyword"] = function()
   for _, header in ipairs({ "packet 0: ", "%%{init: {}}%% packet 0: ", "pie ", "cynefin: clear ", "treemap " }) do
     local lines = assert(read(header .. '"<b title="it\'s\na">x</b>"\n%% c')).lines
