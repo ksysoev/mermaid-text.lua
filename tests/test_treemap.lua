@@ -99,6 +99,13 @@ local READS = {
   { "the other keyword", 'treemap-beta\n"a": 1', { "a = 1 (1)" } },
   { "a row on the line of the keyword", 'treemap "A"\n  "a": 1', { "A", ">a = 1 (1)" } },
   { "a row right after the keyword", 'treemap"a": 1', { "a = 1 (1)" } },
+  { "wide spaces as indentation", 'treemap\n"A"\n\227\128\128"a": 1\n"b": 2', { "A", ">a = 1 (1)", "b = 2 (2)" } },
+  {
+    "a title and styling after a row on its line",
+    'treemap\n"a": 1:::title title It\'s\n%% c\nclassDef d color:red; "50 %% off": 3 classDef e it\'s\n%% f\n"g": 1',
+    { "a = 1 (1)", "50 %% off = 3 (3)", "g = 1 (1)" },
+    "It's",
+  },
   { "two rows on a line", 'treemap\n"A" "a": 1 "b": 2', { "A", ">a = 1 (1)", ">b = 2 (2)" } },
   { "a row on several lines", 'treemap\n"a"\n:\n1', { "a = 1 (1)" } },
   { "a name on several lines", 'treemap\n"a\n  %% b": 1 %% c', { "a %% b = 1 (1)" } },
@@ -157,6 +164,13 @@ for _, case in ipairs(READS) do
     eq(found, case[3])
     eq(title, case[4])
   end
+end
+
+T["reads"]["many rows on one line in linear time"] = function()
+  local source = "treemap\n" .. ('"a": 1 '):rep(20000)
+  local start = os.clock()
+  eq(#outline(source), 20000)
+  eq(os.clock() - start < 2, true)
 end
 
 T["reads"]["a long source in linear time"] = function()
@@ -372,6 +386,33 @@ T["draws"]["maps of any shape without gaps or overlaps"] = function()
       eq(neovim.width(line), width)
     end
   end
+end
+
+T["draws"]["no large leaf in a small box when the frames of sections take much room"] = function()
+  local lines = assert(draw(
+    [[
+treemap
+"n1": 11
+"n2": 17
+"S3"
+  "n3": 1
+  "n4": 14
+"n5": 12
+"S6"
+  "n6": 7
+"n7": 11
+"S8"
+  "n8": 2
+  "S9"
+    "n9": 4
+  "S10"
+    "n10": 14
+"n11": 15]],
+    40
+  ))
+  local wide, high = box_around(lines, "n10")
+  local small_wide, small_high = box_around(lines, "n9")
+  eq(wide * high > 2 * small_wide * small_high, true)
 end
 
 T["draws"]["values that are far apart"] = function()

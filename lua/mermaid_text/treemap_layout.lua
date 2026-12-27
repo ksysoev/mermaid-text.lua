@@ -443,13 +443,16 @@ local function place_all(group, all, width, height)
     ---@type table<mermaid_text.treemap.Tile, integer>
     local cells = {}
     local scale = count_cells(group, cells) / value
-    -- How far the leaf is from its share that is the farthest, but for those that cannot be smaller.
+    -- How far the leaf is from its share that is the farthest, but for those that are too large and cannot be smaller.
     local off = 0
     for _, tile in ipairs(all) do
       if tile.group then
         tile.weight = tile.value + (tile.width * tile.height - cells[tile]) / scale
-      elseif tile.width > tile.min_width and tile.height > MIN_HEIGHT then
-        off = math.max(off, math.abs(cells[tile] / (tile.value * scale) - 1))
+      else
+        local ratio = cells[tile] / (tile.value * scale)
+        if ratio < 1 or (tile.width > tile.min_width and tile.height > MIN_HEIGHT) then
+          off = math.max(off, math.abs(ratio - 1))
+        end
       end
     end
     if off < least then

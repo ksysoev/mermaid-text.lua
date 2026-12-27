@@ -65,8 +65,10 @@ end
 function Reader:indent()
   local count, pos = 0, self.pos - 1
   while true do
-    if self.text:find("^[ \t]", pos) and pos > 0 then
+    if self.text:find("^[^%S\n]", pos) and pos > 0 then
       pos = pos - 1
+    elseif pos > 2 and self.text:sub(pos - 2, pos) == Text.WIDE_SPACE then
+      pos = pos - 3
     elseif pos > 1 and self.text:sub(pos - 1, pos) == Text.NBSP then
       pos = pos - 2
     else
@@ -140,20 +142,21 @@ end
 ---@return boolean found
 ---@return string|nil title
 function Reader:statement()
+  local word = self.text:match("^%a+", self.pos)
+  if word ~= "title" and not Text.STYLING_WORDS[word] then
+    return false
+  end
   local line = self.text:match("^[^\n]*", self.pos)
-  local word = line:match("^%a+")
-  if not word or (#line > #word and Text.skip_blanks(line, #word + 1) == #word + 1) then
+  if #line > #word and Text.skip_blanks(line, #word + 1) == #word + 1 then
     return false
   elseif word == "title" then
     self:move(self.pos + #line)
     local title = Text.strip(line:sub(#word + 1))
     return true, Text.quoted_line(title:match('^"(`.*`)"$') or title)
-  elseif Text.STYLING_WORDS[word] then
-    -- As in Mermaid, a row may come after the `;` of a `classDef`.
-    self:move(self.pos + #(word == "classDef" and line:match("^[^;]*;") or line))
-    return true
   end
-  return false
+  -- As in Mermaid, a row may come after the `;` of a `classDef`.
+  self:move(self.pos + #(word == "classDef" and line:match("^[^;]*;") or line))
+  return true
 end
 
 ---Go on after the keyword.

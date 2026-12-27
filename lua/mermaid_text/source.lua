@@ -126,7 +126,7 @@ local QUOTED_PLACES = { "commits", "fields", "domains", "slices" }
 ---texts may be on several lines.
 ---@class mermaid_text.source.Quotes
 ---@field allowed boolean whether a quote opens a text in what is being read: a statement, or in a cynefin diagram a line
----@field open? string the quote that opened the text being read
+---@field open? string the quote that opened the text being read, or in a treemap the `;` that ends it
 
 -- The characters `find_skipped()` stops at.
 local STOPS = '["%%;#|%[%({%-=]'
@@ -825,45 +825,61 @@ local function find_skipped_in_points(line, kept, quotes)
   end
 end
 
----The first thing in `line` of a treemap that draws nothing in any type.
+---The first thing in `line` of a treemap that draws nothing in any type. Rows, titles and styling may all be on one line.
 ---@param line string
 ---@param kept string what is kept of what was before `line` on its line
----@param quotes mermaid_text.source.Quotes changed in place
+---@param quotes mermaid_text.source.Quotes changed in place; the text of a `classDef` is open to its `;`
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after for a directive and a block: the position after its opening part
 local function find_skipped_in_tiles(line, kept, quotes)
   -- As the parser reads it.
   line = Text.quote_attributes(line)
-  local pos = 1
-  kept = Text.strip(kept)
-  if not quotes.open and (kept == "" or M.is_keyword(kept, PLACE_WORDS.tiles)) then
-    local start = Text.skip_blanks(line, 1)
-    start = Text.skip_blanks(line, kept == "" and line:match("^treemap[%w%-]*()", start) or start)
-    local what, after = accessibility(line, start)
-    if what then
-      return what, start, after
-    end
-    -- In a title, an apostrophe opens no text.
-    local word = line:match("^%a+%f[%s\194\227%z]", start)
-    quotes.allowed = word ~= "title" and not Text.STYLING_WORDS[word]
+  if kept == "" then
+    quotes.allowed = true
+    quotes.open = quotes.open ~= ";" and quotes.open or nil
   end
+  local pos = 1
   while true do
-    local found = line:find(quotes.open or (quotes.allowed and "[\"']" or "%%%%"), pos)
-    if not quotes.open then
-      local comment = line:find("%%", pos, true)
-      if comment and comment <= (found or comment) then
-        if line:sub(comment + 2, comment + 2) == "{" then
-          return "directive", comment, comment + 3
-        end
-        return "line", comment
-      end
+    ---@type integer|nil
+    local found
+    if quotes.open then
+      found = line:find(quotes.open == ";" and "[;%%]" or quotes.open, pos)
+    else
+      found = line:find(quotes.allowed and "[\"'%%:%a]" or "%%", pos)
     end
     if not found then
       return nil
     end
-    quotes.open = not quotes.open and line:sub(found, found) or nil
+    local char = line:sub(found, found)
     pos = found + 1
+    if char == "%" then
+      if line:sub(pos, pos) == "%" then
+        if line:sub(pos + 1, pos + 1) == "{" then
+          return "directive", found, found + 3
+        end
+        return "line", found
+      end
+    elseif quotes.open then
+      quotes.open = nil
+    elseif char == ":" then
+      -- The name of a class or an icon is no statement.
+      pos = math.max(pos, (Text.skip_decorations(line, found)))
+    elseif char == '"' or char == "'" then
+      quotes.open = char
+    else
+      local what, after = accessibility(line, found)
+      if what then
+        return what, found, after
+      end
+      local word = line:match("^%a+", found)
+      pos = found + #word
+      if pos > #line or Text.skip_blanks(line, pos) > pos then
+        -- In a title and in styling, an apostrophe opens no text.
+        quotes.open = word == "classDef" and ";" or nil
+        quotes.allowed = quotes.open ~= nil or not (word == "title" or Text.STYLING_WORDS[word])
+      end
+    end
   end
 end
 
