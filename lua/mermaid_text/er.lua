@@ -610,8 +610,13 @@ local function read_attribute(scanner, state, entity)
     end
     scanner.pos = close + 1
   end
+  -- Split into lines before its tildes are read: `list~BR~` has no line break.
+  local kinds = Text.label_lines(kind) or {}
+  for index, line in ipairs(kinds) do
+    kinds[index] = generic_type(line)
+  end
   entity.attributes[#entity.attributes + 1] = {
-    Text.label_lines(generic_type(kind)) or {},
+    kinds,
     Text.label_lines(name) or {},
     { table.concat(keys, ", ") },
     comment,
@@ -763,31 +768,6 @@ local function finish_entities(state)
   end
 end
 
----`text` without the comment at its end. lua/mermaid_text/source.lua leaves one that has a `}` or a `--` in it, as
----it pairs them with the signs of a relationship (`o{ B : x %% {y}`). Here only a quoted text may hold ` %%`.
----@param text string
----@return string
-local function without_comment(text)
-  local pos = 1
-  while true do
-    local found = text:find('["%%]', pos)
-    if not found then
-      return text
-    end
-    if text:sub(found, found) == '"' then
-      local close = text:find('"', found + 1, true)
-      if not close then
-        return text
-      end
-      pos = close + 1
-    elseif text:find("^%%%%", found) and (found == 1 or text:find("^%s", found - 1)) then
-      return util.trim(text:sub(1, found - 1))
-    else
-      pos = found + 1
-    end
-  end
-end
-
 ---Parse an ER diagram.
 ---@param lines string[] the lines of the diagram, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure
@@ -800,7 +780,7 @@ function M.parse(lines, measure, max_edges)
   local state
   for lnum, line in ipairs(lines) do
     -- A no-break space is white space to an editor, and to Mermaid at the start of a line.
-    local text = without_comment(util.trim((line:gsub(Text.NBSP, " "))))
+    local text = util.trim((line:gsub(Text.NBSP, " ")))
     ---@type mermaid_text.er.Scanner
     local scanner = { text = text, pos = 1, lnum = lnum, measure = measure, lines = lines }
     if not state and text ~= "" then

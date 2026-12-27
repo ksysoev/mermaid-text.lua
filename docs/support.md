@@ -66,7 +66,8 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 Not drawn in an ER diagram, with an error of the kind `unsupported`: subgraphs, markdown strings (``"`**text**`"``),
 quoted texts and attributes of several lines, a blank name, and the parent end `u`. The marks of `**bold**` and
 `_italic_` in other texts are drawn as written. A relationship written twice alike is drawn once. As in Mermaid, an
-unquoted label is one word, and a word of the syntax, such as `class`, `one` or `to`, is a name only in quotes.
+unquoted label is one word, a word of the syntax, such as `class`, `one` or `to`, is a name only in quotes, and `2FA`
+without quotes is two entities, `2` and `FA`.
 
 Not drawn in a requirement diagram: markdown strings (``"`**text**`"``) and quoted texts of several lines, which give
 an error of the kind `unsupported`. The marks of `**bold**` and `*italic*` in other texts are drawn as written. Every

@@ -198,6 +198,6 @@ Made on 2026-12-26.
 7. **Front matter:** only its `title` is used, as a line above the drawing. Its `config`, and directives, set options of
    Mermaid's own layout and look, which do not apply to text. The title is found by its line, without a YAML parser.
 8. **Comments:** `%%` ends a line after white space, except in quotes, brackets, bars or the text of a link,
-   where it may be text.
+   where it may be text. In an ER diagram, whose relationships are written with brackets and bars, only quotes count.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).

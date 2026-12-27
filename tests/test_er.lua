@@ -84,6 +84,10 @@ T["entity"]["may have a name that starts with or holds a keyword"] = function()
   eq(#parse('"class"\n"one"\n"to"\n"end"\n"subgraph"').nodes, 5)
 end
 
+T["entity"]["is two, as in Mermaid, when an unquoted name starts with a digit"] = function()
+  eq(names(parse('2FA\n"2FA"')), { { "2", { "2" } }, { "FA", { "FA" } }, { "2FA", { "2FA" } } })
+end
+
 T["entity"]["is one, quoted or not"] = function()
   eq(names(parse('"A"\nA')), { { "A", { "A" } } })
 end
@@ -146,6 +150,7 @@ T["attributes"]["take every form of Mermaid's grammar"] = function()
     { "map~string, list~int~~ x", { "map<string, list<int>>", "x" } },
     { "f~A~,g~B~ x", { "f<A>,g<B>", "x" } },
     { "list~T~[] x", { "list<T>[]", "x" } },
+    { "list~BR~ x", { "list<BR>", "x" } },
     { "a~b~c~ x", { "a~b~c~", "x" } },
     { "a~b x", { "a~b", "x" }, "syntax" },
     { 'int x "it\'s 100%, #quot;so#quot;"', { "int", "x", 'it\'s 100%, "so"' } },
@@ -300,6 +305,8 @@ T["ignored"]["are comments after a statement, also with signs of a relationship"
       eq(lines_of(relationship .. " %% " .. comment), lines_of(relationship))
     end
   end
+  eq(edges(parse('A ||--|{ B : "x | y %% z"')), { "A one normal one_or_more B: x | y %% z" })
+  eq(#parse("A ||--o{ B : x %%{init: {}}%% C ||--|| D : y").edges, 2)
   eq(rows('\nint a "50 %% off" %% {b}\n'), { { "int", "a", "50 %% off" } })
 end
 

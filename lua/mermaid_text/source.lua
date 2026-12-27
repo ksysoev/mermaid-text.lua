@@ -11,7 +11,8 @@
 ---
 --- `%%` may be text too. It starts a comment only at the start of a statement or after white space, and
 --- not in quotes, brackets, bars or the text of a link (`A -- 50 %% off --> B`) that are closed after it:
---- `100%%` and `A[50 %% off]` stay whole.
+--- `100%%` and `A[50 %% off]` stay whole. In an ER diagram only quotes hold text: its brackets, bars and dashes are
+--- those of the relationships (`A ||--o{ B`), which nothing closes.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -47,6 +48,10 @@ local CLOSERS = {
   ["-."] = ".-",
   ["=="] = "==",
 }
+
+---The diagrams in which only quotes hold text.
+---@type string[]
+local QUOTES_ONLY = { "erDiagram" }
 
 -- The characters `find_skipped()` stops at.
 local STOPS = '["%%;#|%[%({%-=]'
@@ -159,13 +164,13 @@ end
 
 ---The first thing in `line` that draws nothing in any type.
 ---@param line string
----@param in_body boolean whether the diagram's first word is read: a text for screen readers comes after it
+---@param word? string the diagram's first word, when it is read: a text for screen readers comes after it
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first where it starts
 ---@return integer|nil after for a directive and a block: the position after its opening part
-local function find_skipped(line, in_body)
+local function find_skipped(line, word)
   local start = skip_spaces(line, 1)
-  if in_body then
+  if word then
     local what, after = accessibility(line, start)
     if what then
       return what, start, after
@@ -178,6 +183,7 @@ local function find_skipped(line, in_body)
   -- Whether a `#` that starts no entity code and no color was seen: in sequence diagrams it starts a comment,
   -- in which no statement does.
   local hashed = false
+  local quotes_only = word ~= nil and M.is_keyword(word, QUOTES_ONLY)
   local pos = line:find(STOPS, start)
   while pos do
     local char = line:sub(pos, pos)
@@ -210,6 +216,9 @@ local function find_skipped(line, in_body)
         local run = line:match("^%" .. char .. "+%.?", pos)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
+      end
+      if quotes_only and char ~= '"' then
+        opener = nil
       end
       if opener and not unclosed[opener] then
         local after = after_closed(line, pos, opener)
@@ -305,14 +314,14 @@ end
 ---@param raw string[]
 ---@param lines string[] gets a line for each line read
 ---@param lnum integer
----@param in_body boolean whether the diagram's first word is read
+---@param word? string the diagram's first word, when it is read
 ---@return integer|nil last the last line read
 ---@return mermaid_text.Error|nil err
-local function read_line(raw, lines, lnum, in_body)
+local function read_line(raw, lines, lnum, word)
   -- What is kept of the line, and what of it is still to be read.
   local kept, rest = "", raw[lnum]
   while true do
-    local what, first, after = find_skipped(rest, in_body)
+    local what, first, after = find_skipped(rest, word)
     if not what then
       lines[lnum] = kept .. (rest == raw[lnum] and rest or trim_end(rest))
       return lnum
@@ -380,7 +389,7 @@ function M.read(text, measure)
       end
     else
       local err
-      last, err = read_line(raw, lines, lnum, word ~= nil)
+      last, err = read_line(raw, lines, lnum, word)
       if not last then
         return nil, err
       end
