@@ -2,7 +2,7 @@
 --- mermaid_text.Graph out. It reads the part of the syntax this package draws: the header with its
 --- direction, nodes of the classic shapes (`A`, `A[Text]`, `A(Text)`, `A{Text}`, …) with quoted
 --- text and entity codes, links of each kind (`-->`, `---`, `-.->`, `==>`, longer ones, with
---- arrowheads, circles or crosses on one end or both, and labels), also several between two nodes and
+--- arrowheads, circles or crosses on one end or both, alike or not, and labels), also several between two nodes and
 --- one from a node to itself, chains of them, `&` between nodes,
 --- subgraphs (`subgraph` … `end`, nested, with links to and from them) and `;`. What draws
 --- nothing in any type, such as comments, is taken out before (lua/mermaid_text/source.lua).
@@ -481,8 +481,9 @@ local function read_link(scanner)
       end
     end
   end
-  if not link or (tail and tail ~= link.head) then
-    -- A head only at the start of a link, or another one than at its end: Mermaid draws these links.
+  if not link or (tail and not link.head) then
+    -- A head only at the start of a link: Mermaid accepts it and draws a line without a head. (It also
+    -- leaves out a start that differs from the end, which this package draws as it is written.)
     scanner.pos = start
     return cannot_parse(scanner, link ~= nil or blank)
   end
