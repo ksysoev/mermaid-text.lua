@@ -745,7 +745,8 @@ a host can change.
 
 The document is strict JSON (RFC 8259): a comment, a comma after the last entry or a key without quotes is an error of the
 kind `syntax` with its line and what was expected there. `%%` comments, `accTitle` and `accDescr` may be around the document,
-not in it. More than 256 levels are an error of the kind `too_large`, whatever the limits.
+not in it. `%%{...}%%` directives may be in it too, anywhere between two of its parts. More than 256 levels are an error of
+the kind `too_large`, whatever the limits.
 
 Ignored: `direction`, `classDef`, `class`, `style`, `click` and `path:::name`, and `json.collapseDepth` in the `config` of
 the front matter.
@@ -779,8 +780,8 @@ services:
 
 A document is drawn as the [JSON](#json) of the same data, with the same statements and limits. The statements are
 before the document only, as in Mermaid: from its first line on, or from a `---` on, all is YAML. Even a `# comment`
-starts it. In it `#` starts a comment, and `%%` is text. A document whose first key starts like a statement (`style
-guide url:`) needs the `---`.
+starts it. In it `#` starts a comment, and `%%` is text. Only `%%{...}%%` directives are taken out of it, but not of
+quoted and block scalars. A document whose first key starts like a statement (`style guide url:`) needs the `---`.
 
 The reader knows the subset of YAML that Mermaid draws: block and flow mappings and sequences, plain, single-quoted and
 double-quoted scalars, block scalars (`|`, `>`), comments, anchors and aliases.

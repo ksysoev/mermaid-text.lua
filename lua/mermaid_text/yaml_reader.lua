@@ -27,6 +27,12 @@ local M = {}
 ---@field anchors table<string, mermaid_text.json.Value> by name, the last one of each
 ---@field unfinished table<mermaid_text.json.Value, boolean> the collections whose entries are being read
 
+---A directive over several lines that was taken out of a line.
+---@class mermaid_text.yaml_reader.Cut
+---@field index integer the line
+---@field column integer the position in the line of what followed the directive
+---@field breaks integer the line breaks in it
+
 -- How deep collections may be nested, as in Mermaid: the reader calls itself for each level.
 local MAX_NESTING = 64
 
@@ -853,13 +859,179 @@ function read_block(reader, min_indent, level, after_key)
   return read_rest(reader, indent + column, min_indent - 1, level, after_key)
 end
 
+---The indentation that the lines of a block scalar are to have, when `line` ends with the start of one.
+---@param line string
+---@return integer|nil width nil when it starts none
+---@return boolean|nil exact whether the lines may not have less, else the first one says how much it is
+local function block_scalar_width(line)
+  local indent = -1
+  local column = #line:match("^ *")
+  local text = line:sub(column + 1)
+  while is_item(text) do
+    indent = column
+    local after = text:match("^%-[ \t]*()") --[[@as integer]]
+    column = column + after - 1
+    text = text:sub(after)
+  end
+  local key, after = split_key(text)
+  if key then
+    indent = column
+    text = text:sub(after --[[@as integer]])
+  end
+  local marks = cut_comment((text:gsub("^&[^ \t]+[ \t]+", ""))):match("^[|>]([%d%+%-]*)$")
+  if not marks then
+    return nil
+  end
+  local digit = marks:match("%d")
+  return indent + (digit and tonumber(digit) or 1), digit ~= nil
+end
+
+---The position after the block scalar whose lines start at `pos`.
+---@param text string
+---@param pos integer
+---@param width integer the indentation of its lines, at least
+---@param exact boolean|nil whether it is that one, not the first line's
+---@return integer after that of the line break at its end, or after the end of `text`
+local function after_block_scalar(text, pos, width, exact)
+  while pos <= #text do
+    local first, spaces_end, stop = pos, text:match("^ *()[^\n]*()", pos)
+    local spaces = spaces_end - first
+    if text:find("^[ \t]*[^ \t\n]", first) then
+      if spaces < width then
+        return first - 1
+      elseif not exact then
+        width, exact = spaces, true
+      end
+    end
+    pos = stop + 1
+  end
+  return #text + 1
+end
+
+---Take the directives, `%%{…}%%`, out of a document. As in Mermaid, what is around one is on one line then, also when the
+---directive is on several. Those in quotes and in block scalars stay, as they are text.
+---@param lines string[]
+---@return string[] lines
+---@return mermaid_text.yaml_reader.Cut[] cuts one for each directive over several lines, in their order
+function M.without_directives(lines)
+  local text = table.concat(lines, "\n")
+  if not text:find("%%{", 1, true) then
+    return lines, {}
+  end
+  ---@type string[], mermaid_text.yaml_reader.Cut[]
+  local kept, cuts = {}, {}
+  -- The pieces of the line that is read, and the length of them all.
+  ---@type string[]
+  local pieces, length = {}, 0
+  -- Whether a value or a key may start here, whether a comment may, whether this is one, and in how many brackets it is.
+  local fresh, spaced, commented, depth = true, true, false, 0
+  -- What the last part was that is no white space: a colon, after which a blank starts a value, or a quoted text in
+  -- brackets, where the colon after it needs no blank.
+  local after_colon, after_quotes = false, false
+  ---@type table<string, boolean> the quotes that nothing closes from here on
+  local unclosed = {}
+
+  ---@param piece string
+  local function keep(piece)
+    pieces[#pieces + 1] = piece
+    length = length + #piece
+  end
+  local function keep_line()
+    kept[#kept + 1] = table.concat(pieces)
+    pieces, length = {}, 0
+  end
+  ---@param part string
+  local function keep_lines(part)
+    for index, line in ipairs(util.split(part, "\n")) do
+      if index > 1 then
+        keep_line()
+      end
+      keep(line)
+    end
+  end
+
+  local pos = 1
+  while pos <= #text do
+    local char = text:sub(pos, pos)
+    local after = char == "%" and json.after_directive(text, pos) or nil
+    if after then
+      local _, breaks = text:sub(pos, after - 1):gsub("\n", "")
+      if breaks > 0 then
+        cuts[#cuts + 1] = { index = #kept + 1, column = length + 1, breaks = breaks }
+      end
+    elseif char == "\n" then
+      after = pos + 1
+      keep_line()
+      local width, exact
+      if depth == 0 then
+        width, exact = block_scalar_width(kept[#kept])
+      end
+      if width then
+        local stop = after_block_scalar(text, after, width, exact)
+        if stop > after then
+          keep_lines(text:sub(after, stop - 1))
+          after = stop
+          if stop <= #text then
+            keep_line()
+            after = stop + 1
+          end
+        end
+      end
+      fresh, spaced, commented = true, true, false
+    elseif char == " " or char == "\t" then
+      after = text:match("^[ \t]+()", pos) --[[@as integer]]
+      keep(text:sub(pos, after - 1))
+      fresh, spaced = fresh or after_colon, true
+    elseif commented or char == "#" and spaced then
+      commented = true
+      after = text:match("^[^%%\n]+()", pos) or pos + 1
+      keep(text:sub(pos, after - 1))
+    else
+      local quoted = fresh and (char == '"' or char == "'")
+      if quoted and not unclosed[char] then
+        after = after_quoted(text, pos)
+        unclosed[char] = not after
+      end
+      if quoted and after then
+        keep_lines(text:sub(pos, after - 1))
+        fresh, after_colon, after_quotes = false, false, depth > 0
+      elseif fresh and char == "&" then
+        after = text:match("^&[^ \t\n,%[%]{}%%]*()", pos) --[[@as integer]]
+        keep(text:sub(pos, after - 1))
+      else
+        after = text:match("^[^ \t\n%%\"',:%[%]{}]+()", pos) or pos + 1
+        local piece = text:sub(pos, after - 1)
+        keep(piece)
+        if char == "[" or char == "{" then
+          depth = (fresh or depth > 0) and depth + 1 or 0
+          fresh = depth > 0
+        elseif char == "]" or char == "}" then
+          depth, fresh = math.max(depth - 1, 0), false
+        elseif char == "," then
+          fresh = depth > 0
+        elseif char == ":" then
+          fresh = after_quotes
+        else
+          fresh = fresh and depth == 0 and piece == "-"
+        end
+        after_colon, after_quotes = char == ":", false
+      end
+      spaced = false
+    end
+    pos = after --[[@as integer]]
+  end
+  keep_line()
+  return kept, cuts
+end
+
 ---Read a document.
 ---@param lines string[] without the indentation they share; one at least has more than a comment
 ---@param lnum integer the line of the diagram that the first one is
+---@param cuts mermaid_text.yaml_reader.Cut[] what was taken out of `lines`; a column may be before the start of its line
 ---@param measure mermaid_text.Measure what cuts the text an error quotes
 ---@return mermaid_text.json.Value|nil
 ---@return mermaid_text.Error|nil err
-function M.read(lines, lnum, measure)
+function M.read(lines, lnum, cuts, measure)
   ---@type mermaid_text.yaml_reader.Reader
   local reader = {
     text = table.concat(lines, "\n"),
@@ -876,6 +1048,10 @@ function M.read(lines, lnum, measure)
   for index, line in ipairs(lines) do
     reader.starts[index] = start
     start = start + #line + 1
+  end
+  reader.cuts = {}
+  for index, cut in ipairs(cuts) do
+    reader.cuts[index] = { pos = reader.starts[cut.index] + math.max(cut.column, 1) - 1, breaks = cut.breaks }
   end
   -- Tabs and line breaks aside, and the one that JSON allows too.
   local control = reader.text:find("[^%C\t\n\127]")

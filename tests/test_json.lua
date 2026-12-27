@@ -114,6 +114,28 @@ draws("string", {
   { "has no entity codes and no line breaks", '"#35; <br>"', { '"#35; <br>"' } },
 })
 
+draws("directive", {
+  { "before a value is skipped", '{"a": %%{init: {}}%% 1}', { '"a": 1' } },
+  { "over several lines is skipped", '{"a": %%{init: {\n}}%% 1}', { '"a": 1' } },
+  {
+    "before and after each part is skipped",
+    '%%{a}%%{%%{a}%%"a"%%{a\n}%%:%%{a}%%[%%{a}%%1%%{a}%%,%%{a}%% %%{a}%%2 %%{a}%%]%%{a}%%,\n%%{a}%%\n"b": {%%{a}%%}%%{a}%%}%%{a}%%',
+    { '├── "a"', "│   ├── [0]: 1", "│   └── [1]: 2", '└── "b": {}' },
+  },
+  { "in a string or a key is text", '{"%%{a}%%": "b %%{c}%%"}', { '"%%{a}%%": "b %%{c}%%"' } },
+})
+
+refuses("directive", {
+  { "keeps the lines of errors", '{"a": %%{init: {\n\n}}%% 1,\n"b" 2}', "line 5: expected `:` after the key, got `2`" },
+  { "has its own line in an error after it", '{"a": %%{init: {\n}}%% x}', "line 3: expected a value, got `x`" },
+  { "that nothing closes is an error", '{"a": %%{init: {} 1}', "line 2: expected a value, got `%`" },
+  { "that the next one starts before is an error", "[%%{a %%{b}%% 1]", "line 2: expected a value, got `%`" },
+})
+
+T["directive"]["may follow another, many times"] = function()
+  eq(lines_of("[" .. ("%%{a\n}%% "):rep(20000) .. "1]"), { "[0]: 1" })
+end
+
 T["string"]["is cut at the limit `text`"] = function()
   eq(lines_of('["abcde", "abcdef"]', { text = 5 }), { '├── [0]: "abcde"', '└── [1]: "abcd…"' })
   eq(lines_of('{"abcdef": 1234567}', { text = 5 }), { '"abcd…": 1234567' })
