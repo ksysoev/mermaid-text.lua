@@ -156,6 +156,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - A comment or an `accTitle` below a label of a packet diagram is skipped also when the label has an HTML tag over several
   lines with an apostrophe in an attribute. In packet, cynefin and quadrant diagrams, pie charts and treemaps, such a
   label may start on the line of the keyword.
+- A value of a chart that is far smaller than the smallest number shown, such as one with 152 zeros after its point, is
+  drawn as `<0.01` on Neovim 0.12 too. A bug in its LuaJIT made it a huge number, or an error about the width.
 
 ## 0.1.0
 

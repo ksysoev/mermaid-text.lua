@@ -181,6 +181,13 @@ T["draws"]["the values with `showData`"] = function()
   })
 end
 
+T["draws"]["a value that is far smaller than the smallest number shown"] = function()
+  eq(draw('pie showData\n"a": 5\n"b": 0.' .. ("0"):rep(152) .. "1", 40), {
+    " a  ███████████████████████  100%      5",
+    " b  ▏                       <0.1%  <0.01",
+  })
+end
+
 T["draws"]["a bar for a slice of 0.4%"] = function()
   eq(draw('pie\n"a": 99.6\n"b": 0.4', 20), { " a  ██████████ 99.6%", " b  ▏           0.4%" })
 end

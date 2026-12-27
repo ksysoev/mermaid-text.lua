@@ -40,7 +40,10 @@ function M.number(value, decimals)
   if math.abs(value) >= LARGE then
     return ("%.3g"):format(value)
   end
-  local text = ("%." .. decimals .. "f"):format(value):gsub("%.?0+$", "")
+  -- A value that is surely rounded to 0 is not formatted: the LuaJIT of Neovim 0.12 has a bug that writes wrong digits
+  -- with `%.2f` for some that are very close to 0, such as 1e-300.
+  local tiny = math.abs(value) < 10 ^ -(decimals + 1)
+  local text = tiny and "0" or ("%." .. decimals .. "f"):format(value):gsub("%.?0+$", "")
   if text ~= "0" and text ~= "-0" then
     return text
   elseif value == 0 then
