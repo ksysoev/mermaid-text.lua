@@ -269,13 +269,12 @@ function M.read_header(scanner, keywords)
   return DIRECTIONS[direction]
 end
 
----Read the direction of a `direction` statement, whose keyword ends before `after`. As in Mermaid, the rest of the
----line is left out.
+---Read the `direction` statement at the scanner's position. It must be alone on its line: Mermaid leaves out all
+---else on it, also what is before it.
 ---@param scanner mermaid_text.flowchart.Scanner
----@param after integer
----@return mermaid_text.Direction|nil direction nil when none of them follows: the position is then the same
-function M.read_direction(scanner, after)
-  local direction = DIRECTIONS[scanner.text:match("^%s+(%u%u)%f[^%w_]", after)]
+---@return mermaid_text.Direction|nil direction nil when it is no such statement: the position is then the same
+function M.read_direction(scanner)
+  local direction = DIRECTIONS[scanner.text:match("^direction%s+(%u%u)[%s;]*$")]
   if direction then
     scanner.pos = #scanner.text + 1
   end

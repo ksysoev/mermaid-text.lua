@@ -437,7 +437,7 @@ local function read_statement(scanner, state)
       scanner.pos = statement_end(scanner.text, after)
       return true
     end
-    local direction = state.subgraphs:is_open() and Scan.read_direction(scanner, after)
+    local direction = state.subgraphs:is_open() and Scan.read_direction(scanner)
     if not direction then
       return unsupported(scanner, "direction statements are")
     end

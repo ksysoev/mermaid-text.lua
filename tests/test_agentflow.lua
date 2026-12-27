@@ -471,6 +471,8 @@ local SEVERAL_LINES = "line 2: quoted texts of several lines are not supported y
 local ERRORS = {
   { "a\ndirection LR", "unsupported", "line 3: direction statements are not supported yet" },
   { "global\ndirection TB\na\nend", "unsupported", "line 3: direction statements are not supported yet" },
+  { "flow f\ndirection TB; a\nend", "unsupported", "line 3: direction statements are not supported yet" },
+  { "flow f\na; direction TB\nend", "unsupported", "line 3: direction statements are not supported yet" },
   { "flow f\ndirection LR\na\nend", "unsupported", OWN_DIRECTION },
   { "flow f\ndirection LR\na --> b\nend\nc --> f", "unsupported", OWN_DIRECTION },
   { "flow f\ndirection LR\nflow g\na\nend\nb --> a\nend", "unsupported", OWN_DIRECTION },

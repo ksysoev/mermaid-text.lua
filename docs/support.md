@@ -32,9 +32,8 @@ Not drawn, each an error of the kind `unsupported`:
 - quoted texts of several lines and markdown strings (``"`**text**`"``), in a node, a link or a title;
 - a `direction` in a subgraph that changes something. One that is the same as the direction around it is accepted, and
   so is one in a subgraph with a link from something in it to something outside: Mermaid ignores that one, and it is
-  ignored here too. A link to or from the subgraph itself does not count. As in Mermaid, what follows a `direction` on
-  its line is left out;
-- a `direction` outside of any subgraph;
+  ignored here too. A link to or from the subgraph itself does not count;
+- a `direction` outside of any subgraph, and one that is not alone on its line, of which Mermaid leaves out all else;
 - the shapes written `@{ ... }`, flags, parallelograms, trapezoids, ellipses and double circles;
 - invisible links (`~~~`), ids of links (`e1@-->`), and a link with a head only at its start (`A <--- B`);
 - a link from a subgraph to itself or to what is in it;
@@ -201,8 +200,8 @@ own: `#` starts one there.
 
 Not drawn, each an error of the kind `unsupported`:
 
-- a `direction` in a container that changes something, as in a subgraph of a [flowchart](#flowcharts), and one outside of
-  any container;
+- a `direction` in a container that changes something, as in a subgraph of a [flowchart](#flowcharts), one outside of
+  any container, and one that is not alone on its line;
 - shapes of other names, double circles, ellipses, flags and trapezoids;
 - a `flow` without a name;
 - a link from a container to itself or to what is in it, unless the container is collapsed;

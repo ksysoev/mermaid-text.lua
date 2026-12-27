@@ -686,6 +686,16 @@ local SUBGRAPH_ERRORS = {
     'line 5: "one" names a node and a subgraph',
   },
   {
+    "a direction with a statement after it on its line",
+    "subgraph one\ndirection TD; a --> b\nend",
+    "line 3: direction statements are not supported yet",
+  },
+  {
+    "a direction with a statement before it on its line",
+    "subgraph one\na --> b; direction TD\nend",
+    "line 3: direction statements are not supported yet",
+  },
+  {
     "an unknown direction in a subgraph",
     "subgraph one\ndirection XY\na\nend",
     "line 3: direction statements are not supported yet",
@@ -746,7 +756,7 @@ local SAME_DIRECTION = {
   { "that is the diagram's", "graph LR\nsubgraph one\ndirection LR\na --> b\nend" },
   { "by its other name", "graph TB\nsubgraph one\ndirection TD\na --> b\nend" },
   { "that a later one replaces", "graph LR\nsubgraph one\ndirection TB\na --> b\ndirection LR\nend" },
-  { "with text after it on its line", "graph LR\nsubgraph one\ndirection LR; x --> y\na --> b\nend" },
+  { "with a semicolon", "graph LR\nsubgraph one\ndirection LR;\na --> b\nend" },
   { "of nested subgraphs", "graph LR\nsubgraph one\ndirection LR\nsubgraph two\ndirection LR\na\nend\nend" },
   { "that a link into it crosses", "graph LR\nsubgraph one\ndirection TB\na --> b\nend\nc --> a" },
   { "that a link out of it crosses", "graph LR\nsubgraph one\ndirection TB\na --> b\nend\nb --> c" },

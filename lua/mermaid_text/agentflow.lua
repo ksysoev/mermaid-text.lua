@@ -501,7 +501,7 @@ local function read_statement(scanner, state)
   local sided = word == "direction" and text:match("^%s+(%u%u)%f[^%w_]", after)
   if sided and (sided:find("^[TB][BTD]$") or sided == "LR" or sided == "RL") then
     local open = state.open[#state.open]
-    local direction = open and open.declared and Scan.read_direction(scanner, after)
+    local direction = open and open.declared and Scan.read_direction(scanner)
     if not direction then
       return unsupported(scanner, "direction statements are")
     end
