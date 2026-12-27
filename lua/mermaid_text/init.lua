@@ -18,7 +18,7 @@ local M = {}
 ---@field name string also its key in `opts.limits`
 ---@field keywords string[] the words a diagram of the type starts with; each is read with `-beta` after it too
 ---@field limits table<string, integer> its size limits by name, with their defaults; a host overrides them per call
----@field draw fun(source: mermaid_text.Source, measure: mermaid_text.Measure, limits: table<string, integer>, width: integer): mermaid_text.Canvas|nil, mermaid_text.Error|nil the canvas, or nil and why there is none. Only a scaled type reads `width`, the cells its drawing fills and never exceeds
+---@field draw fun(source: mermaid_text.Source, measure: mermaid_text.Measure, limits: table<string, integer>, width: integer): mermaid_text.Canvas|nil, mermaid_text.Error|nil the canvas, or nil and why there is none. Only a scaled type reads `width`, the cells its drawing never exceeds
 
 ---A drawn diagram.
 ---@class mermaid_text.Diagram
@@ -30,10 +30,10 @@ local M = {}
 ---What a host may choose for a call of `render()`.
 ---@class mermaid_text.Options
 ---@field measure? mermaid_text.Measure how to measure text; default `mermaid_text.measure`
----@field width? integer the cells the drawing of a scaled type fills; the other types ignore it; default 80
+---@field width? integer the cells the drawing of a scaled type may take; the other types ignore it; default 80
 ---@field limits? table<string, table<string, integer>> size limits by the name of a type and of a limit; default the type's own
 
----The width of the drawings of scaled types, unless the host asks for another.
+---The width that the drawings of scaled types may take, unless the host asks for another.
 local DEFAULT_WIDTH = 80
 
 ---The diagram types this package draws.
@@ -58,6 +58,7 @@ M.TYPES = {
   (require("mermaid_text.types.gitgraph")),
   (require("mermaid_text.types.ishikawa")),
   (require("mermaid_text.types.timeline")),
+  (require("mermaid_text.types.journey")),
 }
 
 ---The type of a diagram that starts with `word`.

@@ -1,8 +1,9 @@
 ---@brief The styling statements (`classDef`, `class`, `style`, `click`) in diagrams whose lines are names: treeView
 --- diagrams (lua/mermaid_text/treeview.lua), kanban boards (lua/mermaid_text/kanban.lua), Ishikawa diagrams
---- (lua/mermaid_text/ishikawa.lua) and timelines (lua/mermaid_text/timeline.lua). Mindmaps (lua/mermaid_text/mindmap.lua) have rules of their own, and share what
---- tells a property and a click action from a text. Mermaid has no such statements there; this package ignores them, as
---- it does in the other types.
+--- (lua/mermaid_text/ishikawa.lua), timelines (lua/mermaid_text/timeline.lua) and user journeys
+--- (lua/mermaid_text/journey.lua). Mindmaps (lua/mermaid_text/mindmap.lua) have rules of their own, and share what tells a
+--- property and a click action from a text. Mermaid has no such statements there; this package ignores them, as it does
+--- in the other types.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then

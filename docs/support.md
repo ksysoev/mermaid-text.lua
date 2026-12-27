@@ -315,7 +315,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | yes | A tree of lines downwards, like a listing of folders, with the descriptions in a column. [Not drawn](#treeview): icons, highlights, markdown strings, quoted texts of several lines |
 | [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | yes | Columns side by side, with a box for each task; they share [`opts.width`](../README.md#width). [Not drawn](#kanban): markdown strings, texts of several lines, links of tickets, icons |
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | yes | A list down a vertical line, a point for each period, fitted to [`opts.width`](../README.md#width); always vertical, also with `LR`. [Not drawn](#timelines): colors, icons, markdown strings, texts on the line below their keyword |
-| [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | no | Tasks by section, each with its score as a bar and its actors |
+| [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | yes | A table of the tasks by section, each with its score as a bar and its actors, in at most [`opts.width`](../README.md#width). [Not drawn](#user-journeys): markdown strings, faces and colors, scores that are not from 1 to 5 |
 | [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph`, `gitGraph:` | yes | Commits as points on a lane for each branch, from left to right, down (`TB:`) or up (`BT:`). [Not drawn](#git-graphs): another name of the main branch |
 | [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | no | Rows of 32 bits, split into fields |
 | [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | yes | A horizontal spine that ends in the effect, with the causes above and below it and their sub-causes listed along them; [styling and the title](#ishikawa) are not drawn |
@@ -529,6 +529,40 @@ or when Mermaid could not read the line (`style a fill:#f00`, `click a "https://
 
 Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), blank texts, and a title, a section
 or an event whose text is on the line below. The marks of `**bold**` in other texts are drawn as written.
+
+### User journeys
+
+```text
+ My working day
+ Go to work
+   Make tea        █████ 5  Me
+   Go upstairs     ███   3  Me
+   Do work         █     1  Me, Cat
+ Go home
+   Go downstairs   █████ 5  Me
+   Sit down        █████ 5  Me
+```
+
+A row for each task: its name, its score as a bar of one cell for each point and as a number, and its actors, if it has
+any. The tasks are below the name of their section, and the title is at the top. The table is as wide as its texts. When
+that is more than [`opts.width`](../README.md#width), the names and the actors wrap.
+
+A score is a number from 1 to 5, as Mermaid's documentation says. Any other is an error of the kind `syntax`, though
+Mermaid itself draws one. The bar of a fraction, such as 2.5, is rounded to a whole cell, and the
+number has at most six digits.
+
+As in Mermaid, the keywords are read in any case, a `#` that starts no entity code (`#35;`) starts a comment, and these
+are errors of the kind `syntax`: a `;`, a `:` in the name of a section, and a task whose name starts with the word
+`journey`. As in the other types, ` %%` ends a task, where to Mermaid it is text.
+
+Mermaid has no styling in user journeys. Here classes (`:::name`), icons (`::icon(...)`) and the statements `classDef`,
+`class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored. A line with a number after its `:` is a task all
+the same, such as `style guide review: 4: Me`, unless it only sets a property, such as `style a stroke-width: 4` or
+`style a opacity:1`. The faces, the colors and the legend of the actors are not drawn, as the numbers and the
+names say the same, and the `journey` part of the `config` is ignored.
+
+Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), blank names of tasks and
+sections, and a `title` or a `section` with its text on the line below.
 
 ## Charts
 
