@@ -48,6 +48,10 @@ local CLOSERS = {
   ["=="] = "==",
 }
 
+---The first words of the diagrams in which a `{` opens a block of statements.
+---@type table<string, boolean>
+local BLOCK_WORDS = { ["stateDiagram"] = true, ["stateDiagram-v2"] = true }
+
 -- The characters `find_skipped()` stops at.
 local STOPS = '["%%;#|%[%({%-=]'
 
@@ -157,15 +161,25 @@ local function accessibility(line, pos)
   end
 end
 
+---Whether the `{` at `pos` of a line of a state diagram opens a composite state, whose statements may have a
+---comment before them, and not a text.
+---@param line string
+---@param pos integer
+---@return boolean
+local function opens_block(line, pos)
+  local before = line:sub(1, pos - 1):gsub(Text.NBSP, " ")
+  return before:find("^%s*$") ~= nil or before:lower():find("^%s*state%s") ~= nil
+end
+
 ---The first thing in `line` that draws nothing in any type.
 ---@param line string
----@param in_body boolean whether the diagram's first word is read: a text for screen readers comes after it
+---@param word string|nil the diagram's first word when it is read: a text for screen readers comes after it
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first where it starts
 ---@return integer|nil after for a directive and a block: the position after its opening part
-local function find_skipped(line, in_body)
+local function find_skipped(line, word)
   local start = skip_spaces(line, 1)
-  if in_body then
+  if word then
     local what, after = accessibility(line, start)
     if what then
       return what, start, after
@@ -211,8 +225,7 @@ local function find_skipped(line, in_body)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
-      if char == "{" and line:find("^%s{%s+%%%%", pos - 1) then
-        -- The `{` of a block of statements, with a comment after it. The one of a text follows a name.
+      if char == "{" and BLOCK_WORDS[word] and line:find("^{%s+%%%%", pos) and opens_block(line, pos) then
         opener = nil
       end
       if opener and not unclosed[opener] then
@@ -309,14 +322,14 @@ end
 ---@param raw string[]
 ---@param lines string[] gets a line for each line read
 ---@param lnum integer
----@param in_body boolean whether the diagram's first word is read
+---@param word string|nil the diagram's first word when it is read
 ---@return integer|nil last the last line read
 ---@return mermaid_text.Error|nil err
-local function read_line(raw, lines, lnum, in_body)
+local function read_line(raw, lines, lnum, word)
   -- What is kept of the line, and what of it is still to be read.
   local kept, rest = "", raw[lnum]
   while true do
-    local what, first, after = find_skipped(rest, in_body)
+    local what, first, after = find_skipped(rest, word)
     if not what then
       lines[lnum] = kept .. (rest == raw[lnum] and rest or trim_end(rest))
       return lnum
@@ -384,7 +397,7 @@ function M.read(text, measure)
       end
     else
       local err
-      last, err = read_line(raw, lines, lnum, word ~= nil)
+      last, err = read_line(raw, lines, lnum, word)
       if not last then
         return nil, err
       end

@@ -251,6 +251,11 @@ T["render()"]["reads the node before a no-break space and a comment as the same 
   eq(mermaid.render("graph TD\n\194\160%% a\nA --> B\194\160%% b\nB --> C"), plain)
 end
 
+T["render()"]["keeps a closed brace with percent signs in it in a message"] = function()
+  local lines = assert(mermaid.render("sequenceDiagram\nA->>B: send { %% x }")).lines
+  eq(table.concat(lines, "\n"):find("send { %% x }", 1, true) ~= nil, true)
+end
+
 T["Canvas:title()"] = MiniTest.new_set()
 
 -- { width of the box, title, rows }

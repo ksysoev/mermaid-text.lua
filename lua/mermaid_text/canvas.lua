@@ -134,8 +134,8 @@ local CROWS_FEET = {
   zero_or_more = { "toes", "circle" },
 }
 
----The fixed glyphs of the shapes of boxes: rounded corners, round and pointed sides, slants, the marks of a
----start and an end, and the cells of a bar.
+---The fixed glyphs of the shapes of boxes: rounded corners, round and pointed sides, slants, the
+---line through a mark, and the cells of a bar.
 ---@type table<string, string>
 local SHAPE_GLYPHS = {
   top_left = "╭",
@@ -148,16 +148,18 @@ local SHAPE_GLYPHS = {
   point_right = ">",
   rise = "╱",
   fall = "╲",
-  start = "●",
-  ["end"] = "◉",
   line_across = "─",
   line_down = "│",
   bar_across = "━",
   bar_down = "┃",
 }
 
+---The marks of the start and the end of a state diagram.
+---@type table<string, string>
+local MARK_GLYPHS = { start = "●", ["end"] = "◉" }
+
 ---Whether every glyph a canvas draws lines, corners and the heads of flowcharts and sequence diagrams
----with takes one screen cell. The other heads count only where one is drawn (see Canvas:fits()).
+---with takes one screen cell. The other heads, and the marks, count only where one is drawn (see Canvas:fits()).
 ---In Neovim they take two with 'ambiwidth' set to "double", and may with |setcellwidths()|: a
 ---drawing made of them would be torn apart.
 ---@param measure mermaid_text.Measure
@@ -197,7 +199,7 @@ end
 ---@field private ends table<integer, integer> by y: the x of the row's last cell
 ---@field private last_row integer the y of the last row with a cell, -1 when there is none
 ---@field private measure mermaid_text.Measure
----@field private torn boolean whether a head was drawn with a glyph that is not one cell wide
+---@field private torn boolean whether a head or a mark was drawn with a glyph that is not one cell wide
 local Canvas = {}
 Canvas.__index = Canvas
 
@@ -320,10 +322,11 @@ end
 ---@private
 ---@param x integer
 ---@param y integer
----@param name string a key of SHAPE_GLYPHS
+---@param name string a key of SHAPE_GLYPHS or MARK_GLYPHS
 function Canvas:fixed(x, y, name)
   local cell = self:cell(x, y, "node")
-  cell.kind, cell.glyph = "node", SHAPE_GLYPHS[name]
+  cell.kind, cell.glyph = "node", SHAPE_GLYPHS[name] or MARK_GLYPHS[name]
+  self.torn = self.torn or (MARK_GLYPHS[name] ~= nil and self.measure.width(cell.glyph) ~= 1)
 end
 
 ---Fill the cells between two corners, both included, with the fixed glyphs of a line or a bar, along the
@@ -473,7 +476,7 @@ function Canvas:mark(x, y, glyph)
   self.torn = self.torn or self.measure.width(glyph) ~= 1
 end
 
----Whether every head drawn takes one screen cell for each of its glyphs. The other glyphs are the ones
+---Whether every head and mark drawn takes one screen cell for each of its glyphs. The other glyphs are the ones
 ---`single_width()` checks.
 ---@return boolean
 function Canvas:fits()

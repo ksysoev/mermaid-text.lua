@@ -184,8 +184,16 @@ T["parse()"]["reads a note without a text as a blank one"] = function()
   eq(edges_of(graph), { "A>B" })
 end
 
+T["parse()"]["reads a note of several lines after a colon"] = function()
+  local graph = graph_of("note right of A:", "  text", "end notes are short", "end note", "A --> B")
+  eq(graph:node("A").notes, { { side = "right", text = { "text", "end notes are short" } } })
+  eq(edges_of(graph), { "A>B" })
+end
+
 T["parse()"]["reads comments after the brace of a composite state"] = function()
   local graph = graph_of("state A { %% for {id}", "x", "}", "state B { %% closes with }", "y", "}")
+  eq(nodes_of(graph), { "A/x round x", "B/y round y" })
+  graph = graph_of("state A{ %% for {id}", "x", "}", "state B", "{ %% closes with }", "y", "}")
   eq(nodes_of(graph), { "A/x round x", "B/y round y" })
 end
 
@@ -536,6 +544,19 @@ T["draw()"]["regions with frames in them, of different lengths, and lines to and
     "A --> After",
     "r --> After"
   )
+end
+
+T["draw()"]["is refused only where a mark is that takes two cells"] = function()
+  local measure = {
+    chars = neovim.chars,
+    width = function(text)
+      return neovim.width(text) + (text == "●" and 1 or 0)
+    end,
+  }
+  local lines, err = mermaid.render("stateDiagram\n[*] --> A", { measure = measure })
+  eq({ lines, err and err.kind }, { nil, "glyph_width" })
+  eq(mermaid.render("stateDiagram\nA --> [*]", { measure = measure }) ~= nil, true)
+  eq(mermaid.render("graph TD\nA --> B", { measure = measure }) ~= nil, true)
 end
 
 T["limits"] = MiniTest.new_set()

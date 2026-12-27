@@ -454,7 +454,10 @@ local function read_note(state)
   if limit_err then
     return nil, limit_err
   end
-  if state.text:find("^%s*:", state.pos) then
+  -- With nothing after its colon, a note goes on over the lines below, as one without a colon.
+  if state.text:find("^%s*:%s*$", state.pos) then
+    state.pos = #state.text + 1
+  elseif state.text:find("^%s*:", state.pos) then
     local lines
     lines, err = read_text(state)
     if lines == nil then
@@ -479,7 +482,7 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_note_line(state)
   local note = state.note --[[@as { record: mermaid_text.state.Record, side: "left"|"right", text: string[], lnum: integer }]]
-  if not accept(state, "end%s+note") then
+  if not accept(state, "end%s+note%f[^%w_]") then
     note.text[#note.text + 1] = state.text
     state.pos = #state.text + 1
     return true
