@@ -150,6 +150,17 @@ local MESSAGES = {
     { "*->>+A: m()", "try", "  A-->>*: 1", "catch", "  A->>B: n()", "A-->>-*" },
   },
   {
+    "a `finally` that returns",
+    "A.m() { try { B.n() } finally { return 1 } }",
+    { "*->>+A: m()", "try", "  A->>B: n()", "finally", "  A-->>*: 1", "deactivate A" },
+  },
+  { "a return of a text after an icon", "A.m() { return [200] OK }", { "*->>+A: m()", "A-->>-*: [200] OK" } },
+  {
+    "a return of a text in quotes after an icon",
+    'A.m() { return [a] "x" }',
+    { "*->>+A: m()", "A-->>-*: [a] x" },
+  },
+  {
     "a section that returns",
     "A.m() { section x { return 1 } }",
     { "*->>+A: m()", "section [x]", "  A-->>*: 1", "deactivate A" },
@@ -226,6 +237,8 @@ T["blocks"]["reads each kind, with its text"] = function()
     ["critical(x)"] = "critical [x]",
     ["section Phase 1"] = "section [Phase 1]",
     ["frame x"] = "section [x]",
+    ["frame [a] x"] = "section [[a] x]",
+    ['opt [a] "x"'] = "opt [[a] x]",
     ["try"] = "try",
     [""] = "section",
   }
@@ -376,6 +389,8 @@ local ERRORS = {
   { '"A->B', "syntax: line 2: a text in quotes is not closed" },
   { 'A.m("x)', "syntax: line 2: a text in quotes is not closed" },
   { 'A.m() { return "x }', "syntax: line 2: a text in quotes is not closed" },
+  { "A->B\n/* x\nA->B", "syntax: line 3: a comment is not closed" },
+  { "A.m() /* x", "syntax: line 2: a comment is not closed" },
   { "accDescr {\nx", "syntax: line 2: `accDescr` is not closed" },
   { "A->\n\nB->A: x", 'syntax: line 2: cannot parse "A->"' },
   { "A.\n\n", 'syntax: line 2: cannot parse "A."' },

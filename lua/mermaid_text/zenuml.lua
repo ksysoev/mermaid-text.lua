@@ -123,7 +123,10 @@ end
 function Parser:unexpected()
   local token = self:token()
   if token.kind == "unclosed" then
-    return self:fail(token.text:find("^accDescr") and "`accDescr` is not closed" or "a text in quotes is not closed")
+    local what = token.text:find("^accDescr") and "`accDescr`"
+      or token.text:find("^/%*") and "a comment"
+      or "a text in quotes"
+    return self:fail(what .. " is not closed")
   end
   -- What a line break or the end of the source cuts short is the statement before it.
   local lnum = token.lnum
@@ -287,6 +290,13 @@ function Parser:read_participant()
     self:participant(id)
   end
   return id
+end
+
+---The icons before `token`, as they are written, with the blanks after them: "" for none.
+---@param token mermaid_text.zenuml.Token
+---@return string
+function Parser:icons(token)
+  return token.icon and self.source:sub(token.icon, token.first - 1) or ""
 end
 
 ---Read what is in brackets, as it is written.
@@ -662,6 +672,7 @@ function Parser:read_return(context)
   if first.kind == "string" and first.last == last then
     value = first.text
   end
+  value = self:icons(first) .. value
   local from = self:caller(context)
   self:add_reply(context, from, context.parent or from, value)
   return true
@@ -845,9 +856,12 @@ function Parser:read_try(context)
   end
   if self:next_part("finally") then
     self.pos = self.pos + 1
-    if not self:read_part(context, block, "finally", "", true) then
+    local part_ok, part_replied = self:read_part(context, block, "finally", "", true)
+    if not part_ok then
       return false
     end
+    -- It is run after each of the others.
+    replied = replied or part_replied
   end
   context.replied = replied
   self:comment_block(context, block, comments)
@@ -861,12 +875,12 @@ function Parser:read_label()
   if first.kind == "(" then
     return self:read_brackets()
   elseif self:eat("string") then
-    return first.text
+    return self:icons(first) .. first.text
   elseif first.kind ~= "name" then
     return ""
   end
   self:skip("name", "number")
-  return self.source:sub(first.first, self.tokens[self.pos - 1].last)
+  return self:icons(first) .. self.source:sub(first.first, self.tokens[self.pos - 1].last)
 end
 
 ---Read a block of one part: `while (x) { … }`, `opt { … }`, `section "Checkout" { … }`, or `{ … }` alone.

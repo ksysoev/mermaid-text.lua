@@ -23,8 +23,8 @@ local util = require("mermaid_text.util")
 local M = {}
 
 ---What a token is: `name`, `string`, `number`, `color`, `annotator`, `stereotype`, `text` (after a `:`), `title`,
----`comment`, `divider`, `newline`, `end` (of the source), `unclosed` (a text or a description that nothing closes), a
----keyword (see KEYWORDS), a mark (`->`, `-->`, `{`, `.`, …) or `other`.
+---`comment`, `divider`, `newline`, `end` (of the source), `unclosed` (a text, a comment or a description that nothing
+---closes), a keyword (see KEYWORDS), a mark (`->`, `-->`, `{`, `.`, …) or `other`.
 ---@alias mermaid_text.zenuml.Kind string
 
 ---@class mermaid_text.zenuml.Token
@@ -34,6 +34,7 @@ local M = {}
 ---@field first integer the position of its first character in the source
 ---@field last integer the position of its last one
 ---@field word? boolean whether it is a keyword, which may name a method
+---@field icon? integer the position of the first of the icons before it, which are part of a text that it starts
 
 ---The kinds of the keywords. Those that do the same share one.
 ---@type table<string, mermaid_text.zenuml.Kind>
@@ -88,6 +89,7 @@ local STYLING =
 ---@field pos integer
 ---@field lnum integer
 ---@field tokens mermaid_text.zenuml.Token[]
+---@field icon? integer the position of the first icon after the last token
 ---@field parens integer how many `(` are open
 ---@field braces integer how many `{` are open
 ---@field searched integer the line that has no `>>` after the position it was last looked for at, 0 for none
@@ -139,6 +141,8 @@ function Scanner:add(kind, last, text)
   ---@type mermaid_text.zenuml.Token
   local token =
     { kind = kind, text = text or self.source:sub(self.pos, last), lnum = self.lnum, first = self.pos, last = last }
+  token.icon = self.icon
+  self.icon = nil
   self.tokens[#self.tokens + 1] = token
   self:skip(last)
   return token
@@ -393,7 +397,12 @@ local READERS = {
       local stop = self:line_end()
       self:add("comment", stop, self.source:sub(self.pos + 2, stop))
     elseif self.source:find("^/%*", self.pos) then
-      self:skip(select(2, self.source:find("*/", self.pos + 2, true)) or #self.source)
+      local closer = select(2, self.source:find("*/", self.pos + 2, true))
+      if closer then
+        self:skip(closer)
+      else
+        self:add("unclosed", #self.source)
+      end
     else
       self:add("other", self.pos)
     end
@@ -431,6 +440,7 @@ local READERS = {
     local last = select(2, self.source:find("^%[[^%[%]\n]+%]", self.pos))
     -- An icon is before a name.
     if last and self.source:find('^[^%S\n]*["%a_$\128-\255]', last + 1) then
+      self.icon = self.icon or self.pos
       self:skip(last)
     else
       self:add("other", self.pos)

@@ -890,14 +890,15 @@ A call (`A.method()`) is a message with a filled arrowhead (`►`), and an async
   The marks of bold and italic text go, other markdown stays as it is written. Comments in other places are
   ignored, as in Mermaid.
 
-Ignored: colors and widths of participants, icons before a name (`[rocket]Web`; in a text they stay as they are written),
-the numbers of messages, `/* ... */` comments, and the statements `classDef`, `class`, `style`, `linkStyle`, `click`,
-`link`, `links` and `:::name`, each at the start of a line and with all its parts. Mermaid has no such statements in
-ZenUML, so `style.apply()` is a call.
+Ignored: colors and widths of participants, icons before a name (`[rocket]Web`; in the text of a message, a reply or a
+block they stay as they are written), the numbers of messages, `/* ... */` comments, and the statements `classDef`,
+`class`, `style`, `linkStyle`, `click`, `link`, `links` and `:::name`, each at the start of a line and with all its
+parts. Mermaid has no such statements in ZenUML, so `style.apply()` is a call. As in Mermaid, comments in the brackets
+of a call or a condition are drawn with it, and `%%` starts a comment there too.
 
-Not drawn, each an error of the kind `unsupported`: participant groups (`group`), references (`ref`) and dividers
-(`== text ==`). A `{`, a `(` or a quote that nothing closes is an error of the kind `syntax`, where Mermaid draws what
-there is.
+Not drawn, each an error of the kind `unsupported`: participant groups (`group`), references (`ref`) and dividers (`==
+text ==`). A `{`, a `(`, a `/*` or a quote that nothing closes is an error of the kind `syntax`, where Mermaid draws
+what there is.
 
 ## Charts
 
