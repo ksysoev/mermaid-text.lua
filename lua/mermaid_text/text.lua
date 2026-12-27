@@ -324,7 +324,7 @@ function M.open_tag(line, pos, lines, lnum, comments)
 end
 
 ---Whether `value`, what is between two double quotes in metadata, goes from the end of a text to the start of one in a
----later item: it has the `}` that ends the metadata, and what opens a text at its end.
+---later item: it has the `}` that ends the metadata, and after it a line, a bracket, or what opens a text at its end.
 ---@param value string
 ---@return boolean
 local function leaves_metadata(value)
@@ -332,7 +332,10 @@ local function leaves_metadata(value)
   for brace, after in value:gmatch("([{}])()") do
     depth = depth + (brace == "{" and 1 or -1)
     if depth < 0 then
-      return value:find("%S", after) ~= nil and value:find("[%s%[%({:,|%-]$") ~= nil
+      local below = value:find("\n", after, true)
+      return (below and value:find("%S", below) ~= nil)
+        or value:find("[%[%({]", after) ~= nil
+        or (value:find("%S", after) ~= nil and value:find("[%s:,|%-]$") ~= nil)
     end
   end
   return false

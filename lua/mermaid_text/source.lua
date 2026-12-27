@@ -1563,6 +1563,8 @@ local function open_card(line, open, raw, lnum)
   if (not open or in_metadata) and line:find("^%s*%%%%") then
     return open
   end
+  -- Where the next comment is that ends the line, if no text is around it.
+  local comment = line:find("%s%%%%")
   while true do
     if in_metadata then
       ---@cast open mermaid_text.source.TextState
@@ -1580,8 +1582,11 @@ local function open_card(line, open, raw, lnum)
       end
       open, pos = nil, close + 1
     else
+      while comment and comment < pos do
+        comment = line:find("%s%%%%", comment + 1)
+      end
       local first, quote, after = line:match('()[%[%({]+("?)()', pos)
-      if not first then
+      if not first or (comment and comment < first) or (pos > 1 and line:find("^%%%%", pos)) then
         return nil
       end
       in_metadata = line:find("^@{", first - 1) ~= nil

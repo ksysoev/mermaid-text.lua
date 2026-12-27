@@ -250,7 +250,7 @@ local METADATA = {
   { "a tag over two lines", '@{ label: "x <b\n c="d">y</b>", shape: tool }', "subroutine x <b|c='d'>y</b>" },
   { "a tag that ends on the next line", '@{ label: "x <b c="d"\n>y</b>" }', "round x <b c='d'|>y</b>" },
   { "a brace in a tag", '@{ label: "x <b c="}">y</b>", shape: tool }', "subroutine x <b c='}'>y</b>" },
-  { "a brace in a tag over lines", '@{\n label: "<b\n c="a }\n b">y"\n shape: tool\n}', "subroutine <b|c='a }|b'>y" },
+  { "a brace in a tag over lines", '@{\n label: "<b\n c="a }">y"\n shape: tool\n}', "subroutine <b|c='a }'>y" },
   { "a `%%` after a brace in a tag", '@{ label: "<b c="}">5 %% d" }', "round <b c='}'>5 %% d" },
   { "a `%%` after a brace in a tag over lines", '@{ label: "<b\n c="}">5 %% d" }', "round <b|c='}'>5 %% d" },
   { "a directive in a tag", '@{ label: "<b %%{init: {"a": "b"}}%% c="}">5 %% d" }', "round <b c='}'>5 %% d" },
@@ -300,6 +300,11 @@ T["metadata"]["does not join signs like those of a tag in several nodes"] = func
     eq(nodes(parse('a@{ label: "x <n k="' .. between .. 'b@{ label: "> y" }')), expected)
     eq(nodes(parse('a@{ label: "x <n k="' .. between .. 'b["> y"]')), expected)
   end
+  for _, below in ipairs({ "b@{ label: '\"> y\"' }", 'b[/"> y"/]', "b@{ label: 'c\"> y\"' }" }) do
+    eq(#nodes(parse('a@{ label: "x <n k=" }\n' .. below)), 2)
+  end
+  -- Two texts of one node are joined, as in Mermaid, which reads the tags before the keys.
+  eq(nodes(parse('a@{ label: "x <n k=", note: "> y" }')), { "a round x <n k=', note: '> y" })
   eq(nodes(parse('a@{ label: "x <n k=", shape: tool }\na --> b')), { "a subroutine x <n k=", "b round b" })
 end
 

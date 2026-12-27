@@ -205,8 +205,27 @@ local TEXTS = {
  }
  j@{ label: "d->e" }
  k@{ label: "l <n" }
+ b@{ label: "q <n k=" }
+ b[5"> r"]
+ b@{ label: "s <n k=" }
+ b 5" > t
  m@{ label: "o="p">" }]],
-    { { "count <n k=", "> c", "e <n k=", "> g", "i <n k=", "d->e", "l <n", "o=" } },
+    {
+      {
+        "count <n k=",
+        "> c",
+        "e <n k=",
+        "> g",
+        "i <n k=",
+        "d->e",
+        "l <n",
+        "q <n k=",
+        '5"> r"',
+        "s <n k=",
+        'b 5" > t',
+        "o=",
+      },
+    },
   },
   {
     "a directive over lines after a tag with a brace in metadata",
@@ -334,6 +353,12 @@ local REFUSES = {
     "line 3: `@{` is not closed, or has a line that is no `key: value`",
   },
   { "a bad item after a tag over lines", 'a@{ label: "<b\n c="}">d" }\n e[f]g', "syntax", 'line 4: cannot parse "g"' },
+  {
+    "a bad item before a directive over lines, after a comment with signs of metadata",
+    "a\n b %% see @{ x\n c[d]%% @{\n e[f]g\n k %%{init: {\n }}%%\n h",
+    "syntax",
+    'line 5: cannot parse "g"',
+  },
   { "a text after a tag over lines", 'a@{ label: "<b\n c="}">d" } e', "syntax", 'line 3: cannot parse "e"' },
   { "a shape that is none", "a@{ shape: Rect }", "syntax", 'line 2: "Rect" is no node shape' },
   {
