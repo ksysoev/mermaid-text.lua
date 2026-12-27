@@ -82,7 +82,7 @@ end
 T["read()"]["leaves out directives"] = function()
   eq(lines_of("%%{init: {}}%%\nA"), { "", "A" })
   eq(lines_of(" %%{wrap}%%\194\160"), { "" })
-  eq(lines_of("%%{wrap}%% A %%{wrap}%% B"), { "A B" })
+  eq(lines_of("%%{wrap}%% A %%{wrap}%% B"), { " A  B" })
   eq(lines_of("A %%{init: {\n'a': 1\n}}%% B\nC"), { "A", "", " B", "C" })
   -- One that nothing closes is a comment, also with another one after it.
   eq(lines_of("%%{ a\nA"), { "", "A" })
