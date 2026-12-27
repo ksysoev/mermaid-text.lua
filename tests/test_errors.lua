@@ -35,6 +35,8 @@ local packet = require("mermaid_text.packet")
 local packet_layout = require("mermaid_text.packet_layout")
 local pie = require("mermaid_text.pie")
 local pie_layout = require("mermaid_text.pie_layout")
+local quadrant = require("mermaid_text.quadrant")
+local quadrant_layout = require("mermaid_text.quadrant_layout")
 local railroad = require("mermaid_text.railroad")
 local railroad_abnf = require("mermaid_text.railroad_abnf")
 local railroad_ebnf = require("mermaid_text.railroad_ebnf")
@@ -252,6 +254,10 @@ local KINDS = {
   { "a pie chart with a block of YAML in it", 'pie\n---\na: b\n---\n"a": 1', "unsupported" },
   { "a pie chart with a value too large for a number", 'pie\n"a": ' .. ("9"):rep(400), "too_large" },
   { "a pie chart of too many rows", "pie\ntitle " .. ("a "):rep(40000) .. '\n"a": 1', "too_large" },
+  { "a quadrant chart that does not parse", "quadrantChart\na", "syntax" },
+  { "a quadrant chart with a point outside", "quadrantChart\na: [0, 2]", "syntax" },
+  { "a quadrant chart of too many points", "quadrantChart" .. ("\na: [0, 0]"):rep(501), "too_large" },
+  { "a quadrant chart of too many rows", "quadrantChart\ntitle " .. ("a "):rep(40000), "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
@@ -339,6 +345,8 @@ local THROWS = {
   { "the cynefin layout", cynefin_layout, "draw", "cynefin" },
   { "the pie parser", pie, "parse", 'pie\n"a": 1' },
   { "the pie layout", pie_layout, "draw", 'pie\n"a": 1' },
+  { "the quadrant parser", quadrant, "parse", "quadrantChart" },
+  { "the quadrant layout", quadrant_layout, "draw", "quadrantChart" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
@@ -435,6 +443,7 @@ for _, case in ipairs(UNTYPED) do
       packet,
       cynefin,
       pie,
+      quadrant,
       journey,
       eventmodeling,
       railroad,
