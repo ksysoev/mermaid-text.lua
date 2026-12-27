@@ -286,7 +286,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
-| [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | no | A tree that grows to the right from its root |
+| [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | yes | A tree that grows to the right from its root, not around it as in Mermaid; [colors and icons](#mindmaps) are not drawn |
 | [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | yes | A tree of lines downwards, like a listing of folders, with the descriptions in a column. [Not drawn](#treeview): icons, highlights, markdown strings, quoted texts of several lines |
 | [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | no | Columns side by side, with a box for each task |
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | no | A list down a vertical line, a point for each period |
@@ -299,6 +299,39 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
+
+### Mindmaps
+
+```text
+ ╭───────╮  ┌─ Origins
+( mindmap )─┼─ Research ─┬─ On effectiveness
+ ╰───────╯  └─ Tools     └─ On automatic creation
+```
+
+The root is on the left, and the nodes of one depth start in one column. Children are below each other in the order of
+the source. A branch meets a node at its middle row, the upper one of two. A bang and a cloud are rounded boxes, like
+`(text)`.
+
+As in Mermaid, the parent of a node is the nearest one above it that is indented less, whatever the number of spaces; a
+tab counts as one. A second node without a parent is an error of the kind `syntax`.
+
+A label breaks at `<br>` and where the source breaks it. In a markdown string (``"`**text**`"``) the marks of bold and
+italic text are left out, and it wraps at 40 cells. In other labels, where Mermaid 13 reads markdown too, the marks are
+drawn as written.
+
+Icons (`::icon(...)`) and classes (`:::name`) are ignored, and so are the colors and the layout that the `config` of the
+front matter chooses. Mermaid has no other styling in mindmaps and takes a line such as `classDef a fill:#f96` for a
+node. Here these are ignored: `classDef`, `style` and `linkStyle` with a common property (`classDef a fill:#f96`), and
+`click` with a link or a `call` (`click a "https://example.com"`). `class a b` and any other `click` may be text, and
+are ignored only when they are not indented more than the root. Any other line that starts with one of these words, such
+as `style guide`, is a node.
+
+As in Mermaid, an icon or a class has a line of its own: `Status:::done` is text, and `Status ::icon(done)` is a node
+`done` with a rounded border. After a shape (`id[text]:::done`) they are ignored. Unlike in Mermaid, a `%%` after a space
+starts a comment also in a text without a shape: write `["50 %% more"]` for the text.
+
+All shapes and texts of nodes are drawn: none is an error of the kind `unsupported`. The keyword needs a space or a line
+break after it, so `mindmap((root))` is not read as a mindmap.
 
 ### TreeView
 

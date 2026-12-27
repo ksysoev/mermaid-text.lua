@@ -35,6 +35,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws treeView diagrams (`treeView`): a tree of lines like a listing of folders, given by indentation or by box-drawing
   connectors, with the descriptions in a column. The [support matrix](docs/support.md#treeview) says what is not drawn.
   The limits are `nodes` and `columns` in `opts.limits.treeview`.
+- Draws mindmaps (`mindmap`): a tree that grows to the right from its root, with every shape of node. The limits are
+  `nodes`, `rows` and `columns` in `opts.limits.mindmap`. The [support matrix](docs/support.md#mindmaps) says what is
+  ignored.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's

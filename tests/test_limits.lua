@@ -1,6 +1,7 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
--- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua and tests/test_block.lua.
+-- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua and
+-- tests/test_mindmap.lua.
 
 local MiniTest = require("mini.test")
 
@@ -32,6 +33,7 @@ local DEFAULTS = {
   usecase = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
   block = { blocks = 100, edges = 100, block_depth = 8, rows = 1000, columns = 700 },
   treeview = { nodes = 500, columns = 700 },
+  mindmap = { nodes = 1000, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -194,6 +196,9 @@ local CASES = {
   { "block", "columns", "block\na b", 12, "12 columns" },
   { "treeview", "nodes", "treeView\na\n b\n c", 3, "3 nodes" },
   { "treeview", "columns", "treeView\na\n b ## x", 8, "8 columns" },
+  { "mindmap", "nodes", "mindmap\na\n b\n c", 3, "3 nodes" },
+  { "mindmap", "rows", "mindmap\na\n b\n [c]", 4, "4 rows" },
+  { "mindmap", "columns", "mindmap\na\n b", 7, "7 columns" },
 }
 
 for _, case in ipairs(CASES) do
