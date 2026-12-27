@@ -22,7 +22,7 @@ local NO_VALUE = { [""] = true, ["~"] = true, null = true }
 
 ---The line being read. Metadata may go on over several: the scanner is then on the last of them.
 ---@class mermaid_text.metadata.Scanner: mermaid_text.flowchart.Scanner
----@field comments? table<integer, boolean> the lines that are left out, by their number
+---@field left_out? table<integer, boolean> the lines that are left out, by their number
 
 ---The keys of metadata by name, each with its text; false for one without a value.
 ---@alias mermaid_text.metadata.Data table<string, string|false>
@@ -211,7 +211,7 @@ local function read_rows(scanner)
     else
       repeat
         lnum = lnum + 1
-      until not (scanner.comments and scanner.comments[lnum])
+      until not (scanner.left_out and scanner.left_out[lnum])
       if not scanner.lines[lnum] then
         return fail(scanner, "`@{` is not closed")
       end

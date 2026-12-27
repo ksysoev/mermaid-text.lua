@@ -137,6 +137,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - As in Mermaid, nothing in the metadata of an agentflow (`@{ ... }`) is a comment, so one after a value is part of the
   value. In the brackets of a mindmap's node only a line that starts with `%%` is a comment. Both hold over several lines,
   where text after `%%` was lost.
+- As in Mermaid, a comment line in a text over several lines leaves no blank row, and the blank lines right above it go with
+  it: in the text of a mindmap's node, a note of a state diagram and the texts of a kanban board. A `%%{...}%%` directive
+  alone on several lines in such a text, or in the metadata of an agentflow, leaves one blank row.
 - A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 - Some graphs, such as flowcharts with solid and dotted links between the same boxes or with a cycle, are drawn much

@@ -29,8 +29,8 @@ end
 
 -- The nodes of a source as text: "shape line|line", with two spaces before it for each of its ancestors.
 local function outline(source)
-  local lines = assert(read(source, neovim)).lines
-  local diagram, err = mindmap.parse(lines, neovim)
+  local read_source = assert(read(source, neovim))
+  local diagram, err = mindmap.parse(read_source.lines, neovim, read_source.left_out)
   return vim.tbl_map(function(node)
     return ("  "):rep(node.depth) .. node.shape .. " " .. table.concat(node.label, "|")
   end, assert(diagram, err and err.message).nodes)
@@ -109,7 +109,7 @@ local TREES = {
   {
     "lines of a text like accessibility texts, but no comment",
     "mindmap\na[b\naccTitle: c\n%% d ]\n accDescr: e]",
-    { "rect b|accTitle: c||accDescr: e" },
+    { "rect b|accTitle: c|accDescr: e" },
   },
   { "a `%%` in a markdown string", 'mindmap\n["`a\n5 %% **b**`"]', { "rect a|5 %% b" } },
   { "a `%%` after a tag", 'mindmap ["<b class="x">a\n5 %% b"]', { "rect <b class='x'>a|5 %% b" } },
@@ -125,6 +125,20 @@ local TREES = {
     { "plain mindmap tools", "  plain b" },
   },
   { "a comment after a quoted text", 'mindmap\na["b" %% c\n]\n d["e\n5 %% f"]', { "rect b", "  rect e|5 %% f" } },
+  { "a comment line in a text", "mindmap\na[x\n%% c\n y]", { "rect x|y" } },
+  { "a comment line in a quoted text", 'mindmap\na["x\n%% c\n y"]', { "rect x|y" } },
+  { "a comment line in a markdown string", 'mindmap\na["`x\n%% c\n **y**`"]', { "rect x|y" } },
+  { "comment lines in a row", "mindmap\na[x\n%% c\n  %% d\n%%\ny]", { "rect x|y" } },
+  { "blank lines above comment lines", "mindmap\na[x\n\n \194\160\n%% c\n\n%% d\ny]", { "rect x|y" } },
+  { "a blank line below a comment line", "mindmap\na[x\n\n%% c\n\ny]", { "rect x||y" } },
+  { "blank lines without a comment", "mindmap\na[x\n\n\ny]", { "rect x|||y" } },
+  { "a directive of several lines in a line", "mindmap\na[x %%{init:\n{}\n}%% z]", { "rect x z" } },
+  { "a directive of one line alone on it", "mindmap\na[x\n%%{init: {}}%%\ny]", { "rect x||y" } },
+  { "a directive alone on its lines", "mindmap\na[x\n%%{init:\n{}\n}%%\ny]", { "rect x||y" } },
+  { "a directive alone on its lines, quoted", 'mindmap\na["x\n%%{init:\n{}\n}%%\ny"]', { "rect x||y" } },
+  { "a comment below a directive", "mindmap\na[x\n%%{init:\n{}}%%\n%% c\ny]", { "rect x|y" } },
+  { "a comment after a directive", "mindmap\na[x\n%%{init:\n{}}%% %% c\ny]", { "rect x|y" } },
+  { "comments in two texts", "mindmap\na[x\n%% c\ny]\n b[x\n\n%% c\ny]", { "rect x|y", "  rect x|y" } },
   { "a blank text", "mindmap\na\n b[ ]", { "plain a", "  rect " } },
   {
     "markdown strings",
@@ -213,6 +227,10 @@ local ERRORS = {
   { 'a\n b["c]\n d', "line 3: a quoted text is not closed" },
   { 'a %% b\n c["d\n 5 %% e\n%% f', "line 3: a quoted text is not closed" },
   { "a[b\n5 %% c]\n%% d\n e} %% f", 'line 5: cannot parse "e}"' },
+  -- What a text leaves out counts.
+  { "a[b\n\n%% c\n%% d\ne]\n f[g", "line 7: the shape of a node is not closed" },
+  { "a[b\n%%{c\nd\n}%%\ne]\n f[g", "line 7: the shape of a node is not closed" },
+  { "a[b %%{c\nd\n}%% e]\n f[g", "line 5: the shape of a node is not closed" },
   { 'a\n b["`c"]', "line 3: a markdown string is not closed" },
   { "a\n b{c}", 'line 3: cannot parse "b{c}"' },
   { "a\n b{c}  \r", 'line 3: cannot parse "b{c}"' },
