@@ -630,6 +630,26 @@ T["draws"]["a number apart from the names and the other marks"] = function()
   local source = "wardley\ncomponent Server [0.53, 0.40]\ncomponent Web [0.5, 0.50]\ncomponent App [0.5, 0.515]"
   local lines = assert(draw(source .. "\ncomponent Api [0.5, 0.53]", 80))
   eq(#rows_with(lines, "● Server 1"), 0)
+  source = "wardley\ncomponent Server [0.5, 0.40]\ncomponent Web [0.5, 0.53]\ncomponent App [0.5, 0.544]"
+  lines = assert(draw(source .. "\ncomponent Api [0.5, 0.557]", 80))
+  eq(#rows_with(lines, "● Server ●●● Api") + #rows_with(lines, "● Server  ●●● Api"), 1)
+  -- One of two digits has no room over two marks.
+  local many = { "wardley" }
+  for index = 1, 9 do
+    many[#many + 1] = ("component a%d [0.%d, 0.%d]\ncomponent b%d [0.%d, 0.%d]"):format(
+      index,
+      index,
+      index,
+      index,
+      index,
+      index
+    )
+  end
+  for index, evolution in ipairs({ "0.70", "0.713", "0.726", "0.739" }) do
+    many[#many + 1] = ("component c%d [0.33, %s]"):format(index, evolution)
+  end
+  lines = assert(draw(table.concat(many, "\n"), 80))
+  eq({ lines[#lines - 1], lines[#lines] }, { "●  c2 [0.33, 0.71]", "●  c3 [0.33, 0.73]" })
 end
 
 T["draws"]["the title of the box of a component that goes to the right"] = function()

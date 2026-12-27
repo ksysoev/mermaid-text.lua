@@ -296,7 +296,10 @@ end
 ---@param text string
 ---@return boolean placed
 function Layout:place_number(spot, text)
-  for gap = FREE_GAP, 1, -1 do
+  -- A cell less is enough between it and a mark or a side, but not a text.
+  local cells = #text + FREE_GAP
+  local least = self:has_text(spot, spot.x - cells, spot.x + cells) and FREE_GAP or 1
+  for gap = FREE_GAP, least, -1 do
     if self:place_beside(spot, text, 0, gap, true) then
       return true
     end
@@ -304,10 +307,30 @@ function Layout:place_number(spot, text)
   for _, step in ipairs({ -1, 1 }) do
     local x, y = spot.x, spot.y + step
     local last = x + #text - 1
-    if self:has_room(y, x, last, FREE_GAP) and not self:has_mark(x - 1, last + 1, y + step) then
+    -- One of two digits is over the cell beside the mark too.
+    local shared = self:has_mark(x + 1, last, spot.y) or self:has_mark(x - 1, last + 1, y + step)
+    if not shared and self:has_room(y, x, last, FREE_GAP) then
       self.router:box(x, y, #text, 1)
       self.labels[#self.labels + 1] = { x = x, y = y, text = text }
       return true
+    end
+  end
+  return false
+end
+
+---Whether the name or number of another mark on the row of `spot` is on the cells from `first` to `last`.
+---@param spot mermaid_text.wardley.Spot
+---@param first integer
+---@param last integer
+---@return boolean
+function Layout:has_text(spot, first, last)
+  for _, other in ipairs(self.spots) do
+    if other ~= spot and other.y == spot.y then
+      for x = math.max(first, other.first), math.min(last, other.last) do
+        if x ~= other.x then
+          return true
+        end
+      end
     end
   end
   return false
