@@ -13,6 +13,8 @@ local flowchart = require("mermaid_text.flowchart")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
+local mindmap = require("mermaid_text.mindmap")
+local mindmap_layout = require("mermaid_text.mindmap_layout")
 local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
@@ -150,6 +152,10 @@ local KINDS = {
   { "a block that is not closed", "block\nblock:a\nb", "syntax" },
   { "a block diagram without blocks", "block", "syntax" },
   { "a block diagram of too many columns", "block\nspace:1000 a", "too_large" },
+  { "a mindmap that does not parse", "mindmap\na{b}", "syntax" },
+  { "a mindmap with two roots", "mindmap\na\nb", "syntax" },
+  { "a mindmap without nodes", "mindmap", "syntax" },
+  { "a mindmap of too many rows", "mindmap\na" .. ("\n b"):rep(999) .. "\n c<br>d", "too_large" },
   { "an entity of too many attributes", "erDiagram\na {\n" .. ("int x\n"):rep(101) .. "}", "too_large" },
 }
 
@@ -189,6 +195,8 @@ local THROWS = {
   { "the ER parser", er, "parse", "erDiagram\na" },
   { "the block parser", block, "parse", "block\na" },
   { "the block layout", block_layout, "draw", "block\na" },
+  { "the mindmap parser", mindmap, "parse", "mindmap\na" },
+  { "the mindmap layout", mindmap_layout, "draw", "mindmap\na" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -261,7 +269,7 @@ local UNTYPED = {
 
 for _, case in ipairs(UNTYPED) do
   T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
-    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow, block }) do
+    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow, block, mindmap }) do
       replace(parser, "parse", function()
         error("called")
       end)

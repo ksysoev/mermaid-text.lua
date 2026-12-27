@@ -9,9 +9,9 @@
 -- https://mermaid.js.org/syntax/requirementDiagram.html,
 -- https://mermaid.js.org/syntax/classDiagram.html, https://mermaid.js.org/syntax/entityRelationshipDiagram.html,
 -- https://mermaid.js.org/syntax/swimlanes.html, https://mermaid.js.org/syntax/c4.html,
--- https://mermaid.js.org/syntax/usecase.html, https://mermaid.js.org/syntax/agentflow.html and
--- https://mermaid.js.org/syntax/block.html, MIT) that use only syntax this package draws. They
--- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
+-- https://mermaid.js.org/syntax/usecase.html, https://mermaid.js.org/syntax/agentflow.html,
+-- https://mermaid.js.org/syntax/block.html and https://mermaid.js.org/syntax/mindmap.html, MIT) that use only syntax
+-- this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the page's
 -- code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
@@ -7809,6 +7809,373 @@ block
 │  ╰────────╯    └────────┘  │    │           │
 │                            │    │           │
 └────────────────────────────┘    └───────────┘
+]],
+  },
+  {
+    name = "mindmap example 1",
+    docs = { type = "mindmap", example = 1 },
+    source = [[
+mindmap
+  root((mindmap))
+    Origins
+      Long history
+      ::icon(fa fa-book)
+      Popularisation
+        British popular psychology author Tony Buzan
+    Research
+      On effectiveness<br/>and features
+      On Automatic creation
+        Uses
+            Creative techniques
+            Strategic planning
+            Argument mapping
+    Tools
+      Pen and paper
+      Mermaid
+]],
+    drawing = [[
+            ┌─ Origins ──┬─ Long history
+            │            └─ Popularisation ────────── British popular psychology author Tony Buzan
+ ╭───────╮  │
+( mindmap )─┤            ┌─ On effectiveness
+ ╰───────╯  ├─ Research ─┤  and features
+            │            │                                                                          ┌─ Creative techniques
+            │            └─ On Automatic creation ─── Uses ─────────────────────────────────────────┼─ Strategic planning
+            └─ Tools ────┬─ Pen and paper                                                           └─ Argument mapping
+                         └─ Mermaid
+]],
+  },
+  {
+    name = "mindmap example 3",
+    docs = { type = "mindmap", example = 3 },
+    source = [[
+mindmap
+Root
+    A
+      B
+      C
+]],
+    drawing = [[
+Root ─── A ─┬─ B
+            └─ C
+]],
+  },
+  {
+    name = "mindmap example 4",
+    docs = { type = "mindmap", example = 4 },
+    source = [[
+mindmap
+    id[I am a square]
+]],
+    drawing = [[
+┌───────────────┐
+│ I am a square │
+└───────────────┘
+]],
+  },
+  {
+    name = "mindmap example 5",
+    docs = { type = "mindmap", example = 5 },
+    source = [[
+mindmap
+    id(I am a rounded square)
+]],
+    drawing = [[
+╭───────────────────────╮
+│ I am a rounded square │
+╰───────────────────────╯
+]],
+  },
+  {
+    name = "mindmap example 6",
+    docs = { type = "mindmap", example = 6 },
+    source = [[
+mindmap
+    id((I am a circle))
+]],
+    drawing = [[
+ ╭─────────────╮
+( I am a circle )
+ ╰─────────────╯
+]],
+  },
+  {
+    name = "mindmap example 7",
+    docs = { type = "mindmap", example = 7 },
+    source = [[
+mindmap
+    id))I am a bang((
+]],
+    drawing = [[
+╭─────────────╮
+│ I am a bang │
+╰─────────────╯
+]],
+  },
+  {
+    name = "mindmap example 8",
+    docs = { type = "mindmap", example = 8 },
+    source = [[
+mindmap
+    id)I am a cloud(
+]],
+    drawing = [[
+╭──────────────╮
+│ I am a cloud │
+╰──────────────╯
+]],
+  },
+  {
+    name = "mindmap example 9",
+    docs = { type = "mindmap", example = 9 },
+    source = [[
+mindmap
+    id{{I am a hexagon}}
+]],
+    drawing = [[
+ ╱──────────────╲
+< I am a hexagon >
+ ╲──────────────╱
+]],
+  },
+  {
+    name = "mindmap example 10",
+    docs = { type = "mindmap", example = 10 },
+    source = [[
+mindmap
+    I am the default shape
+]],
+    drawing = [[
+I am the default shape
+]],
+  },
+  {
+    name = "mindmap example 11",
+    docs = { type = "mindmap", example = 11 },
+    source = [[
+---
+config:
+  mindmap:
+    colorBy: depth
+---
+mindmap
+  root((mindmap))
+    origins{{Origins}}
+      history[Long history]
+        Popularisation
+        British popular psychology author Tony Buzan
+    research{{Research}}
+      uses[Uses]
+        Creative techniques
+]],
+    drawing = [[
+               ╱───────╲     ┌──────────────┐
+ ╭───────╮  ┌─< Origins >────┤ Long history ├─┬─ Popularisation
+( mindmap )─┤  ╲───────╱     └──────────────┘ └─ British popular psychology author Tony Buzan
+ ╰───────╯  │  ╱────────╲    ┌──────┐
+            └─< Research >───┤ Uses ├─────────── Creative techniques
+               ╲────────╱    └──────┘
+]],
+  },
+  {
+    name = "mindmap example 12",
+    docs = { type = "mindmap", example = 12 },
+    source = [[
+---
+config:
+  theme: base
+  mindmap:
+    colorBy: depth
+  themeVariables:
+    git0: '#374151'
+    gitBranchLabel0: '#ffffff'
+    cScaleLabel0: '#ffffff'
+    cScale1: '#bfdbfe'
+    cScaleLabel1: '#172554'
+    cScale2: '#bbf7d0'
+    cScaleLabel2: '#14532d'
+    cScale3: '#fde68a'
+    cScaleLabel3: '#451a03'
+---
+mindmap
+  root((mindmap))
+    origins{{Origins}}
+      history[Long history]
+        Popularisation
+        British popular psychology author Tony Buzan
+    research{{Research}}
+      uses[Uses]
+        Creative techniques
+]],
+    drawing = [[
+               ╱───────╲     ┌──────────────┐
+ ╭───────╮  ┌─< Origins >────┤ Long history ├─┬─ Popularisation
+( mindmap )─┤  ╲───────╱     └──────────────┘ └─ British popular psychology author Tony Buzan
+ ╰───────╯  │  ╱────────╲    ┌──────┐
+            └─< Research >───┤ Uses ├─────────── Creative techniques
+               ╲────────╱    └──────┘
+]],
+  },
+  {
+    name = "mindmap example 13",
+    docs = { type = "mindmap", example = 13 },
+    source = [[
+mindmap
+    Root
+        A
+        ::icon(fa fa-book)
+        B(B)
+        ::icon(fa fa-skull)
+]],
+    drawing = [[
+      ┌─ A
+Root ─┤ ╭───╮
+      └─┤ B │
+        ╰───╯
+]],
+  },
+  {
+    name = "mindmap example 14",
+    docs = { type = "mindmap", example = 14 },
+    source = [[
+mindmap
+    Root
+        A[A]
+        :::urgent large
+        B(B)
+        C
+]],
+    drawing = [[
+        ┌───┐
+      ┌─┤ A │
+      │ └───┘
+Root ─┤ ╭───╮
+      ├─┤ B │
+      │ ╰───╯
+      └─ C
+]],
+  },
+  {
+    name = "mindmap example 16",
+    docs = { type = "mindmap", example = 16 },
+    source = [[
+mindmap
+Root
+    A
+        B
+      C
+]],
+    drawing = [[
+Root ─── A ─┬─ B
+            └─ C
+]],
+  },
+  {
+    name = "mindmap example 17",
+    docs = { type = "mindmap", example = 17 },
+    source = [[
+mindmap
+    id1["`**Root** with
+a second line
+Unicode works too: 🤓`"]
+      id2["`The dog in **the** hog... a *very long text* that wraps to a new line`"]
+      id3[Regular labels still works]
+]],
+    drawing = [[
+                            ┌────────────────────────────────────────┐
+┌───────────────────────┐ ┌─┤ The dog in the hog... a very long text │
+│       Root with       │ │ │        that wraps to a new line        │
+│     a second line     ├─┤ └────────────────────────────────────────┘
+│ Unicode works too: 🤓 │ │ ┌────────────────────────────┐
+└───────────────────────┘ └─┤ Regular labels still works │
+                            └────────────────────────────┘
+]],
+  },
+  {
+    name = "mindmap example 18",
+    docs = { type = "mindmap", example = 18 },
+    source = [[
+---
+config:
+  layout: tidy-tree
+---
+mindmap
+root((mindmap is a long thing))
+  A
+  B
+  C
+  D
+]],
+    drawing = [[
+ ╭───────────────────────╮  ┌─ A
+( mindmap is a long thing )─┼─ B
+ ╰───────────────────────╯  ├─ C
+                            └─ D
+]],
+  },
+  {
+    name = "a mindmap whose leaves leave their rows to the nodes below their siblings",
+    source = [[
+mindmap
+  root((mindmap))
+    Origins
+    Research
+      On effectiveness
+      On automatic creation
+    Tools
+]],
+    drawing = [[
+ ╭───────╮  ┌─ Origins
+( mindmap )─┼─ Research ─┬─ On effectiveness
+ ╰───────╯  └─ Tools     └─ On automatic creation
+]],
+  },
+  {
+    name = "a mindmap with every shape and labels of two lines",
+    source = [[
+mindmap
+  root[two<br/>lines]
+    a((a<br/>circle))
+      b{{a<br/>hexagon}}
+        c))a bang((
+        d)a cloud(
+        e(rounded<br/>box)
+    a text<br/>of two lines
+    ((no id))
+]],
+    drawing = [[
+                                           ╭────────╮
+                                         ┌─┤ a bang │
+                                         │ ╰────────╯
+             ╭──────╮         ╱───────╲  │ ╭─────────╮
+          ┌─(   a    )───────<    a    >─┼─┤ a cloud │
+          │ ( circle )       < hexagon > │ ╰─────────╯
+┌───────┐ │  ╰──────╯         ╲───────╱  │ ╭─────────╮
+│  two  ├─┼─ a text                      └─┤ rounded │
+│ lines │ │  of two lines                  │   box   │
+└───────┘ │  ╭─────╮                       ╰─────────╯
+          └─( no id )
+             ╰─────╯
+]],
+  },
+  {
+    name = "a mindmap with a title and wide characters",
+    source = [[
+---
+title: 計画
+---
+mindmap
+  計画
+    ["`**調査** と _設計_`"]
+      実装
+    試験
+]],
+    drawing = [[
+              計画
+        ┌──────────────┐
+      ┌─┤ 調査 と 設計 ├─── 実装
+計画 ─┤ └──────────────┘
+      └─ 試験
 ]],
   },
 }
