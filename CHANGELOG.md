@@ -128,6 +128,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
   message or a subgraph's title, now ends at ` %%`; text in quotes, brackets, bars or a link does not. In an Ishikawa
   diagram, as in Mermaid, only comments on a line of their own are skipped, and `accTitle` and `accDescr` are text.
+- A `%%{...}%%` directive may be anywhere between two parts of the document of a JSON or a YAML diagram, such as a key and
+  its value. It was a `syntax` error there. In quoted texts it is text.
 - As in Mermaid, a `%%{...}%%` directive over several lines no longer splits the statement it is in: `A --> B` is a link
   also with one before the `B`. An error in such a statement has the number of the directive's last line. XY and
   radar charts, wardley maps, and Venn, `c4-beta`, event modeling, railroad, ZenUML, JSON and YAML diagrams read

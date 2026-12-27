@@ -338,7 +338,7 @@ Made on 2026-12-26.
    `accDescr` are text too, but not in a text that nothing closes. In a kanban board, whose parser reads the comments,
    the same holds for the brackets and the metadata of an item, and a comment line leaves no blank line in the text.
    In a JSON diagram comments are around the document only, as JSON has none. In a YAML diagram they are before the document
-   only, as in it `%%` is text.
+   only, as in it `%%` is text. The parsers of both skip directives in the document too, but not in its quoted texts.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).
 10. **Width:** `opts.width` binds the scaled types only, those whose drawing has no size of its own: kanban boards, packet

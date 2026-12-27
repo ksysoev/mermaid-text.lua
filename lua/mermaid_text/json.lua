@@ -6,7 +6,7 @@
 ---
 --- As a string of the value may hold any text, lua/mermaid_text/source.lua leaves the lines below the keyword as they
 --- are: what it takes out in the other types (comments, directives, `accTitle` and `accDescr`) is skipped here, and only
---- outside the value.
+--- outside the value. Directives are skipped in the value too, but not in its strings.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -39,6 +39,12 @@ local M = {}
 ---@field pos integer
 ---@field lnum integer the line that `text` starts on
 ---@field measure mermaid_text.Measure what cuts the text an error quotes
+---@field cuts? mermaid_text.json.Cut[] what was taken out of `text`
+
+---A place where line breaks were taken out of a text.
+---@class mermaid_text.json.Cut
+---@field pos integer the position of what follows it
+---@field breaks integer
 
 ---A statement `path@{ view: … }`.
 ---@class mermaid_text.json.Fold
@@ -78,7 +84,11 @@ local DIRECTIONS = { TB = true, TD = true, BT = true, LR = true, RL = true }
 ---@param pos integer
 ---@return mermaid_text.Error
 function M.at_position(state, err, pos)
-  local _, breaks = state.text:sub(1, math.min(pos, #state.text) - 1):gsub("\n", "")
+  pos = math.min(pos, #state.text)
+  local _, breaks = state.text:sub(1, pos - 1):gsub("\n", "")
+  for _, cut in ipairs(state.cuts or {}) do
+    breaks = breaks + (cut.pos <= pos and cut.breaks or 0)
+  end
   return errors.at_line(err, state.lnum + breaks)
 end
 
@@ -194,12 +204,33 @@ local function is_number(text)
   return pos == #text + 1
 end
 
----Move `state` over the white space of JSON.
+---The position after the directive at `pos`, which may be on several lines, or nil when none starts there or nothing
+---closes it before the next one.
+---@param text string
+---@param pos integer
+---@return integer|nil
+function M.after_directive(text, pos)
+  if not text:find("^%%%%{", pos) then
+    return nil
+  end
+  local other = text:find("%%{", pos + 3, true)
+  -- The `%%` of its end and a brace after it look like the start of one: `%%{a}%%{`.
+  local _, last = text:sub(pos, other and other + 1):find("}%%", 1, true)
+  return last and pos + last
+end
+
+---Move `state` over the white space of JSON and over directives.
 ---@param state mermaid_text.json.State
 ---@return string char the one after it, empty at the end
 local function skip_space(state)
-  state.pos = state.text:match("^[ \t\r\n]*()", state.pos) --[[@as integer]]
-  return state.text:sub(state.pos, state.pos)
+  local text = state.text
+  ---@type integer|nil
+  local after = state.pos
+  while after do
+    state.pos = text:match("^[ \t\r\n]*()", after) --[[@as integer]]
+    after = M.after_directive(text, state.pos)
+  end
+  return text:sub(state.pos, state.pos)
 end
 
 ---Read a string, a number, `true`, `false` or `null`.
@@ -298,14 +329,7 @@ local function after_comment(text, pos)
   if not text:find("^%%%%", pos) then
     return nil
   end
-  if text:find("^{", pos + 2) then
-    local _, last = text:find("}%%", pos, true)
-    local other = text:find("%%{", pos + 3, true)
-    if last and not (other and other < last) then
-      return last + 1
-    end
-  end
-  return text:find("\n", pos, true) or #text + 1
+  return M.after_directive(text, pos) or text:find("\n", pos, true) or #text + 1
 end
 
 ---The position of the first character at `pos` or after it that is no white space, on the same line. Around the value
