@@ -3,6 +3,7 @@
 
 local MiniTest = require("mini.test")
 
+local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
@@ -98,6 +99,11 @@ local KINDS = {
     'requirementDiagram\nrequirement a {\ntext: "' .. ("x<br>"):rep(100) .. 'x"\n}',
     "too_large",
   },
+  { "an ER diagram with a subgraph", "erDiagram\nsubgraph a\nb\nend", "unsupported" },
+  { "an ER diagram that does not parse", "erDiagram\na ||-- b", "syntax" },
+  { "an entity that is not closed", "erDiagram\na {", "syntax" },
+  { "an ER diagram without entities", "erDiagram", "syntax" },
+  { "an entity of too many attributes", "erDiagram\na {\n" .. ("int x\n"):rep(101) .. "}", "too_large" },
 }
 
 T["kind"] = MiniTest.new_set()
@@ -129,6 +135,7 @@ local THROWS = {
   { "the flowchart layout", layout, "draw", "graph TD\nA --> B" },
   { "the sequence parser", sequence, "parse", "sequenceDiagram\nA->>B: x" },
   { "the requirement parser", requirement, "parse", "requirementDiagram\nelement a {\n}" },
+  { "the ER parser", er, "parse", "erDiagram\na" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -201,7 +208,7 @@ local UNTYPED = {
 
 for _, case in ipairs(UNTYPED) do
   T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
-    for _, parser in ipairs({ flowchart, sequence, requirement }) do
+    for _, parser in ipairs({ flowchart, sequence, requirement, er }) do
       replace(parser, "parse", function()
         error("called")
       end)
