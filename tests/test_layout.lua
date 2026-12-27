@@ -2456,7 +2456,7 @@ local function styled_graph(random, direction, labeled)
       local look = LOOKS[random(1, #LOOKS)]
       local length = random(1, 4) == 1 and random(2, 3) or 1
       local label = labeled and random(1, 2) == 1 and EDGE_LABELS[random(1, #EDGE_LABELS)] or nil
-      -- Another look between the same two nodes is not added.
+      -- The same look between the same two nodes is not added again.
       graph:add_edge(
         "N" .. from,
         "N" .. to,

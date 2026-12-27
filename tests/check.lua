@@ -173,7 +173,8 @@ end
 -- heads it ends in and the borders of the boxes it joins. The style is that of the glyphs passed:
 -- "corners" for a line that is only corners and junctions. The label is the one the way to an end
 -- passed through. An end that is neither a head nor a border is reported as an edge to "?", and
--- so is a way through two labels, or a second way from one line to the same end. The frames of subgraphs (`frames`, optional) are ends too: a
+-- so is a way through two labels, or a second way from one line to the same
+-- box or frame that ends in another cell; and so is a line that turns back but is no self-loop. The frames of subgraphs (`frames`, optional) are ends too: a
 -- line that joins the border of a frame, or a head next to it that points at it, is an edge to
 -- or from the subgraph; a line that crosses a border passes over it. A line without a junction that
 -- comes back to the side of the box it left is a self-loop.
@@ -314,6 +315,10 @@ function M.read_edges(canvas, boxes, frames)
     local walk = { ends = {}, seen = {}, styles = {} }
     follow(x, y, side, side, walk)
     local line = style_of(vim.tbl_keys(walk.styles))
+    -- A line that turns back and is no self-loop.
+    if #walk.ends == 0 then
+      add(box.id .. ">?")
+    end
     local reached = {}
     for _, item in ipairs(walk.ends) do
       local to, head, label = item[1], item[2], item[3]
