@@ -16,6 +16,7 @@ local LIMITS = {
   -- (lua/mermaid_text/graph_limits.lua).
   nodes = 100,
   edges = 100,
+  subgraphs = 50,
   node_rows = graph_limits.NODE_ROWS,
 }
 

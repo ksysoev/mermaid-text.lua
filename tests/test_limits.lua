@@ -29,7 +29,7 @@ local DEFAULTS = {
   class = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
   requirement = { nodes = 100, edges = 100, node_rows = 100 },
   swimlane = { nodes = 100, edges = 100, subgraphs = 50 },
-  er = { nodes = 100, edges = 100, node_rows = 100 },
+  er = { nodes = 100, edges = 100, subgraphs = 50, node_rows = 100 },
   agentflow = { nodes = 100, edges = 100, subgraphs = 50 },
   c4 = { nodes = 100, edges = 100, subgraphs = 50, node_rows = 100 },
   architecture = { nodes = 100, edges = 100, groups = 50, aligned = 200, node_rows = 100 },
@@ -183,6 +183,7 @@ local CASES = {
   { "er", "nodes", "erDiagram\na\nb\nc", 3, "3 nodes, 0 edges" },
   { "er", "nodes", ER_PAIR, 3, "links 3 ranks longer than the shortest" },
   { "er", "edges", ER_PAIR, 3, "more than 2 edges" },
+  { "er", "subgraphs", "erDiagram\nsubgraph s\na\nend\nsubgraph t\nb\nend", 2, "2 subgraphs" },
   { "architecture", "nodes", "architecture\nservice a\nservice b\njunction c", 3, "3 nodes, 0 edges" },
   {
     "architecture",
@@ -352,6 +353,18 @@ T["opts.limits"]["raises a limit for its call only"] = function()
     eq({ mermaid.render(case[1]) }, refused)
     eq(mermaid.render(case[1], { limits = case[2] }) ~= nil, true)
     eq({ mermaid.render(case[1]) }, refused)
+  end
+end
+
+T["opts.limits"]["refuse thousands of nested subgraphs as too large"] = function()
+  for _, keyword in ipairs({ "flowchart TB", "erDiagram" }) do
+    local lines = { keyword }
+    for index = 1, 20000 do
+      lines[#lines + 1] = "subgraph s" .. index
+    end
+    lines[#lines + 1] = "A" .. ("\nend"):rep(20000)
+    local _, err = mermaid.render(table.concat(lines, "\n"))
+    eq({ keyword, err }, { keyword, { kind = "too_large", message = "too large to draw (20000 subgraphs)" } })
   end
 end
 

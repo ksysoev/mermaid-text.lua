@@ -56,7 +56,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | --- | --- | --- | --- |
 | [State](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2`, `stateDiagram` | yes | Rounded boxes; `●` and `◉` for start and end; composite states are frames, with a dashed rule between concurrent regions. [Not drawn](#state-diagrams): some transitions and notes of composite states, history states |
 | [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram`, `classDiagram-v2` | yes | Boxes with compartments for attributes and methods; UML [line ends](#line-ends); namespaces are frames. [Not drawn](#class-diagrams): markdown strings, quoted texts of several lines, lollipops with another end |
-| [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | yes | Boxes with a table of attributes; crow's-foot line ends |
+| [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | yes | Boxes with a table of attributes; crow's-foot line ends; subgraphs are frames |
 | [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation |
 | [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment` | yes | Boxes with name, type, technology and wrapped description; databases are cylinders; boundaries are frames. [Not drawn](#c4-diagrams): the direction of a relation, styles, markdown strings, quoted texts of several lines, `c4-beta` |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | yes | Stick figures for actors and boxes with round sides for use cases; systems are frames. [Not drawn](#use-case-diagrams): JSON tables, markdown strings |
@@ -65,9 +65,12 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | yes | Services as boxes, placed by the sides their lines leave from, not as in Mermaid; groups are frames; [some syntax](#architecture) is not drawn |
 | [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | yes | Boxes on the grid of columns the source gives, with lines around them; [some syntax](#block-diagrams) is not drawn |
 
-Not drawn in an ER diagram, with an error of the kind `unsupported`: subgraphs, markdown strings (``"`**text**`"``),
-quoted texts and attributes of several lines, a blank name, and the parent end `u`. The marks of `**bold**` and
-`_italic_` in other texts are drawn as written. A relationship written twice alike is drawn once. As in Mermaid, an
+In an ER diagram a `subgraph` is a frame around its entities, with relationships to and from it by its name, not by its
+title. An entity named in two subgraphs is in the first one to end, as in a flowchart. Not drawn, with an error of the
+kind `unsupported`: a `direction` in a subgraph that is not the diagram's, an empty subgraph, a relationship between a
+subgraph and itself or what is in it, two subgraphs of one name, a subgraph with the name of an entity that has an alias
+or attributes, markdown strings (``"`**text**`"``), quoted texts and attributes of several lines, a blank name, and the
+parent end `u`. The marks of `**bold**` and `_italic_` in other texts are drawn as written. A relationship written twice alike is drawn once. As in Mermaid, an
 unquoted label is one word, a word of the syntax, such as `class`, `one` or `to`, is a name only in quotes, and `2FA`
 without quotes is two entities, `2` and `FA`.
 
