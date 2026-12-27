@@ -694,7 +694,7 @@ local function cross_axes(graph)
 end
 
 -- The cells of the dotted line between `first` and `last`, a box and a note or two notes in the order they are in
--- along the axis of the notes, or nil when none joins them.
+-- along the axis of the notes, and its place on the other axis; or nil when none joins them.
 local function note_join(graph, canvas, first, last)
   local at, size, across, breadth = cross_axes(graph)
   local from, to = first[at] + first[size], last[at] - 1
@@ -712,7 +712,7 @@ local function note_join(graph, canvas, first, last)
       end
     end
     if #cells == to - from + 1 then
-      return cells
+      return cells, place
     end
   end
   return nil
@@ -720,7 +720,8 @@ end
 
 -- `canvas` without the notes and the dotted lines that join them; or nil and what is wrong with them: not the
 -- notes of the graph, a wrong box (see note_problem()), one on another side of its node, or not joined to what is
--- before it on that side: the box, but for the first one after the self-loops of a node, or a note.
+-- before it on that side: the box, but for the first one after the self-loops of a node, or a note. A line that
+-- joins a note meets its border beside its text, not at a corner.
 local function without_notes(graph, canvas, boxes, frames, notes)
   local expected, drawn, looped, by_id = {}, {}, {}, {}
   for _, node in ipairs(graph.nodes) do
@@ -740,7 +741,7 @@ local function without_notes(graph, canvas, boxes, frames, notes)
   for _, box in ipairs(boxes) do
     by_id[box.id] = box
   end
-  local at, size = cross_axes(graph)
+  local at, size, across, breadth = cross_axes(graph)
   -- What is before the next note of a side of a node.
   local before, erased = {}, {}
   for index, note in ipairs(notes) do
@@ -756,9 +757,14 @@ local function without_notes(graph, canvas, boxes, frames, notes)
     if first[at] + first[size] > last[at] then
       return nil, ("a note of %s is not on its %s side"):format(note.id, note.side)
     end
-    local joined = note_join(graph, canvas, first, last)
+    local joined, place = note_join(graph, canvas, first, last)
     if not joined and (note.side == "left" or before[key] or not looped[note.id]) then
       return nil, ("a note of %s is not joined to it"):format(note.id)
+    end
+    for _, met in ipairs(joined and { before[key] or note, note } or {}) do
+      if place == met[across] or place == met[across] + met[breadth] - 1 then
+        return nil, ("a note of %s is joined at a corner"):format(note.id)
+      end
     end
     for _, cell in ipairs(joined or {}) do
       erased[cell] = true

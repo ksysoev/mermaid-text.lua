@@ -501,6 +501,62 @@ T["draw()"]["notes beside their states"] = function()
   })
 end
 
+T["draw()"]["a note of one line joined at its text in a rank with a taller state"] = function()
+  local lines = {
+    "A",
+    "B",
+    "note left of A : n",
+    "A : a1",
+    "A : a2",
+    "A : a3",
+    "B : b1",
+    "B : b2",
+    "B : b3",
+    "B : b4",
+  }
+  eq(draw(unpack(lines)), {
+    "       ╭────╮   ╭────╮",
+    "┌───┐  │ a1 │   │ b1 │",
+    "│ n │┄┄├────┤   ├────┤",
+    "└───┘  │ a2 │   │ b2 │",
+    "       │ a3 │   │ b3 │",
+    "       ╰────╯   │ b4 │",
+    "                ╰────╯",
+  })
+  eq(draw("direction BT", unpack(lines)), {
+    "                ╭────╮",
+    "       ╭────╮   │ b1 │",
+    "       │ a1 │   ├────┤",
+    "┌───┐  ├────┤   │ b2 │",
+    "│ n │┄┄│ a2 │   │ b3 │",
+    "└───┘  │ a3 │   │ b4 │",
+    "       ╰────╯   ╰────╯",
+  })
+end
+
+T["draw()"]["a note of one line joined at its text beside a taller note"] = function()
+  eq(draw("A : a1<br>a2", "note left of A : n", "note right of A : 1<br>2<br>3"), {
+    "┌───┐  ╭────╮  ┌───┐",
+    "│ n │┄┄│ a1 │┄┄│ 1 │",
+    "└───┘  │ a2 │  │ 2 │",
+    "       ╰────╯  │ 3 │",
+    "               └───┘",
+  })
+end
+
+T["draw()"]["two notes after a self-transition joined at their texts"] = function()
+  local lines = { "A : a1<br>a2", "A --> A", "B : 1<br>2<br>3<br>4<br>5" }
+  eq(draw("note right of A : n", "note right of A : o", unpack(lines)), {
+    "╭────╮                    ╭───╮",
+    "│    ├──┐  ┌───┐  ┌───┐   │ 1 │",
+    "│ a1 │  │  │ n │┄┄│ o │   │ 2 │",
+    "│ a2 │◄─┘  └───┘  └───┘   │ 3 │",
+    "│    │                    │ 4 │",
+    "╰────╯                    │ 5 │",
+    "                          ╰───╯",
+  })
+end
+
 T["draw()"]["a long note, wrapped at 40 cells"] = function()
   local text = ("word "):rep(19) .. "words"
   eq(#text, 100)

@@ -678,6 +678,36 @@ note for Customer A note]],
 ]],
   },
   {
+    "joins a note at its text beside an actor in a rank with a taller use case, top to bottom",
+    [[
+direction TB
+actor A
+B("1<br>2<br>3")
+note for A n]],
+    [[
+  ○    ┌───┐   ╭───╮
+ ─┼─┄┄┄│ n │   ( 1 )
+ ╱ ╲   └───┘   ( 2 )
+  A            ( 3 )
+               ╰───╯
+]],
+  },
+  {
+    "joins a note at its text beside an actor in a rank with a taller use case, bottom to top",
+    [[
+direction BT
+actor A
+B("1<br>2<br>3")
+note for A n]],
+    [[
+               ╭───╮
+  ○            ( 1 )
+ ─┼─   ┌───┐   ( 2 )
+ ╱ ╲┄┄┄│ n │   ( 3 )
+  A    └───┘   ╰───╯
+]],
+  },
+  {
     "draws the note of an actor below it, left to right",
     [[
 actor Customer
