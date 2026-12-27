@@ -57,7 +57,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | yes | Boxes with a table of attributes; crow's-foot line ends |
 | [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation |
 | [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment` | yes | Boxes with name, type, technology and wrapped description; databases are cylinders; boundaries are frames. [Not drawn](#c4-diagrams): the direction of a relation, styles, markdown strings, quoted texts of several lines, `c4-beta` |
-| [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | no | Stick figures for actors and rounded boxes for use cases; the system is a frame |
+| [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | yes | Stick figures for actors and boxes with round sides for use cases; systems are frames. [Not drawn](#use-case-diagrams): JSON tables, markdown strings |
 | [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | yes | Boxes [shaped by the kind of step](#agentflow); flows are frames; [some syntax](#agentflow) is not drawn |
 | [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | no | Services as boxes, placed by the sides their lines leave from; groups are frames |
@@ -206,6 +206,42 @@ Not drawn, each an error of the kind `unsupported`:
 Styles and layout settings (`UpdateElementStyle`, `UpdateRelStyle`, `UpdateLayoutConfig`, `AddElementTag`, `AddRelTag`,
 `classDef`, `style`, `click`), sprites, tags and links are ignored, and so are the description of a relation and the one
 of a deployment node that is a frame.
+
+### Use case diagrams
+
+| Part | Drawn as |
+| --- | --- |
+| Actor | A stick figure with its label under it, without a border |
+| Use case `Login`, `Login("Sign in")` | A box with round sides: `( Sign in )` |
+| Use case `Login[Sign in]` | A box with square corners |
+| `<<Employee>>` | `«Employee»` above the label |
+| `systemBoundary` | A frame with its title on the border. One that holds nothing is a box |
+| `-->`, `--o`, `--x`, `--` and `<--`, `o--`, `x--` | A line with an arrow, a circle, a cross or nothing at that end |
+| `--\|>` | A line with a hollow triangle at the more general one |
+| `..> : include`, `..> : extend` | A dashed arrow with `«include»` or `«extend»` on it |
+| `note for` | A box joined to its actor or use case by a dashed line; its text wraps at 40 cells |
+
+An actor looks like this:
+
+```text
+     ○         ╭─────────────╮
+    ─┼─ ──────►( Place order )
+    ╱ ╲        ╰─────────────╯
+  Customer
+```
+
+As in Mermaid, the diagram runs from left to right unless a `direction` says otherwise, a name that nothing declares is a
+use case, and more dashes make a line longer. A relation written twice alike is drawn once.
+
+Not drawn, each an error of the kind `unsupported`:
+
+- JSON tables (`json Order@{ ... }`);
+- markdown strings (``"`**text**`"``).
+
+The metadata of an actor, a use case, a boundary or a relation (`@{ type: hollow, icon: "fa:user", business: true }`) is
+read and ignored: every actor is the same figure, and a `package` is a frame. So are `classDef`, `class`, `style`, `:::`,
+`click` and `linkStyle`, and the ids of relations (`e1@-->`). What Mermaid refuses is an error of the kind `syntax`, such
+as a name with two labels, an `include` from an actor, a relation in or to a boundary, or a boundary in another one.
 
 ## Trees, lists and lanes
 
