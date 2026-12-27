@@ -191,6 +191,7 @@ T["nodes"]["turn entity codes into characters"] = function()
     "B=A dec char:♥",
   })
   eq(parse("graph TD\nA[#amp; #lt;b#gt; #35;1 #apos;x#apos; a#nbsp;b]").nodes, { "A=& <b> #1 'x' a b" })
+  eq(parse("graph TD\nA[#233; #128512; #1114111;]").nodes, { "A=é 😀 \244\143\191\191" })
   -- Read after the lines are split: `#lt;br>` is text.
   eq(parse("graph TD\nA[a #lt;br> b]").nodes, { "A=a <br> b" })
 end

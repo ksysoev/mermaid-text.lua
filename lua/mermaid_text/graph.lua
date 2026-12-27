@@ -9,6 +9,8 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local util = require("mermaid_text.util")
+
 local M = {}
 
 ---@alias mermaid_text.Direction "TB"|"BT"|"LR"|"RL"
@@ -122,7 +124,7 @@ local function same_look(a, b)
     and a.head == b.head
     and a.tail == b.tail
     and a.length == b.length
-    and vim.deep_equal(a.label, b.label)
+    and util.same_list(a.label, b.label)
 end
 
 ---Add an edge between two nodes, which are added when they are missing, or between a node and a
@@ -235,9 +237,9 @@ function Graph:nest(subgraph, parent)
       add(each.children)
     end
   end
-  local top = vim.tbl_filter(function(each)
+  local top = util.filter(self.subgraphs, function(each)
     return each.parent == nil
-  end, self.subgraphs)
+  end)
   add(top)
   self.subgraphs = ordered
 end

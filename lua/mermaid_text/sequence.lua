@@ -22,6 +22,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
 end
 
 local Text = require("mermaid_text.text")
+local util = require("mermaid_text.util")
 
 local clip, label_lines = Text.clip, Text.label_lines
 
@@ -274,7 +275,7 @@ end
 ---@param raw string
 ---@return string[]|nil lines nil when there is no text
 local function text_lines(raw)
-  local text = vim.trim(raw)
+  local text = util.trim(raw)
   return label_lines(text:match("^nowrap:(.*)$") or text:match("^wrap:(.*)$") or text)
 end
 
@@ -366,7 +367,7 @@ local function note(state, rest)
       if not names then
         return cannot_parse(state)
       end
-      local actors = vim.split(names, ",", { plain = true, trimempty = false })
+      local actors = util.split(names, ",")
       if #actors > (place[2] == "over" and 2 or 1) then
         return cannot_parse(state)
       end
@@ -669,7 +670,7 @@ function M.parse(lines)
   for lnum, line in ipairs(lines) do
     local text = trim(line)
     -- Only a whole line is a `%%` comment in Mermaid.
-    if text ~= "" and not vim.startswith(text, "%%") then
+    if text ~= "" and not util.starts_with(text, "%%") then
       state.lnum = lnum
       for _, statement in ipairs(split_statements(without_comment(text))) do
         state.statement = header and spaced(statement) or statement

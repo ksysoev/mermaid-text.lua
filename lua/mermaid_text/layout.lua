@@ -43,6 +43,7 @@ end
 
 local Canvas = require("mermaid_text.canvas")
 local Graph = require("mermaid_text.graph")
+local util = require("mermaid_text.util")
 
 local M = {}
 
@@ -295,7 +296,7 @@ local function stand_ins(graph, ids, subgraph, way)
       table.insert(linked[node.id] and rest or first, ids[node.id])
     end
   end
-  return vim.list_extend(first, rest)
+  return util.extend(first, rest)
 end
 
 ---Turn `edge` around: its ends change places, and it points the other way.
@@ -833,7 +834,7 @@ local function settle_clusters(ranks, clusters)
   local places = {}
   ---@param siblings mermaid_text.layout.Cluster[]
   local function order(siblings)
-    local sorted = { unpack(siblings) }
+    local sorted = util.copy(siblings)
     table.sort(sorted, function(a, b)
       local mean_a, mean_b = sums[a] / counts[a], sums[b] / counts[b]
       if mean_a ~= mean_b then
@@ -916,7 +917,7 @@ local function order_ranks(ranks, gaps, clusters)
       fewest = crossings
       best = {}
       for index, rank in ipairs(ranks) do
-        best[index] = { unpack(rank) }
+        best[index] = util.copy(rank)
       end
     end
   end
@@ -1376,7 +1377,7 @@ local function in_order(values)
     while #runs > 1 and runs[#runs - 1].middle > runs[#runs].middle do
       local last = table.remove(runs)
       local run = runs[#runs]
-      vim.list_extend(run.values, last.values)
+      util.extend(run.values, last.values)
       table.sort(run.values)
       run.middle = median(run.values)
     end
@@ -1506,7 +1507,7 @@ end
 ---@param clusters mermaid_text.layout.Cluster[]
 ---@param metrics mermaid_text.layout.Metrics
 local function fit_frames(ranks, clusters, metrics)
-  local inner_first = { unpack(clusters) }
+  local inner_first = util.copy(clusters)
   table.sort(inner_first, function(a, b)
     if a.depth ~= b.depth then
       return a.depth > b.depth
@@ -2343,7 +2344,7 @@ function M.draw(graph)
   -- The frames first, the outer ones before the ones nested in them: the lines pass over them.
   ---@type mermaid_text.layout.Frame[]
   local frames = {}
-  local outer_first = { unpack(clusters) }
+  local outer_first = util.copy(clusters)
   table.sort(outer_first, function(a, b)
     if a.depth ~= b.depth then
       return a.depth < b.depth
