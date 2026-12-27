@@ -556,6 +556,11 @@ T["note"]["wraps at 40 cells, beside a class or not"] = function()
   eq(graph:node("`note:1").label, wrapped)
 end
 
+T["note"]["does not wrap at a no-break space"] = function()
+  local graph = graph_of("class A", ('note for A "%s 100#nbsp;km"'):format(("x"):rep(35)))
+  eq(graph:node("A").notes[1].text, { ("x"):rep(35), "100\194\160km" })
+end
+
 T["direction"] = MiniTest.new_set()
 
 T["direction"]["is the last one given"] = function()
