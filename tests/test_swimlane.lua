@@ -175,6 +175,19 @@ T["lanes"]["and their nodes may have ids with dashes, dots or several words"] = 
   end
 end
 
+T["lanes"]["and their nodes may have ids with other signs or in quotes"] = function()
+  for _, id in ipairs({ "a:b", "a::b", "A,B", "A#b", "A%b", "A%%b", "A\\b", "A`b", "A-", "-A", "A&B" }) do
+    local graph = parse(
+      ('swimlane\nsubgraph "q r"[First]\n%s --> C\nend\nsubgraph x:y [Second]\nD & E --> %s\nend\n'):format(id, id)
+        .. ('style %s fill:#fff\nclass %s x\nclick %s "https://a.b"'):format(id, id, id)
+    )
+    eq(titles(graph), { "First", "Second" })
+    eq({ graph:subgraph_of(id).id, graph:subgraph_of("D").id }, { "q r", "x:y" })
+    eq({ #graph.nodes, #graph.edges, graph.edges[1].from, graph.edges[1].to }, { 4, 3, id, "C" })
+    expect_good(graph)
+  end
+end
+
 T["lanes"]["are not in the drawing of a flowchart"] = function()
   local lines = vim.split("flowchart LR\n" .. HANDOFFS, "\n", { plain = true })
   eq(assert(flowchart.parse(lines, neovim)).lanes, nil)
@@ -320,6 +333,30 @@ local ERRORS = {
     'swimlane\nsubgraph L\na["first\nsecond"]\nend',
     "unsupported",
     "line 3: quoted texts of several lines are not supported yet",
+  },
+  {
+    "an unquoted text of several lines",
+    "swimlane\nsubgraph L\na[first\nsecond]\nend",
+    "unsupported",
+    "line 3: texts of several lines are not supported yet",
+  },
+  {
+    "an unquoted title of several lines",
+    "swimlane\nsubgraph L[first\nsecond]\na\nend",
+    "unsupported",
+    "line 2: texts of several lines are not supported yet",
+  },
+  {
+    "an unquoted text that nothing closes",
+    "swimlane\nsubgraph L\na[first\nend",
+    "syntax",
+    'line 3: cannot parse "[first"',
+  },
+  {
+    "an & without a blank before it",
+    "swimlane\nsubgraph L\na[x]&b\nend",
+    "syntax",
+    'line 3: cannot parse "&b"',
   },
   { "a text that nothing closes", 'swimlane\nsubgraph L\na["first\nend', "syntax", 'line 3: cannot parse "["first"' },
   { "a lane that is not closed", "swimlane\nsubgraph L\na", "syntax", "line 2: a subgraph is not closed" },

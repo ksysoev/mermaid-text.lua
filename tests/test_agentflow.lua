@@ -116,6 +116,23 @@ T["nodes"]["may have dashes and dots in their id"] = function()
   eq(edges(graph), { "my-task>a.b", "a-b-c dotted", "a/b-xc" })
 end
 
+-- The ids that Mermaid reads and that a link, a class or an `&` between nodes could be taken for.
+local SIGN_IDS = { "a:b", "a::b", "A,B", "A#b", "A%b", "A%%b", "A\\b", "A`b", "A-", "-A", "A&B" }
+
+T["nodes"]["may have the signs of links, classes and groups in their id"] = function()
+  for _, id in ipairs(SIGN_IDS) do
+    for _, body in ipairs({ id .. " --> C", id .. " -->C", id .. ":::cls --> C" }) do
+      local graph = parse(body)
+      eq(nodes(graph), { ("%s round %s"):format(id, id), "C round C" })
+      eq({ #graph.edges, graph.edges[1].from, graph.edges[1].to }, { 1, id, "C" })
+    end
+  end
+  eq(edges(parse("C --> A&B-->D")), { "C>A&B", "A&B>D" })
+  -- No link starts with a head here.
+  eq(edges(parse("a:x-->b")), { "a:x>b" })
+  eq(edges(parse("A-->B\nB--xC\nC-.-D")), { "A>B", "B-xC", "C-D dotted" })
+end
+
 T["nodes"]["may have an id that starts with a keyword"] = function()
   eq(edges(parse("flows --> ending\nglobals --> connectors\ndirection --> styled")), {
     "flows>ending",
@@ -173,6 +190,8 @@ end
 
 T["links"]["make chains and join groups"] = function()
   eq(edges(parse("a --> b & c --x d")), { "a>b", "a>c", "b-xd", "c-xd" })
+  eq(edges(parse("a[x] & b --> c")), { "a>c", "b>c" })
+  eq(edges(parse("a@{ shape: tool } & b:::hot & c@{\nshape: tool\n} & d --> e")), { "a>e", "b>e", "c>e", "d>e" })
 end
 
 T["links"]["may be longer"] = function()
@@ -290,6 +309,17 @@ end
 
 T["containers"]["may have a name of several words, or in quotes"] = function()
   eq(frames(parse('flow Content Team\na\nend\nflow "My team"[X]\nb\nend')), { "Content Team: a", "X: b" })
+end
+
+T["containers"]["may have a quoted id before a title, or an id with other signs"] = function()
+  for _, header in ipairs({ '"q r"[Title]', '"q r" [Title]' }) do
+    local graph = parse("flow " .. header .. "\na\nend")
+    eq({ frames(graph), graph.subgraphs[1].id }, { { "Title: a" }, "q r" })
+  end
+  for _, id in ipairs({ "a:b", "A&B", "-A" }) do
+    local graph = parse(("flow %s[Title]\na\nend\nb --> %s"):format(id, id))
+    eq({ frames(graph), graph.edges[1].to }, { { "Title: a" }, id })
+  end
 end
 
 T["containers"]["may have entity codes and line breaks in a quoted name"] = function()
@@ -421,6 +451,13 @@ T["styling"]["of a link by its id adds no node"] = function()
   eq(nodes(parse("a e1@--> b\nstyle e1 stroke:red\nstyle c fill:red")), { "a round a", "b round b", "c round c" })
 end
 
+T["styling"]["is for ids with other signs too"] = function()
+  for _, id in ipairs(SIGN_IDS) do
+    local body = ('%s\nstyle %s fill:#fff\nclass %s x\nclick %s "https://a.b"'):format(id, id, id, id)
+    eq(nodes(parse(body)), { ("%s round %s"):format(id, id) })
+  end
+end
+
 T["header"] = MiniTest.new_set()
 
 T["header"]["has a direction, also after the beta keyword"] = function()
@@ -467,6 +504,7 @@ T["errors"] = MiniTest.new_set()
 -- { the lines after the keyword, kind, message }
 local OWN_DIRECTION = "line 3: a direction of its own in a container is not supported yet"
 local SEVERAL_LINES = "line 2: quoted texts of several lines are not supported yet"
+local UNQUOTED_LINES = "line 2: texts of several lines are not supported yet"
 
 local ERRORS = {
   { "a\ndirection LR", "unsupported", "line 3: direction statements are not supported yet" },
@@ -513,6 +551,20 @@ local ERRORS = {
   { 'a["first]\nb["x"]', "syntax", 'line 2: cannot parse "["first]"' },
   { 'a["first\nb', "syntax", 'line 2: cannot parse "["first"' },
   { 'a -- "first --> b', "syntax", 'line 2: cannot parse "-- "first --> b"' },
+  { "a[/first\nsecond/]", "unsupported", UNQUOTED_LINES },
+  { "a -->|first\nsecond| b", "unsupported", UNQUOTED_LINES },
+  { "a -- first\nsecond --> b", "unsupported", UNQUOTED_LINES },
+  { "a -- first\nsecond --x b", "unsupported", UNQUOTED_LINES },
+  { "flow f[first\nsecond]\na\nend", "unsupported", UNQUOTED_LINES },
+  { "a[first\nb", "syntax", 'line 2: cannot parse "[first"' },
+  { "a[first\nb[second]", "syntax", 'line 2: cannot parse "[first"' },
+  { "a -->|first\nb", "syntax", 'line 2: cannot parse "-->|first"' },
+  { "a -- first\nb --- c", "syntax", 'line 2: cannot parse "-- first"' },
+  { "flow f[first\na\nend", "syntax", 'line 2: cannot parse "[first"' },
+  { "a& b --> c", "syntax", 'line 2: cannot parse "b --> c"' },
+  { "a &b --> c", "syntax", 'line 2: cannot parse "&b --> c"' },
+  { "a[x]&b --> c", "syntax", 'line 2: cannot parse "&b --> c"' },
+  { "flow f\na\nend:1", "syntax", 'line 4: cannot parse "end:1"' },
   { "a ==> b", "syntax", 'line 2: cannot parse "==> b"' },
   { "a -.-> b", "syntax", 'line 2: cannot parse "> b"' },
   { "a --- b", "syntax", 'line 2: cannot parse "--- b"' },
@@ -530,6 +582,12 @@ local ERRORS = {
   { "a\nflow f\nb", "syntax", "line 3: a container is not closed" },
   { "global\nb", "syntax", "line 2: a `global` block is not closed" },
 }
+
+-- Every shape that is drawn, but for the one of an input above.
+for _, brackets in ipairs({ "[ ]", "( )", "{ }", "([ ])", "[[ ]]", "[( )]", "(( ))", "{{ }}" }) do
+  local opener, closer = brackets:match("^(%S+) (%S+)$")
+  ERRORS[#ERRORS + 1] = { ("a%sfirst\nsecond%s"):format(opener, closer), "unsupported", UNQUOTED_LINES }
+end
 
 for _, case in ipairs(ERRORS) do
   T["errors"]["for " .. vim.inspect(case[1])] = function()

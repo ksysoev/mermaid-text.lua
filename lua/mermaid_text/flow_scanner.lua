@@ -34,6 +34,11 @@ M.IGNORED = { style = true, classDef = true, class = true, linkStyle = true, cli
 M.NODE_TEXT = '^[^%[%]%(%){}"]*()'
 -- The characters unquoted text between the bars of a link may not have.
 M.BAR_TEXT = '^[^|"]*()'
+-- The characters Mermaid allows in neither of them. On one line this package is not that strict.
+local STRICT_TEXT = '^[^%[%]%(%){}|"]*()'
+
+-- The characters of an id, but for `-` and `:`, which may also start a link or a class.
+local ID_CHARS = "^[%w_\128-\255.+*/!?'$#%%&,\\`]+()"
 
 ---The line being read, and how far it is read.
 ---@class mermaid_text.flowchart.Scanner
@@ -87,17 +92,19 @@ function M.skip_spaces(scanner)
 end
 
 ---The position after the id at `pos`, or nil when there is none. A `-` is part of an id, but not the
----dashes of a link after it.
+---dashes of a link after it, and so is a `:`, but not the `:::` before a class.
 ---@param text string
 ---@param pos integer
 ---@return integer|nil
 function M.id_end(text, pos)
-  local stop = text:match("^[%w_\128-\255.+*/!?'$]+()", pos)
-  while stop do
-    local longer = text:match("^%-?[%w_\128-\255.+*/!?'$]+()", stop)
-    -- The dots of a link: `A-.-B`.
-    if not longer or text:find("^%-%.", stop) then
-      return stop
+  local stop = pos
+  while true do
+    local longer = text:match(ID_CHARS, stop)
+      or text:match("^%-()[^%-.>]", stop)
+      or text:match("^%-()$", stop)
+      or (not text:find("^:::", stop) and text:match("^:()", stop))
+    if not longer then
+      return stop > pos and stop or nil
     end
     stop = longer
   end
@@ -130,6 +137,38 @@ function M.quote_error(scanner, after)
   end
 end
 
+---The error for the unquoted text at the scanner's position when a line below closes it.
+---@param scanner mermaid_text.flowchart.Scanner
+---@param text_end fun(line: string, from: integer): integer the position after the text that starts or goes on at `from`, after the end of the line when all of it is text
+---@param closer string a pattern for what closes the text
+---@return mermaid_text.Error|nil err nil also when the text ends on its line, or nothing closes it
+local function open_text_error(scanner, text_end, closer)
+  if text_end(scanner.text, scanner.pos) <= #scanner.text then
+    return nil
+  end
+  for index = scanner.lnum + 1, #scanner.lines do
+    local line = scanner.lines[index]
+    local stop = text_end(line, 1)
+    if stop <= #line then
+      return line:find("^" .. closer, stop) and errors.not_supported("texts of several lines are", scanner.lnum) or nil
+    end
+  end
+end
+
+---The error for the text inside a link (`-- text -->`) at the scanner's position when it is not drawn: a markdown
+---string, or a text that only a line below closes.
+---@param scanner mermaid_text.flowchart.Scanner
+---@param after string a pattern for what follows the closing quote of a quoted text
+---@param sign string a pattern for what unquoted text may not have: where the link must go on
+---@param closer string a pattern for the rest of the link, from the sign on
+---@return mermaid_text.Error|nil err
+function M.inner_text_error(scanner, after, sign, closer)
+  return M.quote_error(scanner, after)
+    or open_text_error(scanner, function(line, from)
+      return math.min(line:find(sign, from) or math.huge, line:find('"', from, true) or #line + 1)
+    end, closer)
+end
+
 ---Read text and the `closer` after it, from the scanner's position: `"quoted"`, which may hold
 ---any character but `"`, or unquoted text of the characters `chars` allows.
 ---@param scanner mermaid_text.flowchart.Scanner
@@ -156,7 +195,13 @@ function M.read_text(scanner, closer, chars)
     raw = text:sub(pos, stop - 1)
   end
   if not raw or text:sub(stop, stop + #closer - 1) ~= closer then
-    return nil
+    if text:sub(pos, pos) == '"' then
+      return nil
+    end
+    return nil,
+      open_text_error(scanner, function(line, from)
+        return math.min(line:match(chars, from), line:match(STRICT_TEXT, from))
+      end, after)
   end
   scanner.pos = stop + #closer
   return raw
@@ -281,6 +326,19 @@ function M.read_direction(scanner)
   return direction
 end
 
+---Whether a link, or an `&` between two nodes, follows the word of `text` that ends before `after`. The id of
+---another node may start with a `-` or an `&` too.
+---@param text string
+---@param after integer
+---@return boolean
+function M.is_joined(text, after)
+  local pos = text:match("^%s*()", after)
+  return text:find("^[=~<]", pos) ~= nil
+    or text:find("^%-[%-.>]", pos) ~= nil
+    or text:find("^&%s", pos) ~= nil
+    or text:find("^&$", pos) ~= nil
+end
+
 ---Whether the word of `text` that ends before `after` is the keyword of a statement, not the
 ---id of a node: the statement ends there, or a space and something other than a link follow.
 ---@param text string
@@ -291,13 +349,29 @@ function M.is_keyword(text, after)
   if following == "" or following == ";" then
     return true
   end
-  return text:match("^%s", after) ~= nil and not following:match("[%-=~<&]")
+  return text:match("^%s", after) ~= nil and not M.is_joined(text, after)
 end
 
 ---A link as it is read, before it joins its nodes.
 ---@class mermaid_text.flowchart.Link: mermaid_text.EdgeOptions
 ---@field line mermaid_text.Line
 ---@field length integer
+
+---The position after the `&` that joins the node before `pos` to another one, and after the blanks around it. An `&`
+---without a blank on each side joins nothing: it is a character of an id.
+---@param text string
+---@param pos integer
+---@return integer|nil
+local function after_ampersand(text, pos)
+  local sign, after = text:match("^%s*()&%s*()", pos)
+  if not sign then
+    return nil
+  end
+  -- The first character of the text: it follows metadata of several lines, and the text is trimmed.
+  local blank_before = sign == 1 or text:find("^%s", sign - 1)
+  local blank_after = sign == #text or after > sign + 1
+  return blank_before and blank_after and after or nil
+end
 
 ---Read nodes joined by `&` (`A & B`), or a single node.
 ---@generic T
@@ -320,7 +394,7 @@ local function read_group(scanner, state, read_node)
       seen[id] = true
       ids[#ids + 1] = id
     end
-    local after = scanner.text:match("^%s*&%s*()", scanner.pos)
+    local after = after_ampersand(scanner.text, scanner.pos)
     if not after then
       return ids
     end
