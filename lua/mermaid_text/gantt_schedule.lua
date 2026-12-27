@@ -54,9 +54,13 @@ end
 ---@return mermaid_text.Error|nil err when it is none
 local function add_day(days, day, format, measure)
   local known = day.word:find("^%d%d?:%d%d[:%d%.]*$") ~= nil
+  local has = format.has
   for _, either in ipairs({ ISO, format }) do
     local time = Dates.read(day.word, either)
-    if time then
+    if time and either == format and not known and not (has.year and has.month and has.day) then
+      -- To Mermaid it is each day that the format writes so, such as all of a month.
+      return errors.not_supported("excluded dates without a year, a month and a day in `dateFormat` are", day.lnum)
+    elseif time then
       days[math.floor(time / DAY)] = true
       known = true
     end

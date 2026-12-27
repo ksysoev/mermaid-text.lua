@@ -221,7 +221,8 @@ end
 ---@return number|nil
 function M.add(time, duration)
   local amount, unit = duration.amount, duration.unit
-  if time + amount * LENGTHS[unit] > M.LAST + M.DAY then
+  -- Not a product, which may be too large for the integers of Lua 5.4.
+  if amount > (M.LAST + M.DAY - time) / LENGTHS[unit] then
     return nil
   end
   local result

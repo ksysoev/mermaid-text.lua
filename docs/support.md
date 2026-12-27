@@ -988,13 +988,17 @@ brackets. The other settings are for the axis:
 
 An error of the kind `syntax`, with its line, is some of what Mermaid draws in another way: an id that no task has (today,
 in Mermaid), an end that is neither a date nor a duration (a duration of 0), a date in another format than `dateFormat`,
-a word in `excludes` that is no day, and tasks that wait for each other. So are more than 10,000 excluded days
+a word in `excludes` that is no day, a year before 100, and tasks that wait for each other. So are more than 10,000 excluded days
 in a task, as in Mermaid, and a chart without tasks, which is empty there.
+
+A `%` in the name of a task is a part of it (`5% buffer :3d`), unless the line starts with it. To Mermaid it may start a
+comment.
 
 The last `title` of the chart is drawn above it, rather than the one of the front matter.
 
 Not drawn, each an error of the kind `unsupported`: vertical markers (`vert`), the other tokens of `dateFormat`, such as
-`MMM`, `X` and `x`, weekdays in `excludes` when `dateFormat` has no year, dates after the year 9999, and names in markdown.
+`MMM`, `X` and `x`, weekdays in `excludes` when `dateFormat` has no year, dates there when it has no year, month or day, dates after the year
+9999, and names in markdown.
 
 Ignored: the line of today and `todayMarker`, `topAxis`, and `click`. So is the front matter but for its title, `displayMode:
 compact` with it: each task has a row of its own. Mermaid has no other styling in gantt charts. Here classes (`:::name`),

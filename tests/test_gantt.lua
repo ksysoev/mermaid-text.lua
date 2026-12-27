@@ -179,8 +179,15 @@ local READS = {
   },
   {
     "styling with numbers",
-    "classDef late stroke-width:1.5px\nstyle a opacity:0.5\nstyle a font-family:Arial, sans\na :1d",
+    "classDef late stroke-width:1.5px\nstyle a opacity:0.5\nstyle a font-family:Arial, sans\n"
+      .. "classDef x font:12/1.5 Arial\nclassDef x accent-color:rgb(1,2,3)\nstyle a font:12/1.5\n"
+      .. 'style a accent-color:rgb(1,2,3)\nclick i "https://x.y" "Docs, API"\nclick i "https://x.y/?q=1,2"\na :1d',
     { "a [] task1, -, 1d" },
+  },
+  {
+    "no-break spaces like any others",
+    "section\194\160b\na :i,\194\1602024-01-01, 1d\nweekday\194\160monday\nstyle\194\160i\194\160fill:#fff\nc :after\194\160i, 1d",
+    { "# b", "a [] i, 2024-01-01, 1d", "c [] task1, after i, 1d" },
   },
   {
     "entity codes, which start no comment",
@@ -287,8 +294,20 @@ local REFUSES = {
   },
   {
     "weekdays in years that are not known",
-    "dateFormat MM-DD\nexcludes 01-02 sunday\na :01-01, 1d",
+    "dateFormat MM-DD\nexcludes sunday\na :01-01, 1d",
     "line 3: excluded weekdays without a year in `dateFormat` are not supported yet",
+    "unsupported",
+  },
+  {
+    "excluded dates that are more than a day",
+    "dateFormat YYYY-MM\nexcludes 2024-07-01\nexcludes 2024-07\na :2024-06, 60d",
+    "line 4: excluded dates without a year, a month and a day in `dateFormat` are not supported yet",
+    "unsupported",
+  },
+  {
+    "a duration too large for an integer in milliseconds",
+    "a :2024-01-01, 200000000000d",
+    "line 2: dates after the year 9999 are not supported yet",
     "unsupported",
   },
   {

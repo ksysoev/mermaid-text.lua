@@ -90,11 +90,18 @@ local function with_entities(text)
   return (text:gsub(HIDDEN, SHOWN_ENTITY))
 end
 
+---`text` with plain spaces for the no-break and wide ones in it, which are white space to Mermaid too.
+---@param text string
+---@return string
+local function plain(text)
+  return (text:gsub(Text.NBSP, " "):gsub(Text.WIDE_SPACE, " "))
+end
+
 ---`text`, a value, with the characters of its entity codes.
 ---@param text string
 ---@return string
 local function decode(text)
-  return (with_entities(text):gsub("#(%w+);", Text.entity))
+  return plain((with_entities(text):gsub("#(%w+);", Text.entity)))
 end
 
 ---The error for what comes after the value of a statement, if it is one: a `#` starts a comment, and Mermaid reads nothing
@@ -123,7 +130,7 @@ end
 
 ---Whether `text`, a line that may style something, is a task all the same, as every line with a `:` is to Mermaid:
 ---`style guide :3d`. It is when its data ends as that of a task does, or has fields and no property of a style is before
----it.
+---it. A `classDef` with a property is none.
 ---@param text string its entity codes hidden
 ---@return boolean
 local function is_task(text)
@@ -132,19 +139,21 @@ local function is_task(text)
   if not name or name:find("%sanimation[%a%-]*$") or name:find("%stransition[%a%-]*$") then
     return false
   end
+  local word, property = name:match("^(%a+)%s+%S+%s+([%a%-]+)%s*$")
+  if word == "classDef" then
+    return false
+  end
   local fields = split_fields(data)
   local last = fields[#fields]
-  if
-    Dates.duration(last)
-    or last:find("^until%s")
-    or last:find("^%d+[%-/:]%d")
-    or last:find("^%d+%.%d+%.%d") -- `1.5` is a number of a style.
-  then
+  -- A date has the same sign twice, a time a `:`. A style may have `1.5`, `16/9` and `12/1.5`.
+  if Dates.duration(last) or last:find("^until%s") or last:find("^%d+([%-/%.])%d+%1%d") or last:find("^%d+:%d") then
     return true
   end
-  local property = name:match("^%a+%s+%S+%s+([%a%-]+)%s*$")
-  return not (property and Styling.is_property(property))
-    and (last:find("^%d%d%d%d+$") ~= nil or #fields > 1 and not data:find(":", 1, true))
+  local styles = property and (Styling.is_property(property) or property:find("%a%-%a") ~= nil)
+  return not styles
+      and (last:find("^%d+[%-/]%d") or last:find("^%d%d%d%d+$") or #fields > 1 and not data:find(":", 1, true))
+      and true
+    or false
 end
 
 ---Whether `text`, a line, is a statement that styles something or makes it clickable.
@@ -152,8 +161,17 @@ end
 ---@param classes table<string, boolean> the classes that are defined
 ---@return boolean
 local function is_styling(text, classes)
+  text = plain(text)
   local lower = text:lower()
-  if lower:find('^click%s+%S+%s+href%s+"') or lower:find("^click%s+%S+%s+call%s+[^%s%(]+%s*%(") then
+  local action = lower:match("^click%s+%S+%s+()")
+  if
+    action
+    and (
+      Styling.is_action(text, action)
+      or lower:find('^href%s+"', action)
+      or lower:find("^call%s+[^%s%(]+%s*%(", action)
+    )
+  then
     return true
   end
   return not is_task((text:gsub(ENTITY, HIDDEN_ENTITY)))
@@ -307,8 +325,10 @@ local function read_statement(chart, text, measure, lnum)
   if text:find("^%%[^{]") or text == "%" or is_styling(text, chart.classes) then
     return nil
   end
-  local word, value = text:match("^(%a+)%s+(.+)$")
-  word = (word or text):lower()
+  local word = text:match("^%a*")
+  local from, blanks = Text.skip_blanks(text, #word + 1)
+  local value = blanks > 0 and text:sub(from) or nil
+  word = (value or word == text) and word:lower() or ""
   if word == "title" or word == "section" then
     if not value then
       return errors.not_supported(word .. "s without a text on their line are", lnum)
@@ -336,7 +356,7 @@ local function read_statement(chart, text, measure, lnum)
     return mistake("`gantt` may only start the diagram", lnum)
   end
 
-  local after = read_switch(chart, text)
+  local after = read_switch(chart, plain(text))
   if after then
     after = Text.strip(after)
     if after:find("^[#;]") then

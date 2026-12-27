@@ -1,6 +1,6 @@
 ---@brief The axis of a gantt chart: at which instants it has a tick, and the texts there. The ticks are those of
---- `tickInterval`, or as many at round times as there is room for texts, or else the two ends of the axis. As in Mermaid, whose axis is that of d3, an interval
---- of `2day` is every other day of each month, from its first one on.
+--- `tickInterval`, or as many at round times as there is room for texts, or else the two ends of the axis. As in Mermaid,
+--- whose axis is that of d3, an interval of `2day` is every other day of each month, from its first one on.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
