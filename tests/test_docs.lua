@@ -8,6 +8,7 @@ local MiniTest = require("mini.test")
 
 local agentflow = require("mermaid_text.agentflow")
 local check = require("tests.check")
+local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
 local mermaid = require("mermaid_text")
@@ -37,6 +38,10 @@ local CHECKS = {
   end,
   state = function(source)
     local graph = assert(state.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
+  class = function(source)
+    local graph = assert(class.parse(assert(read(source, neovim)).lines, neovim))
     eq(check.problem(graph), nil)
   end,
   er = function(source)

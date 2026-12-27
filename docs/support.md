@@ -22,9 +22,9 @@ Mermaid's `flowchart-elk`, a flowchart with another layout, is not drawn.
 ### Line ends
 
 What the ends of the lines between boxes look like, here at a box to the right (`─►│`). A pointed one turns with its
-line. Flowcharts have arrows, circles and crosses, on either end or on both, alike or not, and ER diagrams the last four;
-the others are for the class diagrams to come. A flowchart's link with different ends, such as `A o--> B`, is drawn as
-it is written, where Mermaid leaves out the end at its start.
+line. Flowcharts have arrows, circles and crosses, on either end or on both, alike or not, class diagrams the open arrow,
+the triangle and the diamonds, and ER diagrams the last four. A flowchart's link with different ends, such as `A o--> B`,
+is drawn as it is written, where Mermaid leaves out the end at its start.
 
 | End | Drawn | Up, down, left | Meaning |
 | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
 | [State](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2`, `stateDiagram` | yes | Rounded boxes; `●` and `◉` for start and end; composite states are frames, with a dashed rule between concurrent regions. [Not drawn](#state-diagrams): some transitions and notes of composite states, history states |
-| [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram`, `classDiagram-v2` | no | Boxes with compartments for attributes and methods; UML line ends |
+| [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram`, `classDiagram-v2` | yes | Boxes with compartments for attributes and methods; UML [line ends](#line-ends); namespaces are frames. [Not drawn](#class-diagrams): markdown strings, quoted texts of several lines, lollipops with another end |
 | [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | yes | Boxes with a table of attributes; crow's-foot line ends |
 | [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation |
 | [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`, `c4-beta` | no | Boxes with name, technology and wrapped description; boundaries are frames |
@@ -91,6 +91,39 @@ Not drawn, an error of the kind `unsupported`:
 
 Styles, classes and links (`classDef`, `class`, `style`, `:::`, `click`) are ignored. As in Mermaid, `state id` alone and
 a floating note (`note "text" as id`) draw nothing.
+
+### Class diagrams
+
+| Part | Drawn as |
+| --- | --- |
+| Class | A box with its name, then its attributes and its methods below a rule each; a part without members is left out |
+| Annotation (`<<interface>>`) | `«interface»` above the name, each of several on its own line |
+| Generic (`List~T~`) | `List<T>`, in names and members |
+| Relation | A line with its [ends](#line-ends), dashed for `..`; the multiplicities next to the ends, the label in the middle |
+| Lollipop (`bar ()-- foo`) | A circle with the name of the interface, one for each relation |
+| Namespace | A frame with its name or label on the border; `A.B` is a frame in the frame `A` |
+| Note | A box beside its class, joined by a dashed line; a note for no class is a box of its own |
+
+The members are drawn as they are written, with their visibility (`+`, `-`, `#`, `~`) and classifiers (`*`, `$`). A
+relation written twice alike is drawn once.
+
+From top to bottom, a parent is above its children however the relation is written: `Duck --|> Animal` is drawn as
+`Animal <|-- Duck`, where Mermaid puts `Duck` on top. Any other relation between a class and one of its ancestors is
+laid out that way too. A cycle of relations through other classes may still put a parent lower. With `direction BT`,
+`LR` or `RL` a relation runs as it is written, as in Mermaid. In a diagram with the direction `LR` or `RL`, a note is
+above its class.
+
+As in Mermaid, a name alone on a line declares nothing, a text after a `:` ends at another `:` or a `;`, and a namespace
+holds only classes, notes and namespaces. Between the braces of a class, `%%` starts a comment only at the start of a
+line, or on the line of the `{` when the `}` is on a line below; a text after a `:`, as everywhere in this package, ends
+at ` %%`. Styles and click actions (`classDef`, `style`, `cssClass`, `:::name`, `click`, `link`, `callback`) are
+ignored.
+
+Not drawn, each an error of the kind `unsupported`:
+
+- markdown strings (``"`**text**`"``) and quoted texts of several lines;
+- a lollipop with a head or another lollipop at its other end, such as `A ()--> B`;
+- a blank name or label of a class.
 
 ### Swimlanes
 

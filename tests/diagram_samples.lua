@@ -7,7 +7,8 @@
 -- The examples are those of Mermaid's documentation (https://mermaid.js.org/syntax/flowchart.html,
 -- https://mermaid.js.org/syntax/sequenceDiagram.html, https://mermaid.js.org/syntax/stateDiagram.html,
 -- https://mermaid.js.org/syntax/requirementDiagram.html,
--- https://mermaid.js.org/syntax/entityRelationshipDiagram.html, https://mermaid.js.org/syntax/swimlanes.html and
+-- https://mermaid.js.org/syntax/classDiagram.html, https://mermaid.js.org/syntax/entityRelationshipDiagram.html,
+-- https://mermaid.js.org/syntax/swimlanes.html and
 -- https://mermaid.js.org/syntax/agentflow.html, MIT) that use only syntax this package draws. They
 -- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
 -- code block. The other diagrams are our own.
@@ -4885,6 +4886,1054 @@ stateDiagram-v2
 └───────────────│───┘ │
                 │     │
                 └─────┘
+]],
+  },
+  {
+    name = "class example 1",
+    docs = { type = "class", example = 1 },
+    source = [[
+---
+title: Animal example
+---
+classDiagram
+    note "From Duck till Zebra"
+    Animal <|-- Duck
+    note for Duck "can fly<br>can swim<br>can dive<br>can help in debugging"
+    Animal <|-- Fish
+    Animal <|-- Zebra
+    Animal : +int age
+    Animal : +String gender
+    Animal: +isMammal()
+    Animal: +mate()
+    class Duck{
+        +String beakColor
+        +swim()
+        +quack()
+    }
+    class Fish{
+        -int sizeInFeet
+        -canEat()
+    }
+    class Zebra{
+        +bool is_wild
+        +run()
+    }
+]],
+    drawing = [[
+                                         Animal example
+                                                    ┌────────────────┐
+                                                    │     Animal     │
+                                                    ├────────────────┤
+                                                    │ +int age       │   ┌──────────────────────┐
+                                                    │ +String gender │   │ From Duck till Zebra │
+                                                    ├────────────────┤   └──────────────────────┘
+                                                    │ +isMammal()    │
+                                                    │ +mate()        │
+                                                    └────────────────┘
+                                                            △
+                                     ┌──────────────────────┼────────────────────┐
+                                     │                      │                    │
+                           ┌─────────┴─────────┐   ┌────────┴────────┐   ┌───────┴───────┐
+┌───────────────────────┐  │       Duck        │   │      Fish       │   │     Zebra     │
+│ can fly               │  ├───────────────────┤   ├─────────────────┤   ├───────────────┤
+│ can swim              │┄┄│ +String beakColor │   │ -int sizeInFeet │   │ +bool is_wild │
+│ can dive              │  ├───────────────────┤   ├─────────────────┤   ├───────────────┤
+│ can help in debugging │  │ +swim()           │   │ -canEat()       │   │ +run()        │
+└───────────────────────┘  │ +quack()          │   └─────────────────┘   └───────────────┘
+                           └───────────────────┘
+]],
+  },
+  {
+    name = "class example 2",
+    docs = { type = "class", example = 2 },
+    source = [[
+---
+title: Bank example
+---
+classDiagram
+    class BankAccount
+    BankAccount : +String owner
+    BankAccount : +Bigdecimal balance
+    BankAccount : +deposit(amount)
+    BankAccount : +withdrawal(amount)
+
+]],
+    drawing = [[
+     Bank example
+┌─────────────────────┐
+│     BankAccount     │
+├─────────────────────┤
+│ +String owner       │
+│ +Bigdecimal balance │
+├─────────────────────┤
+│ +deposit(amount)    │
+│ +withdrawal(amount) │
+└─────────────────────┘
+]],
+  },
+  {
+    name = "class example 3",
+    docs = { type = "class", example = 3 },
+    source = [[
+classDiagram
+    class Animal
+    Vehicle <|-- Car
+]],
+    drawing = [[
+┌────────┐   ┌─────────┐
+│ Animal │   │ Vehicle │
+└────────┘   └─────────┘
+                  △
+                  │
+               ┌──┴──┐
+               │ Car │
+               └─────┘
+]],
+  },
+  {
+    name = "class example 4",
+    docs = { type = "class", example = 4 },
+    source = [[
+classDiagram
+    class Animal["Animal with a label"]
+    class Car["Car with *! symbols"]
+    Animal --> Car
+]],
+    drawing = [[
+┌─────────────────────┐
+│ Animal with a label │
+└──────────┬──────────┘
+           │
+           v
+┌─────────────────────┐
+│ Car with *! symbols │
+└─────────────────────┘
+]],
+  },
+  {
+    name = "class example 5",
+    docs = { type = "class", example = 5 },
+    source = [[
+classDiagram
+    class `Animal Class!`
+    class `Car Class`
+    `Animal Class!` --> `Car Class`
+]],
+    drawing = [[
+┌───────────────┐
+│ Animal Class! │
+└───────┬───────┘
+        │
+        v
+  ┌───────────┐
+  │ Car Class │
+  └───────────┘
+]],
+  },
+  {
+    name = "class example 6",
+    docs = { type = "class", example = 6 },
+    source = [[
+classDiagram
+class BankAccount
+BankAccount : +String owner
+BankAccount : +BigDecimal balance
+BankAccount : +deposit(amount)
+BankAccount : +withdrawal(amount)
+]],
+    drawing = [[
+┌─────────────────────┐
+│     BankAccount     │
+├─────────────────────┤
+│ +String owner       │
+│ +BigDecimal balance │
+├─────────────────────┤
+│ +deposit(amount)    │
+│ +withdrawal(amount) │
+└─────────────────────┘
+]],
+  },
+  {
+    name = "class example 7",
+    docs = { type = "class", example = 7 },
+    source = [[
+classDiagram
+class BankAccount{
+    +String owner
+    +BigDecimal balance
+    +deposit(amount)
+    +withdrawal(amount)
+}
+]],
+    drawing = [[
+┌─────────────────────┐
+│     BankAccount     │
+├─────────────────────┤
+│ +String owner       │
+│ +BigDecimal balance │
+├─────────────────────┤
+│ +deposit(amount)    │
+│ +withdrawal(amount) │
+└─────────────────────┘
+]],
+  },
+  {
+    name = "class example 8",
+    docs = { type = "class", example = 8 },
+    source = [[
+classDiagram
+class BankAccount{
+    +String owner
+    +BigDecimal balance
+    +deposit(amount) bool
+    +withdrawal(amount) int
+}
+]],
+    drawing = [[
+┌─────────────────────────┐
+│       BankAccount       │
+├─────────────────────────┤
+│ +String owner           │
+│ +BigDecimal balance     │
+├─────────────────────────┤
+│ +deposit(amount) bool   │
+│ +withdrawal(amount) int │
+└─────────────────────────┘
+]],
+  },
+  {
+    name = "class example 9",
+    docs = { type = "class", example = 9 },
+    source = [[
+classDiagram
+class Square~Shape~{
+    int id
+    List~int~ position
+    setPoints(List~int~ points)
+    getPoints() List~int~
+}
+
+Square : -List~string~ messages
+Square : +setMessages(List~string~ messages)
+Square : +getMessages() List~string~
+Square : +getDistanceMatrix() List~List~int~~
+]],
+    drawing = [[
+┌──────────────────────────────────────┐
+│            Square<Shape>             │
+├──────────────────────────────────────┤
+│ int id                               │
+│ List<int> position                   │
+│ -List<string> messages               │
+├──────────────────────────────────────┤
+│ setPoints(List<int> points)          │
+│ getPoints() List<int>                │
+│ +setMessages(List<string> messages)  │
+│ +getMessages() List<string>          │
+│ +getDistanceMatrix() List<List<int>> │
+└──────────────────────────────────────┘
+]],
+  },
+  {
+    name = "class example 10",
+    docs = { type = "class", example = 10 },
+    source = [[
+classDiagram
+classA <|-- classB
+classC *-- classD
+classE o-- classF
+classG <-- classH
+classI -- classJ
+classK <.. classL
+classM <|.. classN
+classO .. classP
+
+]],
+    drawing = [[
+┌────────┐   ┌────────┐   ┌────────┐   ┌────────┐   ┌────────┐   ┌────────┐   ┌────────┐   ┌────────┐
+│ classA │   │ classC │   │ classE │   │ classG │   │ classI │   │ classK │   │ classM │   │ classO │
+└────────┘   └────────┘   └────────┘   └────────┘   └───┬────┘   └────────┘   └────────┘   └───┬────┘
+    △            ◆            ◇            ^            │            ^            △            ┆
+    │            │            │            │            │            ┆            ┆            ┆
+┌───┴────┐   ┌───┴────┐   ┌───┴────┐   ┌───┴────┐   ┌───┴────┐   ┌───┴────┐   ┌───┴────┐   ┌───┴────┐
+│ classB │   │ classD │   │ classF │   │ classH │   │ classJ │   │ classL │   │ classN │   │ classP │
+└────────┘   └────────┘   └────────┘   └────────┘   └────────┘   └────────┘   └────────┘   └────────┘
+]],
+  },
+  {
+    name = "class example 11",
+    docs = { type = "class", example = 11 },
+    source = [[
+classDiagram
+classA --|> classB : Inheritance
+classC --* classD : Composition
+classE --o classF : Aggregation
+classG --> classH : Association
+classI -- classJ : Link(Solid)
+classK ..> classL : Dependency
+classM ..|> classN : Realization
+classO .. classP : Link(Dashed)
+
+]],
+    drawing = [[
+  ┌────────┐     ┌────────┐     ┌────────┐     ┌────────┐     ┌────────┐    ┌────────┐     ┌────────┐     ┌────────┐
+  │ classB │     │ classC │     │ classE │     │ classG │     │ classI │    │ classK │     │ classN │     │ classO │
+  └────────┘     └───┬────┘     └───┬────┘     └───┬────┘     └───┬────┘    └───┬────┘     └────────┘     └───┬────┘
+      △              │              │              │              │             ┆              △              ┆
+      │              │              │              │              │             ┆              ┆              ┆
+ Inheritance    Composition    Aggregation    Association    Link(Solid)    Dependency    Realization    Link(Dashed)
+      │              │              │              │              │             ┆              ┆              ┆
+      │              ◆              ◇              v              │             v              ┆              ┆
+  ┌───┴────┐     ┌────────┐     ┌────────┐     ┌────────┐     ┌───┴────┐    ┌────────┐     ┌───┴────┐     ┌───┴────┐
+  │ classA │     │ classD │     │ classF │     │ classH │     │ classJ │    │ classL │     │ classM │     │ classP │
+  └────────┘     └────────┘     └────────┘     └────────┘     └────────┘    └────────┘     └────────┘     └────────┘
+]],
+  },
+  {
+    name = "class example 12",
+    docs = { type = "class", example = 12 },
+    source = [[
+classDiagram
+classA <|-- classB : implements
+classC *-- classD : composition
+classE o-- classF : aggregation
+]],
+    drawing = [[
+ ┌────────┐     ┌────────┐     ┌────────┐
+ │ classA │     │ classC │     │ classE │
+ └────────┘     └────────┘     └────────┘
+     △              ◆              ◇
+     │              │              │
+ implements    composition    aggregation
+     │              │              │
+     │              │              │
+ ┌───┴────┐     ┌───┴────┐     ┌───┴────┐
+ │ classB │     │ classD │     │ classF │
+ └────────┘     └────────┘     └────────┘
+]],
+  },
+  {
+    name = "class example 13",
+    docs = { type = "class", example = 13 },
+    source = [[
+classDiagram
+    Animal <|--|> Zebra
+]],
+    drawing = [[
+┌────────┐
+│ Animal │
+└────────┘
+    △
+    │
+    ▽
+┌───────┐
+│ Zebra │
+└───────┘
+]],
+  },
+  {
+    name = "class example 14",
+    docs = { type = "class", example = 14 },
+    source = [[
+classDiagram
+  bar ()-- foo
+]],
+    drawing = [[
+ ╭───╮
+( bar )
+ ╰─┬─╯
+   │
+   │
+┌──┴──┐
+│ foo │
+└─────┘
+]],
+  },
+  {
+    name = "class example 15",
+    docs = { type = "class", example = 15 },
+    source = [[
+classDiagram
+  class Class01 {
+    int amount
+    draw()
+  }
+  Class01 --() bar
+  Class02 --() bar
+
+  foo ()-- Class01
+]],
+    drawing = [[
+┌─────────┐     ╭───╮
+│ Class02 │    ( foo )
+└────┬────┘     ╰─┬─╯
+     │            │
+     │            │
+     │      ┌─────┴──────┐
+     │      │  Class01   │
+   ╭─┴─╮    ├────────────┤
+  ( bar )   │ int amount │
+   ╰───╯    ├────────────┤
+            │ draw()     │
+            └─────┬──────┘
+                  │
+                  │
+                ╭─┴─╮
+               ( bar )
+                ╰───╯
+]],
+  },
+  {
+    name = "class example 16",
+    docs = { type = "class", example = 16 },
+    source = [[
+classDiagram
+namespace BaseShapes {
+    class Triangle
+    class Rectangle {
+      double width
+      double height
+    }
+}
+]],
+    drawing = [[
+┌─ BaseShapes ─────────────────────┐
+│                                  │
+│                ┌───────────────┐ │
+│ ┌──────────┐   │   Rectangle   │ │
+│ │ Triangle │   ├───────────────┤ │
+│ └──────────┘   │ double width  │ │
+│                │ double height │ │
+│                └───────────────┘ │
+│                                  │
+└──────────────────────────────────┘
+]],
+  },
+  {
+    name = "class example 17",
+    docs = { type = "class", example = 17 },
+    source = [[
+classDiagram
+    namespace Auth["Authentication Service"] {
+        class UserService {
+            +login()
+            +logout()
+        }
+    }
+]],
+    drawing = [[
+┌─ Authentication Service ─┐
+│                          │
+│ ┌─────────────┐          │
+│ │ UserService │          │
+│ ├─────────────┤          │
+│ │ +login()    │          │
+│ │ +logout()   │          │
+│ └─────────────┘          │
+│                          │
+└──────────────────────────┘
+]],
+  },
+  {
+    name = "class example 18",
+    docs = { type = "class", example = 18 },
+    source = [[
+classDiagram
+    namespace Company.Engineering.Backend {
+        class Developer {
+            +writeCode()
+        }
+    }
+    namespace Company.Engineering.Frontend {
+        class Designer {
+            +createMockup()
+        }
+    }
+    namespace Company.Engineering {
+        class TechLead {
+            +planSprint()
+        }
+    }
+    TechLead --> Developer : leads
+    TechLead --> Designer : leads
+]],
+    drawing = [[
+┌─ Company ──────────────────────────────────────────────┐
+│                                                        │
+│ ┌─ Engineering ──────────────────────────────────────┐ │
+│ │                                                    │ │
+│ │ ┌───────────────┐                                  │ │
+│ │ │   TechLead    │                                  │ │
+│ │ ├───────────────┤                                  │ │
+│ │ │ +planSprint() │                                  │ │
+│ │ └───────┬───────┘                                  │ │
+│ │    ┌────┴────────────┐                             │ │
+│ │    │                 │                             │ │
+│ │  leads             leads                           │ │
+│ │    └─────┐           └──────────────┐              │ │
+│ │          │                          │              │ │
+│ │ ┌────────│─ Backend ─┐   ┌──────────│─ Frontend ─┐ │ │
+│ │ │        v           │   │          v            │ │ │
+│ │ │ ┌──────────────┐   │   │ ┌─────────────────┐   │ │ │
+│ │ │ │  Developer   │   │   │ │    Designer     │   │ │ │
+│ │ │ ├──────────────┤   │   │ ├─────────────────┤   │ │ │
+│ │ │ │ +writeCode() │   │   │ │ +createMockup() │   │ │ │
+│ │ │ └──────────────┘   │   │ └─────────────────┘   │ │ │
+│ │ │                    │   │                       │ │ │
+│ │ └────────────────────┘   └───────────────────────┘ │ │
+│ │                                                    │ │
+│ └────────────────────────────────────────────────────┘ │
+│                                                        │
+└────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "class example 19",
+    docs = { type = "class", example = 19 },
+    source = [[
+classDiagram
+    namespace Platform {
+        namespace Auth {
+            class UserService {
+                +login()
+                +logout()
+            }
+        }
+        namespace Data {
+            class Repository {
+                +find()
+                +save()
+            }
+        }
+        class Gateway {
+            +route()
+        }
+    }
+    Gateway --> UserService : delegates
+    Gateway --> Repository : delegates
+]],
+    drawing = [[
+┌─ Platform ───────────────────────────────┐
+│                                          │
+│               ┌──────────┐               │
+│               │ Gateway  │               │
+│               ├──────────┤               │
+│               │ +route() │               │
+│               └────┬─────┘               │
+│          ┌─────────┴──────────┐          │
+│          │                    │          │
+│      delegates            delegates      │
+│          │                    │          │
+│          │                    │          │
+│ ┌─ Auth ─│────────┐   ┌───────│─ Data ─┐ │
+│ │        v        │   │       v        │ │
+│ │ ┌─────────────┐ │   │ ┌────────────┐ │ │
+│ │ │ UserService │ │   │ │ Repository │ │ │
+│ │ ├─────────────┤ │   │ ├────────────┤ │ │
+│ │ │ +login()    │ │   │ │ +find()    │ │ │
+│ │ │ +logout()   │ │   │ │ +save()    │ │ │
+│ │ └─────────────┘ │   │ └────────────┘ │ │
+│ │                 │   │                │ │
+│ └─────────────────┘   └────────────────┘ │
+│                                          │
+└──────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "class example 20",
+    docs = { type = "class", example = 20 },
+    source = [[
+---
+config:
+  class:
+    hierarchicalNamespaces: false
+---
+classDiagram
+    namespace Company.Engineering.Backend {
+        class Developer {
+            +writeCode()
+        }
+    }
+    namespace Company.Engineering.Frontend {
+        class Designer {
+            +createMockup()
+        }
+    }
+    namespace Company {
+        class CEO {
+            +makeDecisions()
+        }
+    }
+    CEO --> Developer : oversees
+    CEO --> Designer : oversees
+]],
+    drawing = [[
+┌─ Company ───────────────────────────────────────────────┐
+│                                                         │
+│               ┌──────────────────┐                      │
+│               │       CEO        │                      │
+│               ├──────────────────┤                      │
+│               │ +makeDecisions() │                      │
+│               └────────┬─────────┘                      │
+│            ┌───────────┴────────────┐                   │
+│            │                        │                   │
+│         oversees                 oversees               │
+│            │                        └─┐                 │
+│            │                          │                 │
+│ ┌──────────│──────────────────────────│─ Engineering ─┐ │
+│ │          │                          │               │ │
+│ │ ┌────────│─ Backend ─┐   ┌──────────│─ Frontend ─┐  │ │
+│ │ │        v           │   │          v            │  │ │
+│ │ │ ┌──────────────┐   │   │ ┌─────────────────┐   │  │ │
+│ │ │ │  Developer   │   │   │ │    Designer     │   │  │ │
+│ │ │ ├──────────────┤   │   │ ├─────────────────┤   │  │ │
+│ │ │ │ +writeCode() │   │   │ │ +createMockup() │   │  │ │
+│ │ │ └──────────────┘   │   │ └─────────────────┘   │  │ │
+│ │ │                    │   │                       │  │ │
+│ │ └────────────────────┘   └───────────────────────┘  │ │
+│ │                                                     │ │
+│ └─────────────────────────────────────────────────────┘ │
+│                                                         │
+└─────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "class example 21",
+    docs = { type = "class", example = 21 },
+    source = [[
+classDiagram
+    Customer "1" --> "*" Ticket
+    Student "1" --> "1..*" Course
+    Galaxy --> "many" Star : Contains
+]],
+    drawing = [[
+┌──────────┐   ┌─────────┐   ┌────────┐
+│ Customer │   │ Student │   │ Galaxy │
+└────┬─────┘   └────┬────┘   └───┬────┘
+     │ 1            │ 1          │
+     │              │            │
+     v *            v 1..*       │
+ ┌────────┐     ┌────────┐       │
+ │ Ticket │     │ Course │    Contains
+ └────────┘     └────────┘       │
+                                 │
+                                 v many
+                              ┌──────┐
+                              │ Star │
+                              └──────┘
+]],
+  },
+  {
+    name = "class example 22",
+    docs = { type = "class", example = 22 },
+    source = [[
+classDiagram
+  class Shape <<interface>>
+]],
+    drawing = [[
+┌─────────────┐
+│ «interface» │
+│    Shape    │
+└─────────────┘
+]],
+  },
+  {
+    name = "class example 23",
+    docs = { type = "class", example = 23 },
+    source = [[
+classDiagram
+class Shape
+<<interface>> Shape
+Shape : noOfVertices
+Shape : draw()
+]],
+    drawing = [[
+┌──────────────┐
+│ «interface»  │
+│    Shape     │
+├──────────────┤
+│ noOfVertices │
+├──────────────┤
+│ draw()       │
+└──────────────┘
+]],
+  },
+  {
+    name = "class example 24",
+    docs = { type = "class", example = 24 },
+    source = [[
+classDiagram
+class Shape{
+    <<interface>>
+    noOfVertices
+    draw()
+}
+class Color{
+    <<enumeration>>
+    RED
+    BLUE
+    GREEN
+    WHITE
+    BLACK
+}
+
+]],
+    drawing = [[
+                   ┌───────────────┐
+┌──────────────┐   │ «enumeration» │
+│ «interface»  │   │     Color     │
+│    Shape     │   ├───────────────┤
+├──────────────┤   │ RED           │
+│ noOfVertices │   │ BLUE          │
+├──────────────┤   │ GREEN         │
+│ draw()       │   │ WHITE         │
+└──────────────┘   │ BLACK         │
+                   └───────────────┘
+]],
+  },
+  {
+    name = "class example 25",
+    docs = { type = "class", example = 25 },
+    source = [[
+classDiagram
+%% This whole line is a comment classDiagram class Shape <<interface>>
+class Shape{
+    <<interface>>
+    noOfVertices
+    draw()
+}
+]],
+    drawing = [[
+┌──────────────┐
+│ «interface»  │
+│    Shape     │
+├──────────────┤
+│ noOfVertices │
+├──────────────┤
+│ draw()       │
+└──────────────┘
+]],
+  },
+  {
+    name = "class example 26",
+    docs = { type = "class", example = 26 },
+    source = [[
+classDiagram
+  direction RL
+  class Student {
+    -idCard : IdCard
+  }
+  class IdCard{
+    -id : int
+    -name : string
+  }
+  class Bike{
+    -id : int
+    -name : string
+  }
+  Student "1" --o "1" IdCard : carries
+  Student "1" --o "1" Bike : rides
+]],
+    drawing = [[
+┌────────────────┐
+│     IdCard     │
+├────────────────┤◇ 1 ── carries ─┐
+│ -id : int      │                │     ┌──────────────────┐
+│ -name : string │                │     │     Student      │
+└────────────────┘                ├─ 1 ─┼──────────────────┤
+                                  │     │ -idCard : IdCard │
+┌────────────────┐                │     └──────────────────┘
+│      Bike      │                │
+├────────────────┤◇ 1 ─── rides ──┘
+│ -id : int      │
+│ -name : string │
+└────────────────┘
+]],
+  },
+  {
+    name = "class example 27",
+    docs = { type = "class", example = 27 },
+    source = [[
+classDiagram
+    note "This is a general note"
+    note for MyClass "This is a note for a class"
+    class MyClass{
+    }
+]],
+    drawing = [[
+┌────────────────────────────┐  ┌─────────┐   ┌────────────────────────┐
+│ This is a note for a class │┄┄│ MyClass │   │ This is a general note │
+└────────────────────────────┘  └─────────┘   └────────────────────────┘
+]],
+  },
+  {
+    name = "class example 28",
+    docs = { type = "class", example = 28 },
+    source = [[
+classDiagram
+class Shape
+link Shape "https://www.github.com" "This is a tooltip for a link"
+class Shape2
+click Shape2 href "https://www.github.com" "This is a tooltip for a link"
+]],
+    drawing = [[
+┌───────┐   ┌────────┐
+│ Shape │   │ Shape2 │
+└───────┘   └────────┘
+]],
+  },
+  {
+    name = "class example 29",
+    docs = { type = "class", example = 29 },
+    source = [[
+classDiagram
+class Shape
+callback Shape "callbackFunction" "This is a tooltip for a callback"
+class Shape2
+click Shape2 call callbackFunction() "This is a tooltip for a callback"
+]],
+    drawing = [[
+┌───────┐   ┌────────┐
+│ Shape │   │ Shape2 │
+└───────┘   └────────┘
+]],
+  },
+  {
+    name = "class example 30",
+    docs = { type = "class", example = 30 },
+    source = [[
+classDiagram
+    class Class01
+    class Class02
+    callback Class01 "callbackFunction" "Callback tooltip"
+    link Class02 "https://www.github.com" "This is a link"
+    class Class03
+    class Class04
+    click Class03 call callbackFunction() "Callback tooltip"
+    click Class04 href "https://www.github.com" "This is a link"
+]],
+    drawing = [[
+┌─────────┐   ┌─────────┐   ┌─────────┐   ┌─────────┐
+│ Class01 │   │ Class02 │   │ Class03 │   │ Class04 │
+└─────────┘   └─────────┘   └─────────┘   └─────────┘
+]],
+  },
+  {
+    name = "class example 31",
+    docs = { type = "class", example = 31 },
+    source = [[
+classDiagram
+  class Animal
+  class Mineral
+  style Animal fill:#f9f,stroke:#333,stroke-width:4px
+  style Mineral fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
+]],
+    drawing = [[
+┌────────┐   ┌─────────┐
+│ Animal │   │ Mineral │
+└────────┘   └─────────┘
+]],
+  },
+  {
+    name = "class example 32",
+    docs = { type = "class", example = 32 },
+    source = [[
+classDiagram
+    class Animal:::someclass
+    classDef someclass fill:#f96
+]],
+    drawing = [[
+┌────────┐
+│ Animal │
+└────────┘
+]],
+  },
+  {
+    name = "class example 33",
+    docs = { type = "class", example = 33 },
+    source = [[
+classDiagram
+    class Animal:::someclass {
+        -int sizeInFeet
+        -canEat()
+    }
+    classDef someclass fill:#f96
+]],
+    drawing = [[
+┌─────────────────┐
+│     Animal      │
+├─────────────────┤
+│ -int sizeInFeet │
+├─────────────────┤
+│ -canEat()       │
+└─────────────────┘
+]],
+  },
+  {
+    name = "class example 34",
+    docs = { type = "class", example = 34 },
+    source = [[
+classDiagram
+  class Animal:::pink
+  class Mineral
+
+  classDef default fill:#f96,color:red
+  classDef pink color:#f9f
+]],
+    drawing = [[
+┌────────┐   ┌─────────┐
+│ Animal │   │ Mineral │
+└────────┘   └─────────┘
+]],
+  },
+  {
+    name = "class example 35",
+    docs = { type = "class", example = 35 },
+    source = [[
+classDiagram
+    class Animal:::styleClass
+]],
+    drawing = [[
+┌────────┐
+│ Animal │
+└────────┘
+]],
+  },
+  {
+    name = "class example 36",
+    docs = { type = "class", example = 36 },
+    source = [[
+---
+  config:
+    class:
+      hideEmptyMembersBox: true
+---
+classDiagram
+  class Duck
+]],
+    drawing = [[
+┌──────┐
+│ Duck │
+└──────┘
+]],
+  },
+  {
+    name = "class diagram with every relation, written both ways",
+    source = [[
+classDiagram
+A1 <|-- A2
+B1 *-- B2
+C1 o-- C2
+D1 <-- D2
+E1 <.. E2
+F1 <|.. F2
+G1 -- G2
+H1 .. H2
+I1 --|> I2
+J1 --* J2
+K1 --o K2
+L1 --> L2
+M1 ..> M2
+N1 ..|> N2
+]],
+    drawing = [[
+┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐
+│ A1 │   │ B1 │   │ C1 │   │ D1 │   │ E1 │   │ F1 │   │ G1 │   │ H1 │   │ I2 │   │ J1 │   │ K1 │   │ L1 │   │ M1 │   │ N2 │
+└────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └─┬──┘   └─┬──┘   └────┘   └─┬──┘   └─┬──┘   └─┬──┘   └─┬──┘   └────┘
+  △        ◆        ◇        ^        ^        △        │        ┆        △        │        │        │        ┆        △
+  │        │        │        │        ┆        ┆        │        ┆        │        ◆        ◇        v        v        ┆
+┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌─┴──┐   ┌────┐   ┌────┐   ┌────┐   ┌────┐   ┌─┴──┐
+│ A2 │   │ B2 │   │ C2 │   │ D2 │   │ E2 │   │ F2 │   │ G2 │   │ H2 │   │ I1 │   │ J2 │   │ K2 │   │ L2 │   │ M2 │   │ N1 │
+└────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘   └────┘
+]],
+  },
+  {
+    name = "class diagram with a namespace, notes, two relations of one pair and one of a class to itself",
+    source = [[
+classDiagram
+    namespace Shop {
+        class Customer
+        class Order {
+            -List~Item~ items
+            +total() int$
+        }
+        note for Order "one\nor more"
+    }
+    class Party["Any party"] {
+        <<abstract>>
+        #String name
+        +contact()* String
+    }
+    Customer --|> Party
+    Customer "1" *-- "0..*" Order : places
+    Customer "1" ..> "2" Order : returns
+    Order --> Order : next
+    note "All prices in cents"
+]],
+    drawing = [[
+            ┌────────────────────┐
+            │     «abstract»     │
+            │     Any party      │            ┌─────────────────────┐
+            ├────────────────────┤            │ All prices in cents │
+            │ #String name       │            └─────────────────────┘
+            ├────────────────────┤
+            │ +contact()* String │
+            └────────────────────┘
+                      △
+                      │
+┌─ Shop ──────────────│───────────────────┐
+│                     │                   │
+│                ┌────┴─────┐             │
+│                │ Customer │             │
+│                └───────┬──┘             │
+│                   ◆ 1  ┆ 1              │
+│                   │    └┄┄┄┄┄┐          │
+│                   │          ┆          │
+│                 places    returns       │
+│                   │          ┆          │
+│                   └┐       ┌┄┘          │
+│                    │ 0..*  v 2          │
+│              ┌─────┴─────────────┐      │
+│ ┌─────────┐  │       Order       │      │
+│ │ one     │  ├───────────────────┼──┐   │
+│ │ or more │┄┄│ -List<Item> items │ next │
+│ └─────────┘  ├───────────────────┤<─┘   │
+│              │ +total() int$     │      │
+│              └───────────────────┘      │
+│                                         │
+└─────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "class diagram from left to right with a lollipop, generics and multiplicities",
+    source = [[
+classDiagram-v2
+    direction LR
+    class Repo~T~["Repository"]:::store {
+        ~Map~string, List~T~~ cache
+        +find(String id) T?
+    }
+    <<interface>> Repo
+    SqlRepo ..|> Repo
+    Repo "1" o-- "many" Row : holds
+    Row <--> Cell
+    note for Repo "Reads only"
+    Closeable ()-- SqlRepo
+    classDef store fill:#f96
+]],
+    drawing = [[
+                                      ┌────────────┐
+                                      │ Reads only │
+                                      └────────────┘
+                                             ┆
+                              ┌─────────────────────────────┐
+                              │         «interface»         │
+ ╭─────────╮    ┌─────────┐   │        Repository<T>        │                       ┌─────┐   ┌──────┐
+( Closeable )───┤ SqlRepo ├┄┄▷├─────────────────────────────┤◇ 1 ── holds ─── many ─┤ Row │<─>│ Cell │
+ ╰─────────╯    └─────────┘   │ ~Map<string, List<T>> cache │                       └─────┘   └──────┘
+                              ├─────────────────────────────┤
+                              │ +find(String id) T?         │
+                              └─────────────────────────────┘
 ]],
   },
 }
