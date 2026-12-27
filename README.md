@@ -17,8 +17,8 @@ The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that
 Flowcharts, sequence, ZenUML, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
 architecture, block, treeView, Ishikawa (fishbone), packet and cynefin diagrams, mindmaps, kanban boards, git graphs,
 timelines, user journeys, JSON and YAML documents, event models, railroad diagrams of grammars, pie charts, quadrant
-charts and XY charts are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what
-is planned for each.
+charts, XY charts and Wardley maps are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of
+Mermaid and what is planned for each.
 
 ## Install
 
@@ -139,6 +139,8 @@ are:
   as high as it is wide. A name of a point that does not fit beside it is in a list below.
 - `xychart`: the categories share the width, each as wide as the others, so a few cells may be left. The label of one is cut
   to its columns. A horizontal chart gives its values the width, and cuts a label to a third of it.
+- `wardley`: the map takes the whole width, and has three rows for each eight cells of it, and more with pipelines. A name
+  that does not fit beside its component is in a list below.
 
 Every other type is as wide as its diagram needs and ignores the option.
 
@@ -147,8 +149,8 @@ a cynefin diagram 36, a timeline 15, and a user journey 23, or a few more when a
 less when their texts are short. An event model needs up to 28, by the names of its lanes, a pie chart up to 19, or
 more with `showData`, by its longest value, and a quadrant chart 15, or up to 21 with labels of the y-axis. An XY chart
 needs 3 cells for each category, or 2 for each value without categories, or one for each of its bars and one more, and
-those of the numbers on its left. A horizontal one needs 8 beside its labels, or more by the numbers below it. Below that
-the error is of the kind `"too_large"`, and its message has the width that is needed.
+those of the numbers on its left. A horizontal one needs 8 beside its labels, or more by the numbers below it. A
+wardley map needs 40. Below that the error is of the kind `"too_large"`, and its message has the width that is needed.
 
 ### The diagram
 
@@ -314,6 +316,11 @@ nil	too_large: too large to draw (more than 100 edges)
 | `xychart` | `height` | 16 | not a limit but a setting: the rows between the axes of a vertical chart, at least 2 |
 | `xychart` | `rows` | 1000 | rows of the drawing |
 | `xychart` | `columns` | 700 | columns of the drawing, counted as `opts.width` |
+| `wardley` | `components` | 200 | components and anchors, those of pipelines included |
+| `wardley` | `links` | 300 | links between components |
+| `wardley` | `notes` | 100 | notes and annotations |
+| `wardley` | `rows` | 1000 | rows of the drawing, with the list below the map |
+| `wardley` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

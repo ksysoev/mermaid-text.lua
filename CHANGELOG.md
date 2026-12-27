@@ -45,8 +45,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
-  packet and cynefin diagrams, timelines, user journeys, event models, pie charts, quadrant charts and XY charts are
-  such types; the others ignore it.
+  packet and cynefin diagrams, timelines, user journeys, event models, pie charts, quadrant charts, XY charts and
+  wardley maps are such types; the others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
@@ -96,6 +96,11 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   their numbers and categories, and a legend. The limits are `series`, `values`, `rows` and `columns` in
   `opts.limits.xychart`, where `height` sets the rows of a vertical chart, 16 by default. The
   [support matrix](docs/support.md#xy-chart) says what is not drawn.
+- Draws wardley maps (`wardley`): components and anchors at their places in a frame, visibility up and evolution to the right
+  with its stages, links as lines that go around everything else, movements as arrows, pipelines as boxes, notes and
+  annotations. A name that would overlap something is a number, with the name in a list below. The limits are
+  `components`, `links`, `notes`, `rows` and `columns` in `opts.limits.wardley`. The
+  [support matrix](docs/support.md#wardley) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's

@@ -39,6 +39,8 @@ local quadrant = require("mermaid_text.quadrant")
 local quadrant_layout = require("mermaid_text.quadrant_layout")
 local xychart = require("mermaid_text.xychart")
 local xychart_layout = require("mermaid_text.xychart_layout")
+local wardley = require("mermaid_text.wardley")
+local wardley_layout = require("mermaid_text.wardley_layout")
 local railroad = require("mermaid_text.railroad")
 local railroad_abnf = require("mermaid_text.railroad_abnf")
 local railroad_ebnf = require("mermaid_text.railroad_ebnf")
@@ -267,6 +269,16 @@ local KINDS = {
   { "an XY chart with a value too large for a number", "xychart\nbar [" .. ("9"):rep(400) .. "]", "too_large" },
   { "an XY chart of too many series", "xychart" .. ("\nbar [1]"):rep(51), "too_large" },
   { "an XY chart with more categories than fit", "xychart\nx-axis [" .. ("a, "):rep(40) .. "a]\nbar [1]", "too_large" },
+  { "a wardley map that does not parse", "wardley\na", "syntax" },
+  { "a wardley map with a component outside", "wardley\ncomponent a [0.1, 200]", "syntax" },
+  { "a wardley map with a pipeline of no component", "wardley\npipeline a {\ncomponent b [0.1]\n}", "syntax" },
+  { "a wardley map with an accelerator", "wardley\naccelerator a [0.1, 0.1]", "unsupported" },
+  {
+    "a wardley map of too many links",
+    "wardley\ncomponent a [0, 0]\ncomponent b [1, 1]" .. ("\na -> b"):rep(301),
+    "too_large",
+  },
+  { "a wardley map of too many rows", "wardley\ntitle " .. ("a "):rep(40000), "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
@@ -358,6 +370,8 @@ local THROWS = {
   { "the quadrant layout", quadrant_layout, "draw", "quadrantChart" },
   { "the XY chart parser", xychart, "parse", "xychart\nbar [1]" },
   { "the XY chart layout", xychart_layout, "draw", "xychart\nbar [1]" },
+  { "the wardley parser", wardley, "parse", "wardley" },
+  { "the wardley layout", wardley_layout, "draw", "wardley" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
@@ -456,6 +470,7 @@ for _, case in ipairs(UNTYPED) do
       pie,
       quadrant,
       xychart,
+      wardley,
       journey,
       eventmodeling,
       railroad,

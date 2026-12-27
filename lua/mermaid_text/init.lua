@@ -69,6 +69,7 @@ M.TYPES = {
   (require("mermaid_text.types.pie")),
   (require("mermaid_text.types.quadrant")),
   (require("mermaid_text.types.xychart")),
+  (require("mermaid_text.types.wardley")),
 }
 
 ---The type of a diagram that starts with `word`.

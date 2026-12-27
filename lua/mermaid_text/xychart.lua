@@ -17,6 +17,8 @@ local errors = require("mermaid_text.errors")
 
 local M = {}
 
+local line_end, skip = Text.line_end, Text.skip_ignored
+
 ---@class mermaid_text.xychart.Axis
 ---@field title string one line; may be empty
 ---@field categories? string[] one line each; of an x axis only, at least one
@@ -63,60 +65,6 @@ local KEYWORD_LENGTH = 16
 -- The least size of a number that is told from 0, and the largest one that is drawn. What is laid out by them, such as the
 -- difference of two, is then a number of full precision too.
 local LEAST, MOST = 1e-300, 1e300
-
----The end of the line that `pos` is on.
----@param text string
----@param pos integer
----@return integer
-local function line_end(text, pos)
-  return text:find("\n", pos, true) or #text + 1
-end
-
----The position after the directive at `pos`. One that is not closed before the next one starts is a comment.
----@param text string
----@param pos integer
----@return integer|nil
-local function after_directive(text, pos)
-  if text:sub(pos, pos + 2) ~= "%%{" then
-    return nil
-  end
-  -- What ends the search is looked for at once, so that many that are not closed take no longer.
-  local from = pos + 3
-  while true do
-    local found = text:find("[}%%]%%[%%{]", from)
-    local sign = found and text:sub(found, found + 2)
-    if sign == "}%%" then
-      return found + 3
-    elseif not found or sign == "%%{" then
-      return nil
-    end
-    from = found + 1
-  end
-end
-
----The position after the white space, the comments and the directives at `pos`.
----@param text string
----@param pos integer
----@param over_lines boolean whether line breaks are white space
----@return integer
-local function skip(text, pos, over_lines)
-  local blank = over_lines and "^%s+()" or "^[ \t\r\v\f]+()"
-  while true do
-    local after = text:match(blank, pos)
-    if not after then
-      if text:sub(pos, pos + 1) == "%%" then
-        after = after_directive(text, pos) or line_end(text, pos)
-      elseif text:sub(pos, pos + #Text.NBSP - 1) == Text.NBSP then
-        after = pos + #Text.NBSP
-      elseif text:sub(pos, pos + #Text.WIDE_SPACE - 1) == Text.WIDE_SPACE then
-        after = pos + #Text.WIDE_SPACE
-      else
-        return pos
-      end
-    end
-    pos = after
-  end
-end
 
 ---The keyword at `pos`.
 ---@param text string
