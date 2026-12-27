@@ -364,6 +364,9 @@ T["opts.limits"]["refuse thousands of nested subgraphs as too large"] = function
   -- { keyword, statements after them, message }
   for _, case in ipairs({
     { "flowchart TB", "", "too large to draw (20000 subgraphs)" },
+    { "flowchart TB", "\nsubgraph t\ns1\nend", "too large to draw (20001 subgraphs)" },
+    { "swimlane TB", "", "too large to draw (20000 subgraphs)" },
+    { "swimlane TB", "\nsubgraph t\ns1\nend", "too large to draw (20001 subgraphs)" },
     { "erDiagram", "", "too large to draw (more than 50 subgraphs)" },
     { "erDiagram", "\nsubgraph t\ns1\nend", "too large to draw (more than 50 subgraphs)" },
   }) do
@@ -374,6 +377,28 @@ T["opts.limits"]["refuse thousands of nested subgraphs as too large"] = function
     lines[#lines + 1] = "A" .. ("\nend"):rep(20000) .. case[2]
     local _, err = mermaid.render(table.concat(lines, "\n"))
     eq({ case[1], err }, { case[1], { kind = "too_large", message = case[3] } })
+  end
+end
+
+T["opts.limits"]["refuse thousands of subgraphs named in another one as too large"] = function()
+  -- In a time that grows with their number: with its square, these would take most of a minute.
+  local lines, names = {}, {}
+  for index = 1, 20000 do
+    vim.list_extend(lines, { "subgraph s" .. index, "A" .. index, "end" })
+    names[index] = "s" .. index
+  end
+  local subgraphs = table.concat(lines, "\n")
+  local outer = "subgraph t\n" .. table.concat(names, "\n") .. "\nend"
+  -- The nodes are counted first: with a limit for them that they are under, the subgraphs are too many.
+  for _, case in ipairs({
+    { 100, "too large to draw (20000 nodes, 0 edges)" },
+    { 20000, "too large to draw (20001 subgraphs)" },
+  }) do
+    for kind, keyword in pairs({ flowchart = "flowchart TB", swimlane = "swimlane TB" }) do
+      local source = table.concat({ keyword, subgraphs, outer }, "\n")
+      local _, err = mermaid.render(source, { limits = { [kind] = { nodes = case[1] } } })
+      eq({ keyword, err }, { keyword, { kind = "too_large", message = case[2] } })
+    end
   end
 end
 
