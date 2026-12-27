@@ -12,6 +12,8 @@ local c4 = require("mermaid_text.c4")
 local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
+local ishikawa = require("mermaid_text.ishikawa")
+local ishikawa_layout = require("mermaid_text.ishikawa_layout")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
@@ -164,6 +166,9 @@ local KINDS = {
   { "a mindmap with two roots", "mindmap\na\nb", "syntax" },
   { "a mindmap without nodes", "mindmap", "syntax" },
   { "a mindmap of too many rows", "mindmap\na" .. ("\n b"):rep(999) .. "\n c<br>d", "too_large" },
+  { "an Ishikawa diagram that does not parse", "ishikawa\na\nishikawa b", "syntax" },
+  { "an Ishikawa diagram without an effect", "ishikawa", "syntax" },
+  { "an Ishikawa diagram of too many columns", "ishikawa\na" .. ("\n b"):rep(999), "too_large" },
   { "an entity of too many attributes", "erDiagram\na {\n" .. ("int x\n"):rep(101) .. "}", "too_large" },
   { "an architecture diagram with a markdown title", 'architecture\nservice a["`b`"]', "unsupported" },
   { "an architecture diagram that does not parse", "architecture\nservice a b", "syntax" },
@@ -213,6 +218,8 @@ local THROWS = {
   { "the block layout", block_layout, "draw", "block\na" },
   { "the mindmap parser", mindmap, "parse", "mindmap\na" },
   { "the mindmap layout", mindmap_layout, "draw", "mindmap\na" },
+  { "the Ishikawa parser", ishikawa, "parse", "ishikawa\na" },
+  { "the Ishikawa layout", ishikawa_layout, "draw", "ishikawa\na" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -285,7 +292,18 @@ local UNTYPED = {
 
 for _, case in ipairs(UNTYPED) do
   T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
-    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow, architecture, block, mindmap }) do
+    for _, parser in ipairs({
+      flowchart,
+      sequence,
+      class,
+      requirement,
+      er,
+      agentflow,
+      architecture,
+      block,
+      mindmap,
+      ishikawa,
+    }) do
       replace(parser, "parse", function()
         error("called")
       end)

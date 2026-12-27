@@ -9,6 +9,7 @@ package reads a keyword of every type it draws with `-beta` too.
 
 What is the same in every type is read for all of them. The `title` of the front matter is drawn above the diagram. The
 rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments, `accTitle` and `accDescr` are skipped.
+Only an [Ishikawa diagram](#ishikawa) takes some of these for text.
 
 ## Flowcharts and sequence diagrams
 
@@ -317,7 +318,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | no | Tasks by section, each with its score as a bar and its actors |
 | [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph` | no | Commits as points on a lane for each branch |
 | [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | no | Rows of 32 bits, split into fields |
-| [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | no | A horizontal spine that ends in the effect, with the causes above and below it |
+| [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | yes | A horizontal spine that ends in the effect, with the causes above and below it and their sub-causes listed along them; [styling and the title](#ishikawa) are not drawn |
 | [JSON and YAML](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta`, `yaml`, `yaml-beta` | no | A tree of keys and values |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | no | A grid: time from left to right, a lane for each kind of step |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
@@ -356,6 +357,44 @@ starts a comment also in a text without a shape: write `["50 %% more"]` for the 
 
 All shapes and texts of nodes are drawn: none is an error of the kind `unsupported`. The keyword needs a space or a line
 break after it, so `mindmap((root))` is not read as a mindmap.
+
+### Ishikawa
+
+```text
+Methods          Machines
+   │                 │
+   ├─ no SOP         ├─ old press   ┌─────────┐
+───┼─────────────────┴─────────────►│ Defects │
+   ├─ training                      └─────────┘
+   │
+People
+```
+
+The effect is in the box at the end of the spine. The causes at the top are straight lines up and down from it, not
+slanted ones as in Mermaid: the first is above the spine, the second below it, the third above it again, and so on from
+left to right. Mermaid starts at the effect and goes to the left. The sub-causes of a cause are listed along its line, in
+the order of the source from top to bottom on both sides, and what is below a sub-cause starts under its text.
+
+As in Mermaid, the first line of text is the effect, on the line of the keyword or below it, and its indentation does not
+count. Every other line is a cause, below the nearest one above it that is indented less, whatever the number of spaces;
+a tab counts as one. A cause that is indented less than the first one is at the top. Blank lines may be anywhere, where
+Mermaid refuses some of them. Without an effect, or with a line that starts with the word `ishikawa`, the diagram is an
+error of the kind `syntax`.
+
+A label breaks at `<br>` and wraps at 40 cells. A line that is a markdown string (``"`**text**`"``) as a whole is drawn
+without its quotes and the marks of bold and italic text; in other lines these are drawn as written.
+
+As in Mermaid, `%%` starts a comment only at the start of a line or right after the keyword: `50 %% more` is text. So are
+lines that start with `accTitle` or `accDescr`. The `title` of the front matter is not drawn, as the effect is in its
+place.
+
+Mermaid has no styling here and takes it for text. This package ignores classes (`:::name`) and icons (`::icon(...)`) at
+the end of a line or on a line of their own, and these statements when they are complete: `classDef name fill:#f00`,
+`style name fill:#f00`, `click name "url"` (or `href`, `call`), and `class name other` when `other` has a `classDef`. Any
+other line that starts with one of these words, such as `style guide`, is a cause.
+
+All causes are drawn, however deep they are: none is an error of the kind `unsupported`. The keyword needs a space or a
+line break after it.
 
 ### TreeView
 

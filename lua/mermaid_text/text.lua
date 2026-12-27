@@ -1,7 +1,8 @@
 ---@brief The text of Mermaid diagrams, as every diagram type reads it: the lines of a label
 --- (`<br>` starts a new one, entity codes such as `#quot;` and `#9829;` become their characters),
 --- a line without the white space around it, no-break spaces included, the type parameters of a
---- line (`List~T~`), lines wrapped to a width, and a piece of the source cut short for an error message. The parsers of the diagram types
+--- line (`List~T~`), a markdown string without its marks, lines wrapped to a width, and a piece of the
+--- source cut short for an error message. The parsers of the diagram types
 --- (lua/mermaid_text/flowchart.lua, lua/mermaid_text/sequence.lua) share it, so a label
 --- reads the same in each of them.
 
@@ -134,6 +135,66 @@ end
 ---@return string
 function M.keep_nbsp(raw)
   return (raw:gsub("#nbsp;", "#160;"))
+end
+
+---`text`, a markdown string, without the `*` and `_` around what is bold or italic. Those that surround nothing stay
+---(`2 * 3`, `snake_case`), and so does one after a backslash, which goes.
+---@param text string
+---@return string
+function M.strip_markers(text)
+  ---@type table<string, { last: integer, count: integer }[]> the runs that may open something, by their character
+  local openers = { ["*"] = {}, ["_"] = {} }
+  -- The pieces of the text between the characters that go, which are the keys of `removed`.
+  ---@type table<integer, boolean>
+  local removed = {}
+  local pos = 1
+  while true do
+    local first = text:find("[\\*_]", pos)
+    if not first then
+      break
+    end
+    local char = text:sub(first, first)
+    if char == "\\" then
+      removed[first] = text:find("^[\\*_]", first + 1) and true or nil
+      pos = first + 2
+    else
+      local last = first
+      while text:sub(last + 1, last + 1) == char do
+        last = last + 1
+      end
+      local opens = text:find("^%S", last + 1) ~= nil
+      local closes = first > 1 and text:find("^%S", first - 1) ~= nil
+      if char == "_" then
+        -- Not inside a word.
+        opens = opens and (first == 1 or not text:find("^[%w\128-\255]", first - 1))
+        closes = closes and not text:find("^[%w\128-\255]", last + 1)
+      end
+      local stack, from = openers[char], first
+      while closes and from <= last and #stack > 0 do
+        local opener = stack[#stack]
+        local count = math.min(opener.count, last - from + 1)
+        for index = 0, count - 1 do
+          removed[opener.last - index] = true
+          removed[from + index] = true
+        end
+        opener.last, opener.count, from = opener.last - count, opener.count - count, from + count
+        if opener.count == 0 then
+          stack[#stack] = nil
+        end
+      end
+      if opens and from <= last then
+        stack[#stack + 1] = { last = last, count = last - from + 1 }
+      end
+      pos = last + 1
+    end
+  end
+  local kept = {}
+  for index = 1, #text do
+    if not removed[index] then
+      kept[#kept + 1] = text:sub(index, index)
+    end
+  end
+  return table.concat(kept)
 end
 
 ---Whether `char` is of a script without spaces: a line may break before and after it.

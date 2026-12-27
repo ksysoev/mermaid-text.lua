@@ -19,6 +19,8 @@
 --- In an architecture diagram quotes, `'` too, and brackets hold text, but not its lines (`a:R -- L:b`).
 --- In a use case diagram only comments on a line of their own are taken out: its parser, which knows where a
 --- statement ends and what is a label, a stereotype or metadata, skips those after a statement.
+--- In an Ishikawa diagram, whose lines are all text, only comments on a line of their own are taken out, or right after
+--- the first word, and `accTitle` and `accDescr` are text too.
 --- In a treeView diagram single quotes hold text too, where a word may start.
 --- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
 --- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
@@ -63,8 +65,8 @@ local CLOSERS = {
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
 ---of an ER diagram, among those of a C4 diagram, among those of a use case diagram, among those of an architecture
 ---diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in the braces of
----a class, among those of a state diagram, or in a note of several lines of one.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"
+---a class, among those of a state diagram, in a note of several lines of one, or among the lines of an Ishikawa diagram.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"causes"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
@@ -76,6 +78,7 @@ local PLACE_WORDS = {
   names = { "treeView" },
   classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
+  causes = { "ishikawa" },
 }
 
 -- The characters `find_skipped()` stops at.
@@ -191,14 +194,20 @@ local function after_text(line, pos, opener, place)
   return after_closed(line, pos, opener)
 end
 
----Where a line is that starts at `start`: in an architecture diagram a statement may be on the line of the first word.
+---Where a line is that starts at `start`: in an architecture and an Ishikawa diagram the first statement or text may be
+---on the line of the first word.
 ---@param line string
 ---@param start integer
 ---@param place mermaid_text.source.Place
 ---@return mermaid_text.source.Place
 local function place_on_line(line, start, place)
-  if place == "header" and M.is_keyword(line:match("^[^%s;]*", start), PLACE_WORDS.services) then
-    return "services"
+  if place == "header" then
+    local word = line:match("^[^%s;]*", start)
+    for _, name in ipairs({ "services", "causes" }) do
+      if M.is_keyword(word, PLACE_WORDS[name]) then
+        return name
+      end
+    end
   end
   return place
 end
@@ -510,6 +519,20 @@ local function find_skipped_in_use_cases(line, at_start)
   end
 end
 
+---The first thing in `line` of an Ishikawa diagram that draws nothing in any type: a comment on a line of its own, or a
+---directive anywhere.
+---@param line string without the first word of the diagram
+---@param at_start boolean whether no text is kept of what was before `line` on its line
+---@return mermaid_text.source.Skipped|nil what
+---@return integer|nil first
+---@return integer|nil after for a directive: the position after its opening part
+local function find_skipped_in_causes(line, at_start)
+  local what, first, after = find_skipped_in_note(line)
+  if what == "directive" or at_start then
+    return what, first, after
+  end
+end
+
 ---Where `closer` is, from `pos` on line `lnum` on.
 ---@param lines string[]
 ---@param lnum integer
@@ -600,11 +623,23 @@ end
 local function read_line(raw, lines, lnum, place)
   -- What is kept of the line, and what of it is still to be read.
   local kept, rest = "", raw[lnum]
+  -- What `kept` is before the text of the line: the first word of an Ishikawa diagram on its line.
+  local head = ""
   while true do
+    if place == "header" and kept == "" then
+      local start = skip_spaces(rest, 1)
+      if place_on_line(rest, start, place) == "causes" then
+        place = "causes"
+        head = rest:match("^[^%s;]*", start)
+        kept, rest = head, rest:sub(start + #head)
+      end
+    end
     ---@type mermaid_text.source.Skipped|nil, integer|nil, integer|nil
     local what, first, after
     if place == "usecases" then
       what, first, after = find_skipped_in_use_cases(rest, kept == "")
+    elseif place == "causes" then
+      what, first, after = find_skipped_in_causes(rest, kept == head)
     else
       what, first, after = find_skipped(rest, place)
     end
@@ -630,8 +665,10 @@ local function read_line(raw, lines, lnum, place)
       end
     end
     if not closer then
-      -- Also a directive that nothing closes: it is a comment, or text that the parser of use case diagrams knows.
-      lines[lnum] = (place == "usecases" and kept ~= "") and before .. rest or kept
+      -- Also a directive that nothing closes: it is a comment, or after a text a part of it in a use case diagram, whose
+      -- parser knows it, and in an Ishikawa diagram.
+      local is_text = (place == "usecases" or place == "causes") and kept ~= head
+      lines[lnum] = is_text and before .. rest or kept
       return lnum
     end
     if closer > lnum then
@@ -639,7 +676,7 @@ local function read_line(raw, lines, lnum, place)
       for index = lnum + 1, closer - 1 do
         lines[index] = ""
       end
-      kept, lnum = "", closer
+      kept, head, lnum = "", "", closer
     end
     ---@cast next_pos integer
     rest = raw[closer]:sub(next_pos)

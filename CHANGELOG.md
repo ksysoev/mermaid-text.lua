@@ -41,10 +41,14 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws mindmaps (`mindmap`): a tree that grows to the right from its root, with every shape of node. The limits are
   `nodes`, `rows` and `columns` in `opts.limits.mindmap`. The [support matrix](docs/support.md#mindmaps) says what is
   ignored.
+- Draws Ishikawa (fishbone) diagrams (`ishikawa`): a horizontal spine that ends in the effect, with the causes above and
+  below it and their sub-causes listed along them. The limits are `nodes`, `rows` and `columns` in
+  `opts.limits.ishikawa`. The [support matrix](docs/support.md#ishikawa) says what is ignored.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
-  message or a subgraph's title, now ends at ` %%`; text in quotes, brackets, bars or a link does not.
+  message or a subgraph's title, now ends at ` %%`; text in quotes, brackets, bars or a link does not. In an Ishikawa
+  diagram, as in Mermaid, only comments on a line of their own are skipped, and `accTitle` and `accDescr` are text.
 - A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 

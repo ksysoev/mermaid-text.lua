@@ -83,66 +83,6 @@ local function mark_at(text, pos, marks)
   end
 end
 
----`text`, a markdown string, without the `*` and `_` around what is bold or italic. Those that surround nothing stay
----(`2 * 3`, `snake_case`), and so does one after a backslash, which goes.
----@param text string
----@return string
-local function strip_markers(text)
-  ---@type table<string, { last: integer, count: integer }[]> the runs that may open something, by their character
-  local openers = { ["*"] = {}, ["_"] = {} }
-  -- The pieces of the text between the characters that go, which are the keys of `removed`.
-  ---@type table<integer, boolean>
-  local removed = {}
-  local pos = 1
-  while true do
-    local first = text:find("[\\*_]", pos)
-    if not first then
-      break
-    end
-    local char = text:sub(first, first)
-    if char == "\\" then
-      removed[first] = text:find("^[\\*_]", first + 1) and true or nil
-      pos = first + 2
-    else
-      local last = first
-      while text:sub(last + 1, last + 1) == char do
-        last = last + 1
-      end
-      local opens = text:find("^%S", last + 1) ~= nil
-      local closes = first > 1 and text:find("^%S", first - 1) ~= nil
-      if char == "_" then
-        -- Not inside a word.
-        opens = opens and (first == 1 or not text:find("^[%w\128-\255]", first - 1))
-        closes = closes and not text:find("^[%w\128-\255]", last + 1)
-      end
-      local stack, from = openers[char], first
-      while closes and from <= last and #stack > 0 do
-        local opener = stack[#stack]
-        local count = math.min(opener.count, last - from + 1)
-        for index = 0, count - 1 do
-          removed[opener.last - index] = true
-          removed[from + index] = true
-        end
-        opener.last, opener.count, from = opener.last - count, opener.count - count, from + count
-        if opener.count == 0 then
-          stack[#stack] = nil
-        end
-      end
-      if opens and from <= last then
-        stack[#stack + 1] = { last = last, count = last - from + 1 }
-      end
-      pos = last + 1
-    end
-  end
-  local kept = {}
-  for index = 1, #text do
-    if not removed[index] then
-      kept[#kept + 1] = text:sub(index, index)
-    end
-  end
-  return table.concat(kept)
-end
-
 ---The lines of a label, which breaks where its source does and at `<br>`.
 ---@param raw string
 ---@return string[] lines without the blank ones at its start and end; one blank line when all are
@@ -278,7 +218,7 @@ function Parser:read_node()
   end
   self:move(self.pos + #closer)
   if markdown then
-    local lines = read_lines(Text.keep_nbsp(strip_markers(raw)))
+    local lines = read_lines(Text.keep_nbsp(Text.strip_markers(raw)))
     return Text.wrap(lines, Text.NOTE_WIDTH, self.measure), SHAPES[opener]
   end
   return read_lines(raw), SHAPES[opener]

@@ -181,6 +181,23 @@ T["read()"]["leaves comments after a statement of a use case diagram to its pars
   eq(assert(read("graph TD\nA --> B 'x %% y'")).lines[2], "A --> B 'x")
 end
 
+T["read()"]["keeps the lines of an Ishikawa diagram but comments on a line of their own"] = function()
+  -- { source, what is left of it }
+  local cases = {
+    { "ishikawa Costs 50 %% up\na %% b\n  %% c\n%%\nd", "ishikawa Costs 50 %% up\na %% b\n\n\nd" },
+    { " ishikawa-beta %% a\nb", "ishikawa-beta\nb" },
+    { "ishikawa\naccTitle: a\naccDescr {\n}", "ishikawa\naccTitle: a\naccDescr {\n}" },
+    { "%% a\n%%{wrap}%% ishikawa a %%{wrap}%% %% b", "\nishikawa a  %% b" },
+    { "ishikawa\na %%{init: {\n}}%% %% b\nc %%{ d\n%%{ e", "ishikawa\na\n\nc %%{ d\n" },
+    { "ishikawa\n%%{wrap}%% %% a", "ishikawa\n" },
+  }
+  for _, case in ipairs(cases) do
+    eq({ case[1], table.concat(assert(read(case[1])).lines, "\n") }, case)
+  end
+  -- Only the first word of a diagram counts.
+  eq(assert(read("graph TD\nishikawa a %% b")).lines[2], "ishikawa a")
+end
+
 T["read()"]["leaves out directives"] = function()
   eq(lines_of("%%{init: {}}%%\nA"), { "", "A" })
   eq(lines_of(" %%{wrap}%%\194\160"), { "" })

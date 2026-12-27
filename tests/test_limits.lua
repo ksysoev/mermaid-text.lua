@@ -1,7 +1,7 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua and
--- tests/test_mindmap.lua.
+-- tests/test_mindmap.lua and tests/test_ishikawa.lua.
 
 local MiniTest = require("mini.test")
 
@@ -35,6 +35,7 @@ local DEFAULTS = {
   block = { blocks = 100, edges = 100, block_depth = 8, rows = 1000, columns = 700 },
   treeview = { nodes = 500, columns = 700 },
   mindmap = { nodes = 1000, rows = 1000, columns = 700 },
+  ishikawa = { nodes = 1000, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -217,6 +218,9 @@ local CASES = {
   { "mindmap", "nodes", "mindmap\na\n b\n c", 3, "3 nodes" },
   { "mindmap", "rows", "mindmap\na\n b\n [c]", 4, "4 rows" },
   { "mindmap", "columns", "mindmap\na\n b", 7, "7 columns" },
+  { "ishikawa", "nodes", "ishikawa\na\n b\n  c", 3, "3 nodes" },
+  { "ishikawa", "rows", "ishikawa\na\n b\n c", 5, "5 rows" },
+  { "ishikawa", "columns", "ishikawa\na\n b", 12, "12 columns" },
 }
 
 for _, case in ipairs(CASES) do

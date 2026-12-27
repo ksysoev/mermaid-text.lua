@@ -14,6 +14,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
 end
 
 local Source = require("mermaid_text.source")
+local Styling = require("mermaid_text.styling")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
@@ -233,47 +234,18 @@ local function read_entry(lines, lnum, pos, measure)
   return entry
 end
 
----The names of the classes that the `classDef` statements of `lines` define.
----@param lines string[]
----@return table<string, boolean>
-local function defined_classes(lines)
-  local classes = {}
-  for _, line in ipairs(lines) do
-    for name in (line:match("^%s*classDef%s+([%w_,%-]+)%s+[%a%-]+%s*:[^:]") or ""):gmatch("[^,]+") do
-      classes[name] = true
-    end
-  end
-  return classes
-end
-
----Whether `text`, a line, is a styling statement of the other diagram types. To Mermaid it is a name here, so
----only a line with all the parts of a statement is one: `style guide` and `class notes` are names, and the `:::` of a
----class is no `:` of a style.
----@param text string without white space around it
----@param classes table<string, boolean> the classes that are defined
----@return boolean
-local function is_styling(text, classes)
-  local class = text:match("^class%s+[^%s\"']+%s+([%w_%-]+);?$")
-  return text:find("^classDef%s+[%w_,%-]+%s+[%a%-]+%s*:[^:]") ~= nil
-    or text:find("^style%s+%S+%s+[%a%-]+%s*:[^:]") ~= nil
-    or text:find('^click%s+%S+%s+"') ~= nil
-    or text:find("^click%s+%S+%s+href%s") ~= nil
-    or text:find("^click%s+%S+%s+call%s") ~= nil
-    or (class ~= nil and classes[class] == true)
-end
-
 ---The lines of the diagram that have entries or a title: the others are blank. No-break spaces are plain ones, as
 ---`tree` puts them between its connectors, and no line ends in white space.
 ---@param lines string[]
 ---@return string[] kept as many as `lines`
 ---@return boolean connected whether the levels are given by connectors
 local function read_lines(lines)
-  local classes = defined_classes(lines)
+  local classes = Styling.defined_classes(lines)
   local kept = {}
   local connected = false
   for lnum, raw in ipairs(lines) do
     local line = raw:gsub(Text.NBSP, " ")
-    kept[lnum] = is_styling(util.trim(line), classes) and "" or line:match("^.*%S") or ""
+    kept[lnum] = Styling.is_statement(util.trim(line), classes) and "" or line:match("^.*%S") or ""
     connected = connected or select(3, read_connectors(kept[lnum]))
   end
   return kept, connected
