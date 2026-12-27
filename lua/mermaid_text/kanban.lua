@@ -4,9 +4,9 @@
 --- of the column above them, however deep.
 ---
 --- As in Mermaid, all brackets mean the same, any closing one ends a text, and a column whose id was used before is that
---- column again: its tasks are added there, and a new title replaces the old one. Classes, icons and styling statements
---- are read and left out. A comment after an item is skipped here, as only the parser knows where the item ends. Errors
---- are returned, not thrown.
+--- column again: its tasks are added there, and a new title replaces the old one. A text goes on over lines until it is
+--- closed. Classes, icons and styling statements are read and left out. Comments and the texts for screen readers are
+--- skipped here, as only the parser knows which lines are in the text of an item. Errors are returned, not thrown.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -21,7 +21,7 @@ local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
 
-local fail, unsupported, cannot_parse = Scan.fail, Scan.unsupported, Scan.cannot_parse
+local fail, cannot_parse = Scan.fail, Scan.cannot_parse
 
 local M = {}
 
@@ -43,6 +43,12 @@ local M = {}
 ---@field named boolean whether the text is not just the id
 ---@field data mermaid_text.metadata.Data
 
+---The line being read, or the last one of what goes on over several.
+---@class mermaid_text.kanban.Scanner: mermaid_text.metadata.Scanner
+---@field comments table<integer, boolean>
+---@field plain string[] the lines before their attributes got single quotes, each as long as in `lines`
+---@field metadata string[] the lines as they are read in metadata
+
 ---The brackets, the longer ones first.
 ---@type string[]
 local OPENERS = { "^%-%)()", "^%(%-()", "^%(%(()", "^%)%)()", "^{{()", "^%(()", "^%)()", "^%[()" }
@@ -54,8 +60,9 @@ local IDEOGRAPHIC_SPACE = "\227\128\128"
 
 -- An id ends at a bracket or an `@`.
 local ID = "^[^%[(){}@]*"
--- What an unquoted text in brackets may not have.
-local TEXT = "^[^%]()}]*"
+-- What ends a text in brackets, by what it starts with.
+---@type table<string, string>
+local ENDS = { [""] = "[%]()}]", ['"'] = '"', ['"`'] = '["`]' }
 -- Classes after the brackets or the metadata of an item.
 local CLASSES = "^%s*:::[^%[%](){}@:%%]*()"
 -- The white space before a comment that ends a line, and all after it.
@@ -75,83 +82,97 @@ local function after_any(text, pos, patterns)
   end
 end
 
----Whether one of the lines below the scanner's has `quote`.
----@param scanner mermaid_text.metadata.Scanner
----@param quote string
----@return boolean
-local function closed_below(scanner, quote)
-  for lnum = scanner.lnum + 1, #scanner.lines do
-    if scanner.lines[lnum]:find(quote, 1, true) then
-      return true
-    end
-  end
-  return false
+---`line`, one of metadata, with the attributes of its HTML tags in two single quotes each where a text in single quotes
+---is around the tag: one would end that text.
+---@param line string with the attributes in single quotes
+---@param plain string the same as it is written, as long as `line`
+---@return string
+local function double_quotes(line, plain)
+  return (
+    line:gsub("()(<%w[^<>]*>)", function(pos, tag)
+      if not plain:sub(1, pos - 1):find(":%s*'[^']*$") then
+        return tag
+      end
+      return (plain:sub(pos, pos + #tag - 1):gsub('="([^"]*)"', "=''%1''"))
+    end)
+  )
 end
 
----Whether the unquoted text that is open at the end of the scanner's line goes on over the lines below. One that comes
----to another opening bracket first is taken for a text that nobody closed.
----@param scanner mermaid_text.metadata.Scanner
----@return boolean
-local function goes_on(scanner)
-  for lnum = scanner.lnum + 1, #scanner.lines do
-    local bracket = scanner.lines[lnum]:match("[%[%]()}]")
-    if bracket then
-      return bracket == "]" or bracket == ")" or bracket == "}"
-    end
-  end
-  return false
-end
-
----Read the text in the brackets that are open at the scanner's position, and their end.
----@param scanner mermaid_text.metadata.Scanner
----@return string|nil raw
+---Read the text in the brackets that are open at the scanner's position, and their end, which may be on a line below.
+---@param scanner mermaid_text.kanban.Scanner
+---@return string|nil raw with its line breaks
+---@return boolean|nil markdown whether it is a markdown string
 ---@return mermaid_text.Error|nil err
 local function read_text(scanner)
-  local text, start = scanner.text, scanner.pos
-  ---@type string, integer
-  local raw, pos
-  if text:sub(start, start) == '"' then
-    local close = text:find('"', start + 1, true)
-    if not close then
-      if closed_below(scanner, '"') then
-        return unsupported(scanner, "texts of several lines are")
+  local opener = scanner.text:match('^"`?', scanner.pos) or ""
+  local closer = opener:reverse()
+  local text, pos, lnum = scanner.text, scanner.pos + #opener, scanner.lnum
+  ---@type string[]
+  local parts = {}
+  while text do
+    local found = text:find(ENDS[opener], pos)
+    parts[#parts + 1] = text:sub(pos, found and found - 1)
+    if found then
+      local closed = text:sub(found, found + #closer - 1) == closer
+      local after = closed and after_any(text, found + #closer, CLOSERS)
+      if not after then
+        break
       end
-      return cannot_parse(scanner)
+      scanner.text, scanner.pos, scanner.lnum = text, after, lnum
+      return table.concat(parts, "\n"), opener == '"`'
     end
-    raw, pos = text:sub(start + 1, close - 1), close + 1
-    if raw:sub(1, 1) == "`" then
-      return unsupported(scanner, "markdown strings are")
-    end
-  else
-    raw = text:match(TEXT, start)
-    pos = start + #raw
-    if pos > #text and goes_on(scanner) then
-      return unsupported(scanner, "texts of several lines are")
-    end
+    repeat
+      lnum = lnum + 1
+    until not scanner.comments[lnum]
+    text, pos = scanner.lines[lnum], 1
   end
-  local after = after_any(text, pos, CLOSERS)
-  if not after then
-    return cannot_parse(scanner)
-  end
-  scanner.pos = after
-  return raw
+  local _, err = cannot_parse(scanner)
+  return nil, nil, err
 end
 
----The lines of `raw`, a text of an item. A blank one is an error.
----@param scanner mermaid_text.metadata.Scanner
+---The lines of `raw`, a text of an item.
 ---@param raw string
----@return string[]|nil
+---@param markdown boolean|nil
+---@return string[]|nil lines nil when it is blank
+local function read_lines(raw, markdown)
+  return Text.text_lines(Text.keep_nbsp(markdown and Text.strip_markers(raw) or raw))
+end
+
+---The lines of `label`, one of the metadata.
+---@param label string
+---@return string[]|nil lines nil when it is blank
+local function label_lines(label)
+  -- YAML joins the lines of a text that is not in double quotes. Those of one that is have a `<br>` between them.
+  label = label:gsub("\n", " ")
+  local markdown = label:match("^`([^`]*)`$")
+  return read_lines(markdown or label, markdown ~= nil)
+end
+
+---Read the metadata at the scanner's position.
+---@param scanner mermaid_text.kanban.Scanner
+---@return mermaid_text.metadata.Data|nil data empty when there is none
 ---@return mermaid_text.Error|nil err
-local function read_lines(scanner, raw)
-  local lines = Text.label_lines(Text.keep_nbsp(raw))
-  if not lines then
-    return Scan.no_text(scanner, raw, "an item has no text")
+local function read_metadata(scanner)
+  if scanner.text:sub(scanner.pos, scanner.pos + 1) ~= "@{" then
+    return {}
   end
-  return lines
+  local rest = scanner.text:sub(scanner.pos)
+  ---@type mermaid_text.metadata.Scanner
+  local inner = {
+    text = double_quotes(rest, scanner.plain[scanner.lnum]:sub(-#rest)),
+    pos = 1,
+    lnum = scanner.lnum,
+    measure = scanner.measure,
+    lines = scanner.metadata,
+    comments = scanner.comments,
+  }
+  local data, err = Metadata.read(inner, true)
+  scanner.text, scanner.pos, scanner.lnum = inner.text, inner.pos, inner.lnum
+  return data, err
 end
 
 ---Read the item at the scanner's position, to the end of its line, or of the last line of its metadata.
----@param scanner mermaid_text.metadata.Scanner
+---@param scanner mermaid_text.kanban.Scanner
 ---@return mermaid_text.kanban.Item|nil
 ---@return mermaid_text.Error|nil err
 local function read_item(scanner)
@@ -169,12 +190,12 @@ local function read_item(scanner)
     id = Text.trim(id)
     id = Text.trim(id:match("^(.-):::[%w_%-]+$") or id)
   end
-  ---@type string|nil, mermaid_text.Error|nil
-  local raw, err = id, nil
+  ---@type string|nil, boolean|nil, mermaid_text.Error|nil
+  local raw, markdown, err = id, false, nil
   local opened = after_any(scanner.text, scanner.pos, OPENERS)
   if opened then
     scanner.pos = opened
-    raw, err = read_text(scanner)
+    raw, markdown, err = read_text(scanner)
     if not raw then
       return nil, err
     end
@@ -182,15 +203,14 @@ local function read_item(scanner)
     return cannot_parse(scanner)
   end
   ---@cast raw string
-  ---@type string[]|nil
-  local lines
-  lines, err = read_lines(scanner, raw)
+  local lines = read_lines(raw, markdown)
   if not lines then
-    return nil, err
+    local message = "an item has no text"
+    return nil, errors.at_line(raw == "" and errors.syntax(message) or errors.unsupported(message), lnum)
   end
   scanner.pos = scanner.text:match(CLASSES, scanner.pos) or scanner.pos
   local data
-  data, err = Metadata.read(scanner, true)
+  data, err = read_metadata(scanner)
   if not data then
     return nil, err
   end
@@ -206,10 +226,7 @@ local function read_item(scanner)
     return nil, errors.at_line(errors.syntax(message), lnum)
   end
   if label then
-    if label:sub(1, 1) == "`" then
-      return nil, errors.not_supported("markdown strings are", lnum)
-    end
-    lines = Text.label_lines(Text.keep_nbsp(label))
+    lines = label_lines(label)
     if not lines then
       return nil, errors.at_line(errors.unsupported("an item has no text"), lnum)
     end
@@ -239,22 +256,6 @@ local function details(data)
   parts[#parts + 1] = detail(data.assigned, "@")
   parts[#parts + 1] = detail(data.priority, "")
   return #parts > 0 and table.concat(parts, "  ") or nil
-end
-
----`line` with single quotes around the attributes of its HTML tags, as in Mermaid: double ones would end the text the
----tag is in. In a value of metadata in single quotes, each is written as two.
----@param line string
----@return string
-local function quote_attributes(line)
-  return (
-    line:gsub("()(<%w[^<>]*>)", function(pos, tag)
-      if not tag:find('="', 1, true) then
-        return tag
-      end
-      local quote = line:sub(1, pos - 1):find(":%s*'[^']*$") and "''" or "'"
-      return (tag:gsub('="([^"]*)"', "=" .. quote .. "%1" .. quote))
-    end)
-  )
 end
 
 ---`line` with a plain space for each no-break or ideographic space it is indented with or has before a comment, and
@@ -289,8 +290,8 @@ local function with_plain_blanks(line)
   end
 end
 
----The ids of the items that the lines may have.
----@param lines string[]
+---The ids of the items that may be on `lines`.
+---@param lines string[] those that statements start on
 ---@return table<string, boolean>
 local function find_ids(lines)
   local ids = {}
@@ -299,6 +300,67 @@ local function find_ids(lines)
     ids[Text.trim(id)] = true
   end
   return ids
+end
+
+---Go to the next statement at the scanner's line or below it: past blank lines, comments, texts for screen readers, which
+---are taken out of the lines, and classes and icons on lines of their own.
+---@param scanner mermaid_text.kanban.Scanner
+---@return boolean|nil found nil on an error
+---@return mermaid_text.Error|nil err
+local function next_statement(scanner)
+  local lines = scanner.lines
+  while lines[scanner.lnum] do
+    local lnum = scanner.lnum
+    local text = Text.trim(lines[lnum])
+    local what, after = Source.accessibility(text, 1)
+    if what == "block" then
+      ---@type integer|nil
+      local close = text:find("}", after, true)
+      while not close do
+        lines[lnum] = ""
+        lnum = lnum + 1
+        if not lines[lnum] then
+          return nil, errors.at_line(errors.syntax("`accDescr` is not closed"), scanner.lnum)
+        end
+        text = lines[lnum]
+        close = text:find("}", 1, true)
+      end
+      lines[lnum], scanner.lnum = text:sub(close + 1), lnum
+    elseif what or text == "" or text:find("^%%%%") or text:find("^:::") or text:find("^::icon%(") then
+      scanner.lnum = lnum + 1
+    else
+      scanner.text, scanner.pos = text, 1
+      return true
+    end
+  end
+  return false
+end
+
+---The classes and the ids that the statements of the board have. The lines that the text or the metadata of an item goes
+---on over have none.
+---@param scanner mermaid_text.kanban.Scanner at the first statement
+---@return table<string, boolean>|nil classes nil on an error
+---@return table<string, boolean>|nil ids
+---@return mermaid_text.Error|nil err
+local function find_names(scanner)
+  local maybe = Styling.classes(scanner.lines)
+  ---@type string[]
+  local starts = {}
+  while true do
+    local found, err = next_statement(scanner)
+    if err then
+      return nil, nil, err
+    elseif not found then
+      break
+    end
+    starts[#starts + 1] = scanner.text
+    -- An item that cannot be read is an error when the board is read.
+    if not Styling.is_statement(scanner.text:gsub(COMMENT, ""), maybe) and not read_item(scanner) then
+      break
+    end
+    scanner.lnum = scanner.lnum + 1
+  end
+  return Styling.classes(starts), find_ids(starts)
 end
 
 ---Read a kanban board.
@@ -319,11 +381,34 @@ function M.parse(source, measure)
   end
   -- The first column may be on the line of the keyword.
   lines[lnum] = header:sub(#word + 1)
+  ---@type table<integer, boolean>
+  local comments = {}
   for index = lnum, #lines do
-    lines[index] = quote_attributes(with_plain_blanks(lines[index]))
+    lines[index] = with_plain_blanks(lines[index])
+    comments[index] = lines[index]:find("^%s*%%%%") ~= nil
   end
+  -- A tag may be on several lines.
+  local quoted, metadata = util.split(Text.quote_attributes(table.concat(lines, "\n")), "\n"), {}
+  for index, line in ipairs(quoted) do
+    metadata[index] = double_quotes(line, lines[index])
+  end
+  ---@type mermaid_text.kanban.Scanner
+  local scanner = {
+    text = "",
+    pos = 1,
+    lnum = lnum,
+    measure = measure,
+    lines = quoted,
+    plain = lines,
+    metadata = metadata,
+    comments = comments,
+  }
 
-  local classes, ids = Styling.classes(lines), find_ids(lines)
+  local classes, ids, name_err = find_names(scanner)
+  if not classes or not ids then
+    return nil, name_err
+  end
+  scanner.lnum = lnum
   ---@type mermaid_text.kanban.Column[]
   local columns = {}
   ---@type table<string, mermaid_text.kanban.Column>
@@ -332,18 +417,21 @@ function M.parse(source, measure)
   local column
   ---@type integer|nil
   local level
-  while lnum <= #lines do
-    local text = Text.trim(lines[lnum])
-    local decorates = text:find("^:::") or text:find("^::icon%(")
-    if text ~= "" and not decorates and not Styling.applies(text:gsub(COMMENT, ""), classes, ids) then
-      local indent = #lines[lnum]:match("^%s*")
+  while true do
+    local found, err = next_statement(scanner)
+    if err then
+      return nil, err
+    elseif not found then
+      break
+    end
+    if not Styling.applies(scanner.text:gsub(COMMENT, ""), classes, ids) then
+      local indent = #quoted[scanner.lnum]:match("^%s*")
       level = level or indent
-      ---@type mermaid_text.metadata.Scanner
-      local scanner = { text = text, pos = 1, lnum = lnum, measure = measure, lines = lines }
       if indent < level then
         return fail(scanner, "the item is indented less than the first column")
       end
-      local item, err = read_item(scanner)
+      local item
+      item, err = read_item(scanner)
       if not item then
         return nil, err
       end
@@ -358,9 +446,8 @@ function M.parse(source, measure)
           column.title = item.text
         end
       end
-      lnum = scanner.lnum
     end
-    lnum = lnum + 1
+    scanner.lnum = scanner.lnum + 1
   end
   if #columns == 0 then
     return nil, errors.syntax("the board has no columns")

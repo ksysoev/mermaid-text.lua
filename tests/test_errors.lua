@@ -190,7 +190,7 @@ local KINDS = {
   { "a treeView that skips a level", "treeView\na\n b\n   c", "syntax" },
   { "a treeView without entries", "treeView", "syntax" },
   { "a treeView of too many entries", "treeView" .. ("\na"):rep(501), "too_large" },
-  { "a kanban board with a markdown text", 'kanban\na["`b`"]', "unsupported" },
+  { "a kanban board with a blank text", "kanban\na[ ]", "unsupported" },
   { "a kanban board that does not parse", "kanban\na[b", "syntax" },
   { "a kanban board without columns", "kanban", "syntax" },
   { "a kanban board of too many tasks", "kanban\na" .. ("\n b"):rep(201), "too_large" },

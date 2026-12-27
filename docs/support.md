@@ -343,7 +343,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | --- | --- | --- | --- |
 | [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | yes | A tree that grows to the right from its root, not around it as in Mermaid; [colors and icons](#mindmaps) are not drawn |
 | [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | yes | A tree of lines downwards, like a listing of folders, with the descriptions in a column. [Not drawn](#treeview): icons, highlights, markdown strings, quoted texts of several lines |
-| [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | yes | Columns side by side, with a box for each task; they share [`opts.width`](../README.md#width). [Not drawn](#kanban): markdown strings, texts of several lines, links of tickets, icons |
+| [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | yes | Columns side by side, with a box for each task; they share [`opts.width`](../README.md#width). [Not drawn](#kanban): links of tickets, icons |
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | yes | A list down a vertical line, a point for each period, fitted to [`opts.width`](../README.md#width); always vertical, also with `LR`. [Not drawn](#timelines): colors, icons, markdown strings, texts on the line below their keyword |
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | yes | A table of the tasks by section, each with its score as a bar and its actors, in at most [`opts.width`](../README.md#width). [Not drawn](#user-journeys): markdown strings, faces and colors, scores that are not from 1 to 5 |
 | [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph`, `gitGraph:` | yes | Commits as points on a lane for each branch, from left to right, down (`TB:`) or up (`BT:`). [Not drawn](#git-graphs): another name of the main branch |
@@ -488,8 +488,13 @@ other diagrams are items to Mermaid here. This package ignores them when they ar
 [treeView](#treeview), and `style` and `click` only for an id that the board has. As in the other types, ` %%` ends an item
 that is only an id, where to Mermaid it is text; in brackets it is kept.
 
-Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), texts that go on over several
-lines (a `<br>` works) and blank texts. Mermaid also reads the markdown in other texts; here `**text**` keeps its stars.
+A text may go on over several lines, quoted or not, and each line of the source starts a new line in the drawing. As in
+Mermaid, a text without quotes ends at the next closing bracket, even on a line below: with a forgotten `]`, the next item
+is a part of it. A line that starts with `%%` is left out of a text. A `label` breaks at its lines only in double quotes;
+YAML joins the others. Markdown strings (``"`**text**`"``) are drawn without their marks. Mermaid also reads the markdown
+in other texts; here `**text**` keeps its stars.
+
+Not drawn, an error of the kind `unsupported`: blank texts.
 
 ### Git graphs
 

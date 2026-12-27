@@ -348,6 +348,27 @@ function M.label_lines(raw)
   return not empty and lines or nil
 end
 
+---The lines of `raw`, a text that breaks where its source does and at `<br>`, without the blank ones at its start and
+---end.
+---@param raw string
+---@return string[]|nil lines nil when the text is blank
+function M.text_lines(raw)
+  local lines = {}
+  local last = 0
+  for _, part in ipairs(util.split(raw, "\n")) do
+    for _, line in ipairs(M.label_lines(part) or { "" }) do
+      if line ~= "" or last > 0 then
+        lines[#lines + 1] = line
+      end
+      last = line ~= "" and #lines or last
+    end
+  end
+  for index = #lines, last + 1, -1 do
+    lines[index] = nil
+  end
+  return last > 0 and lines or nil
+end
+
 ---`raw`, a text that will be wrapped, with `#nbsp;` written as `#160;`. `label_lines()` reads the first as a plain
 ---space, at which a line may break, and the second as a no-break space.
 ---@param raw string
