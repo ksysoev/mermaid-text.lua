@@ -166,8 +166,13 @@ local SHAPE_GLYPHS = {
 ---@type table<string, string>
 local MARK_GLYPHS = { start = "●", ["end"] = "◉", reverse = "✖", highlight = "■" }
 
----The glyph of a full cell of a meter.
-local FULL_GLYPH = "█"
+---The glyphs of a full cell of a meter, by the series it belongs to; the fifth series starts again with the first one.
+---@type string[]
+local FILL_GLYPHS = { "█", "▓", "▒", "░" }
+
+---The glyphs of the last cell of a meter that is not full, by its eighths. There are none in the other fills.
+---@type string[]
+local PART_GLYPHS = { "▏", "▎", "▍", "▌", "▋", "▊", "▉" }
 
 ---Whether every glyph a canvas draws lines, corners and the heads of flowcharts and sequence diagrams
 ---with takes one screen cell. The other heads, the marks and the meters count only where one is drawn (see Canvas:fits()).
@@ -452,16 +457,25 @@ function Canvas:box(x, y, width, height, shape)
   end
 end
 
----Draw a meter: a row of full cells (`█`) from `x`, `y` to the right.
+---Draw a meter, the bar of a chart, from `x`, `y` to the right: full cells, and a block of some eighths of a cell for
+---the rest. It is exact to an eighth, and at least that long when `length` is more than 0.
 ---@param x integer
 ---@param y integer
----@param length integer in cells
-function Canvas:meter(x, y, length)
-  for at = x, x + length - 1 do
-    local cell = self:cell(at, y, "node")
-    cell.kind, cell.glyph = "node", FULL_GLYPH
+---@param length number in cells
+---@param series? integer from 1 on, which chooses the fill; default 1, `█`
+function Canvas:meter(x, y, length, series)
+  if length <= 0 then
+    return
   end
-  self.torn = self.torn or (length > 0 and self.measure.width(FULL_GLYPH) ~= 1)
+  local eighths = math.max(math.floor(length * 8 + 0.5), 1)
+  local full, part = math.floor(eighths / 8), eighths % 8
+  local fill = FILL_GLYPHS[((series or 1) - 1) % #FILL_GLYPHS + 1]
+  for at = 0, full - (part > 0 and 0 or 1) do
+    local glyph = at < full and fill or PART_GLYPHS[part]
+    local cell = self:cell(x + at, y, "node")
+    cell.kind, cell.glyph = "node", glyph
+    self.torn = self.torn or self.measure.width(glyph) ~= 1
+  end
 end
 
 ---Write `text` from `x`, `y` to the right. A character two cells wide takes two cells.

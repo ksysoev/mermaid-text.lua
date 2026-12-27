@@ -834,7 +834,7 @@ Not drawn, each an error of the kind `unsupported`: grammars in ABNF (`railroad-
 ## Charts
 
 A chart fills a width in cells. Its series are told apart by the fills `█ ▓ ▒ ░` and a legend. Four types have no
-faithful shape in text, so a substitute will show their data: pie, radar, venn and sankey.
+faithful shape in text, so a substitute shows their data, or will: pie, radar, venn and sankey.
 
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
@@ -843,7 +843,40 @@ faithful shape in text, so a substitute will show their data: pie, radar, venn a
 | [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | no | A frame split in four, with the points at their places |
 | [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap`, `treemap-beta` | no | Nested boxes with areas proportional to their values |
 | [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | no | Components at their places in a frame: visibility up, evolution to the right |
-| [Pie](https://mermaid.js.org/syntax/pie.html) | `pie` | no | Substitute: a bar for each slice, with its percentage |
+| [Pie](https://mermaid.js.org/syntax/pie.html) | `pie`, `pie-beta` | yes | Substitute: a bar for each slice, with its percentage, as wide as [`opts.width`](../README.md#width). [Not drawn](#pie): the circle and its hole, the colors, a highlighted slice |
 | [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | no | Substitute: a group of bars for each axis, one bar for each curve |
 | [Venn](https://mermaid.js.org/syntax/venn.html) | `venn`, `venn-beta` | no | Substitute: a list of the regions, each with its sets and its text |
 | [Sankey](https://mermaid.js.org/syntax/sankey.html) | `sankey`, `sankey-beta` | no | Substitute: a list of the flows by source, with bars proportional to their values |
+
+### Pie
+
+```text
+ Key elements in Product X
+ Calcium    ██████████████████    39.8%  42.96
+ Potassium  █████████████████████ 46.3%  50.05
+ Magnesium  ████▎                  9.3%  10.01
+ Iron       ██▏                    4.6%      5
+```
+
+A row for each slice, in the order of the source: its label, a bar, its percentage and, with `showData`, its value. The
+drawing is as wide as [`opts.width`](../README.md#width). The bar of the largest slice takes all the room that the texts
+leave, and the others are in proportion to it, exact to an eighth of a cell; the smallest slice still has the thinnest block
+(`▏`). A label is one line, where a `<br>` is a space, and one that is wider than a third of the drawing is cut with `…`.
+
+Percentages have at most one decimal and values at most two, without zeros at their end; what would be rounded to 0 is
+shown as `<0.1%` or `<0.01`, and a value from 10^15 on with an exponent. The percentages may not add up to exactly 100.
+
+A value must be more than 0, as Mermaid's documentation says. 0 is an error of the kind `syntax`, like a negative value,
+though Mermaid 13 itself takes it and draws no slice. So is a chart without slices, which is empty in Mermaid. A value too
+large for a number (from about 1.8 * 10^308 on), which Mermaid leaves out, is an error of the kind `too_large`. As in Mermaid,
+a label that is there again keeps its first value.
+
+The last `title` of the diagram is drawn above it, rather than the one of the front matter. In a markdown string
+(``"`**text**`"``) the marks of bold and italic text are left out; in other texts they are drawn as written.
+
+Not drawn: the circle and the hole of a donut (`donutHole`), the colors, and a highlighted slice (`highlightSlice`). The
+rest of the `pie` part of the `config`, `textPosition` and `legendPosition`, is ignored too. Mermaid has no styling in pie
+charts. Here `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, and so are a class
+(`:::name`) and an icon (`::icon(...)`) at the end of a line.
+
+A block between two lines `---` below the keyword, which Mermaid skips, is an error of the kind `unsupported`.
