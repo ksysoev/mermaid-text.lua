@@ -63,7 +63,7 @@ local diagram, err = require("mermaid_text").render(source, { limits = { flowcha
 
 | Type | Limit | Default | The most |
 | --- | --- | --- | --- |
-| `flowchart` | `nodes` | 100 | nodes; also the ranks that all long links together may add |
+| `flowchart` | `nodes` | 100 | nodes; also the extra ranks of all links together: one for each extra dash, at least one for a link with text |
 | `flowchart` | `edges` | 100 | links |
 | `flowchart` | `subgraphs` | 50 | subgraphs |
 | `sequence` | `participants` | 30 | participants |

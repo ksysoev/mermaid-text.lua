@@ -13,7 +13,7 @@ local errors = require("mermaid_text.errors")
 ---many ranks) take well under a third of a second, graphs a few times larger take seconds.
 ---@type table<string, integer>
 local LIMITS = {
-  -- Also the most ranks that long links may add (`long_link_ranks()`).
+  -- Also the most ranks that long links, and links with text, may add (`long_link_ranks()`).
   nodes = 100,
   edges = 100,
   -- Each frame adds a border item on either side in every rank it spans, and nested frames are put in

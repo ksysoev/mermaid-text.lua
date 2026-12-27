@@ -114,6 +114,20 @@ T["opts.limits"]["raises a limit for its call only"] = function()
   end
 end
 
+T["opts.limits"]["draws many subgraphs side by side when they are raised"] = function()
+  -- Putting the frames in line takes about a round for each of them.
+  local lines = { "graph TD" }
+  for index = 1, 220 do
+    vim.list_extend(lines, { "subgraph S" .. index, ("A%d --> B%d"):format(index, index), "end" })
+  end
+  for index = 1, 219 do
+    lines[#lines + 1] = ("A%d --> A%d"):format(index, index + 1)
+  end
+  local limits = { flowchart = { nodes = 440, edges = 439, subgraphs = 220 } }
+  local diagram, err = mermaid.render(table.concat(lines, "\n"), { limits = limits })
+  assert(diagram, err and err.message)
+end
+
 T["opts.limits"]["leaves the limits it does not name at their defaults"] = function()
   eq({ mermaid.render(nodes(101), { limits = { flowchart = { edges = 500 }, sequence = {} } }) }, {
     nil,
