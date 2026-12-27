@@ -20,6 +20,7 @@ local Graph = require("mermaid_text.graph")
 local Source = require("mermaid_text.source")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
+local util = require("mermaid_text.util")
 
 local M = {}
 
@@ -76,14 +77,11 @@ local RELATIONS = {
   traces = true,
 }
 
----Statements that only style the diagram, skipped to the end of the line.
+---Statements that only style the diagram or make it clickable, skipped to the end of the line. Mermaid has
+---`click` and the links in other types only.
 ---@type table<string, boolean>
-local IGNORED = { style = true, classdef = true, class = true }
-
----Statements that make other types of diagrams clickable or style their links. Mermaid has none of them
----here, so they are skipped only when the line is no relation of a name that starts with the word.
----@type table<string, boolean>
-local IGNORED_ELSEWHERE = { click = true, link = true, links = true, linkstyle = true }
+local IGNORED =
+  { style = true, classdef = true, class = true, click = true, link = true, links = true, linkstyle = true }
 
 ---@type table<string, mermaid_text.Direction>
 local DIRECTIONS = { TB = "TB", BT = "BT", LR = "LR", RL = "RL" }
@@ -190,7 +188,7 @@ local function read_text(scanner)
       return cannot_parse(scanner)
     end
     scanner.pos = stop
-    return Text.trim(raw)
+    return util.trim(raw)
   end
   local quote = text:find('"', pos + 1, true)
   if not quote then
@@ -371,6 +369,21 @@ local function read_relation(scanner, state)
   return true
 end
 
+---Whether `statement`, which starts with a word of IGNORED, is a relation of a name that starts with it
+---(`link budget - traces -> a`): the name ends at a dash that has white space around it, or the type of a
+---relation after it.
+---@param statement string
+---@return boolean
+local function is_relation(statement)
+  local spaced, after = statement:match('^[^":,{<>=%-]*()<?%-()')
+  if not spaced then
+    return false
+  end
+  local word = statement:match("^%s*(%a+)%s*%-", after)
+  return (statement:find("^%s", spaced - 1) and statement:find("^%s", after)) ~= nil
+    or RELATIONS[word and word:lower() or ""] ~= nil
+end
+
 ---Read one statement outside a definition.
 ---@param scanner mermaid_text.requirement.Scanner
 ---@param state mermaid_text.requirement.State
@@ -380,7 +393,7 @@ local function read_statement(scanner, state)
   local text = scanner.text
   local word, after = text:match("^([%w_]+)()", scanner.pos)
   word = word and word:lower() or ""
-  if IGNORED[word] then
+  if IGNORED[word] and (after > #text or text:find("^%s", after)) and not is_relation(text:sub(scanner.pos)) then
     scanner.pos = #text + 1
     return true
   end
@@ -400,12 +413,7 @@ local function read_statement(scanner, state)
       return true
     end
   end
-  local ok, err = read_relation(scanner, state)
-  if not ok and IGNORED_ELSEWHERE[word] then
-    scanner.pos = #text + 1
-    return true
-  end
-  return ok, err
+  return read_relation(scanner, state)
 end
 
 ---Read the statements of a line. Nothing needs to part two of them: `"a" - traces -> "b" "c" - traces -> "d"`
@@ -459,8 +467,10 @@ function M.parse(lines, measure)
   ---@type mermaid_text.requirement.State|nil
   local state
   for lnum, line in ipairs(lines) do
+    -- A no-break space is white space to Mermaid.
+    local text = util.trim((line:gsub(Text.NBSP, " ")))
     ---@type mermaid_text.requirement.Scanner
-    local scanner = { text = Text.trim(line), pos = 1, lnum = lnum, measure = measure, lines = lines }
+    local scanner = { text = text, pos = 1, lnum = lnum, measure = measure, lines = lines }
     if state then
       local ok, err = read_line(scanner, state)
       if not ok then

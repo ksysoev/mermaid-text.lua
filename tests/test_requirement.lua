@@ -107,6 +107,11 @@ T["box"]["takes unquoted names and texts of several words, also of keywords"] = 
   eq(edges(graph), { "element:élément traces requirement:my test req" })
 end
 
+T["box"]["is read the same with no-break spaces"] = function()
+  local body = 'requirement "a" {\nrisk: high\ntext: "x y"\n}\nelement b {\n}\ndirection LR\nb - traces -> a'
+  eq(lines_of((body:gsub(" ", "\194\160"))), lines_of(body))
+end
+
 T["box"]["is as wide as its text"] = function()
   eq(render("requirement a {\ntext: " .. ("word "):rep(40) .. "\n}").width, 4 + #"Text: " + 5 * 40 - 1)
 end
@@ -182,6 +187,8 @@ for _, line in ipairs({
   'a:::my-class, other , "third one"',
   'click a "https://example.com/a-b" "A tip" _blank',
   'click a href "https://example.com"',
+  'click "my-req" "https://example.com/a - b"',
+  "click my-req-1 call open()",
   "click a call open(x)",
   "link a: Docs @ https://example.com",
   "links a: {}",
@@ -204,9 +211,22 @@ T["ignored"]["are the classes of a definition"] = function()
 end
 
 T["ignored"]["is no word that starts a name in a relation"] = function()
-  eq(edges(parse("element click me {\n}\n" .. AB .. "click me - traces -> a")), {
-    "element:click me traces requirement:a",
-  })
+  for _, name in ipairs({ "click me", "link budget", "class diagram", "style guide" }) do
+    local boxes_of = "element " .. name .. " {\n}\n" .. AB
+    local expected = { "element:" .. name .. " traces requirement:a" }
+    for _, line in ipairs({ " - traces -> a", "-traces->a", " <- traces - a" }) do
+      local graph = parse(boxes_of .. name .. line)
+      eq(#graph.edges, 1)
+      if not line:find("<") then
+        eq(edges(graph), expected)
+      end
+    end
+    -- A mistake in such a relation is an error too.
+    eq({ render(boxes_of .. name .. " - tracs -> a") }, {
+      nil,
+      { kind = "syntax", message = 'line 8: cannot parse "tracs -> a"' },
+    })
+  end
 end
 
 T["error"] = MiniTest.new_set()
