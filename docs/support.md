@@ -186,7 +186,8 @@ collapsed container ends at the container. Mermaid's names of the shapes above, 
 Mermaid, a node in the brackets of another shape, such as `([A])`, is a task. Of the metadata (`@{ ... }`), `shape`
 and `label` of a node and `view` of a container are used and all else is ignored, `connectorRef` included. As in
 Mermaid, `view` belongs on the line of the `flow` or after its `end`. A `flow` without a title shows its id. A
-node may be named `connectors`, which Mermaid leaves out.
+node may be named `connectors`, which Mermaid leaves out. Nothing in the metadata is a `%%` comment, also on a line of its
+own: `#` starts one there.
 
 Not drawn, each an error of the kind `unsupported`:
 

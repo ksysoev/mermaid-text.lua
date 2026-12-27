@@ -537,9 +537,10 @@ end
 
 ---The indentation of the root of a mindmap, when it starts on `line`.
 ---@param line string as it is read
+---@param has_word boolean whether the word of the diagram is on it
 ---@return integer|nil
-local function root_indent(line)
-  local text, indent = Text.strip(line:sub(line:match("^%s*mindmap[%w%-]*;?()") or 1))
+local function root_indent(line, has_word)
+  local text, indent = Text.strip(has_word and line:gsub("^%s*[^%s;]+;?", "", 1) or line)
   if text ~= "" and not text:find("^:::") and not Styling.is_mindmap_statement(text, false) then
     return indent
   end
@@ -1438,7 +1439,7 @@ function M.read(text, measure)
     end
     for index = lnum, last do
       if quotes.texts == "shape" and not quotes.root then
-        quotes.root = root_indent(lines[index])
+        quotes.root = root_indent(lines[index], index == word_lnum)
       end
     end
     lnum = last + 1

@@ -119,6 +119,11 @@ local TREES = {
     'mindmap\n root\n click a f "See (a"\n  b %% c\n  click d f "(e\n5 %% f)',
     { "plain root", "  plain b", "  round e|5 %% f" },
   },
+  {
+    "a comment below a click, with a root like the keyword",
+    'mindmap\n    mindmap tools\n  click a f "See (a"\n     b %% c)',
+    { "plain mindmap tools", "  plain b" },
+  },
   { "a comment after a quoted text", 'mindmap\na["b" %% c\n]\n d["e\n5 %% f"]', { "rect b", "  rect e|5 %% f" } },
   { "a blank text", "mindmap\na\n b[ ]", { "plain a", "  rect " } },
   {
