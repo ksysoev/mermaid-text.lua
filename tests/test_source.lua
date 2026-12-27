@@ -23,6 +23,13 @@ local function lines_of(body)
   return lines
 end
 
+-- The lines left of `body`, the lines below the header `header`.
+local function lines_after(header, body)
+  local lines = assert(read(header .. "\n" .. body)).lines
+  table.remove(lines, 1)
+  return lines
+end
+
 local function title_of(front_matter)
   return assert(read("---\n" .. front_matter .. "\n---\nx")).title
 end
@@ -318,7 +325,6 @@ T["read()"]["keeps the metadata of an agentflow whole, but directives"] = functi
     { "a@{\n%% b\n} --> c@{\n x: 1 %% d\n}; accTitle: e", "a@{\n%% b\n} --> c@{\n x: 1 %% d\n};" },
     { "a@{ x: 1 %%{b}%% y: 2 }", "a@{ x: 1  y: 2 }" },
     { "a@{ x: 1 %%{b\n}}%%\n} %% c", "a@{ x: 1 \n\n}" },
-    { 'a@{ x: 1,\n y: 2 } %%{c\n}%% --> b["%%{c "\n}%%d"]', 'a@{ x: 1,\n\n\n y: 2 }  --> b[" d"]' },
     { "a@{ x: 5 %%{ b\n} %% c", "a@{ x: 5 %%{ b\n}" },
     -- Only double quotes hide a brace.
     { "a@{ x: '} %% b' }", "a@{ x: '}" },
@@ -337,6 +343,23 @@ T["read()"]["keeps the metadata of an agentflow whole, but directives"] = functi
   -- What is around a directive of several lines is one line.
   eq(assert(read('agentflow\na@{ x: "b %%{c\n}%% d" }')).lines, { "agentflow", "", 'a@{ x: "b  d" }' })
   eq(assert(read('agentflow; a@{ x: "b %%{c\n}%%\nd" }')).lines, { "", 'agentflow; a@{ x: "b ', 'd" }' })
+  -- No blank line comes between the lines of a quoted text.
+  eq(lines_after("agentflow", 'a@{ x: "b\nc" %%{d\n}%% }'), { "", 'a@{ x: "b', 'c"  }' })
+  eq(lines_after("agentflow", 'a@{ x: "b\nc" } %%{d\n}%% --> e@{ x: "f\ng %%{h\n}%%i" }'), {
+    "",
+    "",
+    'a@{ x: "b',
+    'c" }  --> e@{ x: "f',
+    'g i" }',
+  })
+  eq(lines_after("agentflow", 'a@{ x: 1,\n y: 2 } %%{c\n}%% --> b["%%{c "\n}%%d"]'), {
+    "",
+    "",
+    "a@{ x: 1,",
+    ' y: 2 }  --> b["d"]',
+  })
+  -- A line that is like the one before the directive is another one.
+  eq(lines_after("agentflow", "a@{\nx: 1\n} %%{c\n}%% ; b@{\ny: 2\n}"), { "", "a@{", "x: 1", "}  ; b@{", "y: 2", "}" })
   -- Other types have no such text.
   eq(lines_of('a@{ x: "b\n c %% d" }'), { 'a@{ x: "b', " c" })
 end
@@ -351,7 +374,11 @@ T["read()"]["keeps the texts of the nodes of a mindmap, but comments on a line o
     { "a[b %%{c}%%\n d] ::icon(e) %% f", "a[b \n d] ::icon(e)" },
     -- What is around a directive of several lines is one line.
     { "a[b %%{c\n}%% %% d]", "\na[b  %% d]" },
-    { 'a["b\nc %%{d\n}%%\ne"]', 'a["b\n\nc \ne"]' },
+    -- No blank line comes between the lines of a text.
+    { 'a["b\nc %%{d\n}%%\ne"]', '\na["b\nc \ne"]' },
+    { 'a["b\nc" %%{d\n}%%]', '\na["b\nc" ]' },
+    { 'a["b\nc"] %%{d\n}%% e', '\na["b\nc"]  e' },
+    { 'a["b\nc"] %%{d\n}%%\ne', 'a["b\nc"]\n\ne' },
     { "a[b\n %%{c\n}%% %% d\n]", "a[b\n\n\n]" },
     { "a %% [b\n c %% d]", "a\n c" },
     { "::icon(a\n b %% c)", "::icon(a\n b" },
@@ -386,7 +413,10 @@ T["read()"]["joins the statement around a directive of several lines on the last
     -- In a quoted text, also when the directive has a quote that seems to close it.
     { 'A["a %%{a\n}%% b"] --> B["5 %% c"] %% "d"', { "", 'A["a  b"] --> B["5 %% c"]' } },
     { 'A["a %%{"a":\n"b"}%% b"] --> B["5 %% c"]', { "", 'A["a  b"] --> B["5 %% c"]' } },
-    { 'A["a%%{"a":\n1}%%b %%{a\n}%% %% c"] %% d', { "", "", 'A["a b  %% c"]' } },
+    { 'A["a%%{"a":\n1}%%b %%{a\n}%% %% c"] %% d', { "", "", 'A["ab  %% c"]' } },
+    -- It is no white space.
+    { "A -%%{a\n}%%-> B", { "", "A --> B" } },
+    { 'A["a"%%{a\n}%%] --> B', { "", 'A["a"] --> B' } },
     { "A -- 5 %%{a\n}%% %% off --> B %% c", { "", "A -- 5  %% off --> B" } },
     -- What follows a text for screen readers is a statement of its own.
     { "A; accDescr {\na } B", { "A;", " B" } },
@@ -402,6 +432,22 @@ T["read()"]["joins what is around a directive of several lines in every kind of 
   for _, case in ipairs({
     { "flowchart %%{a\n}%% LR\nA", { "", "flowchart  LR", "A" } },
     { "flowchart%%{a\n}%% LR\nA", { "", "flowchart  LR", "A" } },
+    -- No blank line comes between the lines of a quoted text.
+    { 'gitGraph\ncommit id: "a\nb %%{a\n}%% c"', { "gitGraph", "", 'commit id: "a', 'b  c"' } },
+    {
+      'gitGraph\ncommit id: "a\nb %%{a\n}%%\nc" %%{a\n}%% tag: "d"',
+      {
+        "gitGraph",
+        "",
+        "",
+        'commit id: "a',
+        "b",
+        'c"  tag: "d"',
+      },
+    },
+    { 'kanban\na["b\nc %%{a\n}%% d"]\ne', { "kanban", "", 'a["b', 'c  d"]', "e" } },
+    { "kanban\na[b\nc %%{a\n}%%\nd]", { "kanban", "", "a[b", "c", "d]" } },
+    { "kanban\na[b]\nc[d %%{a\n}%% e]", { "kanban", "a[b]", "", "c[d  e]" } },
     { 'packet\n0-1: %%{a\n}%% "a %% b"', { "packet", "", '0-1:  "a %% b"' } },
     { 'packet\n0-1: "a %%{"a":\n1}%% %% b" %% c', { "packet", "", '0-1: "a  %% b"' } },
     { 'packet\n0-1: "a %%{a\n}%%\nb"', { "packet", "", '0-1: "a', 'b"' } },
@@ -540,6 +586,7 @@ T["read()"]["takes a long hostile agentflow or mindmap at once"] = function()
     "%% ",
     "%%{a}%%",
     "a@{ %%{\n}%% ",
+    '" %%{\n}%% \n',
   }) do
     for _, start in ipairs({ "agentflow\n", "agentflow\na@{", "mindmap\n", "mindmap\na[" }) do
       read(start .. piece:rep(5000))
