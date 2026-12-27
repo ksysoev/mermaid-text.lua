@@ -4,8 +4,8 @@ Draw [Mermaid](https://mermaid.js.org) diagrams as text, in pure Lua: the source
 box-drawing characters out. No browser, no Node.js, no external program.
 
 > [!NOTE]
-> Not released yet. The renderer was imported from [rubric.nvim](https://github.com/ksysoev/rubric.nvim) and still
-> needs Neovim 0.11 or later to run; plain Lua comes next. The API will change before 0.1.0. See the
+> Not released yet. The renderer was imported from [rubric.nvim](https://github.com/ksysoev/rubric.nvim) and now runs
+> without Neovim, on Lua 5.1, LuaJIT and Lua 5.4. The API will change before 0.1.0. See the
 > [design](docs/design.md).
 
 ```mermaid
@@ -102,11 +102,12 @@ Neovim's does after a change of `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
 Install [mise](https://mise.jdx.dev), then run `mise trust && mise install` once.
 
 ```sh
-mise run fmt      # format with StyLua
-mise run lint     # StyLua check, selene and the lua-language-server type check
-mise run test     # the specs (mini.test, in headless Neovim), all or the files named
-mise run site     # build the documentation site into .site/
-mise run unicode  # generate the table of character widths from Unicode's data files
+mise run fmt            # format with StyLua
+mise run lint           # StyLua check, selene and the lua-language-server type check
+mise run test           # the specs (mini.test, in headless Neovim), all or the files named
+mise run test-portable  # a set of diagrams on Lua 5.1, LuaJIT and Lua 5.4, without Neovim
+mise run site           # build the documentation site into .site/
+mise run unicode        # generate the table of character widths from Unicode's data files
 ```
 
 ## Contributing and releasing

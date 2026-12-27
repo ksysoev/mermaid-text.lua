@@ -34,8 +34,9 @@ local M = {}
 ---The diagram types this package draws.
 ---@type mermaid_text.Type[]
 M.TYPES = {
-  require("mermaid_text.types.flowchart"),
-  require("mermaid_text.types.sequence"),
+  -- In parentheses: Lua 5.4's require() returns the path of the module's file too.
+  (require("mermaid_text.types.flowchart")),
+  (require("mermaid_text.types.sequence")),
 }
 
 ---The type of the diagram `lines`, by its first word: of the first line that is not blank and not a

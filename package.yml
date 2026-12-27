@@ -1,0 +1,8 @@
+# selene std: plain Lua 5.1, for the package's modules (selene.package.toml). No `vim`.
+---
+base: lua51
+name: package
+globals:
+  # LuaJIT's, nil on a plain Lua. The modules turn its compiler off for themselves on macOS arm64.
+  jit:
+    any: true
