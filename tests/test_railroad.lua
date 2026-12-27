@@ -1,26 +1,40 @@
--- Railroad diagrams: what the parsers (lua/mermaid_text/railroad.lua, lua/mermaid_text/railroad_ebnf.lua) read, and what
--- the drawing (lua/mermaid_text/railroad_layout.lua) says. More drawings are in tests/diagram_samples.lua.
+-- Railroad diagrams: what the parsers (lua/mermaid_text/railroad.lua, lua/mermaid_text/railroad_ebnf.lua,
+-- lua/mermaid_text/railroad_abnf.lua, lua/mermaid_text/railroad_peg.lua) read, and what the drawing (lua/mermaid_text/railroad_layout.lua) says. More drawings are in tests/diagram_samples.lua.
 
 local MiniTest = require("mini.test")
 
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
 local railroad = require("mermaid_text.railroad")
+local railroad_abnf = require("mermaid_text.railroad_abnf")
 local railroad_ebnf = require("mermaid_text.railroad_ebnf")
+local railroad_peg = require("mermaid_text.railroad_peg")
 local read = require("mermaid_text.source").read
 
 local eq = MiniTest.expect.equality
 
 local T = MiniTest.new_set()
 
-local PREFIXES = { sequence = "", choice = "/", optional = "?", zero_or_more = "*", one_or_more = "+", exception = "-" }
+local PREFIXES = {
+  sequence = "",
+  choice = "/",
+  optional = "?",
+  zero_or_more = "*",
+  one_or_more = "+",
+  exception = "-",
+  followed_by = "&",
+  not_followed_by = "!",
+}
 
--- An expression in short: `"text"`, `name`, `?text?`, and `(a b)` for what is made of others, with its sign first.
+-- An expression in short: `"text"`, `name`, `?text?`, `<characters>`, and `(a b)` for what is made of others, with its sign
+-- and its count first.
 local function short(node)
   if node.kind == "terminal" then
     return '"' .. node.text .. '"'
   elseif node.kind == "special" then
     return "?" .. node.text .. "?"
+  elseif node.kind == "characters" then
+    return "<" .. node.text .. ">"
   elseif node.kind == "nonterminal" then
     return node.text
   end
@@ -28,12 +42,19 @@ local function short(node)
   for index, item in ipairs(node.items) do
     items[index] = short(item)
   end
-  return PREFIXES[node.kind] .. "(" .. table.concat(items, " ") .. ")"
+  return PREFIXES[node.kind] .. (node.count or "") .. "(" .. table.concat(items, " ") .. ")"
 end
+
+local PARSERS = {
+  ["railroad"] = railroad,
+  ["railroad-ebnf"] = railroad_ebnf,
+  ["railroad-abnf"] = railroad_abnf,
+  ["railroad-peg"] = railroad_peg,
+}
 
 -- The rules of `source` in short, and the title.
 local function outline(source)
-  local parser = source:find("railroad-ebnf", 1, true) and railroad_ebnf or railroad
+  local parser = PARSERS[source:match("^[%a-]+")]
   local model, err = parser.parse(assert(read(source, neovim)).lines, neovim)
   assert(model, err and err.message)
   local found = {}
@@ -146,6 +167,136 @@ for _, case in ipairs(EBNF) do
   end
 end
 
+T["reads ABNF:"] = MiniTest.new_set()
+
+-- { name, what follows the keyword, rules, title }
+local ABNF = {
+  { "a sequence and alternatives", '\na = b "c" / d / e f ;', { 'a = /((b "c") d (e f))' } },
+  { "brackets", "\na = [ b / c ] ( d / e ) f ;", { "a = (?(/(b c)) /(d e) f)" } },
+  { "repetitions", '\na = *b 1*c 0*d 1*( e f ) *"g" ;', { 'a = (*(b) +(c) *(d) +((e f)) *("g"))' } },
+  {
+    "counted repetitions",
+    "\na = 2*5b 3c 2*d *4e 0*4f 12(g h) ;",
+    {
+      "a = (+2..5(b) +3(c) +2+(d) *0..4(e) *0..4(f) +12((g h)))",
+    },
+  },
+  { "repetitions that are none", "\na = 1b 1*1c *1d 0*1e 0f ;", { "a = (b c ?(d) ?(e) *0(f))" } },
+  {
+    "repetitions with zeros in front and with white space",
+    "\na = 002*010 b 01*\nc 000*001d ;",
+    {
+      "a = (+2..10(b) +(c) ?(d))",
+    },
+  },
+  { "a repetition of what is optional", "\na = 2[b] ;", { "a = +2(?(b))" } },
+  {
+    "ranges of digits and letters",
+    "\na = %x30-39 / %d65-90 / %b1100001-1111010 / %x41-46 ;",
+    {
+      "a = /(<[0-9]> <[A-Z]> <[a-z]> <[A-F]>)",
+    },
+  },
+  {
+    "other ranges as they are written",
+    "\na = %x21-7E / %x80-FF / %x30-5A / %x5A-41 / %x30-39-41 / %x30-39.41 ;",
+    {
+      "a = /(<%x21-7E> <%x80-FF> <%x30-5A> <%x5A-41> <%x30-39-41> <%x30-39.41>)",
+    },
+  },
+  {
+    "values that are texts",
+    "\na = %d13.10 %x47.45.54 %X4a %D9 %B0100000 %x0000000041 ;",
+    {
+      'a = ("\r\n" "GET" "J" "\t" " " "A")',
+    },
+  },
+  {
+    "other values as they are written",
+    "\na = %x0 %x7F %xE9 %x41.80 %d1F %b2 %x10000000000000041 ;",
+    {
+      "a = (<%x0> <%x7F> <%xE9> <%x41.80> <%d1F> <%b2> <%x10000000000000041>)",
+    },
+  },
+  {
+    "more alternatives of a rule",
+    "\na = b ;\nc = d / e ;\nA =/ f / g ;\nc =/ (h) ;\na =/ i j ;",
+    {
+      "a = /(b f g (i j))",
+      "c = /(d e h)",
+    },
+  },
+  { "more alternatives of the last rule of a name", "\na = b ;\na = [c] ;\na =/ d ;", { "a = b", "a = /(?(c) d)" } },
+  {
+    "comments",
+    "\n; it's \"one\na = b ; x = c ;\n / d;e\n;\nf = g ; %% h ;\ni = j ;  \t\nk = l;",
+    {
+      "a = /(b d)",
+      "f = g",
+      "i = j",
+      "k = l",
+    },
+  },
+  { "quotes without escapes", '\na = "\\" "it\'s; %% / #quot;" ;', { [[a = ("\" "it's; %% / "")]] } },
+  { "a title", '\ntitle "a\\nb" %% c\na = b ;', { "a = b" }, "a\\nb" },
+  { "names", "\na-1 = b--c- title class ;\ntitle-x = b ;", { "a-1 = (b--c- title class)", "title-x = b" } },
+  {
+    "styling",
+    '\nclassDef x fill:#f00,stroke:red;\na:::x = 2b:::x "c":::x ::icon(fa:d) ;\nclass a x\nstyle a fill:red\n'
+      .. 'linkStyle 0 stroke:red\nclick a "https://a.b/c?d=e" "f" _blank\nlink a: b @ c\nA =/ e ;',
+    { 'a = /((+2(b) "c") e)' },
+  },
+}
+
+for _, case in ipairs(ABNF) do
+  T["reads ABNF:"][case[1]] = function()
+    eq({ outline("railroad-abnf" .. case[2]) }, { case[3], case[4] })
+  end
+end
+
+T["reads PEG:"] = MiniTest.new_set()
+
+-- { name, what follows the keyword, rules, title }
+local PEG = {
+  { "a sequence and choices", "\na <- b \"c\" / 'd' / e f ;", { 'a = /((b "c") "d" (e f))' } },
+  { "signs after an element", "\na <- b? c* d + (e / f)+ ;", { "a = (?(b) *(c) +(d) +(/(e f)))" } },
+  { "predicates", '\na <- &b !c d & "e" !(f g) &(h / i) ;', { 'a = (&(b) !(c) d &("e") !((f g)) &(/(h i)))' } },
+  { "a sign after the element of a predicate first", "\na <- !b* (!c)* !(!d) ;", { "a = (!(*(b)) *(!(c)) !(!(d)))" } },
+  {
+    "any character",
+    "\na <- . !. .* b.c ;",
+    { "a = (<any character> !(<any character>) *(<any character>) b " .. "<any character> c)" },
+  },
+  {
+    "classes of characters",
+    [[
+
+a <- [a-z] [^0-9_]+ [\]\\] ["';#/] [ #93;] [[] !['] ;]],
+    {
+      [=[a = (<[a-z]> +(<[^0-9_]>) <[\]\\]> <["';#/]> <[ ]]> <[[]> !(<[']>))]=],
+    },
+  },
+  { "comments", "\n# it's \"one\na <- b # ; c\n / d;# e\n# f", { "a = /(b d)" } },
+  { "signs of comments in quotes", "\na <- '# %% ;' ;", { 'a = "# %% ;"' } },
+  { "escapes", [[
+
+a <- "\n\"" '\'' "\\" ;]], { 'a = ("\n"" "\'" "\\")' } },
+  { "rules without white space", "\na<-b;c_d<-e-f/_g;", { "a = b", "c_d = /(e-f _g)" } },
+  { "a title", '\ntitle "A \\"b\\"" # c\ntitle "D" %% e\na <- b ;', { "a = b" }, "D" },
+  {
+    "styling",
+    '\nclassDef x fill:#f00,stroke:red;\na:::x <- !b:::x? "c":::x*:::x [d]:::x ::icon(fa:d) ;\nclass a x\n'
+      .. 'style a fill:red\nclick a "https://a.b/c?d=e" "f" _blank\nlink a: b @ c\nd <- e ;',
+    { 'a = (!(?(b)) *("c") <[d]>)', "d = e" },
+  },
+}
+
+for _, case in ipairs(PEG) do
+  T["reads PEG:"][case[1]] = function()
+    eq({ outline("railroad-peg" .. case[2]) }, { case[3], case[4] })
+  end
+end
+
 T["reads the intermediate form"] = function()
   local rules, title = outline([[
 railroad title A
@@ -160,6 +311,8 @@ end
 T["reads every keyword with -beta too"] = function()
   eq(draw("railroad-ebnf-beta\na = b ;"), draw("railroad-ebnf\na = b ;"))
   eq(draw('railroad-beta\na = nonterminal("b") ;'), draw("railroad-ebnf\na = b ;"))
+  eq(draw("railroad-abnf-beta\na = b ;"), draw("railroad-ebnf\na = b ;"))
+  eq(draw("railroad-peg-beta\na <- b ;"), draw("railroad-ebnf\na = b ;"))
 end
 
 T["is an error:"] = MiniTest.new_set()
@@ -168,8 +321,55 @@ local MISSING = 'the rule "a" does not end with `;`'
 
 -- { name, source, kind, message }
 local ERRORS = {
-  { "ABNF", "\nrailroad-abnf\na = b ;", "unsupported", "line 2: `railroad-abnf` diagrams are not supported yet" },
-  { "PEG", "railroad-peg-beta\na <- b ;", "unsupported", "line 1: `railroad-peg` diagrams are not supported yet" },
+  {
+    "a prose value in ABNF",
+    "railroad-abnf\na = b /\n <any octet> ;",
+    "unsupported",
+    "line 3: prose values (`<...>`) are not supported yet",
+  },
+  {
+    "a text of ABNF that says how its case counts",
+    'railroad-abnf\na = [ 2%s"b" ] ;',
+    "unsupported",
+    'line 2: texts with `%s"` or `%i"` are not supported yet',
+  },
+  { "no `;` in ABNF", "railroad-abnf\na = b\nc = d ;", "syntax", "line 2: " .. MISSING .. " at the end of a line" },
+  {
+    "a `;` of ABNF with a rule after it",
+    "railroad-abnf\na = b ; c = d ;\n",
+    "syntax",
+    "line 2: " .. MISSING .. " at the end of a line",
+  },
+  {
+    "no `;` before more alternatives",
+    "railroad-abnf\na = b\na =/ c ;",
+    "syntax",
+    "line 2: " .. MISSING .. " at the end of a line",
+  },
+  {
+    "more alternatives of no rule",
+    "railroad-abnf\na = b ;\nc =/ d ;",
+    "syntax",
+    'line 3: the rule "c" is not defined before `=/`',
+  },
+  { "more alternatives in EBNF", "railroad-ebnf\na = b ;\na =/ c ;", "syntax", 'line 3: cannot parse "/ c ;"' },
+  { "a repetition of nothing", "railroad-abnf\na = 2* ;", "syntax", 'line 2: cannot parse ";"' },
+  { "two repetitions", "railroad-abnf\na = 1* 2b ;", "syntax", 'line 2: cannot parse "2b ;"' },
+  { "a repetition from more to less", "railroad-abnf\na = b 5*2c ;", "syntax", 'line 2: cannot parse "5*2c ;"' },
+  { "an empty alternative in ABNF", "railroad-abnf\na = b / ;", "syntax", 'line 2: cannot parse ";"' },
+  { "single quotes in ABNF", "railroad-abnf\na = 'b' ;", "syntax", "line 2: cannot parse \"'b' ;\"" },
+  { "a name with `_` in ABNF", "railroad-abnf\na = b_c ;", "syntax", 'line 2: cannot parse "_c ;"' },
+  { "a value without digits", "railroad-abnf\na = %x ;", "syntax", 'line 2: cannot parse "%x ;"' },
+  { "another bracket in ABNF", "railroad-abnf\na = [ b ) ;", "syntax", 'line 2: cannot parse ") ;"' },
+  { "no `;` in PEG", "railroad-peg\na <- b\nc <- d ;", "syntax", "line 2: " .. MISSING },
+  { "`=` in PEG", "railroad-peg\na = b ;", "syntax", 'line 2: cannot parse "a = b ;"' },
+  { "a predicate of nothing", "railroad-peg\na <- b ! ;", "syntax", 'line 2: cannot parse ";"' },
+  { "two predicates", "railroad-peg\na <- !&b ;", "syntax", 'line 2: cannot parse "&b ;"' },
+  { "two signs after an element", "railroad-peg\na <- b?* ;", "syntax", 'line 2: cannot parse "* ;"' },
+  { "a class of no characters", "railroad-peg\na <- [] ;", "syntax", 'line 2: cannot parse "[] ;"' },
+  { "a class of all characters", "railroad-peg\na <- [^] ;", "syntax", 'line 2: cannot parse "[^] ;"' },
+  { "a class that is not closed", "railroad-peg\na <- b [c\\]\n] ;", "syntax", 'line 2: cannot parse "[c\\]"' },
+  { "an empty choice in PEG", "railroad-peg\na <- / b ;", "syntax", 'line 2: cannot parse "/ b ;"' },
   { "no `;` at the end", "railroad-ebnf\na = b\n  c\n\n%% d", "syntax", "line 3: " .. MISSING },
   { "no `;` before a rule", 'railroad-ebnf\na = "b"\n\nc = d ;', "syntax", "line 2: " .. MISSING },
   { "no `;` before a rule with a class", "railroad-ebnf\na = b\nc:::x ::= d ;", "syntax", "line 2: " .. MISSING },
@@ -272,6 +472,38 @@ T["shows"]["what an exception is between"] = function()
     { 'a ├── "x" ─ - ─ ( ─ "y" ─ - ─ "z" ─ ) ──┤' }
   )
   eq(draw('railroad-ebnf\na = "x" - "y" ;'), { 'a ├── "x" ─ - ─ "y" ──┤' })
+end
+
+T["shows"]["how often what is repeated comes"] = function()
+  eq(draw('railroad-abnf\na = 2*5"b" ;'), {
+    'a ├──┬─ "b" ─────┬──┤',
+    "     └─◄─ 2..5× ─┘",
+  })
+  eq(draw('railroad-abnf\na = 3"long enough" 2*"b" ;'), {
+    'a ├──┬─ "long enough" ─┬─┬─ "b" ───┬──┤',
+    "     └─────◄─ 3× ──────┘ └─◄─ 2+× ─┘",
+  })
+end
+
+T["shows"]["that what is counted from 0 may be left out"] = function()
+  eq(draw('railroad-abnf\na = *5"b" ;'), {
+    "     ┌───────────┐",
+    'a ├──┼─ "b" ─────┼──┤',
+    "     └─◄─ 0..5× ─┘",
+  })
+end
+
+T["shows"]["ranges and classes of characters without quotes"] = function()
+  eq(draw("railroad-abnf\na = %x30-39 %x80-FF ;"), { "a ├── [0-9] ─ %x80-FF ──┤" })
+  eq(draw("railroad-peg\na <- [^a-z\\n\t] . ;"), { "a ├── [^a-z\\n\\t] ─ any character ──┤" })
+end
+
+T["shows"]["predicates as marks before an item, a sequence in brackets"] = function()
+  eq(draw('railroad-peg\na <- !"b" &("c" "d") !"e"* "f" ;'), {
+    "                                           ┌───────┐",
+    'a ├── ! ─ "b" ─ & ─ ( ─ "c" ─ "d" ─ ) ─ ! ─┼─ "e" ─┼─ "f" ──┤',
+    "                                           └───◄───┘",
+  })
 end
 
 T["shows"]["the title of the diagram rather than the one of the front matter"] = function()
@@ -487,12 +719,59 @@ local function intermediate(tree)
   return (WORDS[kind] or kind) .. "(" .. table.concat(items, ", ") .. ")"
 end
 
+-- An expression in ABNF or in PEG, or nil when it has a special sequence, which they cannot say.
+local function abnf(tree)
+  local kind = tree[1]
+  if kind == "special" then
+    return nil
+  elseif kind == "terminal" or kind == "nonterminal" then
+    return tree[2]
+  end
+  local items = {}
+  for index = 2, #tree do
+    local item = abnf(tree[index])
+    if not item then
+      return nil
+    end
+    items[index - 1] = item
+  end
+  if kind == "optional" then
+    return "[ " .. items[1] .. " ]"
+  end
+  local sign = kind == "zero_or_more" and "*" or kind == "one_or_more" and "1*" or ""
+  return sign .. "( " .. table.concat(items, kind == "choice" and " / " or " ") .. " )"
+end
+
+local SIGNS = { optional = "?", zero_or_more = "*", one_or_more = "+" }
+
+local function peg(tree)
+  local kind = tree[1]
+  if kind == "special" then
+    return nil
+  elseif kind == "terminal" or kind == "nonterminal" then
+    return tree[2]
+  end
+  local items = {}
+  for index = 2, #tree do
+    local item = peg(tree[index])
+    if not item then
+      return nil
+    end
+    items[index - 1] = item
+  end
+  return "( " .. table.concat(items, kind == "choice" and " / " or " ") .. " )" .. (SIGNS[kind] or "")
+end
+
 -- Draw `tree` from all forms, which must give one drawing, and follow the ways through it.
 local function check(tree, most)
   local source = "railroad\na = " .. intermediate(tree) .. " ;"
   local diagram = assert(mermaid.render(source, { measure = neovim }))
   eq(draw("railroad-ebnf\na = " .. ebnf(tree) .. " ;"), diagram.lines)
   eq(draw("railroad-ebnf\na = " .. ebnf(tree, true) .. " ;"), diagram.lines)
+  if abnf(tree) then
+    eq(draw("railroad-abnf\na = " .. abnf(tree) .. " ;"), diagram.lines)
+    eq(draw("railroad-peg\na <- " .. peg(tree) .. " ;"), diagram.lines)
+  end
   eq({ source, traced(diagram, most) }, { source, accepted(tree, most) })
 end
 
@@ -552,6 +831,33 @@ T["draws the grammar of the documentation alike in both forms"] = function()
   eq(draw((sample(8))), draw((sample(14))))
 end
 
+T["draws one grammar alike in EBNF, ABNF and PEG"] = function()
+  local drawn = draw([[
+railroad-ebnf
+number = [ sign ] digit+ ( "." digit* )? ;
+sign = "+" | "-" ;
+line = number "\r\n" ;]])
+  assert(drawn, "the grammar is not drawn")
+  eq(
+    draw([[
+railroad-abnf
+number = [ sign ] 1*digit [ "." *digit ] ;
+sign = "+" ;
+sign =/ %x2D ;
+line = number %d13.10 ;]]),
+    drawn
+  )
+  eq(
+    draw([[
+railroad-peg
+number <- sign? digit+ ("." digit*)? ;
+sign <- "+" / "-" ;
+line <- number "\r\n" ;]]),
+    drawn
+  )
+  eq(draw("railroad-abnf\na = %x30-39 / %x61-7A ;"), draw("railroad-peg\na <- [0-9] / [a-z] ;"))
+end
+
 T["limits"] = MiniTest.new_set()
 
 T["limits"]["the items, the nesting, the rows and the columns"] = function()
@@ -567,6 +873,18 @@ T["limits"]["the items, the nesting, the rows and the columns"] = function()
   eq(refused(a:format(('"b" | '):rep(1000 - 1) .. "b")), "too_large: too large to draw (1002 rows)")
   eq(refused(a:format('"' .. ("b"):rep(700) .. '"')), "too_large: too large to draw (712 columns)")
   eq(refused(a:format("b" .. ("*"):rep(30))), nil)
+  eq(refused("railroad-abnf\na = " .. ("["):rep(100000)), "too_large: too large to draw (nested 31 deep)")
+  eq(refused("railroad-peg\na <- " .. ("!("):rep(100000)), "too_large: too large to draw (nested 31 deep)")
+  eq(
+    refused("railroad-peg\na <- " .. ("!("):rep(31) .. "b" .. (")"):rep(31)),
+    "too_large: too large to draw (nested 31 deep)"
+  )
+  eq(refused("railroad-abnf\na = b ;" .. ("\na =/ b ;"):rep(1000)), "too_large: too large to draw (1001 items)")
+  eq(
+    refused("railroad-abnf\na = b ;\na =/ [b] ;", { railroad = { depth = 1 } }),
+    "too_large: too large to draw (nested 2 deep)"
+  )
+  eq(refused("railroad-abnf\na = " .. ("9"):rep(700) .. "b ;"), "too_large: too large to draw (717 columns)")
 end
 
 T["limits"]["reads long sources in linear time"] = function()
@@ -577,6 +895,15 @@ T["limits"]["reads long sources in linear time"] = function()
     "railroad-ebnf\n" .. ("a = b ;\n"):rep(50000),
     "railroad-ebnf\na = b " .. ("(* c *) "):rep(50000) .. ";",
     "railroad-ebnf\na = ? " .. ("#35;"):rep(20000) .. " ? ;",
+    "railroad-abnf\na = b ;" .. ("\na =/ b ;"):rep(50000),
+    "railroad-abnf\na = b" .. ("\n; c"):rep(50000) .. "\n;",
+    "railroad-abnf\na = b" .. (";"):rep(50000),
+    "railroad-abnf\na = b ;" .. ("\n"):rep(50000),
+    "railroad-abnf\na = %x41" .. (".41"):rep(50000) .. " ;",
+    "railroad-abnf\na = " .. ("9"):rep(50000) .. "*b ;",
+    "railroad-peg\na <- b" .. ("# c\n"):rep(50000) .. ";",
+    "railroad-peg\na <- [" .. ("\\]"):rep(50000) .. "] ;",
+    "railroad-peg\na <- " .. ("[b"):rep(50000) .. ";",
   }
   for index, source in ipairs(sources) do
     local start = vim.uv.hrtime()

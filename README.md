@@ -284,7 +284,7 @@ nil	too_large: too large to draw (more than 100 edges)
 | `eventmodeling` | `links` | 400 | arrows between frames, those of Mermaid's inference included |
 | `eventmodeling` | `rows` | 1000 | rows of the drawing |
 | `eventmodeling` | `columns` | 700 | columns of the drawing |
-| `railroad` | `items` | 1000 | texts, names of rules and special sequences in all rules |
+| `railroad` | `items` | 1000 | texts, names of rules, special sequences, and classes and ranges of characters in all rules |
 | `railroad` | `depth` | 30 | expressions nested in each other, and brackets |
 | `railroad` | `rows` | 1000 | rows of the drawing |
 | `railroad` | `columns` | 700 | columns of the drawing |

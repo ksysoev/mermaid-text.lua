@@ -12419,6 +12419,161 @@ member  ├──┤ string ├─ ":" ─┤ element ├──┤
 ]],
   },
   {
+    name = "railroad example 10",
+    docs = { type = "railroad", example = 10 },
+    source = [[
+railroad-abnf
+title "Email Address"
+
+address = local-part "@" domain ;
+local-part = 1*( ALPHA / DIGIT / "." / "-" ) ;
+domain = label *( "." label ) ;
+label = 1*( ALPHA / DIGIT / "-" ) ;
+]],
+    drawing = [[
+                 Email Address
+              ┌────────────┐       ┌────────┐
+address    ├──┤ local-part ├─ "@" ─┤ domain ├──┤
+              └────────────┘       └────────┘
+
+                  ┌───────┐
+local-part ├──┬─┬─┤ ALPHA ├─┬─┬──┤
+              │ │ └───────┘ │ │
+              │ │ ┌───────┐ │ │
+              │ ├─┤ DIGIT ├─┤ │
+              │ │ └───────┘ │ │
+              │ ├─ "." ─────┤ │
+              │ └─ "-" ─────┘ │
+              └───────◄───────┘
+
+                        ┌─────────────────┐
+              ┌───────┐ │       ┌───────┐ │
+domain     ├──┤ label ├─┼─ "." ─┤ label ├─┼──┤
+              └───────┘ │       └───────┘ │
+                        └────────◄────────┘
+
+                  ┌───────┐
+label      ├──┬─┬─┤ ALPHA ├─┬─┬──┤
+              │ │ └───────┘ │ │
+              │ │ ┌───────┐ │ │
+              │ ├─┤ DIGIT ├─┤ │
+              │ │ └───────┘ │ │
+              │ └─ "-" ─────┘ │
+              └───────◄───────┘
+]],
+  },
+  {
+    name = "railroad example 11",
+    docs = { type = "railroad", example = 11 },
+    source = [[
+railroad-abnf
+title "Phone Number"
+
+phone = [ "+" country-code ] subscriber ;
+country-code = 1*DIGIT ;
+subscriber = 1*( DIGIT / "-" / " " ) ;
+]],
+    drawing = [[
+                        Phone Number
+                ┌────────────────────────┐
+                │       ┌──────────────┐ │ ┌────────────┐
+phone        ├──┴─ "+" ─┤ country-code ├─┴─┤ subscriber ├──┤
+                        └──────────────┘   └────────────┘
+
+                  ┌───────┐
+country-code ├──┬─┤ DIGIT ├─┬──┤
+                │ └───────┘ │
+                └─────◄─────┘
+
+                    ┌───────┐
+subscriber   ├──┬─┬─┤ DIGIT ├─┬─┬──┤
+                │ │ └───────┘ │ │
+                │ ├─ "-" ─────┤ │
+                │ └─ " " ─────┘ │
+                └───────◄───────┘
+]],
+  },
+  {
+    name = "railroad example 12",
+    docs = { type = "railroad", example = 12 },
+    source = [[
+railroad-peg
+title "Calculator Grammar"
+
+Expression <- Term (("+" / "-") Term)* ;
+Term <- Factor (("*" / "/") Factor)* ;
+Factor <- Number / "(" Expression ")" ;
+Number <- Digit+ ;
+Digit <- "0" / "1" / "2" / "3" / "4" / "5" / "6" / "7" / "8" / "9" ;
+]],
+    drawing = [[
+                 Calculator Grammar
+                       ┌────────────────────┐
+              ┌──────┐ │           ┌──────┐ │
+Expression ├──┤ Term ├─┼─┬─ "+" ─┬─┤ Term ├─┼──┤
+              └──────┘ │ └─ "-" ─┘ └──────┘ │
+                       └─────────◄──────────┘
+
+                         ┌──────────────────────┐
+              ┌────────┐ │           ┌────────┐ │
+Term       ├──┤ Factor ├─┼─┬─ "*" ─┬─┤ Factor ├─┼──┤
+              └────────┘ │ └─ "/" ─┘ └────────┘ │
+                         └──────────◄───────────┘
+
+                ┌────────┐
+Factor     ├──┬─┤ Number ├─────────────────┬──┤
+              │ └────────┘                 │
+              │       ┌────────────┐       │
+              └─ "(" ─┤ Expression ├─ ")" ─┘
+                      └────────────┘
+
+                ┌───────┐
+Number     ├──┬─┤ Digit ├─┬──┤
+              │ └───────┘ │
+              └─────◄─────┘
+
+Digit      ├──┬─ "0" ─┬──┤
+              ├─ "1" ─┤
+              ├─ "2" ─┤
+              ├─ "3" ─┤
+              ├─ "4" ─┤
+              ├─ "5" ─┤
+              ├─ "6" ─┤
+              ├─ "7" ─┤
+              ├─ "8" ─┤
+              └─ "9" ─┘
+]],
+  },
+  {
+    name = "railroad example 13",
+    docs = { type = "railroad", example = 13 },
+    source = [[
+railroad-peg
+title "Identifiers (keywords excluded)"
+
+Identifier <- !Keyword Letter Letter* ;
+Keyword <- "if" / "else" / "while" ;
+Letter <- "a" / "b" / "c" / "_" ;
+]],
+    drawing = [[
+             Identifiers (keywords excluded)
+                                         ┌────────────┐
+                  ┌─────────┐ ┌────────┐ │ ┌────────┐ │
+Identifier ├── ! ─┤ Keyword ├─┤ Letter ├─┼─┤ Letter ├─┼──┤
+                  └─────────┘ └────────┘ │ └────────┘ │
+                                         └─────◄──────┘
+
+Keyword    ├──┬─ "if" ────┬──┤
+              ├─ "else" ──┤
+              └─ "while" ─┘
+
+Letter     ├──┬─ "a" ─┬──┤
+              ├─ "b" ─┤
+              ├─ "c" ─┤
+              └─ "_" ─┘
+]],
+  },
+  {
     name = "railroad example 14",
     docs = { type = "railroad", example = 14 },
     source = [[
@@ -12525,6 +12680,71 @@ text ├──┬─┴─ '"' ─┴─┼─┤ 文字 ├─┼─ '"' ─┬
         │           │ └──────┘ │       │
         │           └────◄─────┘       │
         └─ ? end ? ────────────────────┘
+]],
+  },
+  {
+    name = "railroad: ABNF with counts, numeric values, more alternatives, comments and styling",
+    source = [[
+railroad-abnf-beta
+; It's the "version" of a protocol; a comment.
+version = "v" 1*3DIGIT *2( "." 1*DIGIT ) [ 2*tag ] %d13.10 ; a comment too
+;
+classDef name fill:#eee
+tag:::name = %x61-7A / %x80-FF / 4HEX ;
+HEX = DIGIT ;
+hex =/ %x41-46 ;
+style tag fill:#eee
+]],
+    drawing = [[
+                               ┌─────────────────────┐ ┌─────────────┐
+                   ┌───────┐   │         ┌───────┐   │ │   ┌─────┐   │
+version ├── "v" ─┬─┤ DIGIT ├─┬─┼─ "." ─┬─┤ DIGIT ├─┬─┼─┴─┬─┤ tag ├─┬─┴─ "\r\n" ──┤
+                 │ └───────┘ │ │       │ └───────┘ │ │   │ └─────┘ │
+                 └─◄─ 1..3× ─┘ │       └─────◄─────┘ │   └─◄─ 2+× ─┘
+                               └──────◄─ 0..2× ──────┘
+
+tag     ├──┬─ [a-z] ─────┬──┤
+           ├─ %x80-FF ───┤
+           │   ┌─────┐   │
+           └─┬─┤ HEX ├─┬─┘
+             │ └─────┘ │
+             └─◄─ 4× ──┘
+
+             ┌───────┐
+HEX     ├──┬─┤ DIGIT ├─┬──┤
+           │ └───────┘ │
+           └─ [A-F] ───┘
+]],
+  },
+  {
+    name = "railroad: PEG with predicates, classes of characters and a title of the front matter",
+    source = [[
+---
+title: Strings
+---
+railroad-peg-beta
+# A quote, and what is not one.
+String <- '"' (Escape / !["\\] .)* '"' !. ;
+Escape <- "\\" ([nrt"\\] / &"u" Unicode) ;
+Unicode <- !("u" "{") "u" [0-9a-fA-F]+ ;
+click String "https://example.com"
+]],
+    drawing = [[
+                                     Strings
+                 ┌─────────────────────────────────┐
+                 │   ┌────────┐                    │
+String  ├── '"' ─┼─┬─┤ Escape ├──────────────────┬─┼─ '"' ─ ! ─ any character ──┤
+                 │ │ └────────┘                  │ │
+                 │ └─ ! ─ ["\\] ─ any character ─┘ │
+                 └────────────────◄────────────────┘
+
+Escape  ├── "\\" ─┬─ [nrt"\\] ────────────┬──┤
+                  │           ┌─────────┐ │
+                  └─ & ─ "u" ─┤ Unicode ├─┘
+                              └─────────┘
+
+Unicode ├── ! ─ ( ─ "u" ─ "{" ─ ) ─ "u" ─┬─ [0-9a-fA-F] ─┬──┤
+                                         └───────◄───────┘
 ]],
   },
 }
