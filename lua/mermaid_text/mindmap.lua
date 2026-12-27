@@ -61,7 +61,7 @@ local SHAPES = {
 
 -- White space of several bytes, which Lua's `%s` does not know: a no-break space, and the wide space of Chinese and
 -- Japanese (U+3000).
-local WIDE_BLANKS = { Text.NBSP, "\227\128\128" }
+local WIDE_BLANKS = { Text.NBSP, Text.WIDE_SPACE }
 
 ---The first of `marks` that is in `text` at `pos`.
 ---@param text string
@@ -74,66 +74,6 @@ local function mark_at(text, pos, marks)
       return mark
     end
   end
-end
-
----`text`, a markdown string, without the `*` and `_` around what is bold or italic. Those that surround nothing stay
----(`2 * 3`, `snake_case`), and so does one after a backslash, which goes.
----@param text string
----@return string
-local function strip_markers(text)
-  ---@type table<string, { last: integer, count: integer }[]> the runs that may open something, by their character
-  local openers = { ["*"] = {}, ["_"] = {} }
-  -- The pieces of the text between the characters that go, which are the keys of `removed`.
-  ---@type table<integer, boolean>
-  local removed = {}
-  local pos = 1
-  while true do
-    local first = text:find("[\\*_]", pos)
-    if not first then
-      break
-    end
-    local char = text:sub(first, first)
-    if char == "\\" then
-      removed[first] = text:find("^[\\*_]", first + 1) and true or nil
-      pos = first + 2
-    else
-      local last = first
-      while text:sub(last + 1, last + 1) == char do
-        last = last + 1
-      end
-      local opens = text:find("^%S", last + 1) ~= nil
-      local closes = first > 1 and text:find("^%S", first - 1) ~= nil
-      if char == "_" then
-        -- Not inside a word.
-        opens = opens and (first == 1 or not text:find("^[%w\128-\255]", first - 1))
-        closes = closes and not text:find("^[%w\128-\255]", last + 1)
-      end
-      local stack, from = openers[char], first
-      while closes and from <= last and #stack > 0 do
-        local opener = stack[#stack]
-        local count = math.min(opener.count, last - from + 1)
-        for index = 0, count - 1 do
-          removed[opener.last - index] = true
-          removed[from + index] = true
-        end
-        opener.last, opener.count, from = opener.last - count, opener.count - count, from + count
-        if opener.count == 0 then
-          stack[#stack] = nil
-        end
-      end
-      if opens and from <= last then
-        stack[#stack + 1] = { last = last, count = last - from + 1 }
-      end
-      pos = last + 1
-    end
-  end
-  local kept = {}
-  for index = 1, #text do
-    if not removed[index] then
-      kept[#kept + 1] = text:sub(index, index)
-    end
-  end
-  return table.concat(kept)
 end
 
 ---The lines of a label, which breaks where its source does and at `<br>`.
@@ -271,7 +211,7 @@ function Parser:read_node()
   end
   self:move(self.pos + #closer)
   if markdown then
-    local lines = read_lines(Text.keep_nbsp(strip_markers(raw)))
+    local lines = read_lines(Text.keep_nbsp(Text.strip_markers(raw)))
     return Text.wrap(lines, Text.NOTE_WIDTH, self.measure), SHAPES[opener]
   end
   return read_lines(raw), SHAPES[opener]
@@ -287,14 +227,9 @@ local function is_styling(line, outside)
   local word, after = line:match("^(%a+)%s+[%w_,%-]+%s+()")
   if word == "classDef" or word == "style" or word == "linkStyle" then
     local property = line:match("^([%a%-]+)%s*:%s*%S", after)
-    return property ~= nil and util.contains(Styling.PROPERTIES, property:match("^%a+"))
+    return property ~= nil and Styling.is_property(property)
   elseif word == "click" then
-    -- A link has a `/`, a `#` or a `:` in it, and only a tooltip (`"text"`) or a target (`_blank`) after it.
-    local after_link = line:match('^"[^"%s/#:]*[/#:][^"%s]*"%s*()', after)
-    return line:find('^href%s+"', after) ~= nil
-      or after_link ~= nil and (after_link > #line or line:find('^[";_]', after_link) ~= nil)
-      or line:find("^call%s+[%w_]+%(", after) ~= nil
-      or outside
+    return Styling.is_action(line, after) or outside
   end
   return outside and word == "class" and Text.trim(line):find("^[%w_,%-]+%s*;?$", after) ~= nil
 end

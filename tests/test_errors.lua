@@ -12,6 +12,8 @@ local c4 = require("mermaid_text.c4")
 local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
+local ishikawa = require("mermaid_text.ishikawa")
+local ishikawa_layout = require("mermaid_text.ishikawa_layout")
 local kanban = require("mermaid_text.kanban")
 local kanban_layout = require("mermaid_text.kanban_layout")
 local gitgraph = require("mermaid_text.gitgraph")
@@ -183,6 +185,9 @@ local KINDS = {
     "unsupported",
   },
   { "a git graph of too many commits", "gitGraph" .. ("\ncommit"):rep(501), "too_large" },
+  { "an Ishikawa diagram that does not parse", "ishikawa\na\nishikawa b", "syntax" },
+  { "an Ishikawa diagram without an effect", "ishikawa", "syntax" },
+  { "an Ishikawa diagram of too many columns", "ishikawa\na" .. ("\n b"):rep(999), "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
@@ -240,6 +245,8 @@ local THROWS = {
   { "the mindmap layout", mindmap_layout, "draw", "mindmap\na" },
   { "the git graph parser", gitgraph, "parse", "gitGraph\ncommit" },
   { "the git graph layout", gitgraph_layout, "draw", "gitGraph\ncommit" },
+  { "the Ishikawa parser", ishikawa, "parse", "ishikawa\na" },
+  { "the Ishikawa layout", ishikawa_layout, "draw", "ishikawa\na" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
@@ -325,6 +332,7 @@ for _, case in ipairs(UNTYPED) do
       block,
       mindmap,
       gitgraph,
+      ishikawa,
       journey,
     }) do
       replace(parser, "parse", function()
