@@ -496,6 +496,8 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_note_line(state)
   if state.left_out[state.lnum] then
+    -- It may have a wide space, which is no white space to the statements.
+    state.pos = #state.text + 1
     return true
   end
   local note = state.note --[[@as { record: mermaid_text.state.Record, side: "left"|"right", text: string[], lnum: integer }]]

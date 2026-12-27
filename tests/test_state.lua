@@ -244,6 +244,7 @@ local LEFT_OUT = {
   { "a comment line", { "x", "%% c", "y" }, { "x", "y" } },
   { "comment lines in a row", { "x", "%% c", "  %% d", "%%", "y" }, { "x", "y" } },
   { "blank lines above comment lines", { "x", "", " \194\160", "%% c", "", "%% d", "y" }, { "x", "y" } },
+  { "a wide space above a comment line", { "x", "\227\128\128", "%% c", "y" }, { "x", "y" } },
   { "no blank line below a comment line", { "x", "", "%% c", "", "y" }, { "x", "", "y" } },
   { "no blank lines without a comment", { "x", "", "", "y" }, { "x", "", "", "y" } },
   { "a directive of several lines in a line", { "x %%{init:", "{}", "}%% z" }, { "x z" } },
@@ -256,7 +257,9 @@ for _, case in ipairs(LEFT_OUT) do
   T["parse()"]["leaves out of a note " .. case[1]] = function()
     local lines = vim.list_extend({ "note right of A" }, case[2])
     lines[#lines + 1] = "end note"
-    eq(graph_of(unpack(lines)):node("A").notes, { { side = "right", text = case[3] } })
+    local graph = graph_of(unpack(lines))
+    eq(graph:node("A").notes, { { side = "right", text = case[3] } })
+    eq(#graph.nodes, 1)
     -- The lines count in the number of an error below.
     lines[#lines + 1] = "}"
     local _, err = parse(unpack(lines))
