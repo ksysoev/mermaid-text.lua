@@ -101,7 +101,7 @@ T["loads and measures with nothing but Lua's own library"] = function()
 end
 
 T["the ranges are in order and apart"] = function()
-  for _, name in ipairs({ "wide", "joining", "invisible", "emoji" }) do
+  for _, name in ipairs({ "wide", "joining", "invisible", "emoji", "tone_bases" }) do
     local last = -1
     for _, range in ipairs(unicode[name]) do
       -- A gap between two ranges: else they would be one.

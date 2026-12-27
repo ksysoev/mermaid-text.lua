@@ -30,6 +30,7 @@ local FORMAT = "Neovim shows an invisible format character as its code, `<200b>`
 local LONE_MARK = "Neovim gives a mark with nothing before it one cell; a terminal adds it to whatever is there"
 local FIRST_ONLY = "Neovim takes the width of the first code point; the rule here is two cells for the whole emoji"
 local TONE = "Neovim joins a skin tone to any character and hides it; a terminal shows it as a swatch of two cells"
+local JAMO = "Neovim gives a vowel without its consonant a cell; here, as in most terminals, it never takes one"
 local PICTOGRAPH = "Neovim makes every emoji from U+1F000 on wide; Unicode makes this one narrow (text by default)"
 local UNASSIGNED = "Unicode reserves the code point as wide; Neovim gives an unassigned one one cell"
 
@@ -65,6 +66,14 @@ return {
   { name = "a CJK mark", chars = { join(0x304B, 0x3099) }, width = 2 },
   { name = "an ideograph with a variation selector", chars = { join(0x845B, 0xE0100) }, width = 2 },
   { name = "decomposed Hangul", chars = { join(0x1112, 0x1161, 0x11AB), "x" }, width = 3 },
+  {
+    name = "a Hangul vowel after a letter",
+    chars = { "a" .. char(0x1161), "b" },
+    width = 2,
+    neovim = { width = 3, chars = { "a", char(0x1161), "b" }, reason = JAMO },
+  },
+  { name = "a Hangul vowel alone", chars = { char(0x1161) }, width = 0, neovim = { width = 1, reason = JAMO } },
+  { name = "a Kirat Rai vowel", chars = { char(0x16D43), char(0x16D67), "x" }, width = 3 },
   {
     name = "an unassigned ideograph",
     chars = { char(0x3FFFD) },
@@ -102,6 +111,18 @@ return {
     chars = { "a", LIGHT },
     width = 3,
     neovim = { width = 1, chars = { "a" .. LIGHT }, reason = TONE },
+  },
+  {
+    name = "a skin tone on an emoji that takes none",
+    chars = { FIRE, LIGHT, "©", LIGHT },
+    width = 7,
+    neovim = { width = 3, chars = { FIRE .. LIGHT, "©" .. LIGHT }, reason = TONE },
+  },
+  {
+    name = "two skin tones",
+    chars = { char(0x1F44B) .. LIGHT, DARK },
+    width = 4,
+    neovim = { width = 2, chars = { char(0x1F44B) .. LIGHT .. DARK }, reason = TONE },
   },
   { name = "a narrow emoji", chars = { HEART, "©" }, width = 2 },
   {

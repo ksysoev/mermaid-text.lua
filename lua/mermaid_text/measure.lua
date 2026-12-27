@@ -5,7 +5,7 @@
 ---
 --- What makes one character of several code points:
 --- - combining marks, and the vowels and finals of decomposed Hangul, join the character before them;
---- - an emoji takes a skin tone, and joins the emoji after a zero-width joiner (ZWJ);
+--- - an emoji of a person or a hand takes a skin tone, and any emoji joins the emoji after a zero-width joiner (ZWJ);
 --- - two regional indicators are a flag.
 ---
 --- A character has the width of its first code point, or two cells when it is an emoji with a skin tone, joined
@@ -93,7 +93,7 @@ local function is_skin_tone(code)
   return code >= 0x1F3FB and code <= 0x1F3FF
 end
 
----Whether `code` is an emoji that a skin tone or a ZWJ joins with: not a digit, `#` or `*`, nor half a flag.
+---Whether `code` is an emoji that a ZWJ joins with: not a digit, `#` or `*`, nor half a flag.
 ---@param code integer|nil
 ---@return boolean
 local function is_pictograph(code)
@@ -132,15 +132,17 @@ local function character(text, from)
 
   local pictograph = is_pictograph(first)
   local previous = first
+  -- The emoji a skin tone would color: one tone each.
+  local toned = first
   while true do
     local code, after_code = decode(text, after)
     if not code or code < 0x300 then
       return after, width
     elseif is_skin_tone(code) then
-      if not pictograph then
+      if not toned or not within(unicode.tone_bases, toned) then
         return after, width
       end
-      width = 2
+      toned, width = nil, 2
     elseif not within(unicode.joining, code) then
       return after, width
     elseif code == EMOJI_STYLE and previous and within(unicode.emoji, previous) then
@@ -149,6 +151,7 @@ local function character(text, from)
       local joined, after_joined = decode(text, after_code)
       if is_pictograph(joined) then
         code, after_code, width = joined, after_joined, 2
+        toned = joined
       end
     end
     previous, after = code, after_code

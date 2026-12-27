@@ -65,11 +65,19 @@ local category = categories()
 local east_asian = property("EastAsianWidth.txt")
 local breaks = property("auxiliary/GraphemeBreakProperty.txt")
 local emoji = property("emoji/emoji-data.txt", "Emoji")
+local modifier_base = property("emoji/emoji-data.txt", "Emoji_Modifier_Base")
 local emoji_presentation = property("emoji/emoji-data.txt", "Emoji_Presentation")
 
 local MARKS = { Mn = true, Mc = true, Me = true }
--- The vowels and final consonants that Hangul syllables are composed with.
-local JAMO = { V = true, T = true }
+
+---Whether a character is a vowel or a final consonant that Hangul syllables are composed with. The vowels of
+---Kirat Rai break like them (V), but are letters with a cell of their own.
+---@param code integer
+---@return boolean
+local function is_jamo(code)
+  local hangul = (code >= 0x1160 and code <= 0x11FF) or (code >= 0xD7B0 and code <= 0xD7FF)
+  return hangul and (breaks[code] == "V" or breaks[code] == "T")
+end
 
 ---Whether a character is drawn in the cells of the one before it: the combining marks, the vowels and
 ---finals of decomposed Hangul, and the format characters that Unicode never parts from the character
@@ -78,7 +86,7 @@ local JAMO = { V = true, T = true }
 ---@return boolean
 local function joins(code)
   local joined_format = category[code] == "Cf" and (breaks[code] == "Extend" or breaks[code] == "ZWJ")
-  return MARKS[category[code]] or JAMO[breaks[code]] or joined_format or false
+  return MARKS[category[code]] or is_jamo(code) or joined_format or false
 end
 
 ---Whether a character that stands alone shows nothing: the other format characters, but for the ones that
@@ -117,6 +125,13 @@ local SETS = {
     doc = { "Characters that can be shown as an emoji (Emoji), the digits, `#` and `*` included." },
     has = function(code)
       return emoji[code] ~= nil
+    end,
+  },
+  {
+    name = "tone_bases",
+    doc = { "Emoji that take a skin tone (Emoji_Modifier_Base)." },
+    has = function(code)
+      return modifier_base[code] ~= nil
     end,
   },
 }
