@@ -83,7 +83,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [State](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2`, `stateDiagram` | yes | Rounded boxes; `●` and `◉` for start and end; composite states are frames, with a dashed rule between concurrent regions. [Not drawn](#state-diagrams): some transitions and notes of composite states, history states |
 | [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram`, `classDiagram-v2` | yes | Boxes with compartments for attributes and methods; UML [line ends](#line-ends); namespaces are frames. [Not drawn](#class-diagrams): markdown strings, quoted texts of several lines, lollipops with another end |
 | [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | yes | Boxes with a table of attributes; crow's-foot line ends; subgraphs are frames |
-| [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation |
+| [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation, dashed except for `contains` |
 | [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`, `c4-beta` | yes | Boxes with name, type, technology and wrapped description; databases are cylinders; boundaries are frames. [Not drawn](#c4-diagrams): the direction of a relation, styles (but for cylinders and dashed lines in `c4-beta`), markdown strings, quoted texts of several lines |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | yes | Stick figures for actors and boxes with round sides for use cases; systems are frames. [Not drawn](#use-case-diagrams): JSON tables, markdown strings |
 | [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
@@ -101,9 +101,9 @@ unquoted label is one word, a word of the syntax, such as `class`, `one` or `to`
 without quotes is two entities, `2` and `FA`.
 
 Not drawn in a requirement diagram: markdown strings (``"`**text**`"``) and quoted texts of several lines, which give
-an error of the kind `unsupported`. The marks of `**bold**` and `*italic*` in other texts are drawn as written. Every
-relation is a solid arrow, also those that Mermaid dashes. As in Mermaid, a relation to a name that is not defined is
-left out.
+an error of the kind `unsupported`. The marks of `**bold**` and `*italic*` in other texts are drawn as written. As
+in Mermaid, `contains` is a solid arrow and every other relation a dashed one, and a relation to a name that is not
+defined is left out.
 
 ### State diagrams
 
