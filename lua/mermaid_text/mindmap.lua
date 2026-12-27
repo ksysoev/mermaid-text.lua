@@ -11,6 +11,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Styling = require("mermaid_text.styling")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
@@ -56,14 +57,6 @@ local SHAPES = {
   ["{{"] = "hexagon",
   ["("] = "round",
   ["["] = "rect",
-}
-
--- The first words of the properties a style sets (`stroke-width`).
--- stylua: ignore
-local PROPERTIES = {
-  "align", "animation", "background", "border", "box", "color", "cursor", "display", "fill", "filter", "font", "height",
-  "letter", "line", "margin", "max", "min", "opacity", "outline", "overflow", "padding", "rx", "ry", "shadow", "stroke",
-  "text", "transform", "transition", "visibility", "white", "width", "word",
 }
 
 -- White space of several bytes, which Lua's `%s` does not know: a no-break space, and the wide space of Chinese and
@@ -294,7 +287,7 @@ local function is_styling(line, outside)
   local word, after = line:match("^(%a+)%s+[%w_,%-]+%s+()")
   if word == "classDef" or word == "style" or word == "linkStyle" then
     local property = line:match("^([%a%-]+)%s*:%s*%S", after)
-    return property ~= nil and util.contains(PROPERTIES, property:match("^%a+"))
+    return property ~= nil and util.contains(Styling.PROPERTIES, property:match("^%a+"))
   elseif word == "click" then
     -- A link has a `/`, a `#` or a `:` in it, and only a tooltip (`"text"`) or a target (`_blank`) after it.
     local after_link = line:match('^"[^"%s/#:]*[/#:][^"%s]*"%s*()', after)

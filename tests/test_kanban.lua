@@ -1,0 +1,274 @@
+-- Kanban boards: what the parser (lua/mermaid_text/kanban.lua) reads, how a board is laid out
+-- (lua/mermaid_text/kanban_layout.lua), and `opts.width`, which boards follow. More drawings are in
+-- tests/diagram_samples.lua.
+
+local MiniTest = require("mini.test")
+
+local kanban = require("mermaid_text.kanban")
+local mermaid = require("mermaid_text")
+local neovim = require("tests.neovim_measure")
+local read = require("mermaid_text.source").read
+
+local eq = MiniTest.expect.equality
+
+local T = MiniTest.new_set()
+
+-- The columns of a board in short: { title, task, ... }, a task as its lines and details joined by "|".
+local function columns(source)
+  local board, err = kanban.parse(assert(read(source, neovim)).lines, neovim)
+  assert(board, err and err.message)
+  local found = {}
+  for index, column in ipairs(board.columns) do
+    found[index] = { table.concat(column.title, "|") }
+    for _, task in ipairs(column.tasks) do
+      local lines = vim.list_extend(vim.deepcopy(task.text), { task.details })
+      table.insert(found[index], table.concat(lines, "|"))
+    end
+  end
+  return found
+end
+
+T["reads"] = MiniTest.new_set()
+
+-- { name, lines after the keyword, columns }
+local READS = {
+  { "ids, texts and both", "a\n b\n [c d]\n e[f]", { { "a", "b", "c d", "f" } } },
+  {
+    "every kind of brackets",
+    "a\n b(c)\n b((c))\n b{{c}}\n b)c(\n b))c((\n (-c)",
+    { { "a", "c", "c", "c", "c", "c", "c" } },
+  },
+  { "a bracket closed by another", "a[b)", { { "b" } } },
+  { "quoted texts", 'a["b [c] (d)"]', { { "b [c] (d)" } } },
+  { "quotes and apostrophes in a text", 'a[Can\'t say "hi"]', { { 'Can\'t say "hi"' } } },
+  { "line breaks and entity codes", "a[b<br/>c #35;1]", { { "b|c #1" } } },
+  { "tasks at any depth", "  a\n      b\n        c\n    d\n  e", { { "a", "b", "c", "d" }, { "e" } } },
+  { "tabs and no-break spaces", "\ta\n\t\tb\n\194\160\194\160c\n d", { { "a", "b", "c" }, { "d" } } },
+  { "blank lines and comments", "\n%% x\na\n\n  %% y\n b[c] %% z\n\n c[50 %% d]", { { "a", "c", "50 %% d" } } },
+  { "a column whose id is used again", "a[b]\n c\nd\na[e]\n f\na\n g", { { "e", "c", "f", "g" }, { "d" } } },
+  { "tasks whose id is used again", "a\n b[c]\n b[d]", { { "a", "c", "d" } } },
+  { "metadata", "a\n b@{ ticket: 1, assigned: 'c', priority: \"High\" }", { { "a", "b|#1  @c  High" } } },
+  { "some of the metadata", "a\n b@{ priority: Low }\n c@{ assigned: d }\n e@{ }", { { "a", "b|Low", "c|@d", "e" } } },
+  { "metadata with its signs", "a\n b@{ ticket: '#1', assigned: '@c' }", { { "a", "b|#1  @c" } } },
+  {
+    "metadata over several lines",
+    'a\n b[c]@{\n  ticket: T-1\n  assigned: "d } e"\n }\n f',
+    { { "a", "c|#T-1  @d } e", "f" } },
+  },
+  { "a label in the metadata", "a@{ label: b }\n c[d]@{ label: 'e<br>f' }", { { "b", "e|f" } } },
+  { "other metadata", "a@{ ticket: 1 }\n b@{ icon: c, shape: rect, due: 'd, e' }", { { "a", "b" } } },
+  { "classes and icons", "a\n:::x y\n b\n ::icon(mdi:c)\n c[d]:::x\n e:::x", { { "a", "b", "d", "e" } } },
+  {
+    "classes before brackets and metadata",
+    "a\n b:::x[c]\n d:::x@{ ticket: 1 }\n e[f]:::x y@{\n  ticket: 2\n }\n g[h]@{ ticket: 3 }:::x",
+    { { "a", "c", "d|#1", "f|#2", "h|#3" } },
+  },
+  { "colons that give no class", "a\n fix a:::b scoping\n b:::", { { "a", "fix a:::b scoping", "b:::" } } },
+  {
+    "percent signs in quoted metadata",
+    'a\n b@{\n  label: \'50 %% off\'\n  assigned: "c %% d" %% e\n }\n it\'s f %% g\n h@{ label: "50 %% i\n 60 %% j" }',
+    { { "a", "50 %% off|@c %% d", "it's f", "50 %% i|60 %% j" } },
+  },
+  {
+    "comments after an item",
+    'a %% [x]\n b(c)%%d\n e@{ ticket: 1 }%% f\n g)h( %% (i)\n j[5" k] %% 6"\n l:::x %% [m]\n n[o]:::x %% [p]',
+    { { "a", "c", "e|#1", "h", '5" k', "l", "o" } },
+  },
+  { "brackets that open nothing", "a\n b[c {d [e]\n f]g", { { "a", "c {d [e", "f]g" } } },
+  { "a tag with an attribute in quotes", 'a["<b class="c">d</b>"]', { { "<b class='c'>d</b>" } } },
+  { "a tag in a label", "a@{ label: '<b c=\"d\">e</b>', ticket: 1 }", { { "<b c='d'>e</b>" } } },
+  { "wide spaces at the end", "a[b]\227\128\128\194\160\n c[d]\194\160%% e", { { "b", "d" } } },
+  { "YAML that is not read", "a\n b@{\n  due date: 1\n  tags:\n  - x\n  # y\n  ticket: 2\n }", { { "a", "b|#2" } } },
+  { "ideographic spaces", "a\n\227\128\128b\n \227\128\128\194\160c", { { "a", "b", "c" } } },
+  { "entity codes in metadata", "a@{ label: b #amp; c }\n d@{ ticket: T#35;1 #x }", { { "b & c", "d|#T#1" } } },
+  {
+    "styling statements",
+    'classDef x fill:#f00\na\n b\nstyle b fill:#f00\nclass b x\nclick b "https://x.y"\nclick b href "z"',
+    { { "a", "b" } },
+  },
+  {
+    "names that start like styling",
+    "class notes\n style guide\n click here",
+    { { "class notes", "style guide", "click here" } },
+  },
+  {
+    "tasks that read like styling",
+    'a\n click the "Save" button\n click a "now" and wait\n click a "Save\n style the header: bold\n style a bar: blue',
+    {
+      {
+        "a",
+        'click the "Save" button',
+        'click a "now" and wait',
+        'click a "Save',
+        "style the header: bold",
+        "style a bar: blue",
+      },
+    },
+  },
+  {
+    "every form of a click",
+    'a\nclick a "x" "tip" _blank\nclick a href "x" "tip"\nclick a call f(1)\nclick a "x";',
+    { { "a" } },
+  },
+}
+
+for _, case in ipairs(READS) do
+  T["reads"][case[1]] = function()
+    eq(columns("kanban\n" .. case[2]), case[3])
+  end
+end
+
+T["reads"]["a column on the line of the keyword"] = function()
+  eq(columns("kanban a[b]\n  c"), { { "b", "c" } })
+end
+
+T["reads"]["the ticketBaseUrl of the front matter as nothing"] = function()
+  local board = "kanban\na\n b@{ ticket: T-1 }"
+  local front = "---\nconfig:\n  kanban:\n    ticketBaseUrl: 'https://x.y/#TICKET#'\n---\n"
+  eq(mermaid.render(front .. board), mermaid.render(board))
+end
+
+T["refuses"] = MiniTest.new_set()
+
+-- { name, lines after the keyword, kind, message }
+local REFUSES = {
+  { "a markdown string", 'a\n b["`c`"]', "unsupported", "line 3: markdown strings are not supported yet" },
+  { "a markdown label", "a@{ label: '`b`' }", "unsupported", "line 2: markdown strings are not supported yet" },
+  {
+    "a quoted text of several lines",
+    'a["b\nc"]',
+    "unsupported",
+    "line 2: texts of several lines are not supported yet",
+  },
+  { "a text of several lines", "a[b\nc]", "unsupported", "line 2: texts of several lines are not supported yet" },
+  { "a blank text", "a\n b[ ]", "unsupported", "line 3: an item has no text" },
+  { "a blank label", "a@{\n label: ' '\n}", "unsupported", "line 2: an item has no text" },
+  { "brackets without a text", "a[]", "syntax", "line 2: an item has no text" },
+  { "a text that is not closed", "a[b\nc[d]", "syntax", 'line 2: cannot parse "b"' },
+  { "a quote that is not closed", 'a["b]', "syntax", 'line 2: cannot parse ""b]"' },
+  { "a text after a quoted one", 'a["b" c]', "syntax", 'line 2: cannot parse ""b" c]"' },
+  { "brackets in a text", "a[b [c]]", "syntax", 'line 2: cannot parse "]"' },
+  { "a text after the brackets", "a[b] c", "syntax", 'line 2: cannot parse " c"' },
+  { "brackets after a class", "a[b]:::x[c]", "syntax", 'line 2: cannot parse "[c]"' },
+  { "metadata without an item", "@{ ticket: 1 }", "syntax", 'line 2: cannot parse "@{ ticket: 1 }"' },
+  { "metadata that is not closed", "a@{ ticket: 1\nb", "syntax", "line 2: `@{` is not closed" },
+  {
+    "metadata that goes on over other items",
+    "a\n b@{ ticket: 1\n c[d]\n e@{ ticket: 2 }",
+    "syntax",
+    "line 3: `@{` is not closed, or has a line that is no `key: value`",
+  },
+  { "a shape that is none", "a@{ shape: Rect }", "syntax", 'line 2: "Rect" is no node shape' },
+  {
+    "an item left of the first column",
+    "  a\n b",
+    "syntax",
+    "line 3: the item is indented less than the first column",
+  },
+  { "a board without columns", ":::x", "syntax", "the board has no columns" },
+}
+
+for _, case in ipairs(REFUSES) do
+  T["refuses"][case[1]] = function()
+    eq({ mermaid.render("kanban\n" .. case[2]) }, { nil, { kind = case[3], message = case[4] } })
+  end
+end
+
+T["opts.width"] = MiniTest.new_set()
+
+local BOARD = table.concat({
+  "kanban",
+  "  todo[To do]",
+  "    a[Write the documentation of the new option]",
+  "    b[Update the site]@{ ticket: T-1, assigned: knsv, priority: Very High }",
+  "  doing[In progress]",
+  "    c[Draw kanban boards]",
+  "  done[Done]",
+  "    d[Wrap text to a width]",
+  "    e[Read the metadata of a task]",
+}, "\n")
+
+T["opts.width"]["gives the columns an equal share, at most that wide"] = function()
+  local rows = {}
+  for _, width in ipairs({ 32, 40, 41, 80, 120, 700 }) do
+    local diagram = assert(mermaid.render(BOARD, { width = width }))
+    eq(diagram.width, width - (width + 1) % 3)
+    -- The last row has the bottom of every frame.
+    local bottoms = vim.split(diagram.lines[#diagram.lines], " ", { plain = true })
+    eq({ #bottoms, bottoms[1]:sub(1, 3), bottoms[1]:sub(-3) }, { 3, "└", "┘" })
+    eq({ bottoms[2], bottoms[3] }, { bottoms[1], bottoms[1] })
+    rows[width] = diagram.height
+  end
+  eq(rows[40] > rows[80] and rows[80] > rows[120], true)
+end
+
+T["opts.width"]["is 80 by default"] = function()
+  eq(mermaid.render(BOARD), mermaid.render(BOARD, { width = 80 }))
+end
+
+T["opts.width"]["has to fit the columns"] = function()
+  local message = "too large to draw (3 columns need a width of 32)"
+  eq({ mermaid.render(BOARD, { width = 31 }) }, { nil, { kind = "too_large", message = message } })
+  eq({ mermaid.render(BOARD, { width = 1 }) }, { nil, { kind = "too_large", message = message } })
+end
+
+T["opts.width"]["is a limit for wide characters and the title too"] = function()
+  local source =
+    "---\ntitle: 日本語のとても長いタイトルです\n---\nkanban\na[日本語 👩‍👩‍👧]\n b[日本語のテキスト]"
+  for width = 10, 30 do
+    for _, opts in ipairs({ { width = width }, { width = width, measure = neovim } }) do
+      eq(assert(mermaid.render(source, opts)).width, width)
+    end
+  end
+end
+
+T["opts.width"]["over the limit of columns is refused at once"] = function()
+  local message = "too large to draw (1000000000 columns)"
+  eq({ mermaid.render("kanban\na", { width = 1e9 }) }, { nil, { kind = "too_large", message = message } })
+end
+
+T["opts.width"]["may be any number that Lua has"] = function()
+  local source = "kanban\na\nb\nc"
+  for _, width in ipairs({ 2 ^ 31, 2 ^ 53, 2 ^ 63, 1e300 }) do
+    local _, err = mermaid.render(source, { width = width })
+    eq(err and err.kind, "too_large")
+  end
+end
+
+T["opts.width"]["changes no diagram of another type"] = function()
+  for _, source in ipairs({
+    "flowchart LR\nA[Some text] --> B[More text]",
+    "sequenceDiagram\nA->>B: Some text",
+    "treeView\nSome text ## that is long",
+  }) do
+    local diagram = mermaid.render(source)
+    eq(diagram ~= nil, true)
+    eq(mermaid.render(source, { width = 20 }), diagram)
+    eq(mermaid.render(source, { width = 1 }), diagram)
+  end
+end
+
+T["opts.width"]["with a bad value is an error of the caller"] = function()
+  local cases = {
+    { 0, "0" },
+    { -1, "-1" },
+    { 1.5, "1.5" },
+    { "80", '"80"' },
+    { false, "false" },
+    { math.huge, "inf" },
+  }
+  for _, case in ipairs(cases) do
+    -- For a bad diagram and a type that ignores it too, and where the call is: in this file.
+    for _, source in ipairs({ BOARD, "graph TD\nA", "nonsense" }) do
+      local ok, err = pcall(function()
+        local diagram = mermaid.render(source, { width = case[1] })
+        return diagram
+      end)
+      eq(ok, false)
+      local message = tostring(err):match("^.*test_kanban%.lua:%d+: mermaid_text: (.*)$")
+      eq(message, "opts.width must be a positive integer, not " .. case[2])
+    end
+  end
+end
+
+return T

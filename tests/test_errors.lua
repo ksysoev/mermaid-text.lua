@@ -12,6 +12,8 @@ local c4 = require("mermaid_text.c4")
 local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
+local kanban = require("mermaid_text.kanban")
+local kanban_layout = require("mermaid_text.kanban_layout")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
@@ -141,6 +143,11 @@ local KINDS = {
   { "a treeView that skips a level", "treeView\na\n b\n   c", "syntax" },
   { "a treeView without entries", "treeView", "syntax" },
   { "a treeView of too many entries", "treeView" .. ("\na"):rep(501), "too_large" },
+  { "a kanban board with a markdown text", 'kanban\na["`b`"]', "unsupported" },
+  { "a kanban board that does not parse", "kanban\na[b", "syntax" },
+  { "a kanban board without columns", "kanban", "syntax" },
+  { "a kanban board of too many tasks", "kanban\na" .. ("\n b"):rep(201), "too_large" },
+  { "a kanban board of too many columns", "kanban\na\nb\nc\nd\ne\nf\ng\nh", "too_large" },
   { "an ER diagram with a subgraph", "erDiagram\nsubgraph a\nb\nend", "unsupported" },
   { "an ER diagram that does not parse", "erDiagram\na ||-- b", "syntax" },
   { "an entity that is not closed", "erDiagram\na {", "syntax" },
@@ -206,6 +213,8 @@ local THROWS = {
   { "the C4 parser", c4, "parse", "C4Context\nPerson(a, b)" },
   { "the use case parser", usecase, "parse", "usecase\nactor A" },
   { "the treeView parser", treeview, "parse", "treeView\na" },
+  { "the kanban parser", kanban, "parse", "kanban\na" },
+  { "the kanban layout", kanban_layout, "draw", "kanban\na" },
   { "the ER parser", er, "parse", "erDiagram\na" },
   { "the architecture parser", architecture, "parse", "architecture\nservice a" },
   { "the architecture layout", architecture_layout, "draw", "architecture\nservice a" },

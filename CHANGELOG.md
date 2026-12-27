@@ -41,6 +41,11 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws mindmaps (`mindmap`): a tree that grows to the right from its root, with every shape of node. The limits are
   `nodes`, `rows` and `columns` in `opts.limits.mindmap`. The [support matrix](docs/support.md#mindmaps) says what is
   ignored.
+- Draws kanban boards (`kanban`): columns of equal width side by side, with a box for each task and its ticket, assignee
+  and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
+  `columns` in `opts.limits.kanban`.
+- `opts.width` sets the width in cells that the drawing of a scaled type fills, 80 by default. Kanban boards are the first
+  such type; the others ignore it.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's

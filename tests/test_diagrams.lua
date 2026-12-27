@@ -16,7 +16,7 @@ T["draws"] = MiniTest.new_set()
 for _, sample in ipairs(samples) do
   T["draws"][sample.name] = function()
     local expected = vim.split(sample.drawing, "\n")
-    for _, opts in ipairs({ {}, { measure = neovim } }) do
+    for _, opts in ipairs({ { width = sample.width }, { width = sample.width, measure = neovim } }) do
       local diagram, err = mermaid.render(sample.source, opts)
       eq(err, nil)
       eq(assert(diagram).lines, expected)
