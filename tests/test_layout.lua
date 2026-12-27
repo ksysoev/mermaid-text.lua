@@ -2928,7 +2928,7 @@ T["render()"]["gives the reason a text is not drawn"] = function()
 end
 
 T["render()"]["does not draw another diagram type or an empty block"] = function()
-  eq({ render('pie\n  "Dogs" : 3') }, { nil, { kind = "unsupported", message = '"pie" is not supported' } })
+  eq({ render("sankey\nDogs,Cats,3") }, { nil, { kind = "unsupported", message = '"sankey" is not supported' } })
   eq({ render("") }, { nil, { kind = "syntax", message = "the diagram is empty" } })
 end
 
@@ -3086,7 +3086,7 @@ end
 
 T["render()"]["lists the diagram types it draws"] = function()
   -- The other types have specs of their own.
-  eq(#mermaid.TYPES, 24)
+  eq(#mermaid.TYPES, 25)
   eq(mermaid.TYPES[1].name, "flowchart")
   eq(mermaid.TYPES[1].keywords, { "flowchart", "graph" })
 end

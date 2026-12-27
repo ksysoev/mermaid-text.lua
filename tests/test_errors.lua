@@ -33,6 +33,8 @@ local mindmap = require("mermaid_text.mindmap")
 local mindmap_layout = require("mermaid_text.mindmap_layout")
 local packet = require("mermaid_text.packet")
 local packet_layout = require("mermaid_text.packet_layout")
+local pie = require("mermaid_text.pie")
+local pie_layout = require("mermaid_text.pie_layout")
 local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
@@ -228,6 +230,13 @@ local KINDS = {
   { "a cynefin diagram of too many items", "cynefin\nclear" .. (' "a"'):rep(201), "too_large" },
   { "a cynefin diagram of too many transitions", "cynefin" .. ("\nclear --> complex"):rep(101), "too_large" },
   { "a cynefin diagram of too many rows", 'cynefin\nclear "' .. ("a "):rep(20000) .. '"', "too_large" },
+  { "a pie chart that does not parse", "pie\na: 1", "syntax" },
+  { "a pie chart with a value of zero", 'pie\n"a": 0', "syntax" },
+  { "a pie chart with a negative value", 'pie\n"a": -1', "syntax" },
+  { "a pie chart without slices", "pie", "syntax" },
+  { "a pie chart with a block of YAML in it", 'pie\n---\na: b\n---\n"a": 1', "unsupported" },
+  { "a pie chart with a value too large for a number", 'pie\n"a": ' .. ("9"):rep(400), "too_large" },
+  { "a pie chart of too many rows", "pie\ntitle " .. ("a "):rep(40000) .. '\n"a": 1', "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
@@ -305,6 +314,8 @@ local THROWS = {
   { "the packet layout", packet_layout, "draw", 'packet\n0: "a"' },
   { "the cynefin parser", cynefin, "parse", "cynefin" },
   { "the cynefin layout", cynefin_layout, "draw", "cynefin" },
+  { "the pie parser", pie, "parse", 'pie\n"a": 1' },
+  { "the pie layout", pie_layout, "draw", 'pie\n"a": 1' },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
@@ -365,7 +376,7 @@ local UNTYPED = {
   { "a blank source", " \n\t\n\194\160", "syntax", "the diagram is empty" },
   { "a source of only comments", "%% one\n\n  %% two", "syntax", "the diagram is empty" },
   { "an unknown first word", "\nfoo bar", "unsupported", '"foo" is not supported' },
-  { "a type not drawn yet", "%% x\npie title Pets", "unsupported", '"pie" is not supported' },
+  { "a type not drawn yet", "%% x\nsankey\na,b,1", "unsupported", '"sankey" is not supported' },
   { "a long first word", ("x"):rep(30), "unsupported", '"' .. ("x"):rep(20) .. '…" is not supported' },
   { "a word with an alias's end", "foo-beta TD", "unsupported", '"foo-beta" is not supported' },
   {
@@ -395,6 +406,7 @@ for _, case in ipairs(UNTYPED) do
       ishikawa,
       packet,
       cynefin,
+      pie,
       journey,
       eventmodeling,
     }) do

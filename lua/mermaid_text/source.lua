@@ -19,7 +19,8 @@
 --- In an architecture diagram quotes, `'` too, and brackets hold text, but not its lines (`a:R -- L:b`).
 --- In a use case diagram and a kanban board only comments on a line of their own are taken out: their parsers, which
 --- know where a statement ends and what is a label, a stereotype or metadata, skip those after a statement.
---- In a git graph, a packet and a cynefin diagram only quotes hold text, `'` too, with escapes and over several lines.
+--- In a git graph, a packet or a cynefin diagram and a pie chart only quotes hold text, `'` too, with escapes and over
+--- several lines.
 --- In an Ishikawa diagram, whose lines are all text, only comments on a line of their own are taken out, or right after
 --- the first word, and `accTitle` and `accDescr` are text too.
 --- In a JSON or a YAML diagram nothing is taken out below the line of the keyword: its parser, which knows where the
@@ -70,9 +71,9 @@ local CLOSERS = {
 ---of an ER diagram, among those of a C4 diagram, among those of a use case diagram or a kanban board, among those of an
 ---architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
 ---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
----graph, among those of a packet diagram, among those of a cynefin diagram, among the lines of an Ishikawa diagram, or among
----those of a JSON, a YAML or an event modeling diagram.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"causes"|"values"
+---graph, among those of a packet diagram, among those of a cynefin diagram, among those of a pie chart, among the lines of
+---an Ishikawa diagram, or among those of a JSON, a YAML or an event modeling diagram.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"slices"|"causes"|"values"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
@@ -87,6 +88,7 @@ local PLACE_WORDS = {
   commits = { "gitGraph", "gitGraph:" },
   fields = { "packet" },
   domains = { "cynefin", "cynefin:", "cynefin-beta:" },
+  slices = { "pie" },
   causes = { "ishikawa" },
   values = { "json", "yaml", "eventmodeling" },
 }
@@ -99,9 +101,10 @@ local COMMIT_WORDS =
 ---The places where only quotes hold text, which may be on several lines, and where a statement may be on the line of the
 ---first word.
 ---@type mermaid_text.source.Place[]
-local QUOTED_PLACES = { "commits", "fields", "domains" }
+local QUOTED_PLACES = { "commits", "fields", "domains", "slices" }
 
----Where the reading of a git graph, a packet or a cynefin diagram is, whose quoted texts may be on several lines.
+---Where the reading of a git graph, a packet or a cynefin diagram or a pie chart is, whose quoted texts may be on several
+---lines.
 ---@class mermaid_text.source.Quotes
 ---@field allowed boolean whether a quote opens a text in what is being read: a statement, or in a cynefin diagram a line
 ---@field open? string the quote that opened the text being read
@@ -132,11 +135,15 @@ function M.is_keyword(word, keywords)
   return util.contains(keywords, word) or util.contains(keywords, (word:gsub("%-beta$", "")))
 end
 
----The first word in `text`. The keyword of a cynefin diagram ends with its `:`, and before a comment.
+---The first word in `text`. The keyword of a cynefin diagram ends with its `:`, and before a comment, as that of a pie
+---chart does.
 ---@param text string without white space before it
 ---@return string|nil
 local function first_word(text)
-  return text:match("^cynefin[%w%-]*:") or text:match("^(cynefin[%w%-]*)%%%%") or text:match("^[^%s;]+")
+  return text:match("^cynefin[%w%-]*:")
+    or text:match("^(cynefin[%w%-]*)%%%%")
+    or text:match("^(pie)%%%%")
+    or text:match("^[^%s;]+")
 end
 
 ---The position of the first character at `pos` or after it that is no white space, no-break spaces
@@ -582,6 +589,10 @@ local function after_header(text, place)
   elseif place == "domains" then
     local first = Text.skip_blanks(text, 1)
     return (Text.skip_blanks(text, text:match("^cynefin[%w%-]*:?()", first) or first))
+  elseif place == "slices" then
+    local first = Text.skip_blanks(text, 1)
+    first = Text.skip_blanks(text, text:match("^pie[%w%-]*()", first) or first)
+    return (Text.skip_blanks(text, text:match("^showData()", first) or first))
   end
   local start = skip_spaces(text, 1)
   start = text:match("^gitGraph[%w%-]*%s*:?%s*()", start) or start
@@ -619,8 +630,8 @@ local function find_in_domains(line, pos)
   end
 end
 
----The first thing in `line` of a git graph, a packet or a cynefin diagram that draws nothing in any type. Only quotes
----hold text there, double or single ones, with a `\` before a quote that is part of it.
+---The first thing in `line` of a git graph, a packet or a cynefin diagram or a pie chart that draws nothing in any type. Only
+---quotes hold text there, double or single ones, with a `\` before a quote that is part of it.
 ---@param line string
 ---@param kept string what is kept of what was before `line` on its line
 ---@param quotes mermaid_text.source.Quotes changed in place
@@ -643,6 +654,9 @@ local function find_skipped_after_quotes(line, kept, quotes, place)
     if place == "fields" then
       -- Those that start with a number have a label. In a title, an apostrophe opens none.
       quotes.allowed = line:find("^[%d%+]", statement) ~= nil
+    elseif place == "slices" then
+      -- Those that start with their label.
+      quotes.allowed = line:find("^[\"']", statement) ~= nil
     elseif place == "domains" then
       quotes.allowed = not Text.STYLING_WORDS[line:match("^%a*", (Text.skip_decorations(line, statement)))]
     else
@@ -809,7 +823,7 @@ end
 ---@param lines string[] gets a line for each line read
 ---@param lnum integer
 ---@param place mermaid_text.source.Place
----@param quotes mermaid_text.source.Quotes of a git graph, a packet or a cynefin diagram, changed in place
+---@param quotes mermaid_text.source.Quotes of a git graph, a packet or a cynefin diagram or a pie chart, changed in place
 ---@return integer|nil last the last line read
 ---@return mermaid_text.Error|nil err
 local function read_line(raw, lines, lnum, place, quotes)

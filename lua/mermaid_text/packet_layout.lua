@@ -19,7 +19,6 @@ local M = {}
 local ROW_BITS = 32
 -- A width over any limit, and still one that every Lua counts with exactly: with a larger one the sums may overflow.
 local MAX_WIDTH = 2 ^ 31
-local ELLIPSIS = "…"
 
 ---The part of a field that is in one row.
 ---@class mermaid_text.packet.Piece
@@ -31,30 +30,6 @@ local ELLIPSIS = "…"
 ---@class mermaid_text.packet.Number
 ---@field x integer
 ---@field text string
-
----`text`, cut with an ellipsis when it is wider than `room`; empty when not even that fits.
----@param text string one line
----@param room integer in cells
----@param measure mermaid_text.Measure
----@return string
-local function cut(text, room, measure)
-  if measure.width(text) <= room then
-    return text
-  end
-  local left = room - measure.width(ELLIPSIS)
-  if left < 0 then
-    return ""
-  end
-  local kept = {}
-  for _, char in ipairs(measure.chars(text)) do
-    left = left - measure.width(char)
-    if left < 0 then
-      break
-    end
-    kept[#kept + 1] = char
-  end
-  return Text.trim(table.concat(kept)) .. ELLIPSIS
-end
 
 ---The fields split at the ends of the rows.
 ---@param fields mermaid_text.packet.Field[]
@@ -137,7 +112,7 @@ local function draw_piece(canvas, piece, y, bit_width, measure, labels)
     canvas:line(right, y, right, y + 2, "node")
   end
   local room = right - left - 1
-  local label = labels[room] or cut(piece.field.label, room, measure)
+  local label = labels[room] or Text.cut(piece.field.label, room, measure)
   labels[room] = label
   canvas:text(left + 1 + math.floor((room - measure.width(label)) / 2), y + 1, label, "text")
 end

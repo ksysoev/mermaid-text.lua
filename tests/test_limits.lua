@@ -1,8 +1,8 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
--- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua and
--- tests/test_cynefin.lua.
+-- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua,
+-- tests/test_cynefin.lua and tests/test_pie.lua.
 
 local MiniTest = require("mini.test")
 
@@ -46,6 +46,7 @@ local DEFAULTS = {
   json = { depth = 20, nodes = 500, text = 80, columns = 700 },
   yaml = { depth = 20, nodes = 500, text = 80, columns = 700 },
   eventmodeling = { frames = 200, links = 400, rows = 1000, columns = 700 },
+  pie = { slices = 500, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -246,6 +247,9 @@ local CASES = {
   { "cynefin", "transitions", "cynefin\nclear --> complex\nclear --> complex", 2, "2 transitions" },
   { "cynefin", "rows", "cynefin\ntitle a\nclear --> complex", 12, "12 rows" },
   { "cynefin", "columns", "cynefin", 80, "80 columns" },
+  { "pie", "slices", 'pie\n"a": 1\n"b": 2', 2, "2 slices" },
+  { "pie", "rows", 'pie title a\n"b": 1\n"c": 1', 3, "3 rows" },
+  { "pie", "columns", 'pie\n"a": 1', 80, "80 columns" },
   { "timeline", "periods", "timeline\na\nsection b\nc", 2, "2 periods" },
   { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
   { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },
@@ -318,7 +322,7 @@ T["opts.limits"]["with an unknown name or a bad value is an error of the caller"
     { { flowchart = { nodez = 1 } }, "opts.limits.flowchart.nodez: no such limit" },
     { { flowchart = { rows = 1 } }, "opts.limits.flowchart.rows: no such limit" },
     { { flowchart = { 1 } }, "opts.limits.flowchart.1: no such limit" },
-    { { pie = {} }, "opts.limits.pie: no such diagram type" },
+    { { sankey = {} }, "opts.limits.sankey: no such diagram type" },
     -- A keyword is not the name of the type.
     { { graph = { nodes = 1 } }, "opts.limits.graph: no such diagram type" },
     { { { nodes = 1 } }, "opts.limits.1: no such diagram type" },
