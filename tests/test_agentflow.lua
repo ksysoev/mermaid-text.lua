@@ -1,0 +1,474 @@
+-- The agentflow diagrams: the parser (lua/mermaid_text/agentflow.lua) and what render() draws of it. The
+-- examples of Mermaid's documentation are in tests/diagram_samples.lua.
+
+local MiniTest = require("mini.test")
+
+local agentflow = require("mermaid_text.agentflow")
+local check = require("tests.check")
+local mermaid = require("mermaid_text")
+local neovim = require("tests.neovim_measure")
+local read = require("mermaid_text.source").read
+
+local eq = MiniTest.expect.equality
+
+local T = MiniTest.new_set()
+
+local function source_of(body)
+  return "agentflow\n" .. body
+end
+
+-- The graph of a diagram, `body` being its lines after the keyword.
+local function parse(body)
+  local source = assert(read(source_of(body), neovim))
+  local graph, err = agentflow.parse(source.lines, neovim)
+  assert(graph, err and err.message)
+  eq(check.problem(graph), nil)
+  return graph
+end
+
+local function render(body)
+  return mermaid.render(source_of(body), { measure = neovim })
+end
+
+local function lines_of(body)
+  local diagram, err = render(body)
+  return assert(diagram, err and err.message).lines
+end
+
+-- The nodes of a graph as "id shape label", the lines of a label joined by "|".
+local function nodes(graph)
+  return vim.tbl_map(function(node)
+    return ("%s %s %s"):format(node.id, node.shape, table.concat(node.label, "|"))
+  end, graph.nodes)
+end
+
+-- The edges of a graph as tests/check.lua writes them: "a>b", "a-xb", "a-b dotted".
+local function edges(graph)
+  return vim.tbl_map(function(edge)
+    local label = edge.label and table.concat(edge.label, "<br>")
+    return check.edge_key(edge.from, edge.to, edge.tail, edge.head, edge.line, label)
+  end, graph.edges)
+end
+
+-- The frames of a graph as "title: its nodes and frames".
+local function frames(graph)
+  return vim.tbl_map(function(subgraph)
+    local inside = vim.list_extend({}, subgraph.nodes)
+    for _, child in ipairs(subgraph.children) do
+      inside[#inside + 1] = "[" .. child.id .. "]"
+    end
+    return table.concat(subgraph.title, " ") .. ": " .. table.concat(inside, " ")
+  end, graph.subgraphs)
+end
+
+T["nodes"] = MiniTest.new_set()
+
+T["nodes"]["have a shape for each of the six kinds"] = function()
+  local kinds = { "task", "tool", "input", "decision", "refdoc", "action" }
+  local rows = vim.tbl_map(function(kind)
+    return ("%s@{ shape: %s }"):format(kind, kind)
+  end, kinds)
+  eq(nodes(parse(table.concat(rows, "\n"))), {
+    "task round task",
+    "tool subroutine tool",
+    "input stadium input",
+    "decision rhombus decision",
+    "refdoc cylinder refdoc",
+    "action hexagon action",
+  })
+  -- Each drawn alone, with the same text: no two look the same.
+  local seen = {}
+  for _, kind in ipairs(kinds) do
+    local drawing = table.concat(lines_of(('a["Text"]@{ shape: %s }'):format(kind)), "\n")
+    eq({ kind, seen[drawing] }, { kind, nil })
+    seen[drawing] = kind
+  end
+end
+
+T["nodes"]["are tasks without a kind, whatever the removed shape"] = function()
+  eq(nodes(parse('a\nb["B"]\nc(C)\nd([D])\ne((E))\nf[(F)]\ng@{ shape: stadium }\nh@{ shape: rect }')), {
+    "a round a",
+    "b round B",
+    "c round C",
+    "d round D",
+    "e round E",
+    "f round F",
+    "g round g",
+    "h round h",
+  })
+end
+
+T["nodes"]["take a kind from their brackets"] = function()
+  eq(
+    nodes(parse('a{"A"}\nb{{B}}\nc[[C]]\nd[/D/]\ne[/"a / b"/]')),
+    { "a rhombus A", "b hexagon B", "c subroutine C", "d stadium D", "e stadium a / b" }
+  )
+end
+
+T["nodes"]["take a kind from Mermaid's names of its shape"] = function()
+  local body =
+    "a@{ shape: diamond }\nb@{ shape: hex }\nc@{ shape: subproc }\nd@{ shape: lean-right }\ne@{ shape: lin-doc }"
+  eq(nodes(parse(body)), { "a rhombus a", "b hexagon b", "c subroutine c", "d stadium d", "e cylinder e" })
+end
+
+T["nodes"]["may have dashes and dots in their id"] = function()
+  local graph = parse("my-task --> a.b\na-.-b-c\na/b--xc")
+  eq(edges(graph), { "my-task>a.b", "a-b-c dotted", "a/b-xc" })
+end
+
+T["nodes"]["may have an id that starts with a keyword"] = function()
+  eq(edges(parse("flows --> ending\nglobals --> connectors\ndirection --> styled")), {
+    "flows>ending",
+    "globals>connectors",
+    "direction>styled",
+  })
+end
+
+T["links"] = MiniTest.new_set()
+
+T["links"]["are of three kinds, each drawn its own way"] = function()
+  eq(edges(parse("a --> b\na --x b\na -.- b")), { "a>b", "a-xb", "a-b dotted" })
+  eq(lines_of("a --> b"), {
+    "╭───╮",
+    "│ a │",
+    "╰─┬─╯",
+    "  │",
+    "  ▼",
+    "╭───╮",
+    "│ b │",
+    "╰───╯",
+  })
+  eq(lines_of("a --x b"), {
+    "╭───╮",
+    "│ a │",
+    "╰─┬─╯",
+    "  │",
+    "  ×",
+    "╭───╮",
+    "│ b │",
+    "╰───╯",
+  })
+  eq(lines_of("a -.- b"), {
+    "╭───╮",
+    "│ a │",
+    "╰─┬─╯",
+    "  ┆",
+    "  ┆",
+    "╭─┴─╮",
+    "│ b │",
+    "╰───╯",
+  })
+end
+
+T["links"]["have a text in them or between bars"] = function()
+  local body = 'a -- yes --> b\na -- "x --> y" --x b\na -->|no| b\na -.-|see| b\na --o k--> b'
+  eq(edges(parse(body)), {
+    'a>b "yes"',
+    'a-xb "x --> y"',
+    'a>b "no"',
+    'a-b dotted "see"',
+    'a>b "o k"',
+  })
+end
+
+T["links"]["make chains and join groups"] = function()
+  eq(edges(parse("a --> b & c --x d")), { "a>b", "a>c", "b-xd", "c-xd" })
+end
+
+T["links"]["may be longer"] = function()
+  local graph = parse("a ---> b\nb -..- c\nc -- x ----> d")
+  eq(
+    vim.tbl_map(function(edge)
+      return edge.length
+    end, graph.edges),
+    { 2, 2, 3 }
+  )
+end
+
+T["links"]["may have an id, which takes metadata"] = function()
+  local graph = parse("a e1@--> b\nb e2@-- x --x c\ne1@{ animate: true }\ne2@{ curve: linear }")
+  eq(edges(graph), { "a>b", 'b-xc "x"' })
+  eq(#graph.nodes, 3)
+end
+
+T["metadata"] = MiniTest.new_set()
+
+-- The fragments of the documentation page.
+T["metadata"]["is read on one line and on several"] = function()
+  local body = [[
+researcher@{ model: "claude-sonnet-4-20250514", instruction: "Research and cite sources." }
+fetch@{
+  shape: tool
+  params: "city :: String"
+  returns: "Report"
+  retry: 2
+}
+research["Research the topic"]
+]]
+  eq(
+    nodes(parse(body)),
+    { "researcher round researcher", "fetch subroutine fetch", "research round Research the topic" }
+  )
+end
+
+-- { what, the metadata, the shape and the label of the node }
+local METADATA = {
+  { "an empty block", "@{}", "round a" },
+  { "JSON", '@{ "shape": "tool", "label": "A, B" }', "subroutine A, B" },
+  { "single quotes", "@{ shape: 'tool', label: 'it''s' }", "subroutine it's" },
+  { "a brace in quotes", '@{ note: "}", shape: tool }', "subroutine a" },
+  { "a comma and a key in quotes", '@{ note: "x, shape: task", shape: tool }', "subroutine a" },
+  { "a list", "@{ tags: [x, shape: task], shape: tool }", "subroutine a" },
+  { "an apostrophe in a word", "@{ note: don't, shape: tool }", "subroutine a" },
+  { "commas at the ends of lines", '@{\n  shape: tool,\n  label: "A",\n}', "subroutine A" },
+  { "a comma in a text on several lines", "@{\n  label: A, B\n  shape: tool\n}", "subroutine A, B" },
+  { "keys of a mapping", "@{\n  shape: tool\n  config:\n    shape: task\n    label: B\n}", "subroutine a" },
+  { "a text on the lines below its key", "@{\n  note: |\n    shape: task\n  shape: tool\n}", "subroutine a" },
+  { "a comment of YAML", "@{\n  shape: tool # a kind\n}", "subroutine a" },
+  { "a quoted text over two lines", '@{ label: "A\n  B", shape: tool }', "subroutine A|B" },
+  { "no value", "@{ label: null, shape: }", "round a" },
+  { "two blocks", "@{ shape: tool }@{ label: A }", "subroutine A" },
+  { "a pictogram", '@{ icon: "fa:star", img: "https://example.com/a.png", w: 60, view: collapsed }', "round a" },
+}
+
+for _, case in ipairs(METADATA) do
+  T["metadata"]["may have " .. case[1]] = function()
+    eq(nodes(parse("a" .. case[2])), { "a " .. case[3] })
+  end
+end
+
+T["metadata"]["may be followed by a link, a node or a statement"] = function()
+  local body = "a@{\n  shape: tool\n} --> b@{ shape: input } & c; d"
+  local graph = parse(body)
+  eq(nodes(graph), { "a subroutine a", "b stadium b", "c round c", "d round d" })
+  eq(edges(graph), { "a>b", "a>c" })
+end
+
+T["metadata"]["keeps the line numbers of what follows"] = function()
+  eq({ render("a@{\n  shape: tool\n} ==> b") }, {
+    nil,
+    { kind = "syntax", message = 'line 4: cannot parse "==> b"' },
+  })
+end
+
+T["containers"] = MiniTest.new_set()
+
+T["containers"]["are frames, which nest"] = function()
+  local graph = parse('flow team["The Team"]\nflow writer\na --> b\nend\nc\nend\nd')
+  eq(frames(graph), { "The Team: c [writer]", "writer: a b" })
+  eq(#graph.nodes, 4)
+end
+
+T["containers"]["may be linked"] = function()
+  local body = "flow x\na\nend\nflow y\nb\nend\nx --> y\nx -.- c\nc --x b"
+  eq(edges(parse(body)), { "x>y", "c-x dotted", "c-xb" })
+end
+
+T["containers"]["may be linked before they are declared"] = function()
+  local graph = parse("c --> x\nflow x\na\nend")
+  eq({ edges(graph), frames(graph), #graph.nodes }, { { "c>x" }, { "x: a" }, 2 })
+end
+
+T["containers"]["may have a name of several words, or in quotes"] = function()
+  eq(frames(parse('flow Content Team\na\nend\nflow "My team"[X]\nb\nend')), { "Content Team: a", "X: b" })
+end
+
+T["containers"]["have the nodes that they name first"] = function()
+  eq(frames(parse("flow x\na --> b\nend\nflow y\nb --> c\nend")), { "x: a b", "y: c" })
+end
+
+T["containers"]["take in one that they name"] = function()
+  eq(frames(parse("flow x\na\nend\nflow y\nx\nb\nend")), { "y: b [x]", "x: a" })
+end
+
+T["containers"]["that name each other are nested one way"] = function()
+  eq(frames(parse("flow x\na\ny\nend\nflow y\nb\nx\nend")), { "y: b [x]", "x: a" })
+end
+
+T["containers"]["of one name are one"] = function()
+  eq(frames(parse('flow x["One"]\na\nend\nflow x["Two"]\nb\nend')), { "Two: a b" })
+end
+
+T["containers"]["take the place of a node of their name"] = function()
+  local graph = parse('x["Node"]@{ shape: tool }\nflow x["Flow"]\na\nend\nx["Node"] --> b')
+  eq({ frames(graph), nodes(graph) }, { { "Flow: a" }, { "a round a", "b round b" } })
+end
+
+T["containers"]["with nothing in them are nodes"] = function()
+  local graph = parse('flow x["X"]\nflow y["Y"]\nend\nend\nflow z\nend\ny --> z')
+  eq({ frames(graph), nodes(graph), edges(graph) }, { { "X: y" }, { "y rect Y", "z rect z" }, { "y>z" } })
+end
+
+T["global"] = MiniTest.new_set()
+
+T["global"]["keeps its nodes out of the containers, before and after it"] = function()
+  local body = "flow x\na -.- g\nend\nflow y\nglobal\ng@{ shape: refdoc }\nend\nb -.- g\nend\nflow z\nc -.- g\nend"
+  local graph = parse(body)
+  eq(frames(graph), { "x: a", "y: b", "z: c" })
+  eq(graph:subgraph_of("g"), nil)
+end
+
+T["global"]["keeps a container at the top"] = function()
+  eq(frames(parse("flow x\na\nglobal\nflow y\nb\nend\nend\nend")), { "x: a", "y: b" })
+end
+
+T["collapsed containers"] = MiniTest.new_set()
+
+local COLLAPSED = [[
+start --> plan
+flow worker["Worker"]
+  plan --> act
+  act --> act
+end
+act --x done
+worker -.- done
+]]
+
+T["collapsed containers"]["are a node, where the links to what is in them end"] = function()
+  local graph = parse(COLLAPSED .. "worker@{ view: collapsed }")
+  eq(frames(graph), {})
+  eq(nodes(graph), { "start round start", "worker rect Worker", "done round done" })
+  -- `plan --> act` is inside; the loop is kept, as in Mermaid.
+  eq(edges(graph), { "start>worker", "worker>worker", "worker-xdone", "done-worker dotted" })
+end
+
+T["collapsed containers"]["are drawn with their name only"] = function()
+  local diagram = table.concat(lines_of('flow f["Research"]@{ view: "collapsed" }\na --> b\nend'), "\n")
+  eq(diagram, "┌──────────┐\n│ Research │\n└──────────┘")
+end
+
+T["collapsed containers"]["hide the containers in them, collapsed or not"] = function()
+  local body = "flow top\nflow outer\nflow inner\na\nend\ninner@{ view: collapsed }\nflow open\nb\nend\nend\nc\nend\n"
+    .. "outer@{ view: collapsed }\nc --> a\nc --x b\ninner --> open"
+  local graph = parse(body)
+  eq(frames(graph), { "top: outer c" })
+  eq(edges(graph), { "c>outer", "c-xouter" })
+end
+
+T["collapsed containers"]["may be opened again"] = function()
+  eq(frames(parse("flow f@{ view: collapsed }\na\nend\nf@{ view: expanded }")), { "f: a" })
+  eq(nodes(parse("flow f@{ view: collapsed }\na\nend\nf@{ model: x }")), { "f rect f" })
+end
+
+T["connectors"] = MiniTest.new_set()
+
+T["connectors"]["are nodes, whose metadata is ignored"] = function()
+  local body = 'connector github["GitHub API"]\ngithub@{ protocol: "http", shape: tool, label: X }\n'
+    .. 'connector slack@{ protocol: "http" }\na@{ connectorRef: "github.create" } --> slack'
+  eq(nodes(parse(body)), { "github round GitHub API", "slack round slack", "a round a" })
+end
+
+T["connectors"]["take the place of a node"] = function()
+  eq(nodes(parse('a["A"]@{ shape: tool }\nconnector a')), { "a round a" })
+  eq(nodes(parse('connector a["A"]\nconnector a')), { "a round A" })
+end
+
+T["styling"] = MiniTest.new_set()
+
+T["styling"]["is read and ignored"] = function()
+  local body = [[
+a:::hot --> b:::my-class@{ shape: tool }
+flow f["F"]
+  c
+end
+classDef hot fill:#f96,stroke:#333,stroke-width:4px;
+classDef default fill:#fff
+class a,b hot
+style f fill:#bbf
+style a fill:#bbf
+linkStyle 0 stroke:#f00,color:red
+linkStyle default interpolate basis stroke:#f00
+click a callback "Tip"
+click b call open("a", 1)
+click c "https://example.com" "Open; now" _blank
+click c href "https://example.com"
+]]
+  local graph = parse(body)
+  eq(nodes(graph), { "a round a", "b subroutine b", "c round c" })
+  eq(edges(graph), { "a>b" })
+  eq(frames(graph), { "F: c" })
+end
+
+T["header"] = MiniTest.new_set()
+
+T["header"]["has a direction, also after the beta keyword"] = function()
+  for source, direction in pairs({
+    ["agentflow"] = "TB",
+    ["agentflow TD"] = "TB",
+    ["agentflow-beta LR"] = "LR",
+    ["agentflow BT;"] = "BT",
+    ["agentflow RL"] = "RL",
+  }) do
+    local graph = assert(agentflow.parse({ source, "a" }, neovim), source)
+    eq({ source, graph.direction }, { source, direction })
+  end
+end
+
+T["header"]["may come after front matter, whose title is drawn"] = function()
+  local diagram =
+    assert(mermaid.render("---\ntitle: Team\nconfig:\n  layout: elk\n---\nagentflow\na", { measure = neovim }))
+  eq(diagram.lines[1], "Team")
+end
+
+T["errors"] = MiniTest.new_set()
+
+-- { the lines after the keyword, kind, message }
+local ERRORS = {
+  { "a\ndirection LR", "unsupported", "line 3: direction statements are not supported yet" },
+  { "flow f\ndirection TB\na\nend", "unsupported", "line 3: direction statements are not supported yet" },
+  { "a>flag]", "unsupported", "line 2: node shapes are not supported yet" },
+  { "a[/x\\]", "unsupported", "line 2: node shapes are not supported yet" },
+  { "a(((x)))", "unsupported", "line 2: node shapes are not supported yet" },
+  { 'a["`**x**`"]', "unsupported", "line 2: markdown strings are not supported yet" },
+  { 'a -- "`x`" --> b', "unsupported", "line 2: markdown strings are not supported yet" },
+  { 'a -->|"`x`"| b', "unsupported", "line 2: markdown strings are not supported yet" },
+  { 'flow f["`x`"]\na\nend', "unsupported", "line 2: markdown strings are not supported yet" },
+  { 'a@{\nlabel: "`x`"\n}', "unsupported", "line 2: markdown strings are not supported yet" },
+  { "a@{ label: x, labelType: markdown }", "unsupported", "line 2: markdown strings are not supported yet" },
+  { "a@{ shape: cloud }", "unsupported", 'line 2: the node shape "cloud" is not supported yet' },
+  { 'a[" "]', "unsupported", "line 2: a node has an empty label" },
+  { "flow\na\nend", "unsupported", "line 2: a container has no name" },
+  { "flow f\na\nend\nf --> f", "unsupported", "line 5: links from a container to itself are not supported yet" },
+  {
+    "flow f\na --> f\nend",
+    "unsupported",
+    "line 3: links between a container and what is in it are not supported yet",
+  },
+  { "a@{ shape: Tool }", "syntax", 'line 2: "Tool" is no node shape' },
+  { "b\na@{\nshape: tool", "syntax", "line 3: `@{` is not closed" },
+  { 'a@{ x: "}\nb', "syntax", "line 2: `@{` is not closed" },
+  { "a ==> b", "syntax", 'line 2: cannot parse "==> b"' },
+  { "a -.-> b", "syntax", 'line 2: cannot parse "> b"' },
+  { "a --- b", "syntax", 'line 2: cannot parse "--- b"' },
+  { "a --o b", "syntax", 'line 2: cannot parse "--o b"' },
+  { "a -->", "syntax", "line 2: a link has no node after it" },
+  { "a b", "syntax", 'line 2: cannot parse "b"' },
+  { "a --> end", "syntax", 'line 2: cannot parse "end"' },
+  { "a --> flow", "syntax", 'line 2: cannot parse "flow"' },
+  { "flow-1 --> a", "syntax", 'line 2: cannot parse "flow-1 --> a"' },
+  { "global x\nend", "syntax", 'line 2: cannot parse "global x"' },
+  { "connector", "syntax", 'line 2: cannot parse "connector"' },
+  { "connector a b[", "syntax", 'line 2: cannot parse "["' },
+  { "flow f[]\na\nend", "syntax", 'line 2: cannot parse "[]"' },
+  { "a\nend", "syntax", "line 3: `end` without a container" },
+  { "a\nflow f\nb", "syntax", "line 3: a container is not closed" },
+  { "global\nb", "syntax", "line 2: a `global` block is not closed" },
+}
+
+for _, case in ipairs(ERRORS) do
+  T["errors"]["for " .. vim.inspect(case[1])] = function()
+    eq({ render(case[1]) }, { nil, { kind = case[2], message = case[3] } })
+  end
+end
+
+T["errors"]["stop at the first link too many"] = function()
+  local names = {}
+  for index = 1, 1000 do
+    names[index] = "n" .. index
+  end
+  local group = table.concat(names, " & ")
+  local _, err = render(group .. " --> x" .. group)
+  eq(err, { kind = "too_large", message = "too large to draw (more than 100 edges)" })
+end
+
+return T

@@ -5,8 +5,9 @@
 -- Neovim's. A text the two measure differently does not belong here: see tests/measure_samples.lua.
 --
 -- The examples are those of Mermaid's documentation (https://mermaid.js.org/syntax/flowchart.html,
--- https://mermaid.js.org/syntax/sequenceDiagram.html, https://mermaid.js.org/syntax/requirementDiagram.html and
--- https://mermaid.js.org/syntax/swimlanes.html, MIT) that use only syntax this package draws. They
+-- https://mermaid.js.org/syntax/sequenceDiagram.html, https://mermaid.js.org/syntax/requirementDiagram.html,
+-- https://mermaid.js.org/syntax/swimlanes.html and https://mermaid.js.org/syntax/agentflow.html, MIT) that use only
+-- syntax this package draws. They
 -- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
 -- code block. The other diagrams are our own.
 
@@ -2912,6 +2913,453 @@ swimlane RL
 │                         └─┘              │
 │                                          │
 └──────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "agentflow example 1",
+    docs = { type = "agentflow", example = 1 },
+    source = [[
+agentflow TB
+  flow reviewer["Review Agent"]
+    changes["Gather changes"]@{ shape: input }
+    analyse["Analyse diff"]@{ shape: task }
+    lint["run_linter"]@{ shape: tool }
+    ok["Clean?"]@{ shape: decision }
+
+    changes --> analyse --> lint --> ok
+  end
+]],
+    drawing = [[
+┌─ Review Agent ─────┐
+│                    │
+│ ╭────────────────╮ │
+│ ( Gather changes ) │
+│ ╰───────┬────────╯ │
+│         │          │
+│         ▼          │
+│  ╭──────────────╮  │
+│  │ Analyse diff │  │
+│  ╰──────┬───────╯  │
+│         │          │
+│         ▼          │
+│  ┌┬────────────┬┐  │
+│  ││ run_linter ││  │
+│  └┴─────┬──────┴┘  │
+│         │          │
+│         ▼          │
+│     ╱────────╲     │
+│     < Clean? >     │
+│     ╲────────╱     │
+│                    │
+└────────────────────┘
+]],
+  },
+  {
+    name = "agentflow example 2",
+    docs = { type = "agentflow", example = 2 },
+    source = [[
+agentflow LR
+  brief["Brief"]@{ shape: input }
+  draft["Draft copy"]@{ shape: task }
+  spellcheck["spell_check"]@{ shape: tool }
+  guide["Style guide"]@{ shape: refdoc }
+  publish["Publish"]@{ shape: action }
+
+  brief --> draft --> spellcheck --> publish
+  draft -.- guide
+]],
+    drawing = [[
+╭───────╮   ╭────────────╮   ┌┬─────────────┬┐    ╱───────╲
+( Brief )──►│ Draft copy ├──►││ spell_check │├──►< Publish >
+╰───────╯   │            ├┄┐ └┴─────────────┴┘    ╲───────╱
+            ╰────────────╯ ┆
+                           ┆  ╭─────────────╮
+                           ┆  ├─────────────┤
+                           └┄┄┤ Style guide │
+                              │             │
+                              ╰─────────────╯
+]],
+  },
+  {
+    name = "agentflow example 3",
+    docs = { type = "agentflow", example = 3 },
+    source = [[
+agentflow TB
+  check["Tests pass?"]@{ shape: decision }
+  ship["Ship it"]@{ shape: action }
+  fix["Fix the build"]@{ shape: task }
+  logs["Build logs"]@{ shape: refdoc }
+
+  check -- yes --> ship
+  check -- no --> fix
+  fix --x check
+  fix -.- logs
+]],
+    drawing = [[
+      ╱─────────────╲
+      < Tests pass? >
+      ╲──────┬──────╱
+             │ ×
+             │ └──────────┐
+     ┌───────┴───────┐    │
+     │               │    │
+    yes              no   │
+     │               │    │
+     │               └┐ ┌─┘
+     ▼                ▼ │
+ ╱───────╲    ╭─────────┴─────╮
+< Ship it >   │ Fix the build │
+ ╲───────╱    ╰───────┬───────╯
+                      ┆
+                      ┆
+                ╭─────┴──────╮
+                ├────────────┤
+                │ Build logs │
+                ╰────────────╯
+]],
+  },
+  {
+    name = "agentflow example 4",
+    docs = { type = "agentflow", example = 4 },
+    source = [[
+agentflow TB
+  flow team["Content Team"]
+    flow researcher["Researcher"]
+      gather["Gather sources"]@{ shape: task }
+    end
+
+    flow writer["Writer"]
+      compose["Compose draft"]@{ shape: task }
+    end
+
+    researcher --> writer
+  end
+]],
+    drawing = [[
+┌─ Content Team ─────────┐
+│                        │
+│ ┌─ Researcher ───────┐ │
+│ │                    │ │
+│ │ ╭────────────────╮ │ │
+│ │ │ Gather sources │ │ │
+│ │ ╰────────────────╯ │ │
+│ │                    │ │
+│ └─────────┬──────────┘ │
+│           │            │
+│           ▼            │
+│ ┌─────────── Writer ─┐ │
+│ │                    │ │
+│ │ ╭───────────────╮  │ │
+│ │ │ Compose draft │  │ │
+│ │ ╰───────────────╯  │ │
+│ │                    │ │
+│ └────────────────────┘ │
+│                        │
+└────────────────────────┘
+]],
+  },
+  {
+    name = "agentflow example 5",
+    docs = { type = "agentflow", example = 5 },
+    source = [[
+agentflow TB
+  global
+    corpus["Shared corpus"]@{ shape: refdoc }
+  end
+
+  flow summariser["Summariser"]
+    summarise["Summarise"]@{ shape: task }
+    summarise -.- corpus
+  end
+
+  flow indexer["Indexer"]
+    index["Build index"]@{ shape: task }
+    index -.- corpus
+  end
+]],
+    drawing = [[
+┌─ Summariser ──┐   ┌─ Indexer ───────┐
+│               │   │                 │
+│ ╭───────────╮ │   │ ╭─────────────╮ │
+│ │ Summarise │ │   │ │ Build index │ │
+│ ╰─────┬─────╯ │   │ ╰──────┬──────╯ │
+│       ┆       │   │        ┆        │
+└───────┆───────┘   └────────┆────────┘
+        └┄┄┄┄┄┄┄┄┄┬┄┄┄┄┄┄┄┄┄┄┘
+                  ┆
+          ╭───────┴───────╮
+          ├───────────────┤
+          │ Shared corpus │
+          ╰───────────────╯
+]],
+  },
+  {
+    name = "agentflow example 6",
+    docs = { type = "agentflow", example = 6 },
+    source = [[
+agentflow TB
+  flow intake["Intake"]
+    receive["Receive request"]@{ shape: input }
+  end
+
+  flow processing["Processing"]
+    validate["Validate"]@{ shape: task }
+    enrich["Enrich"]@{ shape: task }
+    validate --> enrich
+  end
+  processing@{ view: "collapsed" }
+
+  flow output["Output"]
+    publish["Publish"]@{ shape: action }
+  end
+
+  receive --> validate
+  enrich --> publish
+]],
+    drawing = [[
+┌─ Intake ────────────┐
+│                     │
+│ ╭─────────────────╮ │
+│ ( Receive request ) │
+│ ╰────────┬────────╯ │
+│          │          │
+└──────────│──────────┘
+           │
+           ▼
+     ┌────────────┐
+     │ Processing │
+     └─────┬──────┘
+           │
+           │
+    ┌──────│─ Output ─┐
+    │      ▼          │
+    │  ╱───────╲      │
+    │ < Publish >     │
+    │  ╲───────╱      │
+    │                 │
+    └─────────────────┘
+]],
+  },
+  {
+    name = "agentflow example 7",
+    docs = { type = "agentflow", example = 7 },
+    source = [[
+agentflow LR
+  connector github["GitHub API"]
+  github@{ protocol: "http", endpoint: "https://api.github.com" }
+
+  title["Issue title"]@{ shape: input }
+  create["create_issue"]@{ shape: tool, connectorRef: "github.create_issue" }
+
+  title --> create
+]],
+    drawing = [[
+╭────────────╮
+│ GitHub API │
+╰────────────╯
+
+╭─────────────╮   ┌┬──────────────┬┐
+( Issue title )──►││ create_issue ││
+╰─────────────╯   └┴──────────────┴┘
+]],
+  },
+  {
+    name = "agentflow example 8",
+    docs = { type = "agentflow", example = 8 },
+    source = [[
+agentflow TB
+  connector llm["LLM API"]
+  llm@{ protocol: "http", endpoint: "https://api.example.com/chat" }
+
+  flow coffee_team["Coffee Team"]
+    city["city"]@{ shape: input, value: "Stockholm" }
+
+    flow researcher["Researcher"]
+      research["research_location"]@{ shape: tool, params: "city :: String", returns: "Report" }
+      write["write_copy"]@{ shape: tool, connectorRef: "llm.chat", returns: "CoffeeCopy" }
+      city --> research --> write
+    end
+    researcher@{ instruction: "Research the city and draft English coffee copy citing sources." }
+
+    flow designer["Designer"]
+      render["generate_html"]@{ shape: tool, connectorRef: "llm.chat", returns: "String" }
+      brand["Nordic Brand Guide"]@{ shape: refdoc }
+      render -.- brand
+    end
+
+    researcher --> designer
+  end
+]],
+    drawing = [[
+              ┌─ Coffee Team ───────────────┐
+              │                             │
+              │ ┌─ Researcher ────────────┐ │
+              │ │                         │ │
+╭─────────╮   │ │ ╭──────╮                │ │
+│ LLM API │   │ │ ( city )                │ │
+╰─────────╯   │ │ ╰──┬───╯                │ │
+              │ │    └───────┐            │ │
+              │ │            ▼            │ │
+              │ │ ┌┬───────────────────┬┐ │ │
+              │ │ ││ research_location ││ │ │
+              │ │ └┴─────────┬─────────┴┘ │ │
+              │ │        ┌───┘            │ │
+              │ │        ▼                │ │
+              │ │ ┌┬────────────┬┐        │ │
+              │ │ ││ write_copy ││        │ │
+              │ │ └┴────────────┴┘        │ │
+              │ │                         │ │
+              │ └────────┬────────────────┘ │
+              │          └─┐                │
+              │            ▼                │
+              │ ┌──────────── Designer ──┐  │
+              │ │                        │  │
+              │ │ ┌┬───────────────┬┐    │  │
+              │ │ ││ generate_html ││    │  │
+              │ │ └┴───────┬───────┴┘    │  │
+              │ │          └┐            │  │
+              │ │           ┆            │  │
+              │ │ ╭─────────┴──────────╮ │  │
+              │ │ ├────────────────────┤ │  │
+              │ │ │ Nordic Brand Guide │ │  │
+              │ │ ╰────────────────────╯ │  │
+              │ │                        │  │
+              │ └────────────────────────┘  │
+              │                             │
+              └─────────────────────────────┘
+]],
+  },
+  {
+    name = "agentflow example 9",
+    docs = { type = "agentflow", example = 9 },
+    source = [[
+---
+config:
+  agentflow:
+    nodeSpacing: 70
+    rankSpacing: 70
+---
+agentflow TB
+  a["A"] --> b["B"]
+]],
+    drawing = [[
+╭───╮
+│ A │
+╰─┬─╯
+  │
+  ▼
+╭───╮
+│ B │
+╰───╯
+]],
+  },
+  {
+    name = "agentflow example 10",
+    docs = { type = "agentflow", example = 10 },
+    source = [[
+---
+config:
+  layout: elk
+---
+agentflow TB
+  flow tools["Tools"]
+    a["a"]@{ shape: tool }
+    b["b"]@{ shape: tool }
+  end
+]],
+    drawing = [[
+┌─ Tools ───────────┐
+│                   │
+│ ┌┬───┬┐   ┌┬───┬┐ │
+│ ││ a ││   ││ b ││ │
+│ └┴───┴┘   └┴───┴┘ │
+│                   │
+└───────────────────┘
+]],
+  },
+  {
+    name = "an agentflow with a collapsed container, a global node, a connector and a failure",
+    source = [[
+agentflow LR
+  connector tickets["Ticket API"]@{ protocol: "http" }
+  global
+    policy["Policy"]@{ shape: refdoc }
+  end
+  flow triage["Triage"]
+    ticket["Ticket"]@{ shape: input } --> urgent{"Urgent?"}
+  end
+  flow desk["Desk"]@{ view: collapsed }
+    draft["Draft"]@{ shape: task } --> send["send"]@{ shape: tool }
+    draft -.- policy
+  end
+  urgent -- no --> draft
+  urgent --x close["Close"]@{ shape: action }
+]],
+    drawing = [[
+  ╭────────────╮
+  │ Ticket API │
+  ╰────────────╯
+
+┌─ Triage ─────────────────────┐
+│                              │
+│   ╭────────╮     ╱─────────╲ │    ╱─────╲
+│   ( Ticket )────►< Urgent? >────×< Close >
+│   ╰────────╯     <         >───┐  ╲─────╱               ╭────────╮
+│                  ╲─────────╱ │ │             ┌──────┐   ├────────┤
+│                              │ └─── no ─────►│ Desk ├┄┄┄┤ Policy │
+└──────────────────────────────┘               └──────┘   │        │
+                                                          ╰────────╯
+]],
+  },
+  {
+    name = "an agentflow with nested containers and metadata on several lines, bottom-up",
+    source = [[
+agentflow BT
+  flow team["Team"]
+    flow writer["Writer"]
+      write@{
+        shape: tool
+        label: "write_copy"
+        params: "city :: String"
+      }
+    end
+    flow editor["Editor"]
+      edit["Edit"] --x drop["Drop"]
+    end
+    writer -->|draft| editor
+  end
+  classDef hot fill:#f96
+  class write hot
+]],
+    drawing = [[
+┌─ Team ────────────────┐
+│                       │
+│     ┌─ Editor ─┐      │
+│     │          │      │
+│     │ ╭──────╮ │      │
+│     │ │ Drop │ │      │
+│     │ ╰──────╯ │      │
+│     │    ×     │      │
+│     │    │     │      │
+│     │ ╭──┴───╮ │      │
+│     │ │ Edit │ │      │
+│     │ ╰──────╯ │      │
+│     │          │      │
+│     └──────────┘      │
+│          ▲            │
+│          │            │
+│        draft          │
+│          │            │
+│          │            │
+│ ┌────────┴─ Writer ─┐ │
+│ │                   │ │
+│ │ ┌┬────────────┬┐  │ │
+│ │ ││ write_copy ││  │ │
+│ │ └┴────────────┴┘  │ │
+│ │                   │ │
+│ └───────────────────┘ │
+│                       │
+└───────────────────────┘
 ]],
   },
 }

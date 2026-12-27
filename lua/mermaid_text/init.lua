@@ -40,6 +40,7 @@ M.TYPES = {
   (require("mermaid_text.types.sequence")),
   (require("mermaid_text.types.requirement")),
   (require("mermaid_text.types.swimlane")),
+  (require("mermaid_text.types.agentflow")),
 }
 
 ---The type of a diagram that starts with `word`.

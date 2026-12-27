@@ -24,6 +24,7 @@ local DEFAULTS = {
   },
   requirement = { nodes = 100, edges = 100, node_rows = 100 },
   swimlane = { nodes = 100, edges = 100, subgraphs = 50 },
+  agentflow = { nodes = 100, edges = 100, subgraphs = 50 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -115,6 +116,16 @@ local CASES = {
     "swimlane\nsubgraph L\nsubgraph S\nA\nend\nend\nsubgraph M\nend\nsubgraph N\nB\nend",
     3,
     "3 subgraphs",
+  },
+  -- The nodes in a collapsed container do not count, its links and the containers in it do.
+  { "agentflow", "nodes", "agentflow\nflow f@{ view: collapsed }\na\nb\nend\nc", 2, "2 nodes, 0 edges" },
+  { "agentflow", "edges", "agentflow\nflow f@{ view: collapsed }\na --> b --> c\nend", 2, "more than 1 edges" },
+  {
+    "agentflow",
+    "subgraphs",
+    "agentflow\nflow f@{ view: collapsed }\nflow g\na\nend\nend",
+    2,
+    "more than 1 containers",
   },
 }
 

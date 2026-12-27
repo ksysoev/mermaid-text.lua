@@ -3,6 +3,7 @@
 
 local MiniTest = require("mini.test")
 
+local agentflow = require("mermaid_text.agentflow")
 local flowchart = require("mermaid_text.flowchart")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
@@ -78,6 +79,11 @@ local KINDS = {
   { "a swimlane diagram without nodes", "swimlane", "unsupported" },
   { "a swimlane diagram that does not parse", "swimlane\nsubgraph L\nA -->\nend", "syntax" },
   { "a swimlane diagram of too long links", "swimlane\nA " .. ("-"):rep(200) .. "> B", "too_large" },
+  { "an agentflow with a direction in a container", "agentflow\nflow f\ndirection LR\na\nend", "unsupported" },
+  { "an agentflow that does not parse", "agentflow\na ==> b", "syntax" },
+  { "an agentflow with a container that is not closed", "agentflow\nflow f\na", "syntax" },
+  { "an agentflow without nodes", "agentflow", "syntax" },
+  { "an agentflow of too long links", "agentflow\na " .. ("-"):rep(200) .. "> b", "too_large" },
   { "a sequence diagram with a participant box", "sequenceDiagram\nbox Aqua\nA->>B: x\nend", "unsupported" },
   { "a sequence diagram that does not parse", "sequenceDiagram\nA ? B", "syntax" },
   { "a participant with a type", 'sequenceDiagram\nparticipant A@{ "type": "database" }', "unsupported" },
@@ -128,6 +134,7 @@ local THROWS = {
   { "the flowchart parser", flowchart, "parse", "graph TD\nA --> B" },
   { "the flowchart layout", layout, "draw", "graph TD\nA --> B" },
   { "the sequence parser", sequence, "parse", "sequenceDiagram\nA->>B: x" },
+  { "the agentflow parser", agentflow, "parse", "agentflow\na --> b" },
   { "the requirement parser", requirement, "parse", "requirementDiagram\nelement a {\n}" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
@@ -201,7 +208,7 @@ local UNTYPED = {
 
 for _, case in ipairs(UNTYPED) do
   T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
-    for _, parser in ipairs({ flowchart, sequence, requirement }) do
+    for _, parser in ipairs({ flowchart, sequence, requirement, agentflow }) do
       replace(parser, "parse", function()
         error("called")
       end)
