@@ -160,6 +160,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   the same as the direction around the subgraph. In flowcharts, agentflow and state diagrams so is one in a subgraph with a
   link from something in it to something outside, where it is ignored, as in Mermaid. Any other one is still
   `unsupported`.
+- A value of a chart that is far smaller than the smallest number shown, such as one with 152 zeros after its point, is
+  drawn as `<0.01` on Neovim 0.12 too. A bug in its LuaJIT made it a huge number, or an error about the width.
 
 ## 0.1.0
 
