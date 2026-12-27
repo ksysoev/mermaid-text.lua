@@ -535,8 +535,9 @@ local function wrap_line(wrapped, line, width, measure)
   -- The last place to break it: the character it would end with, and the one the next line would start with.
   ---@type integer|nil, integer|nil
   local stop, next_first
-  -- The same for the last place that strands a mark, for a line with no other. The line after a break at `stop` has no
-  -- other place up to where this one was full, so it gets at least that far: no text is read again and again.
+  -- The same for the last spaces where a break strands a mark, for a line with no other place. The line after a break at
+  -- `stop` has no other place up to where this one was full, so it gets at least that far: no text is read again and
+  -- again.
   ---@type integer|nil, integer|nil
   local poor_stop, poor_next
   local at = 1
@@ -552,10 +553,10 @@ local function wrap_line(wrapped, line, width, measure)
       at = at + 1
     else
       if last and (last < at - 1 or may_break(chars[last], char)) then
-        if strands_mark(chars[last], char) then
-          poor_stop, poor_next = last, at
-        else
+        if not strands_mark(chars[last], char) then
           stop, next_first = last, at
+        elseif last < at - 1 then
+          poor_stop, poor_next = last, at
         end
       end
       if last and after > width then
@@ -583,7 +584,8 @@ end
 ---
 ---Beside a character of a script without spaces, a line does not start with closing punctuation or a closing bracket
 ---(`,`, `。`, `」`) or end with an opening bracket (`(`, `「`): it breaks at the nearest other place before, and the
----character next to the mark goes along to the next line. Only a line with no such place breaks there.
+---character next to the mark goes along to the next line. A line with no such place breaks at a space beside the
+---mark, or else at the width.
 ---
 ---No line of the result is wider than `width`, unless a single character is: that one has a line of its own.
 ---@param lines string[] as `label_lines()` gives them
@@ -600,6 +602,19 @@ function M.wrap(lines, width, measure)
     end
   end
   return wrapped
+end
+
+---The part of `text` that is on the lines of `wrapped` from the one at `index` on, with its spaces.
+---@param text string one line
+---@param wrapped string[] what `wrap({ text }, ...)` gave
+---@param index integer
+---@return string
+function M.unwrapped(text, wrapped, index)
+  local pos = 1
+  for before = 1, index - 1 do
+    pos = text:match("^ *()", pos) + #wrapped[before]
+  end
+  return text:match("^ *(.*)", pos)
 end
 
 ---Whether the text after a tilde in a pair may start a type, though it starts with no letter or digit: `&str`, `[u8]`,

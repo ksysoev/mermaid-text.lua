@@ -53,6 +53,9 @@ local CASES = {
   { "an opening bracket before a space and Japanese", { "a b ( 日本" }, 5, { "a b", "( 日", "本" } },
   { "marks between words with spaces", { "ab , cd ( ef" }, 4, { "ab ,", "cd (", "ef" } },
   { "a mark with a variation selector", { "日本語。\239\184\128" }, 6, { "日本", "語。\239\184\128" } },
+  { "a long word after a mark", { "参照:https://example.com" }, 14, { "参", "照:https://exa", "mple.com" } },
+  { "a long word after a bracket", { "詳細（https://example" }, 14, { "詳細", "（https://exam", "ple" } },
+  { "a mark after a space with no other place", { "日 .NET" }, 5, { "日", ".NET" } },
   { "marks only", { "、。、。、" }, 4, { "、。", "、。", "、" } },
   { "marks with no other place to break", { "日、、、、" }, 4, { "日、", "、、", "、" } },
   { "opening brackets only", { "「「「日" }, 4, { "「「", "「日" } },
@@ -128,6 +131,16 @@ T["wrap() strands a mark only when a line has no other place to break"] = functi
       eq({ width, width >= 8 and strands(before[#before], measure.chars(lines[index])[1]) }, { width, false })
     end
   end
+end
+
+T["unwrapped() gives the text from a line on, with the spaces it had"] = function()
+  local text = " ab  日本語」。 テ キ"
+  local lines = Text.wrap({ text }, 7, measure)
+  eq(lines, { "ab  日", "本", "語」。", "テ キ" })
+  eq(Text.unwrapped(text, lines, 1), "ab  日本語」。 テ キ")
+  eq(Text.unwrapped(text, lines, 2), "本語」。 テ キ")
+  eq(Text.unwrapped(text, lines, 3), "語」。 テ キ")
+  eq(Text.unwrapped(text, lines, 4), "テ キ")
 end
 
 T["wrap() takes a long text in one pass"] = function()
