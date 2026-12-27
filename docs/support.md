@@ -59,7 +59,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`, `c4-beta` | no | Boxes with name, technology and wrapped description; boundaries are frames |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | no | Stick figures for actors and rounded boxes for use cases; the system is a frame |
 | [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
-| [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | no | Boxes shaped by the kind of step; flows are frames |
+| [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | yes | Boxes [shaped by the kind of step](#agentflow); flows are frames; [some syntax](#agentflow) is not drawn |
 | [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | no | Services as boxes, placed by the sides their lines leave from; groups are frames |
 | [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | no | Boxes on the grid of columns the source gives, with a layout of its own |
 
@@ -104,6 +104,37 @@ Not drawn, each an error of the kind `unsupported`:
 - a diagram without nodes, and an empty subgraph in a lane that has nodes;
 - what is not drawn in a flowchart either: `direction` in a subgraph, the shapes written `@{ ... }`, flags,
   parallelograms, trapezoids and double circles, markdown strings, invisible links (`~~~`) and ids of links (`e1@-->`).
+
+### Agentflow
+
+| Kind | Drawn as | Looks like |
+| --- | --- | --- |
+| `task`, and a node without a kind | Rounded box | `│ A │` with round corners |
+| `tool` | Subroutine | `││ A ││` |
+| `input` | Stadium | `( A )` |
+| `decision` | Rhombus | `< A >` with slanted corners |
+| `refdoc` | Cylinder | `│ A │` below a second line, with round corners |
+| `action` | Hexagon | `< A >` with slanted, inset corners |
+| `connector` | Rounded box | as a task |
+| `flow` | Frame with its name on the border | |
+| `flow` with `view: collapsed`, or with nothing in it | Box with square corners | `│ A │` |
+
+A link `-->` ends in an arrow, `--x` in a cross (`×`), and `-.-` is a dotted line without an end. A link to a node in a
+collapsed container ends at the container. Mermaid's names of the shapes above, such as `diamond`, are read too. As in
+Mermaid, a node in the brackets of another shape, such as `([A])`, is a task. Of the metadata (`@{ ... }`), `shape`
+and `label` of a node and `view` of a container are used and all else is ignored, `connectorRef` included. As in
+Mermaid, `view` belongs on the line of the `flow` or after its `end`. A `flow` without a title shows its id. A
+node may be named `connectors`, which Mermaid leaves out.
+
+Not drawn, each an error of the kind `unsupported`:
+
+- `direction` in a container;
+- shapes of other names, double circles, ellipses, flags and trapezoids;
+- a `flow` without a name;
+- a link from a container to itself or to what is in it, unless the container is collapsed;
+- markdown strings.
+
+A text in brackets that goes on over several lines is an error of the kind `syntax`.
 
 ## Trees, lists and lanes
 
