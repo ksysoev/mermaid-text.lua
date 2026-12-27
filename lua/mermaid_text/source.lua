@@ -13,7 +13,8 @@
 --- not in quotes, brackets, bars or the text of a link (`A -- 50 %% off --> B`) that are closed after it:
 --- `100%%` and `A[50 %% off]` stay whole. In a state diagram, whose `{` and `--` are statements and open no text,
 --- it starts one anywhere but in quotes and in the text after a `:`; in a note of several lines, whose lines are
---- all text, only at the start of a line.
+--- all text, only at the start of a line. In an ER diagram only quotes hold text:
+--- its brackets, bars and dashes are those of the relationships (`A ||--o{ B`), which nothing closes.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -51,12 +52,12 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of a state diagram, or in a note of several lines of one.
----@alias mermaid_text.source.Place "header"|"body"|"states"|"note"
+---of an ER diagram, among those of a state diagram, or in a note of several lines of one.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"states"|"note"
 
----The first words of state diagrams.
----@type string[]
-local STATE_WORDS = { "stateDiagram", "stateDiagram-v2" }
+---The first words of the diagrams whose lines are not read as those of a "body", by their place.
+---@type table<mermaid_text.source.Place, string[]>
+local PLACE_WORDS = { quotes = { "erDiagram" }, states = { "stateDiagram", "stateDiagram-v2" } }
 
 -- The characters `find_skipped()` stops at.
 local STOPS = '["%%;#|%[%({%-=]'
@@ -267,6 +268,9 @@ local function find_skipped(line, place)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
+      if place == "quotes" and char ~= '"' then
+        opener = nil
+      end
       if opener and not unclosed[opener] then
         local after = after_closed(line, pos, opener)
         unclosed[opener] = not after
@@ -459,7 +463,10 @@ function M.read(text, measure)
       end
     end
     if word and place == "header" then
-      place = M.is_keyword(word, STATE_WORDS) and "states" or "body"
+      place = "body"
+      for name, words in pairs(PLACE_WORDS) do
+        place = M.is_keyword(word, words) and name or place
+      end
     end
     lnum = last + 1
   end

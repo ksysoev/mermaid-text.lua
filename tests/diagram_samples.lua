@@ -6,8 +6,8 @@
 --
 -- The examples are those of Mermaid's documentation (https://mermaid.js.org/syntax/flowchart.html,
 -- https://mermaid.js.org/syntax/sequenceDiagram.html, https://mermaid.js.org/syntax/stateDiagram.html,
--- https://mermaid.js.org/syntax/requirementDiagram.html and https://mermaid.js.org/syntax/swimlanes.html, MIT)
--- that use only syntax this package draws. They
+-- https://mermaid.js.org/syntax/requirementDiagram.html, https://mermaid.js.org/syntax/entityRelationshipDiagram.html
+-- and https://mermaid.js.org/syntax/swimlanes.html, MIT) that use only syntax this package draws. They
 -- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
 -- code block. The other diagrams are our own.
 
@@ -2225,6 +2225,746 @@ requirementDiagram
   ├───────────────┤
   │ Risk: Low     │
   └───────────────┘
+]],
+  },
+  {
+    name = "er example 1",
+    docs = { type = "er", example = 1 },
+    source = [[
+---
+title: Order example
+---
+erDiagram
+    CUSTOMER ||--o{ ORDER : places
+    ORDER ||--|{ LINE-ITEM : contains
+    CUSTOMER }|..|{ DELIVERY-ADDRESS : uses
+]],
+    drawing = [[
+          Order example
+ ┌──────────┐
+ │ CUSTOMER │
+ └──────────┘
+      ┿ v
+      ┿ ┿
+      │ └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐
+      │                ┆
+    places            uses
+      │                ┆
+      │                ┆
+      ○                ┿
+      ^                ^
+  ┌───────┐   ┌──────────────────┐
+  │ ORDER │   │ DELIVERY-ADDRESS │
+  └───────┘   └──────────────────┘
+      ┿
+      ┿
+      │
+      │
+   contains
+      │
+      │
+      ┿
+      ^
+┌───────────┐
+│ LINE-ITEM │
+└───────────┘
+]],
+  },
+  {
+    name = "er example 2",
+    docs = { type = "er", example = 2 },
+    source = [[
+erDiagram
+    CUSTOMER ||--o{ ORDER : places
+    CUSTOMER {
+        string name
+        string custNumber
+        string sector
+    }
+    ORDER ||--|{ LINE-ITEM : contains
+    ORDER {
+        int orderNumber
+        string deliveryAddress
+    }
+    LINE-ITEM {
+        string productCode
+        int quantity
+        float pricePerUnit
+    }
+]],
+    drawing = [[
+   ┌────────────────────┐
+   │      CUSTOMER      │
+   ├────────────────────┤
+   │ string  name       │
+   │ string  custNumber │
+   │ string  sector     │
+   └────────────────────┘
+             ┿
+             ┿
+             │
+             │
+           places
+             │
+             │
+             ○
+             ^
+┌─────────────────────────┐
+│          ORDER          │
+├─────────────────────────┤
+│ int     orderNumber     │
+│ string  deliveryAddress │
+└─────────────────────────┘
+             ┿
+             ┿
+             │
+             │
+          contains
+             │
+             │
+             ┿
+             ^
+  ┌──────────────────────┐
+  │      LINE-ITEM       │
+  ├──────────────────────┤
+  │ string  productCode  │
+  │ int     quantity     │
+  │ float   pricePerUnit │
+  └──────────────────────┘
+]],
+  },
+  {
+    name = "er example 3",
+    docs = { type = "er", example = 3 },
+    source = [[
+erDiagram
+    "This ❤ Unicode"
+]],
+    drawing = [[
+┌────────────────┐
+│ This ❤ Unicode │
+└────────────────┘
+]],
+  },
+  {
+    name = "er example 4",
+    docs = { type = "er", example = 4 },
+    source = [[
+erDiagram
+    "This **is** _Markdown_"
+]],
+    drawing = [[
+┌────────────────────────┐
+│ This **is** _Markdown_ │
+└────────────────────────┘
+]],
+  },
+  {
+    name = "er example 5",
+    docs = { type = "er", example = 5 },
+    source = [[
+erDiagram
+    CAR ||--o{ NAMED-DRIVER : allows
+    PERSON }o..o{ NAMED-DRIVER : is
+]],
+    drawing = [[
+┌─────┐   ┌────────┐
+│ CAR │   │ PERSON │
+└─────┘   └────────┘
+   ┿          v
+   ┿          ○
+   └┐       ┌┄┘
+    │       ┆
+  allows    is
+    │       ┆
+    └──┐ ┌┄┄┘
+       ○ ○
+       ^ ^
+┌──────────────┐
+│ NAMED-DRIVER │
+└──────────────┘
+]],
+  },
+  {
+    name = "er example 6",
+    docs = { type = "er", example = 6 },
+    source = [[
+erDiagram
+    CAR 1 to zero or more NAMED-DRIVER : allows
+    PERSON many(0) optionally to 0+ NAMED-DRIVER : is
+]],
+    drawing = [[
+┌─────┐   ┌────────┐
+│ CAR │   │ PERSON │
+└─────┘   └────────┘
+   ┿          v
+   ┿          ○
+   └┐       ┌┄┘
+    │       ┆
+  allows    is
+    │       ┆
+    └──┐ ┌┄┄┘
+       ○ ○
+       ^ ^
+┌──────────────┐
+│ NAMED-DRIVER │
+└──────────────┘
+]],
+  },
+  {
+    name = "er example 7",
+    docs = { type = "er", example = 7 },
+    source = [[
+erDiagram
+    CAR ||--o{ NAMED-DRIVER : allows
+    CAR {
+        string registrationNumber
+        string make
+        string model
+    }
+    PERSON ||--o{ NAMED-DRIVER : is
+    PERSON {
+        string firstName
+        string lastName
+        int age
+    }
+]],
+    drawing = [[
+┌────────────────────────────┐   ┌───────────────────┐
+│            CAR             │   │      PERSON       │
+├────────────────────────────┤   ├───────────────────┤
+│ string  registrationNumber │   │ string  firstName │
+│ string  make               │   │ string  lastName  │
+│ string  model              │   │ int     age       │
+└────────────────────────────┘   └───────────────────┘
+              ┿                            ┿
+              ┿                            ┿
+              │                            │
+              │                            │
+            allows                         is
+              │                            │
+              └─────────────┬──────────────┘
+                            ○
+                            ^
+                     ┌──────────────┐
+                     │ NAMED-DRIVER │
+                     └──────────────┘
+]],
+  },
+  {
+    name = "er example 8",
+    docs = { type = "er", example = 8 },
+    source = [[
+erDiagram
+    PERSON {
+        string firstName
+        string? middleName
+        string lastName
+    }
+]],
+    drawing = [[
+┌─────────────────────┐
+│       PERSON        │
+├─────────────────────┤
+│ string   firstName  │
+│ string?  middleName │
+│ string   lastName   │
+└─────────────────────┘
+]],
+  },
+  {
+    name = "er example 9",
+    docs = { type = "er", example = 9 },
+    source = [[
+erDiagram
+    p[Person] {
+        string firstName
+        string lastName
+    }
+    a["Customer Account"] {
+        string email
+    }
+    p ||--o| a : has
+]],
+    drawing = [[
+┌───────────────────┐
+│      Person       │
+├───────────────────┤
+│ string  firstName │
+│ string  lastName  │
+└───────────────────┘
+          ┿
+          ┿
+          │
+          │
+         has
+          │
+          │
+          ○
+          ┿
+ ┌──────────────────┐
+ │ Customer Account │
+ ├──────────────────┤
+ │ string  email    │
+ └──────────────────┘
+]],
+  },
+  {
+    name = "er example 10",
+    docs = { type = "er", example = 10 },
+    source = [[
+erDiagram
+    CAR ||--o{ NAMED-DRIVER : allows
+    CAR {
+        string registrationNumber PK
+        string make
+        string model
+        string[] parts
+    }
+    PERSON ||--o{ NAMED-DRIVER : is
+    PERSON {
+        string driversLicense PK "The license #"
+        string(99) firstName "Only 99 characters are allowed"
+        string lastName
+        string phone UK
+        int age
+    }
+    NAMED-DRIVER {
+        string carRegistrationNumber PK, FK
+        string driverLicence PK, FK
+    }
+    MANUFACTURER only one to zero or more CAR : makes
+]],
+    drawing = [[
+          ┌──────────────┐
+          │ MANUFACTURER │
+          └──────────────┘
+                 ┿
+                 ┿
+                 │
+                 │
+               makes
+                 │
+                 │
+                 ○
+                 ^
+┌──────────────────────────────────┐             ┌────────────────────────────────────────────────────────────────┐
+│               CAR                │             │                             PERSON                             │
+├──────────────────────────────────┤             ├────────────────────────────────────────────────────────────────┤
+│ string    registrationNumber  PK │             │ string      driversLicense  PK  The license #                  │
+│ string    make                   │             │ string(99)  firstName           Only 99 characters are allowed │
+│ string    model                  │             │ string      lastName                                           │
+│ string[]  parts                  │             │ string      phone           UK                                 │
+└──────────────────────────────────┘             │ int         age                                                │
+                 ┿                               └────────────────────────────────────────────────────────────────┘
+                 ┿                                                               ┿
+                 │                                                               ┿
+                 │                                                               │
+                 │                                                               │
+               allows                                                            is
+                 │                                                               │
+                 └───────────────────────────────┬───────────────────────────────┘
+                                                 ○
+                                                 ^
+                             ┌───────────────────────────────────────┐
+                             │             NAMED-DRIVER              │
+                             ├───────────────────────────────────────┤
+                             │ string  carRegistrationNumber  PK, FK │
+                             │ string  driverLicence          PK, FK │
+                             └───────────────────────────────────────┘
+]],
+  },
+  {
+    name = "er example 11",
+    docs = { type = "er", example = 11 },
+    source = [[
+erDiagram
+    direction TB
+    CUSTOMER ||--o{ ORDER : places
+    CUSTOMER {
+        string name
+        string custNumber
+        string sector
+    }
+    ORDER ||--|{ LINE-ITEM : contains
+    ORDER {
+        int orderNumber
+        string deliveryAddress
+    }
+    LINE-ITEM {
+        string productCode
+        int quantity
+        float pricePerUnit
+    }
+]],
+    drawing = [[
+   ┌────────────────────┐
+   │      CUSTOMER      │
+   ├────────────────────┤
+   │ string  name       │
+   │ string  custNumber │
+   │ string  sector     │
+   └────────────────────┘
+             ┿
+             ┿
+             │
+             │
+           places
+             │
+             │
+             ○
+             ^
+┌─────────────────────────┐
+│          ORDER          │
+├─────────────────────────┤
+│ int     orderNumber     │
+│ string  deliveryAddress │
+└─────────────────────────┘
+             ┿
+             ┿
+             │
+             │
+          contains
+             │
+             │
+             ┿
+             ^
+  ┌──────────────────────┐
+  │      LINE-ITEM       │
+  ├──────────────────────┤
+  │ string  productCode  │
+  │ int     quantity     │
+  │ float   pricePerUnit │
+  └──────────────────────┘
+]],
+  },
+  {
+    name = "er example 12",
+    docs = { type = "er", example = 12 },
+    source = [[
+erDiagram
+    direction LR
+    CUSTOMER ||--o{ ORDER : places
+    CUSTOMER {
+        string name
+        string custNumber
+        string sector
+    }
+    ORDER ||--|{ LINE-ITEM : contains
+    ORDER {
+        int orderNumber
+        string deliveryAddress
+    }
+    LINE-ITEM {
+        string productCode
+        int quantity
+        float pricePerUnit
+    }
+]],
+    drawing = [[
+┌────────────────────┐                                                             ┌──────────────────────┐
+│      CUSTOMER      │                ┌─────────────────────────┐                  │      LINE-ITEM       │
+├────────────────────┤                │          ORDER          │                  ├──────────────────────┤
+│ string  name       │╂╂── places ──○<├─────────────────────────┤╂╂── contains ──╂<│ string  productCode  │
+│ string  custNumber │                │ int     orderNumber     │                  │ int     quantity     │
+│ string  sector     │                │ string  deliveryAddress │                  │ float   pricePerUnit │
+└────────────────────┘                └─────────────────────────┘                  └──────────────────────┘
+]],
+  },
+  {
+    name = "er example 19",
+    docs = { type = "er", example = 19 },
+    source = [[
+erDiagram
+    id1||--||id2 : label
+    style id1 fill:#f9f,stroke:#333,stroke-width:4px
+    style id2 fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
+]],
+    drawing = [[
+┌─────┐
+│ id1 │
+└─────┘
+   ┿
+   ┿
+   │
+   │
+ label
+   │
+   │
+   ┿
+   ┿
+┌─────┐
+│ id2 │
+└─────┘
+]],
+  },
+  {
+    name = "er example 20",
+    docs = { type = "er", example = 20 },
+    source = [[
+erDiagram
+    direction TB
+    CAR:::someclass {
+        string registrationNumber
+        string make
+        string model
+    }
+    PERSON:::someclass {
+        string firstName
+        string lastName
+        int age
+    }
+    HOUSE:::someclass
+
+    classDef someclass fill:#f96
+]],
+    drawing = [[
+┌────────────────────────────┐   ┌───────────────────┐
+│            CAR             │   │      PERSON       │
+├────────────────────────────┤   ├───────────────────┤   ┌───────┐
+│ string  registrationNumber │   │ string  firstName │   │ HOUSE │
+│ string  make               │   │ string  lastName  │   └───────┘
+│ string  model              │   │ int     age       │
+└────────────────────────────┘   └───────────────────┘
+]],
+  },
+  {
+    name = "er example 21",
+    docs = { type = "er", example = 21 },
+    source = [[
+erDiagram
+    CAR {
+        string registrationNumber
+        string make
+        string model
+    }
+    PERSON {
+        string firstName
+        string lastName
+        int age
+    }
+    PERSON:::foo ||--|| CAR : owns
+    PERSON o{--|| HOUSE:::bar : has
+
+    classDef foo stroke:#f00
+    classDef bar stroke:#0f0
+    classDef foobar stroke:#00f
+]],
+    drawing = [[
+    ┌───────────────────┐
+    │      PERSON       │
+    ├───────────────────┤
+    │ string  firstName │
+    │ string  lastName  │
+    │ int     age       │
+    └───────────────────┘
+              ┿ v
+              ┿ ○
+              │ └────────────────────┐
+              │                      │
+             owns                   has
+              │                      │
+              │                      │
+              ┿                      │
+              ┿                      │
+┌────────────────────────────┐       ┿
+│            CAR             │       ┿
+├────────────────────────────┤   ┌───────┐
+│ string  registrationNumber │   │ HOUSE │
+│ string  make               │   └───────┘
+│ string  model              │
+└────────────────────────────┘
+]],
+  },
+  {
+    name = "er example 22",
+    docs = { type = "er", example = 22 },
+    source = [[
+erDiagram
+    CAR {
+        string registrationNumber
+        string make
+        string model
+    }
+    PERSON {
+        string firstName
+        string lastName
+        int age
+    }
+    PERSON:::foo ||--|| CAR : owns
+    PERSON o{--|| HOUSE:::bar : has
+
+    classDef default fill:#f9f,stroke-width:4px
+    classDef foo stroke:#f00
+    classDef bar stroke:#0f0
+    classDef foobar stroke:#00f
+]],
+    drawing = [[
+    ┌───────────────────┐
+    │      PERSON       │
+    ├───────────────────┤
+    │ string  firstName │
+    │ string  lastName  │
+    │ int     age       │
+    └───────────────────┘
+              ┿ v
+              ┿ ○
+              │ └────────────────────┐
+              │                      │
+             owns                   has
+              │                      │
+              │                      │
+              ┿                      │
+              ┿                      │
+┌────────────────────────────┐       ┿
+│            CAR             │       ┿
+├────────────────────────────┤   ┌───────┐
+│ string  registrationNumber │   │ HOUSE │
+│ string  make               │   └───────┘
+│ string  model              │
+└────────────────────────────┘
+]],
+  },
+  {
+    name = "er example 23",
+    docs = { type = "er", example = 23 },
+    source = [[
+---
+title: Order example
+config:
+    layout: elk
+---
+erDiagram
+    CUSTOMER ||--o{ ORDER : places
+    ORDER ||--|{ LINE-ITEM : contains
+    CUSTOMER }|..|{ DELIVERY-ADDRESS : uses
+]],
+    drawing = [[
+          Order example
+ ┌──────────┐
+ │ CUSTOMER │
+ └──────────┘
+      ┿ v
+      ┿ ┿
+      │ └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐
+      │                ┆
+    places            uses
+      │                ┆
+      │                ┆
+      ○                ┿
+      ^                ^
+  ┌───────┐   ┌──────────────────┐
+  │ ORDER │   │ DELIVERY-ADDRESS │
+  └───────┘   └──────────────────┘
+      ┿
+      ┿
+      │
+      │
+   contains
+      │
+      │
+      ┿
+      ^
+┌───────────┐
+│ LINE-ITEM │
+└───────────┘
+]],
+  },
+  {
+    name = "er diagram with every cardinality at both ends, solid and dashed",
+    source = [[
+erDiagram
+  direction LR
+  A ||--|| B : "one"
+  B |o--o| C : "zero or one"
+  D }|--|{ E : "one or more"
+  E }o--o{ F : "zero or more"
+  G ||..|| H : "one"
+  H |o..o| I : "zero or one"
+  J }|..|{ K : "one or more"
+  K }o..o{ L : "zero or more"
+]],
+    drawing = [[
+┌───┐                     ┌───┐                      ┌───┐
+│ A │╂╂────── one ──────╂╂│ B │╂○── zero or one ───○╂│ C │
+└───┘                     └───┘                      └───┘
+
+┌───┐                     ┌───┐                      ┌───┐
+│ D │>╂── one or more ──╂<│ E │>○── zero or more ──○<│ F │
+└───┘                     └───┘                      └───┘
+
+┌───┐                     ┌───┐                      ┌───┐
+│ G │╂╂┄┄┄┄┄┄ one ┄┄┄┄┄┄╂╂│ H │╂○┄┄ zero or one ┄┄┄○╂│ I │
+└───┘                     └───┘                      └───┘
+
+┌───┐                     ┌───┐                      ┌───┐
+│ J │>╂┄┄ one or more ┄┄╂<│ K │>○┄┄ zero or more ┄┄○<│ L │
+└───┘                     └───┘                      └───┘
+]],
+  },
+  {
+    name = "er diagram with a self-relationship and two relationships of one pair",
+    source = [[
+erDiagram
+  EMPLOYEE |o--o{ EMPLOYEE : manages
+  EMPLOYEE ||--o{ PROJECT : leads
+  EMPLOYEE }|..|{ PROJECT : "works on"
+]],
+    drawing = [[
+┌──────────┐
+│          │╂○──┐
+│ EMPLOYEE │ manages
+│          │>○──┘
+└──────────┘
+     ┿ v
+     ┿ ┿
+     │ └┄┄┄┄┄┄┄┐
+     │         ┆
+   leads    works on
+     │         ┆
+     └───┐ ┌┄┄┄┘
+         ○ ┿
+         ^ ^
+    ┌─────────┐
+    │ PROJECT │
+    └─────────┘
+]],
+  },
+  {
+    name = "er diagram of CJK and emoji texts, from bottom to top",
+    source = [[
+---
+title: 注文 🛒
+---
+erDiagram
+  direction BT
+  "注文 明細"[明細] {
+    int 数量 "個数 👍<br>1 以上"
+    map~string, 値~ メモ UK
+  }
+  顧客 1 optionally to many(1) "注文 明細" : "#quot;持つ#quot;"
+]],
+    drawing = [[
+               注文 🛒
+┌────────────────────────────────────┐
+│                明細                │
+├────────────────────────────────────┤
+│ int              数量      個数 👍 │
+│                            1 以上  │
+│ map<string, 値>  メモ  UK          │
+└────────────────────────────────────┘
+                  v
+                  ┿
+                  ┆
+                  ┆
+                "持つ"
+                  ┆
+                  ┆
+                  ┿
+                  ┿
+               ┌──────┐
+               │ 顧客 │
+               └──────┘
 ]],
   },
   {

@@ -7,6 +7,7 @@
 local MiniTest = require("mini.test")
 
 local check = require("tests.check")
+local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
@@ -31,6 +32,10 @@ local CHECKS = {
   end,
   state = function(source)
     local graph = assert(state.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
+  er = function(source)
+    local graph = assert(er.parse(assert(read(source, neovim)).lines, neovim))
     eq(check.problem(graph), nil)
   end,
   requirement = function(source)
