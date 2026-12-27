@@ -324,8 +324,8 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | yes | The same tree as for JSON. [Not drawn](#yaml): tags, complex keys, several documents, the links of aliases, and what is not drawn for JSON |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | yes | A grid with a column for each frame, from left to right, and a lane for each kind and namespace, joined by arrows; it goes on in another band below when it is wider than [`opts.width`](../README.md#width). [Not drawn](#event-modeling): frames that come from themselves, notes, specifications, colors, the `swimlane` layout |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta`, `cynefin:`, `cynefin-beta:` | yes | Four frames in a 2x2 grid, with confusion between them, items as lists and transitions as arrows, as wide as [`opts.width`](../README.md#width). [Not drawn](#cynefin): the subtitles of the domains, wavy boundaries; diagonal transitions are in a list |
-| [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | yes | A track from left to right for each rule, with branches, lines past what is optional and lines back from what is repeated. [Not drawn](#railroad): grammars in ABNF and PEG |
-| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
+| [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | yes | A track from left to right for each rule, with branches, lines past what is optional and lines back from what is repeated. [Not drawn](#railroad): in ABNF, repetitions of zero times, prose values (`<...>`) and texts with `%s` or `%i` |
+| [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | yes | As a [sequence diagram](#flowcharts-and-sequence-diagrams): calls activate the participant they go to, and blocks are frames. [Not drawn](#zenuml): groups, references, dividers, colors, icons, a box where a participant is created |
 
 ### Mindmaps
 
@@ -800,18 +800,23 @@ name of a rule in a box, and a special sequence, which describes something in wo
 along the lines from the left bar to the right one is a text that the rule allows. A line goes to the right, but one with
 a `◄` goes back:
 
-| Grammar | EBNF | Intermediate form | Drawn |
-| --- | --- | --- | --- |
-| Text, rule, description | `"a"`, `b`, `? c ?` | `terminal("a")`, `nonterminal("b")`, `special("c")` | A leaf of the drawing |
-| Sequence | `a b`, `a , b` | `sequence(a, b)` | One after another on the track |
-| Choice | `a \| b` | `choice(a, b)` | Branches below each other, the first one on the track |
-| Optional | `a?`, `[ a ]` | `optional(a)` | A line above it that passes it by |
-| Once or more | `a+` | `oneOrMore(a)` | A line below it that goes back |
-| Any number of times | `a*`, `{ a }` | `zeroOrMore(a)` | Both lines |
-| Exception | `a - b` | | A `-` between the two, as in Mermaid: `a` but not `b`. It is in brackets without quotes in a sequence, as is a sequence in it |
+| Grammar | EBNF | ABNF | PEG | Intermediate form | Drawn |
+| --- | --- | --- | --- | --- | --- |
+| Text | `"a"` | `"a"`, `%x61`, `%d13.10` | `"a"` | `terminal("a")` | In quotes |
+| Rule | `b` | `b` | `b` | `nonterminal("b")` | In a box |
+| Description | `? c ?` | | | `special("c")` | Between question marks |
+| One of several characters | | `%x30-39` | `[0-9]`, `[^a-z]`, `.` | | Without quotes: `[0-9]`, `[^a-z]`, `any character` |
+| Sequence | `a b`, `a , b` | `a b` | `a b` | `sequence(a, b)` | One after another on the track |
+| Choice | `a \| b` | `a / b` | `a / b` | `choice(a, b)` | Branches below each other, the first one on the track |
+| Optional | `a?`, `[ a ]` | `[ a ]`, `*1a` | `a?` | `optional(a)` | A line above it that passes it by |
+| Once or more | `a+` | `1*a` | `a+` | `oneOrMore(a)` | A line below it that goes back |
+| Any number of times | `a*`, `{ a }` | `*a` | `a*` | `zeroOrMore(a)` | Both lines |
+| A number of times | | `2*5a`, `3a`, `2*a`, `*5a` | | | The line back has the count: `2..5×`, `3×`, `2+×`, `0..5×`. From 0 on, there is a line above too |
+| Predicate | | | `&a`, `!a` | | A `&` (`a` must follow, but is not read) or `!` (`a` must not follow) before `a`; a sequence is in brackets without quotes |
+| Exception | `a - b` | | | | A `-` between the two, as in Mermaid: `a` but not `b`. It is in brackets without quotes in a sequence, as is a sequence in it |
 
 `railroad-ebnf` reads both notations of EBNF, also mixed, and the comments `/* */` and `(* *)`; `railroad`, the
-intermediate form, reads `/* */`. The same grammar gives the same drawing in both. In quotes, `\n`, `\r` and `\t` are
+intermediate form, reads `/* */`. The same grammar gives the same drawing in every form that can say it. In quotes, `\n`, `\r` and `\t` are
 control characters, which are drawn as they are written, and so is `\\`, a backslash; before any other character a `\` goes. A long rule stays on one
 track: the drawing is as wide as it needs, whatever `opts.width` is.
 
@@ -825,11 +830,95 @@ special sequence makes it clear. In `a-"b"` and `a- b` the `-` is the sign of an
 Two readings are Mermaid's, but not those of the W3C: `a - b*` is `(a - b)*`, for which `a - (b*)` is the way to write the
 other, and `[a-z]` is no class of characters but the rule `a-z`, optional.
 
+In ABNF (`railroad-abnf`), as in Mermaid, the `;` of a rule is the last thing on its line, but for a `%%` comment: with
+other text after it, it starts a comment, which the rule goes on after. Outside of a rule every `;` starts one, also
+without text. Names have no `_`, and texts are in double quotes, where a
+`\` is a character like any other. A numeric value is drawn as the text it stands for (`%x47.45.54` as `"GET"`, `%d13.10` as
+`"\r\n"`) and a range of digits or of letters of one case as `[0-9]`; one with other characters stays as it is written, such as
+`%x80-FF`. The drawing does not say that `"get"` stands for `GET` too in ABNF. `a =/ b` adds alternatives to the last rule `a` above
+it, whose name may be in another case, which Mermaid does not read. A count that goes down (`5*2a`) is an error of the
+kind `syntax`.
+
+In PEG (`railroad-peg`) a `#` starts a comment. An element has one `&` or `!` before it and one `?`, `*` or `+` after it at most,
+as in Mermaid, and `!a*` is `!(a*)`. Mermaid draws a predicate as one text, `!(...)`, where here the drawing has all of it. It does not
+read classes of characters. Here they are on one line, drawn as they are written, and `\]` is a `]` in one.
+
 Ignored: the `railroad` part of the `config`. Mermaid has no styling in railroad diagrams. Here classes (`:::name`), icons
 (`::icon(...)`) and the statements `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, each
 statement with the rest of its line.
 
-Not drawn, each an error of the kind `unsupported`: grammars in ABNF (`railroad-abnf`) and PEG (`railroad-peg`).
+Not drawn, each an error of the kind `unsupported`, are in ABNF: repetitions of zero times (`0a`, `*0a`), and two things that
+Mermaid does not read either, prose values (`<any octet>`) and texts that say whether case counts (`%s"a"`, `%i"a"`).
+
+### ZenUML
+
+```text
+zenuml
+  @Actor Client
+  // Place an order
+  Client->Shop.checkout(cart) {
+    if (cart.isEmpty()) {
+      return "nothing"
+    }
+    order = new Order(cart)
+    Mail->Client: thanks
+  }
+```
+
+```text
+╭─────────╮        ┌──────┐      ┌─────────────┐  ┌──────┐
+│ «actor» │        │ Shop │      │ order:Order │  │ Mail │
+│ Client  │        │      │      │             │  │      │
+╰────┬────╯        └──┬───┘      └──────┬──────┘  └──┬───┘
+     │                │                 │            │
+   ┌─┴────────────────┴─┐               │            │
+   │   Place an order   │               │            │
+   └─┬────────────────┬─┘               │            │
+     │ checkout(cart) │                 │            │
+     │───────────────►┃                 │            │
+     │                ┃                 │            │
+   ┌─ alt [cart.isEmpty()] ─┐           │            │
+   │ │    nothing     ┃     │           │            │
+   │ │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃     │           │            │
+   └────────────────────────┘           │            │
+     │                ┃ «create» (cart) │            │
+     │                ┃────────────────►┃            │
+     │                ┃      order      ┃            │
+     │                ┃◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃            │
+     │                ┃                 │     thanks │
+     │<──────────────────────────────────────────────│
+     │                ┃                 │            │
+     │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃                 │            │
+     │                │                 │            │
+```
+
+A call (`A.method()`) is a message with a filled arrowhead (`►`), and an async message (`A->B: text`) has an open one
+(`>`). Replies are dotted. A call comes from the participant whose block it is in; at the top it comes from the one of
+`@Starter`, or from a caller without a name, which is a `●` beside the boxes.
+
+- A call with a block `{ ... }` activates its receiver, and a reply ends that: the `return` that ends the block, or one
+  without a text, which Mermaid does not draw. A call without a block has no activation, unless its value is assigned:
+  `x = A.method()` has the reply `x`, after that of a `return` in its block, as in Mermaid.
+  A call of its own (`check()`) has neither.
+- `new A(x)` is a message `«create» (x)`. `A` is at the top like every participant, not at the row of the message.
+  As in Mermaid, the participant of `a = new A()` is `a:A`, and `a.run()` is a call of another one, `a`.
+- `while`, `for`, `forEach` and `loop` are frames titled `loop`, and `if` is one titled `alt`. `opt`, `par`, `critical`,
+  `section`, `frame` and `try` with `catch` and `finally` are frames too.
+- An annotator (`@Database`) and a stereotype (`<<main>>`) are marks above the name: `«database»`. `@Actor` has round
+  corners too.
+- A `// comment` is a note over the participants of the message below it, or of the first message in the block below it.
+  The marks of bold and italic text go, other markdown stays as it is written. Comments in other places are
+  ignored, as in Mermaid.
+
+Ignored: colors and widths of participants, icons before a name (`[rocket]Web`; in the text of a message, a reply or a
+block they stay as they are written), `/* ... */` comments, and the statements `classDef`,
+`class`, `style`, `linkStyle`, `click`, `link`, `links` and `:::name`, each at the start of a line and with all its
+parts. Mermaid has no such statements in ZenUML, so `style.apply()` is a call. As in Mermaid, comments in the brackets
+of a call or a condition are drawn with it, and `%%` starts a comment there too.
+
+Not drawn, each an error of the kind `unsupported`: participant groups (`group`), references (`ref`) and dividers
+(`== text ==`). A `{`, a `(`, a `/*` or a quote that nothing closes is an error of the kind `syntax`, where Mermaid draws
+what there is. The numbers that Mermaid gives the messages are not drawn either.
 
 ## Charts
 
@@ -840,13 +929,71 @@ faithful shape in text, so a substitute shows their data, or will: pie, radar, v
 | --- | --- | --- | --- |
 | [Gantt](https://mermaid.js.org/syntax/gantt.html) | `gantt` | no | A row for each task, with a bar on an axis of dates |
 | [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart`, `xychart-beta` | yes | Bars and lines between two axes, as wide as [`opts.width`](../README.md#width). [Not drawn](#xy-chart): labels of points, values on the bars, the colors |
-| [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | no | A frame split in four, with the points at their places |
+| [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | yes | A frame split in four, with the points at their places, as wide as [`opts.width`](../README.md#width). [Not drawn](#quadrant): the styles of points, the colors, the places of the axes |
 | [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap`, `treemap-beta` | no | Nested boxes with areas proportional to their values |
 | [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | no | Components at their places in a frame: visibility up, evolution to the right |
 | [Pie](https://mermaid.js.org/syntax/pie.html) | `pie`, `pie-beta` | yes | Substitute: a bar for each slice, with its percentage, as wide as [`opts.width`](../README.md#width). [Not drawn](#pie): the circle and its hole, the colors, a highlighted slice |
 | [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | no | Substitute: a group of bars for each axis, one bar for each curve |
 | [Venn](https://mermaid.js.org/syntax/venn.html) | `venn`, `venn-beta` | no | Substitute: a list of the regions, each with its sets and its text |
 | [Sankey](https://mermaid.js.org/syntax/sankey.html) | `sankey`, `sankey-beta` | no | Substitute: a list of the flows by source, with bars proportional to their values |
+
+### Quadrant
+
+```text
+             Reach and engagement of campaigns
+      High ┌───────────────────────┬───────────────────────┐
+Engagement │    Need to promote    │   We should expand    │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+           │     Campaign F ●      │                       │
+           │                       │                       │
+           │                       │  ● Campaign C         │
+           │                       │                       │
+           │   Campaign A ●        │                       │
+           │                       │                       │
+           ├───────────────────────┼───────────────────────┤
+           │      Re-evaluate      │    May be improved    │
+           │                       │                       │
+           │                       │                       │
+           │       Campaign E ●    │ Campaign D ●          │
+           │                       │                       │
+           │          Campaign B ● │                       │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+       Low │                       │                       │
+Engagement └───────────────────────┴───────────────────────┘
+           Low Reach                              High Reach
+```
+
+The frame takes the whole width that the labels of the y-axis leave, and is half as high as it is wide in cells, so that
+it looks square in a terminal. The labels of the x-axis are below it and those of the y-axis at its left, each at its end
+of the axis: the first one of the y-axis is at the bottom. The labels wrap, those of the y-axis to at most a quarter of
+the width. As in Mermaid, an arrow without a label after it (`x-axis Low -->`) is drawn as `⟶`.
+
+A point is a `●` on the cell of its coordinates. It is always inside the frame, and on a line in the middle only when a
+coordinate is exactly 0.5. Its name is beside it, at the right or at the left. A name that would overlap another one, a
+point or a title, or that does not fit in the frame, is a number instead, and is in a list below the chart with the
+coordinates, rounded to two decimals. Points on the same cell share a number. Where points are so close that a number has
+no room either, it is left out, and the coordinates tell which point it is.
+
+The title of a quadrant is in the first of its rows without a point, or in its middle when the chart has no points. In a
+crowded quadrant it may share its rows with points. One without room is in the list below (`Top right: ...`). The last
+`title` of the diagram is drawn above it, rather than the one of the front matter.
+
+As in Mermaid, a text with a `:` or a bracket needs double quotes: `"a: (b)"`. In a markdown string (``"`**text**`"``) the
+marks of bold and italic text are left out. The numbers `1.0` and `.5`, which Mermaid does not read, are coordinates too.
+One under 0 or over 1 is an error of the kind `syntax`.
+
+Not drawn: the styles of points (`radius`, `color`, `stroke-color`, `stroke-width`), direct ones and those of a
+`classDef`; they are not checked either. The `quadrantChart` part of the `config` is ignored: the sizes, and the places of
+the axes (`xAxisPosition`, `yAxisPosition`). Mermaid has no other styling in quadrant charts. Here a line that starts with
+`class`, `style`, `linkStyle`, `click`, `link` or `links` is ignored unless it is a point (`style guide: [0.1, 0.2]`), and
+so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a statement. No syntax of Mermaid's quadrant charts is
+an error of the kind `unsupported`.
 
 ### XY chart
 
@@ -874,45 +1021,46 @@ faithful shape in text, so a substitute shows their data, or will: pie, radar, v
 ```
 
 The categories are side by side, each with its bars, and the values go up. The drawing fits in
-[`opts.width`](../README.md#width), and has 16 rows between the axes, or as many as `opts.limits.xychart.height`. A bar is
-exact to an eighth of a row. The label of a category is one line, cut with `…` when it is wider than its columns.
+[`opts.width`](../README.md#width), and has 16 rows between the axes, or as many as `opts.limits.xychart.height`. A bar
+is exact to an eighth of a row. The label of a category is one line, cut with `…` when it is wider than its columns.
 
-`xychart horizontal` has the categories below each other, and bars that grow to the right, exact to an eighth of a cell. A
-label is cut there to a third of the width, but a number of the x axis is not.
+`xychart horizontal` has the categories below each other, and bars that grow to the right, exact to an eighth of a cell.
+A label is cut there to a third of the width, but a number of the x axis is not.
 
-Several bars of a category are side by side, with the fills `█ ▓ ▒ ░`. The points of the lines are `● ◆ ■ ▲`, each on the
-row where a bar of its value would end. The fifth one starts again with the first fill or point, and the end of a bar that
-is only a part of a cell has the same block in every fill. A line goes over the bars,
-but behind the cells where they end, so that their length can be read; a point is drawn over them. Where lines are on the
-same cells, the last one shows. The legend has the series with a name, as in Mermaid. When there are several bars, or several
-lines, those without a name are in it too, as `bar 1` or `line 2`.
+Several bars of a category are side by side, with the fills `█ ▓ ▒ ░`. The points of the lines are `● ◆ ■ ▲`, each on
+the row where a bar of its value would end. The fifth one starts again with the first fill or point, and the end of a
+bar that is only a part of a cell has the same block in every fill. A line goes over the bars, but behind the cells
+where they end, so that their length can be read; a point is drawn over them. Where lines are on the same cells, the
+last one shows. The legend has the series with a name, as in Mermaid. When there are several bars, or several lines,
+those without a name are in it too, as `bar 1` or `line 2`.
 
-A range of the y axis is honored: a value outside it is drawn at its edge. Without a range it goes from the smallest value
-to the largest one, and with bars it has 0 in it, as otherwise the smallest bar would have no length, as in Mermaid. A
-range from a larger number to a smaller one turns the axis around. When all values are the same, or both ends of the range,
-the axis goes from half of that number to one and a half of it, or from 0 to 1. When 0 is in a range that goes below it, bars
-start at 0, and those below it go the other way. Unicode has fewer blocks for these: they are exact to about a third of a
-cell. In any other range bars start at its first number, and one whose value is not beyond that has no length.
+A range of the y axis is honored: a value outside it is drawn at its edge. Without a range it goes from the smallest
+value to the largest one, and with bars it has 0 in it, as otherwise the smallest bar would have no length, as in
+Mermaid. A range from a larger number to a smaller one turns the axis around. When all values are the same, or both ends
+of the range, the axis goes from half of that number to one and a half of it, or from 0 to 1. When 0 is in a range that
+goes below it, bars start at 0, and those below it go the other way. Unicode has fewer blocks for these: they are exact
+to about a third of a cell. In any other range bars start at its first number, and one whose value is not beyond that
+has no length.
 
 As in Mermaid, values without a category are left out. Without categories, the x axis has a range, or goes from 1 to the
-number of values of the first series, and each line goes over all of it. Bars beside a series with another number of values are then
-`unsupported`. Categories with the same name are drawn beside each other, where Mermaid draws them over each other, and an
-`x-axis` holds for the series before it too.
+number of values of the first series, and each line goes over all of it. Bars beside a series with another number of
+values are then `unsupported`. Categories with the same name are drawn beside each other, where Mermaid draws them over
+each other, and an `x-axis` holds for the series before it too.
 
 A number beyond 10^300 is an error of the kind `too_large`.
 
-Text without quotes is, as in Mermaid, words of ASCII letters, digits and the signs `+ = * # _ . & -`, which no keyword such
-as `line` or `title` may be among; any other text needs double quotes. After `x-axis` and `y-axis`, a digit starts a range.
-Unlike in Mermaid, a list in brackets may be on several lines.
+Text without quotes is, as in Mermaid, words of ASCII letters, digits and the signs `+ = * # _ . & -`, which no keyword
+such as `line` or `title` may be among; any other text needs double quotes. After `x-axis` and `y-axis`, a digit starts
+a range. Unlike in Mermaid, a list in brackets may be on several lines.
 
-The last `title` of the diagram is drawn above it, rather than the one of the front matter. The titles of the axes are above
-the axis on the left and below the other one.
+The last `title` of the diagram is drawn above it, rather than the one of the front matter. The titles of the axes are
+above the axis on the left and below the other one.
 
-Not drawn, an error of the kind `unsupported`: labels of points (`line [5 "peak"]`). On bars they are ignored, as in Mermaid.
-The `config` is ignored: `chartOrientation`, the values on the bars (`showDataLabel`), what of the axes, the titles and the
-legend is shown, the sizes, and the colors. Mermaid has no styling in XY charts. Here `classDef`, `class`, `style`,
-`linkStyle`, `click`, `link` and `links` are ignored, and so are a class (`:::name`) and an icon (`::icon(...)`) after a
-statement.
+Not drawn, an error of the kind `unsupported`: labels of points (`line [5 "peak"]`). On bars they are ignored, as in
+Mermaid. The `config` is ignored: `chartOrientation`, the values on the bars (`showDataLabel`), what of the axes, the
+titles and the legend is shown, the sizes, and the colors. Mermaid has no styling in XY charts. Here `classDef`,
+`class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, and so are a class (`:::name`) and an icon
+(`::icon(...)`) after a statement.
 
 ### Pie
 

@@ -7,8 +7,8 @@
 ---
 --- Every expression takes a rectangle with the track on one of its rows, where a line enters it on the left and leaves it
 --- on the right. A choice has its first branch on that row and the others below. What may be left out has a line above it
---- to pass it by, and what may be repeated a line below it to go back, with an arrowhead. The way is always to the right
---- but on a line with an arrowhead.
+--- to pass it by, and what may be repeated a line below it to go back, with an arrowhead, and with the count when that is
+--- limited. The way is always to the right but on a line with an arrowhead.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -31,10 +31,19 @@ local RAIL = 2
 ---@type table<string, string>
 local ESCAPED = { ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ["\\"] = "\\\\" }
 
+---The marks before the items of an expression, by their index.
+---@type table<string, table<integer, string>>
+local MARKS = { exception = { [2] = "-" }, followed_by = { "&" }, not_followed_by = { "!" } }
+
+-- The cells of the line back around a count: an arrowhead, and line on both sides of it and behind the count.
+local COUNT_LINE = 4
+
 ---An expression with the size of its drawing.
 ---@class mermaid_text.railroad_layout.Part
 ---@field kind mermaid_text.railroad.LeafKind|mermaid_text.railroad.GroupKind|"mark"
 ---@field text? string what is shown of a leaf
+---@field count? string what is shown on the line back
+---@field count_width? integer
 ---@field parts mermaid_text.railroad_layout.Part[]
 ---@field width integer
 ---@field up integer the rows above the track
@@ -50,26 +59,30 @@ local function shown(node)
     local quote = text:find('"', 1, true) and not text:find("'", 1, true) and "'" or '"'
     return quote .. text .. quote
   end
+  if node.kind == "characters" then
+    return (text:gsub("[\n\r\t]", ESCAPED))
+  end
   text = text:gsub("%s+", " ")
   return node.kind == "special" and "? " .. text .. " ?" or text
 end
 
----A sign between or around the operands of an exception.
----@param text "-"|"("|")"
+---A sign before an item, or a bracket around it.
+---@param text string one character
 ---@return mermaid_text.railroad_layout.Part
 local function mark(text)
   return { kind = "mark", text = text, parts = {}, width = 3, up = 0, down = 0 }
 end
 
----Whether `item` needs brackets among the items of `node`, to show what the `-` of an exception is between.
+---Whether `item` needs brackets among the items of `node`, to show what a mark is for: the `-` of an exception is between
+---two items, and the `&` or `!` of a predicate before one.
 ---@param node mermaid_text.railroad.Node
 ---@param item mermaid_text.railroad.Node
 ---@return boolean
 local function needs_brackets(node, item)
   if item.kind == "exception" then
-    return node.kind == "sequence" or node.kind == "exception"
+    return node.kind == "sequence" or MARKS[node.kind] ~= nil
   end
-  return item.kind == "sequence" and node.kind == "exception"
+  return item.kind == "sequence" and MARKS[node.kind] ~= nil
 end
 
 ---@param node mermaid_text.railroad.Node
@@ -87,16 +100,15 @@ local function size(node, measure)
   ---@type mermaid_text.railroad_layout.Part[]
   local parts = {}
   for index, item in ipairs(node.items) do
-    if kind == "exception" and index == 2 then
-      parts[#parts + 1] = mark("-")
-    end
+    local sign = MARKS[kind] and MARKS[kind][index]
+    parts[#parts + 1] = sign and mark(sign) or nil
     local bracketed = needs_brackets(node, item)
     parts[#parts + 1] = bracketed and mark("(") or nil
     parts[#parts + 1] = size(item, measure)
     parts[#parts + 1] = bracketed and mark(")") or nil
   end
   local part = { kind = kind, parts = parts, width = 0, up = parts[1].up, down = parts[1].down }
-  if kind == "sequence" or kind == "exception" then
+  if kind == "sequence" or MARKS[kind] then
     for _, item in ipairs(parts) do
       part.width = part.width + item.width
       part.up, part.down = math.max(part.up, item.up), math.max(part.down, item.down)
@@ -116,6 +128,12 @@ local function size(node, measure)
   end
   if kind == "one_or_more" or kind == "zero_or_more" then
     part.down = part.down + 1
+    if node.count then
+      part.count = " " .. node.count .. "× "
+      -- The corners of the line are one cell each.
+      part.count_width = measure.width(part.count)
+      part.width = math.max(part.width, part.count_width + COUNT_LINE + 2)
+    end
   end
   return part
 end
@@ -123,7 +141,7 @@ end
 ---@type fun(canvas: mermaid_text.Canvas, part: mermaid_text.railroad_layout.Part, x: integer, y: integer)
 local place
 
----Draw the items of a sequence or an exception, one after another on the track.
+---Draw the items of a sequence, an exception or a predicate, one after another on the track.
 ---@param canvas mermaid_text.Canvas
 ---@param part mermaid_text.railroad_layout.Part
 ---@param x integer
@@ -168,7 +186,12 @@ local function place_branches(canvas, part, x, y)
     canvas:line(x, y, x, row, "edge")
     canvas:line(right, y, right, row, "edge")
     canvas:line(x, row, right, row, "edge")
-    if row > y then
+    if row > y and part.count then
+      -- In the middle, with the arrowhead before the count.
+      local from = x + math.floor((part.width - part.count_width - COUNT_LINE) / 2)
+      canvas:arrow(from + 1, row, "left")
+      canvas:text(from + 3, row, part.count, "text")
+    elseif row > y then
       canvas:arrow(x + math.floor((part.width - 1) / 2), row, "left")
     end
   end
@@ -185,7 +208,7 @@ function place(canvas, part, x, y)
     canvas:text(x + 1, y, " " .. part.text .. " ", "text")
   elseif part.text then
     canvas:text(x, y, " " .. part.text .. " ", "text")
-  elseif part.kind == "sequence" or part.kind == "exception" then
+  elseif part.kind == "sequence" or MARKS[part.kind] then
     place_sequence(canvas, part, x, y)
   else
     place_branches(canvas, part, x, y)

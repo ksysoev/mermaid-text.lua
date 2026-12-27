@@ -17,8 +17,10 @@
 -- https://mermaid.js.org/syntax/userJourney.html, https://mermaid.js.org/syntax/packet.html,
 -- https://mermaid.js.org/syntax/cynefin.html, https://mermaid.js.org/syntax/json.html,
 -- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html,
--- https://mermaid.js.org/syntax/pie.html and https://mermaid.js.org/syntax/xyChart.html, MIT) that use only syntax this package draws. They are copied as they are on the
--- page, numbered in the page's order, without the indentation of the page's code block. The other diagrams are our own.
+-- https://mermaid.js.org/syntax/zenuml.html, https://mermaid.js.org/syntax/pie.html and
+-- https://mermaid.js.org/syntax/xyChart.html, MIT) that use only syntax this
+-- package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
+-- page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -12419,6 +12421,161 @@ member  ├──┤ string ├─ ":" ─┤ element ├──┤
 ]],
   },
   {
+    name = "railroad example 10",
+    docs = { type = "railroad", example = 10 },
+    source = [[
+railroad-abnf
+title "Email Address"
+
+address = local-part "@" domain ;
+local-part = 1*( ALPHA / DIGIT / "." / "-" ) ;
+domain = label *( "." label ) ;
+label = 1*( ALPHA / DIGIT / "-" ) ;
+]],
+    drawing = [[
+                 Email Address
+              ┌────────────┐       ┌────────┐
+address    ├──┤ local-part ├─ "@" ─┤ domain ├──┤
+              └────────────┘       └────────┘
+
+                  ┌───────┐
+local-part ├──┬─┬─┤ ALPHA ├─┬─┬──┤
+              │ │ └───────┘ │ │
+              │ │ ┌───────┐ │ │
+              │ ├─┤ DIGIT ├─┤ │
+              │ │ └───────┘ │ │
+              │ ├─ "." ─────┤ │
+              │ └─ "-" ─────┘ │
+              └───────◄───────┘
+
+                        ┌─────────────────┐
+              ┌───────┐ │       ┌───────┐ │
+domain     ├──┤ label ├─┼─ "." ─┤ label ├─┼──┤
+              └───────┘ │       └───────┘ │
+                        └────────◄────────┘
+
+                  ┌───────┐
+label      ├──┬─┬─┤ ALPHA ├─┬─┬──┤
+              │ │ └───────┘ │ │
+              │ │ ┌───────┐ │ │
+              │ ├─┤ DIGIT ├─┤ │
+              │ │ └───────┘ │ │
+              │ └─ "-" ─────┘ │
+              └───────◄───────┘
+]],
+  },
+  {
+    name = "railroad example 11",
+    docs = { type = "railroad", example = 11 },
+    source = [[
+railroad-abnf
+title "Phone Number"
+
+phone = [ "+" country-code ] subscriber ;
+country-code = 1*DIGIT ;
+subscriber = 1*( DIGIT / "-" / " " ) ;
+]],
+    drawing = [[
+                        Phone Number
+                ┌────────────────────────┐
+                │       ┌──────────────┐ │ ┌────────────┐
+phone        ├──┴─ "+" ─┤ country-code ├─┴─┤ subscriber ├──┤
+                        └──────────────┘   └────────────┘
+
+                  ┌───────┐
+country-code ├──┬─┤ DIGIT ├─┬──┤
+                │ └───────┘ │
+                └─────◄─────┘
+
+                    ┌───────┐
+subscriber   ├──┬─┬─┤ DIGIT ├─┬─┬──┤
+                │ │ └───────┘ │ │
+                │ ├─ "-" ─────┤ │
+                │ └─ " " ─────┘ │
+                └───────◄───────┘
+]],
+  },
+  {
+    name = "railroad example 12",
+    docs = { type = "railroad", example = 12 },
+    source = [[
+railroad-peg
+title "Calculator Grammar"
+
+Expression <- Term (("+" / "-") Term)* ;
+Term <- Factor (("*" / "/") Factor)* ;
+Factor <- Number / "(" Expression ")" ;
+Number <- Digit+ ;
+Digit <- "0" / "1" / "2" / "3" / "4" / "5" / "6" / "7" / "8" / "9" ;
+]],
+    drawing = [[
+                 Calculator Grammar
+                       ┌────────────────────┐
+              ┌──────┐ │           ┌──────┐ │
+Expression ├──┤ Term ├─┼─┬─ "+" ─┬─┤ Term ├─┼──┤
+              └──────┘ │ └─ "-" ─┘ └──────┘ │
+                       └─────────◄──────────┘
+
+                         ┌──────────────────────┐
+              ┌────────┐ │           ┌────────┐ │
+Term       ├──┤ Factor ├─┼─┬─ "*" ─┬─┤ Factor ├─┼──┤
+              └────────┘ │ └─ "/" ─┘ └────────┘ │
+                         └──────────◄───────────┘
+
+                ┌────────┐
+Factor     ├──┬─┤ Number ├─────────────────┬──┤
+              │ └────────┘                 │
+              │       ┌────────────┐       │
+              └─ "(" ─┤ Expression ├─ ")" ─┘
+                      └────────────┘
+
+                ┌───────┐
+Number     ├──┬─┤ Digit ├─┬──┤
+              │ └───────┘ │
+              └─────◄─────┘
+
+Digit      ├──┬─ "0" ─┬──┤
+              ├─ "1" ─┤
+              ├─ "2" ─┤
+              ├─ "3" ─┤
+              ├─ "4" ─┤
+              ├─ "5" ─┤
+              ├─ "6" ─┤
+              ├─ "7" ─┤
+              ├─ "8" ─┤
+              └─ "9" ─┘
+]],
+  },
+  {
+    name = "railroad example 13",
+    docs = { type = "railroad", example = 13 },
+    source = [[
+railroad-peg
+title "Identifiers (keywords excluded)"
+
+Identifier <- !Keyword Letter Letter* ;
+Keyword <- "if" / "else" / "while" ;
+Letter <- "a" / "b" / "c" / "_" ;
+]],
+    drawing = [[
+             Identifiers (keywords excluded)
+                                         ┌────────────┐
+                  ┌─────────┐ ┌────────┐ │ ┌────────┐ │
+Identifier ├── ! ─┤ Keyword ├─┤ Letter ├─┼─┤ Letter ├─┼──┤
+                  └─────────┘ └────────┘ │ └────────┘ │
+                                         └─────◄──────┘
+
+Keyword    ├──┬─ "if" ────┬──┤
+              ├─ "else" ──┤
+              └─ "while" ─┘
+
+Letter     ├──┬─ "a" ─┬──┤
+              ├─ "b" ─┤
+              ├─ "c" ─┤
+              └─ "_" ─┘
+]],
+  },
+  {
     name = "railroad example 14",
     docs = { type = "railroad", example = 14 },
     source = [[
@@ -12528,6 +12685,71 @@ text ├──┬─┴─ '"' ─┴─┼─┤ 文字 ├─┼─ '"' ─┬
 ]],
   },
   {
+    name = "railroad: ABNF with counts, numeric values, more alternatives, comments and styling",
+    source = [[
+railroad-abnf-beta
+; It's the "version" of a protocol; a comment.
+version = "v" 1*3DIGIT *2( "." 1*DIGIT ) [ 2*tag ] %d13.10 ; a comment too
+;
+classDef name fill:#eee
+tag:::name = %x61-7A / %x80-FF / 4HEX ;
+HEX = DIGIT ;
+hex =/ %x41-46 ;
+style tag fill:#eee
+]],
+    drawing = [[
+                               ┌─────────────────────┐ ┌─────────────┐
+                   ┌───────┐   │         ┌───────┐   │ │   ┌─────┐   │
+version ├── "v" ─┬─┤ DIGIT ├─┬─┼─ "." ─┬─┤ DIGIT ├─┬─┼─┴─┬─┤ tag ├─┬─┴─ "\r\n" ──┤
+                 │ └───────┘ │ │       │ └───────┘ │ │   │ └─────┘ │
+                 └─◄─ 1..3× ─┘ │       └─────◄─────┘ │   └─◄─ 2+× ─┘
+                               └──────◄─ 0..2× ──────┘
+
+tag     ├──┬─ [a-z] ─────┬──┤
+           ├─ %x80-FF ───┤
+           │   ┌─────┐   │
+           └─┬─┤ HEX ├─┬─┘
+             │ └─────┘ │
+             └─◄─ 4× ──┘
+
+             ┌───────┐
+HEX     ├──┬─┤ DIGIT ├─┬──┤
+           │ └───────┘ │
+           └─ [A-F] ───┘
+]],
+  },
+  {
+    name = "railroad: PEG with predicates, classes of characters and a title of the front matter",
+    source = [[
+---
+title: Strings
+---
+railroad-peg-beta
+# A quote, and what is not one.
+String <- '"' (Escape / !["\\] .)* '"' !. ;
+Escape <- "\\" ([nrt"\\] / &"u" Unicode) ;
+Unicode <- !("u" "{") "u" [0-9a-fA-F]+ ;
+click String "https://example.com"
+]],
+    drawing = [[
+                                     Strings
+                 ┌─────────────────────────────────┐
+                 │   ┌────────┐                    │
+String  ├── '"' ─┼─┬─┤ Escape ├──────────────────┬─┼─ '"' ─ ! ─ any character ──┤
+                 │ │ └────────┘                  │ │
+                 │ └─ ! ─ ["\\] ─ any character ─┘ │
+                 └────────────────◄────────────────┘
+
+Escape  ├── "\\" ─┬─ [nrt"\\] ────────────┬──┤
+                  │           ┌─────────┐ │
+                  └─ & ─ "u" ─┤ Unicode ├─┘
+                              └─────────┘
+
+Unicode ├── ! ─ ( ─ "u" ─ "{" ─ ) ─ "u" ─┬─ [0-9a-fA-F] ─┬──┤
+                                         └───────◄───────┘
+]],
+  },
+  {
     name = "pie example 1",
     docs = { type = "pie", example = 1 },
     source = [[
@@ -12592,6 +12814,852 @@ pie showData
  名前の長いス…  █████      33.3%     100
  Tea            ▏           0.4%     1.2
  Rest           ▏          <0.1%   <0.01
+]],
+  },
+  {
+    name = "ZenUML example 1",
+    docs = { type = "zenuml", example = 1 },
+    source = [[
+zenuml
+    title Demo
+    Alice->John: Hello John, how are you?
+    John->Alice: Great!
+    Alice->John: See you later!
+]],
+    drawing = [[
+                Demo
+┌───────┐                   ┌──────┐
+│ Alice │                   │ John │
+└───┬───┘                   └──┬───┘
+    │                          │
+    │ Hello John, how are you? │
+    │─────────────────────────>│
+    │          Great!          │
+    │<─────────────────────────│
+    │      See you later!      │
+    │─────────────────────────>│
+    │                          │
+]],
+  },
+  {
+    name = "ZenUML example 2",
+    docs = { type = "zenuml", example = 2 },
+    source = [[
+zenuml
+    title Declare participant (optional)
+    Bob
+    Alice
+    Alice->Bob: Hi Bob
+    Bob->Alice: Hi Alice
+]],
+    drawing = [[
+Declare participant (optional)
+     ┌─────┐   ┌───────┐
+     │ Bob │   │ Alice │
+     └──┬──┘   └───┬───┘
+        │          │
+        │  Hi Bob  │
+        │<─────────│
+        │ Hi Alice │
+        │─────────>│
+        │          │
+]],
+  },
+  {
+    name = "ZenUML example 3",
+    docs = { type = "zenuml", example = 3 },
+    source = [[
+zenuml
+    title Annotators
+    @Actor Alice
+    @Database Bob
+    Alice->Bob: Hi Bob
+    Bob->Alice: Hi Alice
+]],
+    drawing = [[
+        Annotators
+╭─────────╮  ┌────────────┐
+│ «actor» │  │ «database» │
+│  Alice  │  │    Bob     │
+╰────┬────╯  └─────┬──────┘
+     │             │
+     │   Hi Bob    │
+     │────────────>│
+     │  Hi Alice   │
+     │<────────────│
+     │             │
+]],
+  },
+  {
+    name = "ZenUML example 4",
+    docs = { type = "zenuml", example = 4 },
+    source = [[
+zenuml
+    title Aliases
+    A as Alice
+    J as John
+    A->J: Hello John, how are you?
+    J->A: Great!
+]],
+    drawing = [[
+              Aliases
+┌───────┐                   ┌──────┐
+│ Alice │                   │ John │
+└───┬───┘                   └──┬───┘
+    │                          │
+    │ Hello John, how are you? │
+    │─────────────────────────>│
+    │          Great!          │
+    │<─────────────────────────│
+    │                          │
+]],
+  },
+  {
+    name = "ZenUML example 5",
+    docs = { type = "zenuml", example = 5 },
+    source = [[
+zenuml
+    title Sync message
+    A.SyncMessage
+    A.SyncMessage(with, parameters) {
+      B.nestedSyncMessage()
+    }
+]],
+    drawing = [[
+                      Sync message
+                              ┌───┐                 ┌───┐
+                              │ A │                 │ B │
+●                             └─┬─┘                 └─┬─┘
+│                               │                     │
+│          SyncMessage          │                     │
+│──────────────────────────────►│                     │
+│ SyncMessage(with, parameters) │                     │
+│──────────────────────────────►┃                     │
+│                               ┃ nestedSyncMessage() │
+│                               ┃────────────────────►│
+│                               ┃                     │
+│◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃                     │
+│                               │                     │
+]],
+  },
+  {
+    name = "ZenUML example 6",
+    docs = { type = "zenuml", example = 6 },
+    source = [[
+zenuml
+    title Async message
+    Alice->Bob: How are you?
+]],
+    drawing = [[
+     Async message
+┌───────┐       ┌─────┐
+│ Alice │       │ Bob │
+└───┬───┘       └──┬──┘
+    │              │
+    │ How are you? │
+    │─────────────>│
+    │              │
+]],
+  },
+  {
+    name = "ZenUML example 7",
+    docs = { type = "zenuml", example = 7 },
+    source = [[
+zenuml
+    new A1
+    new A2(with, parameters)
+]],
+    drawing = [[
+         ┌────┐             ┌────┐
+         │ A1 │             │ A2 │
+●        └─┬──┘             └─┬──┘
+│          │                  │
+│ «create» │                  │
+│─────────►│                  │
+│ «create» (with, parameters) │
+│────────────────────────────►│
+│          │                  │
+]],
+  },
+  {
+    name = "ZenUML example 8",
+    docs = { type = "zenuml", example = 8 },
+    source = [[
+zenuml
+    // 1. assign a variable from a sync message.
+    a = A.SyncMessage()
+
+    // 1.1. optionally give the variable a type
+    SomeType a = A.SyncMessage()
+
+    // 2. use return keyword
+    A.SyncMessage() {
+    return result
+    }
+
+    // 3. use @return or @reply annotator on an async message
+    @return
+    A->B: result
+]],
+    drawing = [[
+                                        ┌───┐                                                ┌───┐
+                                        │ A │                                                │ B │
+  ●                                     └─┬─┘                                                └─┬─┘
+  │                                       │                                                    │
+┌─┴───────────────────────────────────────┴─┐                                                  │
+│ 1. assign a variable from a sync message. │                                                  │
+└─┬───────────────────────────────────────┬─┘                                                  │
+  │             SyncMessage()             │                                                    │
+  │──────────────────────────────────────►┃                                                    │
+  │                   a                   ┃                                                    │
+  │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃                                                    │
+  │                                       │                                                    │
+┌─┴───────────────────────────────────────┴─┐                                                  │
+│ 1.1. optionally give the variable a type  │                                                  │
+└─┬───────────────────────────────────────┬─┘                                                  │
+  │             SyncMessage()             │                                                    │
+  │──────────────────────────────────────►┃                                                    │
+  │                   a                   ┃                                                    │
+  │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃                                                    │
+  │                                       │                                                    │
+┌─┴───────────────────────────────────────┴─┐                                                  │
+│           2. use return keyword           │                                                  │
+└─┬───────────────────────────────────────┬─┘                                                  │
+  │             SyncMessage()             │                                                    │
+  │──────────────────────────────────────►┃                                                    │
+  │                result                 ┃                                                    │
+  │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃                                                    │
+  │                                       │                                                    │
+  │                                     ┌─┴────────────────────────────────────────────────────┴─┐
+  │                                     │ 3. use @return or @reply annotator on an async message │
+  │                                     └─┬────────────────────────────────────────────────────┬─┘
+  │                                       │                       result                       │
+  │                                       │┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄►│
+  │                                       │                                                    │
+]],
+  },
+  {
+    name = "ZenUML example 9",
+    docs = { type = "zenuml", example = 9 },
+    source = [[
+zenuml
+    title Reply message
+    Client->A.method() {
+      B.method() {
+        if(condition) {
+          return x1
+          // return early
+          @return
+          A->Client: x11
+        }
+      }
+      return x2
+    }
+]],
+    drawing = [[
+        Reply message
+┌────────┐   ┌───┐      ┌───┐
+│ Client │   │ A │      │ B │
+└───┬────┘   └─┬─┘      └─┬─┘
+    │          │          │
+    │ method() │          │
+    │─────────►┃          │
+    │          ┃ method() │
+    │          ┃─────────►┃
+    │          ┃          ┃
+┌─ alt [condition] ─────────┐
+│   │          ┃    x1    ┃ │
+│   │          ┃◄┄┄┄┄┄┄┄┄┄┃ │
+│   │          ┃          ┃ │
+│ ┌─┴──────────┴─┐        ┃ │
+│ │ return early │        ┃ │
+│ └─┬──────────┬─┘        ┃ │
+│   │   x11    ┃          ┃ │
+│   │◄┄┄┄┄┄┄┄┄┄┃          ┃ │
+└───────────────────────────┘
+    │          ┃          ┃
+    │          ┃◄┄┄┄┄┄┄┄┄┄┃
+    │    x2    ┃          │
+    │◄┄┄┄┄┄┄┄┄┄┃          │
+    │          │          │
+]],
+  },
+  {
+    name = "ZenUML example 10",
+    docs = { type = "zenuml", example = 10 },
+    source = [[
+zenuml
+    A.method() {
+      B.nested_sync_method()
+      B->C: nested async message
+    }
+]],
+    drawing = [[
+         ┌───┐                  ┌───┐                  ┌───┐
+         │ A │                  │ B │                  │ C │
+●        └─┬─┘                  └─┬─┘                  └─┬─┘
+│          │                      │                      │
+│ method() │                      │                      │
+│─────────►┃                      │                      │
+│          ┃ nested_sync_method() │                      │
+│          ┃─────────────────────►│                      │
+│          ┃                      │ nested async message │
+│          ┃                      │─────────────────────>│
+│          ┃                      │                      │
+│◄┄┄┄┄┄┄┄┄┄┃                      │                      │
+│          │                      │                      │
+]],
+  },
+  {
+    name = "ZenUML example 11",
+    docs = { type = "zenuml", example = 11 },
+    source = [[
+zenuml
+    // a comment on a participant will not be rendered
+    BookService
+    // a comment on a message.
+    // **Markdown** is supported.
+    BookService.getBook()
+]],
+    drawing = [[
+                 ┌─────────────┐
+                 │ BookService │
+  ●              └──────┬──────┘
+  │                     │
+┌─┴─────────────────────┴─┐
+│ a comment on a message. │
+│ Markdown is supported.  │
+└─┬─────────────────────┬─┘
+  │      getBook()      │
+  │────────────────────►│
+  │                     │
+]],
+  },
+  {
+    name = "ZenUML example 12",
+    docs = { type = "zenuml", example = 12 },
+    source = [[
+zenuml
+    Alice->John: Hello John, how are you?
+    while(true) {
+      John->Alice: Great!
+    }
+]],
+    drawing = [[
+┌───────┐                   ┌──────┐
+│ Alice │                   │ John │
+└───┬───┘                   └──┬───┘
+    │                          │
+    │ Hello John, how are you? │
+    │─────────────────────────>│
+    │                          │
+  ┌─ loop [true] ────────────────┐
+  │ │          Great!          │ │
+  │ │<─────────────────────────│ │
+  └──────────────────────────────┘
+    │                          │
+]],
+  },
+  {
+    name = "ZenUML example 13",
+    docs = { type = "zenuml", example = 13 },
+    source = [[
+zenuml
+    Alice->Bob: Hello Bob, how are you?
+    if(is_sick) {
+      Bob->Alice: Not so good :(
+    } else {
+      Bob->Alice: Feeling fresh like a daisy
+    }
+]],
+    drawing = [[
+┌───────┐                     ┌─────┐
+│ Alice │                     │ Bob │
+└───┬───┘                     └──┬──┘
+    │                            │
+    │  Hello Bob, how are you?   │
+    │───────────────────────────>│
+    │                            │
+  ┌─ alt [is_sick] ────────────────┐
+  │ │       Not so good :(       │ │
+  │ │<───────────────────────────│ │
+  ├┄ else ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+  │ │ Feeling fresh like a daisy │ │
+  │ │<───────────────────────────│ │
+  └────────────────────────────────┘
+    │                            │
+]],
+  },
+  {
+    name = "ZenUML example 14",
+    docs = { type = "zenuml", example = 14 },
+    source = [[
+zenuml
+    Alice->Bob: Hello Bob, how are you?
+    Bob->Alice: Not so good :(
+    opt {
+      Bob->Alice: Thanks for asking
+    }
+]],
+    drawing = [[
+┌───────┐                  ┌─────┐
+│ Alice │                  │ Bob │
+└───┬───┘                  └──┬──┘
+    │                         │
+    │ Hello Bob, how are you? │
+    │────────────────────────>│
+    │     Not so good :(      │
+    │<────────────────────────│
+    │                         │
+  ┌─ opt ───────────────────────┐
+  │ │    Thanks for asking    │ │
+  │ │<────────────────────────│ │
+  └─────────────────────────────┘
+    │                         │
+]],
+  },
+  {
+    name = "ZenUML example 15",
+    docs = { type = "zenuml", example = 15 },
+    source = [[
+zenuml
+    par {
+        Alice->Bob: Hello guys!
+        Alice->John: Hello guys!
+    }
+]],
+    drawing = [[
+┌───────┐      ┌─────┐  ┌──────┐
+│ Alice │      │ Bob │  │ John │
+└───┬───┘      └──┬──┘  └──┬───┘
+    │             │        │
+  ┌─ par ────────────────────┐
+  │ │ Hello guys! │        │ │
+  │ │────────────>│        │ │
+  │ │ Hello guys! │        │ │
+  │ │─────────────────────>│ │
+  └──────────────────────────┘
+    │             │        │
+]],
+  },
+  {
+    name = "ZenUML example 16",
+    docs = { type = "zenuml", example = 16 },
+    source = [[
+zenuml
+    try {
+      Consumer->API: Book something
+      API->BookingService: Start booking process
+    } catch {
+      API->Consumer: show failure
+    } finally {
+      API->BookingService: rollback status
+    }
+]],
+    drawing = [[
+┌──────────┐       ┌─────┐            ┌────────────────┐
+│ Consumer │       │ API │            │ BookingService │
+└────┬─────┘       └──┬──┘            └───────┬────────┘
+     │                │                       │
+   ┌─ try ──────────────────────────────────────┐
+   │ │ Book something │                       │ │
+   │ │───────────────>│                       │ │
+   │ │                │ Start booking process │ │
+   │ │                │──────────────────────>│ │
+   ├┄ catch ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+   │ │  show failure  │                       │ │
+   │ │<───────────────│                       │ │
+   ├┄ finally ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+   │ │                │    rollback status    │ │
+   │ │                │──────────────────────>│ │
+   └────────────────────────────────────────────┘
+     │                │                       │
+]],
+  },
+  {
+    name = "ZenUML calls with activations, and blocks in a block",
+    source = [[
+zenuml
+  title Checkout
+  @Actor Client
+  @Database Orders as "Orders DB"
+  // Place an order
+  Client->Shop.checkout(cart) {
+    if (cart.isEmpty()) {
+      return "nothing to buy"
+    } else {
+      for (item in cart) {
+        Stock.reserve(item)
+      }
+      id = Orders.insert(cart)
+    }
+    receipt = new Receipt(id)
+    return receipt
+  }
+]],
+    drawing = [[
+                                  Checkout
+╭─────────╮  ┌────────────┐    ┌──────┐       ┌───────┐  ┌─────────────────┐
+│ «actor» │  │ «database» │    │ Shop │       │ Stock │  │ receipt:Receipt │
+│ Client  │  │ Orders DB  │    │      │       │       │  │                 │
+╰────┬────╯  └─────┬──────┘    └──┬───┘       └───┬───┘  └────────┬────────┘
+     │             │              │               │               │
+   ┌─┴─────────────┴──────────────┴─┐             │               │
+   │         Place an order         │             │               │
+   └─┬─────────────┬──────────────┬─┘             │               │
+     │ checkout(cart)             │               │               │
+     │───────────────────────────►┃               │               │
+     │             │              ┃               │               │
+   ┌─ alt [cart.isEmpty()] ───────────────────────────────┐       │
+   │ │             nothing to buy ┃               │       │       │
+   │ │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃               │       │       │
+   ├┄ else ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤       │
+   │ │             │              ┃               │       │       │
+   │ │             │            ┌─ loop [item in cart] ─┐ │       │
+   │ │             │            │ ┃ reserve(item) │     │ │       │
+   │ │             │            │ ┃──────────────►│     │ │       │
+   │ │             │            └───────────────────────┘ │       │
+   │ │             │ insert(cart) ┃               │       │       │
+   │ │             ┃◄─────────────┃               │       │       │
+   │ │             ┃      id      ┃               │       │       │
+   │ │             ┃┄┄┄┄┄┄┄┄┄┄┄┄┄►┃               │       │       │
+   └──────────────────────────────────────────────────────┘       │
+     │             │              ┃ «create» (id) │               │
+     │             │              ┃──────────────────────────────►┃
+     │             │              ┃               │       receipt ┃
+     │             │              ┃◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃
+     │             │      receipt ┃               │               │
+     │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃               │               │
+     │             │              │               │               │
+]],
+  },
+  {
+    name = "ZenUML in wide characters, with styling",
+    source = [[
+zenuml
+  classDef hot fill:#f96
+  顧客 as "お客様"
+  顧客:::hot->Café: 注文<br>#quot;two#quot;
+  Café.準備() {
+    try { 厨房.調理() } catch (Error) { Café->顧客: ごめん } finally { log() }
+  }
+]],
+    drawing = [[
+   ┌────────┐  ┌──────┐  ┌──────┐
+   │ お客様 │  │ Café │  │ 厨房 │
+●  └───┬────┘  └──┬───┘  └──┬───┘
+│      │          │         │
+│      │   注文   │         │
+│      │  "two"   │         │
+│      │─────────>│         │
+│ 準備()          │         │
+│────────────────►┃         │
+│      │          ┃         │
+│    ┌─ try ──────────────────┐
+│    │ │          ┃ 調理()  │ │
+│    │ │          ┃────────►│ │
+│    ├┄ catch [Error] ┄┄┄┄┄┄┄┄┤
+│    │ │  ごめん  ┃         │ │
+│    │ │<─────────┃         │ │
+│    ├┄ finally ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+│    │ │          ┃ log()   │ │
+│    │ │          ┃───┐     │ │
+│    │ │          ┃◄──┘     │ │
+│    └────────────────────────┘
+│      │          ┃         │
+│◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃         │
+│      │          │         │
+]],
+  },
+  {
+    name = "quadrant example 1",
+    docs = { type = "quadrant", example = 1 },
+    source = [[
+quadrantChart
+    title Reach and engagement of campaigns
+    x-axis Low Reach --> High Reach
+    y-axis Low Engagement --> High Engagement
+    quadrant-1 We should expand
+    quadrant-2 Need to promote
+    quadrant-3 Re-evaluate
+    quadrant-4 May be improved
+    Campaign A: [0.3, 0.6]
+    Campaign B: [0.45, 0.23]
+    Campaign C: [0.57, 0.69]
+    Campaign D: [0.78, 0.34]
+    Campaign E: [0.40, 0.34]
+    Campaign F: [0.35, 0.78]
+]],
+    drawing = [[
+                       Reach and engagement of campaigns
+      High ┌─────────────────────────────────┬─────────────────────────────────┐
+Engagement │         Need to promote         │        We should expand         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │            Campaign F ●         │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │    ● Campaign C                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                    ● Campaign A │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           ├─────────────────────────────────┼─────────────────────────────────┤
+           │           Re-evaluate           │         May be improved         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │               Campaign E ●      │                  ● Campaign D   │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                   Campaign B ●  │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+       Low │                                 │                                 │
+Engagement └─────────────────────────────────┴─────────────────────────────────┘
+           Low Reach                                                  High Reach
+]],
+  },
+  {
+    name = "quadrant example 2",
+    docs = { type = "quadrant", example = 2 },
+    source = [[
+quadrantChart
+    title This is a sample example
+]],
+    drawing = [[
+                            This is a sample example
+┌──────────────────────────────────────┬──────────────────────────────────────┐
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+├──────────────────────────────────────┼──────────────────────────────────────┤
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+└──────────────────────────────────────┴──────────────────────────────────────┘
+]],
+  },
+  {
+    name = "quadrant example 3",
+    docs = { type = "quadrant", example = 3 },
+    source = [[
+---
+config:
+  quadrantChart:
+    chartWidth: 400
+    chartHeight: 400
+  themeVariables:
+    quadrant1TextFill: "ff0000"
+---
+quadrantChart
+  x-axis Urgent --> Not Urgent
+  y-axis Not Important --> "Important ❤"
+  quadrant-1 Plan
+  quadrant-2 Do
+  quadrant-3 Delegate
+  quadrant-4 Delete
+]],
+    drawing = [[
+Important ┌─────────────────────────────────┬─────────────────────────────────┐
+        ❤ │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │               Do                │              Plan               │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          ├─────────────────────────────────┼─────────────────────────────────┤
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │            Delegate             │             Delete              │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+      Not │                                 │                                 │
+Important └─────────────────────────────────┴─────────────────────────────────┘
+          Urgent                                                     Not Urgent
+]],
+  },
+  {
+    name = "quadrant example 4",
+    docs = { type = "quadrant", example = 4 },
+    source = [[
+quadrantChart
+  title Reach and engagement of campaigns
+  x-axis Low Reach --> High Reach
+  y-axis Low Engagement --> High Engagement
+  quadrant-1 We should expand
+  quadrant-2 Need to promote
+  quadrant-3 Re-evaluate
+  quadrant-4 May be improved
+  Campaign A: [0.9, 0.0] radius: 12
+  Campaign B:::class1: [0.8, 0.1] color: #ff3300, radius: 10
+  Campaign C: [0.7, 0.2] radius: 25, color: #00ff33, stroke-color: #10f0f0
+  Campaign D: [0.6, 0.3] radius: 15, stroke-color: #00ff0f, stroke-width: 5px ,color: #ff33f0
+  Campaign E:::class2: [0.5, 0.4]
+  Campaign F:::class3: [0.4, 0.5] color: #0000ff
+  classDef class1 color: #109060
+  classDef class2 color: #908342, radius : 10, stroke-color: #310085, stroke-width: 10px
+  classDef class3 color: #f00fff, radius : 10
+]],
+    drawing = [[
+                       Reach and engagement of campaigns
+      High ┌─────────────────────────────────┬─────────────────────────────────┐
+Engagement │         Need to promote         │        We should expand         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           ├────────────── Campaign F ●──────┼─────────────────────────────────┤
+           │           Re-evaluate           │         May be improved         │
+           │                                 │                                 │
+           │                                 ● Campaign E                      │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │      ● Campaign D               │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │            ● Campaign C         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                   ● Campaign B  │
+           │                                 │                                 │
+           │                                 │                                 │
+       Low │                                 │               Campaign A ●      │
+Engagement └─────────────────────────────────┴─────────────────────────────────┘
+           Low Reach                                                  High Reach
+]],
+  },
+  {
+    name = "a quadrant chart with points close to each other",
+    source = [[
+---
+title: 優先順位
+---
+quadrantChart
+    x-axis Cheap
+    y-axis Useless --> Useful
+    quadrant-1 "Later<br>(maybe)"
+    quadrant-2 "`**Now**`"
+    Same cell: [0.2, 0.7]
+    Same cell too: [0.201, 0.7]
+    Above the title: [0.7, 1]
+    On the line: [0.6, 0.5]
+    Beside it: [0.64, 0.5]
+    "検索: 改善": [0.7, 0.1]
+]],
+    drawing = [[
+                                    優先順位
+ Useful ┌──────────────────────────────────┬──────────────────────────────────┐
+        │               Now                │             ● Above the title    │
+        │                                  │              Later               │
+        │                                  │             (maybe)              │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │             ●1                   │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        ├──────────────────────────── On the line ●──● Beside it ─────────────┤
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │             ● 検索: 改善         │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+Useless └──────────────────────────────────┴──────────────────────────────────┘
+        Cheap
+
+1  Same cell [0.2, 0.7]
+   Same cell too [0.2, 0.7]
 ]],
   },
   {

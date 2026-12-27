@@ -35,11 +35,15 @@ local packet = require("mermaid_text.packet")
 local packet_layout = require("mermaid_text.packet_layout")
 local pie = require("mermaid_text.pie")
 local pie_layout = require("mermaid_text.pie_layout")
+local quadrant = require("mermaid_text.quadrant")
+local quadrant_layout = require("mermaid_text.quadrant_layout")
 local xychart = require("mermaid_text.xychart")
 local xychart_layout = require("mermaid_text.xychart_layout")
 local railroad = require("mermaid_text.railroad")
+local railroad_abnf = require("mermaid_text.railroad_abnf")
 local railroad_ebnf = require("mermaid_text.railroad_ebnf")
 local railroad_layout = require("mermaid_text.railroad_layout")
+local railroad_peg = require("mermaid_text.railroad_peg")
 local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
@@ -49,6 +53,8 @@ local timeline_layout = require("mermaid_text.timeline_layout")
 local usecase = require("mermaid_text.usecase")
 local yaml = require("mermaid_text.yaml")
 local yaml_reader = require("mermaid_text.yaml_reader")
+local zenuml = require("mermaid_text.zenuml")
+local zenuml_scanner = require("mermaid_text.zenuml_scanner")
 
 local eq = MiniTest.expect.equality
 
@@ -182,6 +188,14 @@ local KINDS = {
   { "a JSON diagram without a value", "json", "syntax" },
   { "a JSON diagram of too many nodes", "json\n[1" .. (",1"):rep(500) .. "]", "too_large" },
   { "a JSON diagram that is nested too deep", "json\n" .. ("["):rep(257), "too_large" },
+  { "a ZenUML diagram that does not parse", "zenuml\nA ) B", "syntax" },
+  { "a ZenUML diagram with a block that is not closed", "zenuml\nA.m() {", "syntax" },
+  { "a ZenUML diagram without participants", "zenuml", "syntax" },
+  { "a ZenUML diagram with a group", "zenuml\ngroup G { A }", "unsupported" },
+  { "a ZenUML diagram with a reference", 'zenuml\nref("x", A)', "unsupported" },
+  { "a ZenUML diagram with a divider", "zenuml\nA->B\n== x ==", "unsupported" },
+  { "a ZenUML diagram of too many messages", "zenuml" .. ("\nA->B"):rep(201), "too_large" },
+  { "a ZenUML diagram that is nested too deep", "zenuml\n" .. ("A.m() {"):rep(21), "too_large" },
   { "a YAML diagram that does not parse", "yaml\na: 'b", "syntax" },
   { "a YAML diagram with a bad statement", "yaml\na@{ b: c }\n1", "syntax" },
   { "a YAML diagram without a value", "yaml", "syntax" },
@@ -242,6 +256,10 @@ local KINDS = {
   { "a pie chart with a block of YAML in it", 'pie\n---\na: b\n---\n"a": 1', "unsupported" },
   { "a pie chart with a value too large for a number", 'pie\n"a": ' .. ("9"):rep(400), "too_large" },
   { "a pie chart of too many rows", "pie\ntitle " .. ("a "):rep(40000) .. '\n"a": 1', "too_large" },
+  { "a quadrant chart that does not parse", "quadrantChart\na", "syntax" },
+  { "a quadrant chart with a point outside", "quadrantChart\na: [0, 2]", "syntax" },
+  { "a quadrant chart of too many points", "quadrantChart" .. ("\na: [0, 0]"):rep(501), "too_large" },
+  { "a quadrant chart of too many rows", "quadrantChart\ntitle " .. ("a "):rep(40000), "too_large" },
   { "an XY chart that does not parse", "xychart\nbar [a]", "syntax" },
   { "an XY chart without bars or lines", "xychart", "syntax" },
   { "an XY chart with a label of a point", 'xychart\nline [1 "a"]', "unsupported" },
@@ -261,8 +279,9 @@ local KINDS = {
     "eventmodeling" .. ("\ndata A {\n%s}\ntf 1 ui A [[A]]"):format(("a\n"):rep(999)),
     "too_large",
   },
-  { "a railroad diagram in ABNF", "railroad-abnf\na = b ;", "unsupported" },
-  { "a railroad diagram in PEG", "railroad-peg\na <- b ;", "unsupported" },
+  { "a prose value in a railroad diagram", "railroad-abnf\na = <b> ;", "unsupported" },
+  { "an ABNF rule without its `;`", "railroad-abnf\na = b ; c", "syntax" },
+  { "a PEG class that is not closed", "railroad-peg\na <- [b ;", "syntax" },
   { "a rule without its `;`", "railroad-ebnf\na = b", "syntax" },
   { "a railroad diagram without rules", "railroad", "syntax" },
   { "a railroad diagram of too many columns", "railroad-ebnf\na = " .. ("b "):rep(200) .. ";", "too_large" },
@@ -314,6 +333,8 @@ local THROWS = {
   { "the timeline layout", timeline_layout, "draw", "timeline\na" },
   { "the JSON parser", json, "parse", "json\n1" },
   { "the entries of a JSON diagram", json_tree, "entries", "json\n1" },
+  { "the ZenUML parser", zenuml, "parse", "zenuml\nA->B" },
+  { "the ZenUML scanner", zenuml_scanner, "scan", "zenuml\nA->B" },
   { "the YAML parser", yaml, "parse", "yaml\n1" },
   { "the YAML reader", yaml_reader, "read", "yaml\n1" },
   { "the ER parser", er, "parse", "erDiagram\na" },
@@ -333,6 +354,8 @@ local THROWS = {
   { "the cynefin layout", cynefin_layout, "draw", "cynefin" },
   { "the pie parser", pie, "parse", 'pie\n"a": 1' },
   { "the pie layout", pie_layout, "draw", 'pie\n"a": 1' },
+  { "the quadrant parser", quadrant, "parse", "quadrantChart" },
+  { "the quadrant layout", quadrant_layout, "draw", "quadrantChart" },
   { "the XY chart parser", xychart, "parse", "xychart\nbar [1]" },
   { "the XY chart layout", xychart_layout, "draw", "xychart\nbar [1]" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
@@ -341,6 +364,8 @@ local THROWS = {
   { "the event modeling layout", eventmodeling_layout, "draw", "eventmodeling\ntf 1 ui A" },
   { "the railroad parser", railroad, "parse", 'railroad\na = terminal("b") ;' },
   { "the EBNF parser", railroad_ebnf, "parse", "railroad-ebnf\na = b ;" },
+  { "the ABNF parser", railroad_abnf, "parse", "railroad-abnf\na = b ;" },
+  { "the PEG parser", railroad_peg, "parse", "railroad-peg\na <- b ;" },
   { "the railroad layout", railroad_layout, "draw", "railroad-ebnf\na = b ;" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
@@ -429,11 +454,14 @@ for _, case in ipairs(UNTYPED) do
       packet,
       cynefin,
       pie,
+      quadrant,
       xychart,
       journey,
       eventmodeling,
       railroad,
+      railroad_abnf,
       railroad_ebnf,
+      railroad_peg,
     }) do
       replace(parser, "parse", function()
         error("called")

@@ -19,7 +19,8 @@
 --- lifeline. The line is dotted for the arrows with two dashes, and ends with `►` (`->>`), `×`
 --- (`-x`), `>` (`-)`) or nothing (`->`). A note is a box beside a lifeline or over one or two,
 --- an active participant has a thick lifeline (`┃`), and a block is a frame around its items,
---- titled with its kind and text, its parts divided by dotted lines.
+--- titled with its kind and text, its parts divided by dotted lines. The caller without a name of a
+--- ZenUML diagram is a mark (`●`) on the last row of the boxes.
 ---
 --- The columns come first: every item says how far apart two lifelines must be for it (the text
 --- of a message between them, a note beside one, …), and each lifeline goes as far left as
@@ -56,7 +57,7 @@ local OVERHANG = 2
 -- Cells between a note beside a lifeline and that lifeline, the blank one included.
 local NOTE_GAP = 2
 
----The words on the line that starts another part of a block, by the kind of the block.
+---The words on the line that starts another part of a block, by the kind of the block. A part may have its own.
 ---@type table<mermaid_text.sequence.BlockType, string>
 local DIVIDER_WORDS = { alt = "else", par = "and", critical = "option" }
 
@@ -180,7 +181,7 @@ end
 local function new_columns(sequence, measure)
   local cols, index = {}, {}
   for position, participant in ipairs(sequence.participants) do
-    local width = text_width(participant.label, measure) + 4
+    local width = participant.start and 1 or text_width(participant.label, measure) + 4
     local left = math.floor((width - 1) / 2)
     cols[position] = { x = 0, left = left, right = width - 1 - left, active = {}, thick = {}, cuts = {} }
     index[participant.id] = position
@@ -538,7 +539,10 @@ function PLACE.block(block, plan)
   local lo, hi
   for position, section in ipairs(block.sections) do
     if position > 1 then
-      table.insert(frame.dividers, { y = plan.y, label = titled(DIVIDER_WORDS[block.type], section.label) })
+      table.insert(
+        frame.dividers,
+        { y = plan.y, label = titled(section.word or DIVIDER_WORDS[block.type], section.label) }
+      )
     end
     plan.y = plan.y + 1
     plan.aired = false
@@ -617,8 +621,12 @@ local function draw_boxes(canvas, sequence, plan, top)
   for position, participant in ipairs(sequence.participants) do
     local col = plan.cols[position]
     local width = col.left + col.right + 1
-    canvas:box(col.x - col.left, 0, width, top, participant.actor and "round" or "rect")
-    draw_centered(canvas, col.x - col.left, 0, width, participant.label, plan.measure)
+    if participant.start then
+      canvas:box(col.x, top - 1, 1, 1, "start")
+    else
+      canvas:box(col.x - col.left, 0, width, top, participant.actor and "round" or "rect")
+      draw_centered(canvas, col.x - col.left, 0, width, participant.label, plan.measure)
+    end
   end
   for _, note in ipairs(plan.notes) do
     canvas:box(note.x, note.y, note.width, note.height)

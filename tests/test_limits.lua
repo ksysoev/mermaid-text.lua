@@ -2,7 +2,8 @@
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
 -- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua,
--- tests/test_cynefin.lua, tests/test_railroad.lua, tests/test_pie.lua and tests/test_xychart.lua.
+-- tests/test_cynefin.lua, tests/test_railroad.lua, tests/test_pie.lua, tests/test_quadrant.lua and
+-- tests/test_xychart.lua.
 
 local MiniTest = require("mini.test")
 
@@ -47,7 +48,9 @@ local DEFAULTS = {
   yaml = { depth = 20, nodes = 500, text = 80, columns = 700 },
   eventmodeling = { frames = 200, links = 400, rows = 1000, columns = 700 },
   railroad = { items = 1000, depth = 30, rows = 1000, columns = 700 },
+  zenuml = { participants = 30, items = 200, blocks = 50, block_depth = 20, rows = 1000, columns = 700 },
   pie = { slices = 500, rows = 1000, columns = 700 },
+  quadrant = { points = 500, rows = 1000, columns = 700 },
   xychart = { series = 50, values = 2000, height = 16, rows = 1000, columns = 700 },
 }
 
@@ -252,6 +255,9 @@ local CASES = {
   { "pie", "slices", 'pie\n"a": 1\n"b": 2', 2, "2 slices" },
   { "pie", "rows", 'pie title a\n"b": 1\n"c": 1', 3, "3 rows" },
   { "pie", "columns", 'pie\n"a": 1', 80, "80 columns" },
+  { "quadrant", "points", "quadrantChart\na: [0, 0]\nb: [1, 1]", 2, "2 points" },
+  { "quadrant", "rows", "quadrantChart\ntitle a\nx-axis b", 41, "41 rows" },
+  { "quadrant", "columns", "quadrantChart", 80, "80 columns" },
   { "xychart", "series", "xychart\nbar [1]\nline [1]", 2, "2 series" },
   { "xychart", "values", "xychart\nbar [1, 2]\nline [1, 2]", 4, "4 values" },
   { "xychart", "rows", "xychart\ntitle a\nbar [1]", 19, "19 rows" },
@@ -270,11 +276,22 @@ local CASES = {
   { "yaml", "columns", "yaml\na: 12", 7, "7 columns" },
   { "eventmodeling", "frames", "eventmodeling tf 1 ui A tf 2 ui B", 2, "2 frames" },
   { "eventmodeling", "links", "eventmodeling tf 1 ui A tf 2 cmd B tf 3 evt C ->> 1 ->> 2", 3, "3 links" },
+  { "zenuml", "participants", "zenuml\nA B C", 3, "3 participants, 0 messages and notes" },
+  { "zenuml", "items", "zenuml\n// c\nA->B\nx = A.m()", 4, "3 participants, 4 messages and notes" },
+  { "zenuml", "blocks", "zenuml\nopt { A->B }\npar { A->B }", 2, "2 blocks" },
+  { "zenuml", "block_depth", "zenuml\nA.m() { if(x) { B.n() } }", 2, "blocks nested 2 deep" },
+  { "zenuml", "rows", "zenuml\ntitle T\nA->B: x", 8, "8 rows" },
+  { "zenuml", "columns", "zenuml\nA->B: " .. ("x"):rep(12), 20, "20 columns" },
+  { "zenuml", "columns", "zenuml\ntitle " .. ("x"):rep(20) .. "\nA->B", 20, "20 columns" },
   { "eventmodeling", "rows", "eventmodeling title T\ntf 1 ui A { b }", 7, "7 rows" },
   { "eventmodeling", "columns", "eventmodeling tf 1 evt A", 20, "20 columns" },
   { "railroad", "items", 'railroad-ebnf\na = b "c" ;\nd = ? e ? ;', 3, "3 items" },
   { "railroad", "depth", "railroad-ebnf\na = b?* ;", 2, "nested 2 deep" },
   { "railroad", "depth", "railroad-ebnf\na = ((b)) ;", 2, "nested 2 deep" },
+  { "railroad", "items", 'railroad-abnf\na = 2b %x30-39 ;\na =/ "c" ;', 3, "3 items" },
+  { "railroad", "items", "railroad-peg\na <- !b [c] . ;", 3, "3 items" },
+  { "railroad", "depth", "railroad-abnf\na = [2b] ;", 2, "nested 2 deep" },
+  { "railroad", "depth", "railroad-peg\na <- !b* ;", 2, "nested 2 deep" },
   { "railroad", "rows", "railroad-ebnf\ntitle T\na = b* ;\nc = d ;", 10, "10 rows" },
   { "railroad", "columns", 'railroad-ebnf\na = "b" ;', 13, "13 columns" },
   { "railroad", "columns", 'railroad-ebnf\ntitle abcdefghijklmn\na = "b" ;', 14, "14 columns" },

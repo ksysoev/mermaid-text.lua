@@ -1,7 +1,8 @@
 ---@brief What the parsers of Mermaid's railroad diagrams share: a scanner of the source, and the reading of all but the
 --- expressions. Every form of the diagram, one for each notation of a grammar, is the keyword, statements such as
---- `title`, and rules, `name = expression ;`. Its parser (lua/mermaid_text/railroad.lua, lua/mermaid_text/railroad_ebnf.lua)
---- says how a rule and a comment are written and reads the expressions.
+--- `title`, and rules, `name = expression ;`. Its parser (lua/mermaid_text/railroad.lua, lua/mermaid_text/railroad_ebnf.lua,
+--- lua/mermaid_text/railroad_abnf.lua, lua/mermaid_text/railroad_peg.lua) says how a rule and a comment are written and reads
+--- the expressions.
 ---
 --- As in Mermaid, white space only separates words, so a rule may be on several lines and a line may have several rules.
 --- Mermaid has no styling here; this package ignores it. Errors are returned, not thrown.
@@ -20,8 +21,22 @@ local M = {}
 ---How a form is written.
 ---@class mermaid_text.railroad.Form
 ---@field comments table<string, string> what closes a comment, by the two characters that open it
----@field defines string[] what may be between the name of a rule and its expression
+---@field line_comment? fun(text: string, pos: integer, in_rule: boolean): boolean whether a comment to the end of the line is at `pos`
+---@field name? string the pattern of a name, anchored with `^`; default NAME
+---@field plain_quotes? boolean whether a `\` in quotes is a character like any other
+---@field defines string[] the patterns of what may be between the name of a rule and its expression
+---@field ending? string where the `;` of a rule must be, when not just after it
 ---@field expression fun(scanner: mermaid_text.railroad.Scanner): mermaid_text.railroad.Node|nil reads one; nil after an error
+
+-- The names of rules, in most forms.
+local NAME = "^[%a_][%w_%-]*"
+
+-- What defines more alternatives of a rule that is above.
+local EXTENDS = "=/"
+
+---What a sign after an element makes of it.
+---@type table<string, mermaid_text.railroad.GroupKind>
+M.POSTFIXES = { ["?"] = "optional", ["*"] = "zero_or_more", ["+"] = "one_or_more" }
 
 -- The statements of the other diagram types that style: each takes its line.
 ---@type table<string, boolean>
@@ -68,7 +83,10 @@ function Scanner:fail()
   end
   local more = self:skip()
   if self.rule and (not more or self:rule_name() or self:at_styling()) then
-    local message = ('the rule "%s" does not end with `;`'):format(Text.clip(self.rule, self.measure))
+    local message = ('the rule "%s" does not end with `;`%s'):format(
+      Text.clip(self.rule, self.measure),
+      self.form.ending and " " .. self.form.ending or ""
+    )
     return self:stop(errors.syntax(message), self.last)
   end
   local rest = Text.strip(self.text:match("^[^\n]*", self.pos))
@@ -99,6 +117,8 @@ function Scanner:skip()
         return true
       end
       self.pos = last + 1
+    elseif self.form.line_comment and self.form.line_comment(text, self.pos, self.rule ~= nil) then
+      self.pos = text:find("\n", self.pos, true) or #text + 1
     else
       return self.pos <= #text
     end
@@ -121,7 +141,7 @@ end
 ---The next text when it is a name.
 ---@return string|nil
 function Scanner:name()
-  return self:take("^[%a_][%w_%-]*")
+  return self:take(self.form.name or NAME)
 end
 
 ---Read past the classes and icons of a rule or an element. A `,` is no part of a class: it is before the next element.
@@ -134,18 +154,20 @@ end
 
 ---The name of the rule that starts here, or nil when none does. It is read only with `read`.
 ---@param read? boolean whether to read it, and what is between it and its expression
----@return string|nil
+---@return string|nil name
+---@return string|nil define what is between them
 function Scanner:rule_name(read)
   local pos, last = self.pos, self.last
   local name = self:name()
   if name then
     self:skip_classes()
     for _, define in ipairs(self.form.defines) do
-      if self:take("^" .. define) then
+      local found = self:take("^" .. define)
+      if found then
         if not read then
           self.pos, self.last = pos, last
         end
-        return name
+        return name, found
       end
     end
   end
@@ -167,6 +189,16 @@ function Scanner:at_styling()
     return Styling.is_action(line, action)
   end
   return Styling.is_statement(line, self.classes)
+end
+
+---The next text when it is the name of a rule in an expression, not the start of another rule or of a styling statement.
+---@return string|nil
+function Scanner:reference()
+  self:skip()
+  if self:rule_name() or self:at_styling() then
+    return nil
+  end
+  return self:name()
 end
 
 ---A text in double or single quotes, which may be on several lines.
@@ -217,8 +249,9 @@ end
 ---An expression made of others. A sequence or a choice of one is that one.
 ---@param kind mermaid_text.railroad.GroupKind
 ---@param items mermaid_text.railroad.Node[]
+---@param count? string how often what is repeated comes, when that is limited
 ---@return mermaid_text.railroad.Node|nil
-function Scanner:group(kind, items)
+function Scanner:group(kind, items, count)
   if #items == 1 and (kind == "sequence" or kind == "choice") then
     return items[1]
   end
@@ -229,17 +262,79 @@ function Scanner:group(kind, items)
   if not self:check_depth(height + 1) then
     return nil
   end
-  return { kind = kind, items = items, height = height + 1 }
+  return { kind = kind, items = items, height = height + 1, count = count }
+end
+
+---One or more of what `read` gives, one after another, as a sequence.
+---@param read fun(scanner: mermaid_text.railroad.Scanner): mermaid_text.railroad.Node|nil nil without an error at the end
+---@param separator? string the pattern of what may be between two of them
+---@return mermaid_text.railroad.Node|nil
+function Scanner:sequence(read, separator)
+  local items = {}
+  local separated
+  repeat
+    local item = read(self)
+    if not item then
+      if self.err or separated or #items == 0 then
+        return self:fail()
+      end
+      break
+    end
+    items[#items + 1] = item
+    separated = separator and self:take(separator)
+  until false
+  return self:group("sequence", items)
+end
+
+---One or more of what `read` gives, as the branches of a choice.
+---@param read fun(scanner: mermaid_text.railroad.Scanner): mermaid_text.railroad.Node|nil nil after an error
+---@param separator string the pattern of what is between two of them
+---@return mermaid_text.railroad.Node|nil
+function Scanner:choice(read, separator)
+  local items = {}
+  repeat
+    local item = read(self)
+    if not item then
+      return nil
+    end
+    items[#items + 1] = item
+  until not self:take(separator)
+  return self:group("choice", items)
+end
+
+---Add the alternatives of `expression` to a rule. Its choice grows in place, so that many additions take linear time.
+---@param rule mermaid_text.railroad.Rule
+---@param expression mermaid_text.railroad.Node
+function Scanner:extend(rule, expression)
+  local choice = rule.expression
+  if choice.kind ~= "choice" then
+    choice = { kind = "choice", items = { choice }, height = choice.height + 1 }
+    rule.expression = choice
+  end
+  for _, item in ipairs(expression.kind == "choice" and expression.items or { expression }) do
+    choice.items[#choice.items + 1] = item
+    choice.height = math.max(choice.height, item.height + 1)
+  end
+  self:check_depth(choice.height)
 end
 
 ---The text of a `title` line, or nil when it has none. A comment may follow it; in quotes, `%%` is text.
 ---@param line string what follows the word
+---@param form mermaid_text.railroad.Form
 ---@return string|nil
-local function read_title(line)
+local function read_title(line, form)
   local title = Text.strip(line)
-  local quoted, after = Text.read_quoted(title, 1, ESCAPES)
+  ---@type string|nil, integer
+  local quoted, after
+  if form.plain_quotes then
+    local _
+    _, quoted, after = title:match("^([\"'])(.-)%1()")
+  else
+    quoted, after = Text.read_quoted(title, 1, ESCAPES)
+  end
   local rest = quoted and Text.skip_blanks(title, after) or 1
-  if quoted and (rest > #title or title:find("^%%%%", rest)) then
+  local comment = title:find("^%%%%", rest) or (form.line_comment and form.line_comment(title, rest, false))
+  if quoted and (rest > #title or comment) then
     title = quoted
   else
     title = title:sub(1, (title:find("%%", 1, true) or #title + 1) - 1)
@@ -263,7 +358,7 @@ function Scanner:statement(model)
     self.pos = line_end
     return true
   elseif word == "title" and ends and #model.rules == 0 then
-    model.title, self.pos = read_title(text:sub(after, line_end - 1)), line_end
+    model.title, self.pos = read_title(text:sub(after, line_end - 1), self.form), line_end
     return true
   end
   -- As in the other types, these are read in any case and anywhere.
@@ -309,13 +404,29 @@ function M.parse(lines, measure, form, max_depth)
   }, Scanner)
   ---@type mermaid_text.Railroad
   local model = { rules = {}, items = 0 }
+  -- The last rule of each name, in lower case: only ABNF looks for one, and its names are the same in any case.
+  ---@type table<string, mermaid_text.railroad.Rule>
+  local rules = {}
   while not scanner.err and scanner:skip() do
     if not scanner:statement(model) then
-      local name = scanner:rule_name(true)
+      local at = scanner.pos
+      local name, define = scanner:rule_name(true)
+      local extended = name and define == EXTENDS and rules[name:lower()] or nil
+      if name and define == EXTENDS and not extended then
+        local message = ('the rule "%s" is not defined before `=/`'):format(Text.clip(name, measure))
+        scanner:stop(errors.syntax(message), at)
+        break
+      end
       scanner.rule = name
       local expression = name and form.expression(scanner)
       if name and expression and scanner:take("^;") then
-        model.rules[#model.rules + 1] = { name = name, expression = expression }
+        if extended then
+          scanner:extend(extended, expression)
+        else
+          local rule = { name = name, expression = expression }
+          model.rules[#model.rules + 1] = rule
+          rules[name:lower()] = rule
+        end
         scanner.rule = nil
       else
         scanner:fail()
