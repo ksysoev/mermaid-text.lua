@@ -13,6 +13,10 @@
 -- Lux ignores a `description` it cannot read (a bad URL, a wrong type) and keeps the generated one, without
 -- failing: after a change here, read the rockspec the Rock (test mode) job prints (step "Generate rockspec"),
 -- not only its status.
+
+-- Lux's default is 3.1, which LuaRocks before 3.12 refuses ("unknown rockspec format").
+rockspec_format = "3.0"
+
 description = {
   summary = "Draw Mermaid diagrams as text, in pure Lua: the source of a diagram in, lines of box-drawing characters out.",
   detailed = [[
@@ -22,9 +26,9 @@ Features:
 - Flowcharts and sequence diagrams.
 - Rows as plain strings, and as runs marked node, text or edge for the host to color.
 
-Requirements: Neovim 0.11 or later. The renderer was imported from rubric.nvim and still needs Neovim to run; plain Lua comes next. The API will change before 0.1.0.
+Requirements: Lua 5.1, LuaJIT or Lua 5.4. No dependencies.
 
-Install with rocks.nvim: :Rocks install mermaid-text.lua
+Install: luarocks install mermaid-text.lua
 
 Documentation and source: https://github.com/ksysoev/mermaid-text.lua
 Issues: https://github.com/ksysoev/mermaid-text.lua/issues]],
@@ -32,5 +36,5 @@ Issues: https://github.com/ksysoev/mermaid-text.lua/issues]],
   homepage = "https://ksysoev.github.io/mermaid-text.lua/",
   issues_url = "https://github.com/ksysoev/mermaid-text.lua/issues",
   maintainer = "Kirill Sysoev <k.sysoev@me.com>",
-  labels = { "neovim", "mermaid", "diagram" },
+  labels = { "mermaid", "diagram" },
 }
