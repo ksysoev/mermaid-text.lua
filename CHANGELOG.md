@@ -45,19 +45,26 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
-  timelines, user journeys and event models are such types; the others ignore it.
+  packet diagrams, timelines, user journeys and event models are such types; the others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
 - Draws Ishikawa (fishbone) diagrams (`ishikawa`): a horizontal spine that ends in the effect, with the causes above and
   below it and their sub-causes listed along them. The limits are `nodes`, `rows` and `columns` in
   `opts.limits.ishikawa`. The [support matrix](docs/support.md#ishikawa) says what is ignored.
+- Draws packet diagrams (`packet`): rows of 32 bits, split into fields with the numbers of their bits above, where every
+  bit is equally wide and the rows fit in `opts.width`. The limits are `fields`, `rows` and `columns` in
+  `opts.limits.packet`. The [support matrix](docs/support.md#packet) says what is ignored.
 - Draws timelines (`timeline`): a list down a line, with a point for each time period, its events beside it, and the names
   of the sections above their periods. The [support matrix](docs/support.md#timelines) says what is not drawn. The limits
   are `periods`, `events`, `rows` and `columns` in `opts.limits.timeline`.
 - Draws user journeys (`journey`): a table of the tasks by section, each with its score as a bar and its actors, never
   wider than `opts.width`. The limits are `tasks`, `rows` and `columns` in `opts.limits.journey`. The
   [support matrix](docs/support.md#user-journeys) says what is not drawn.
+- Draws JSON diagrams (`json`): a tree of keys and values, with `path@{ view: collapsed }`. The JSON must be strict; a
+  mistake in it is a `syntax` error with its line. The limits are `depth`, `nodes`, `text` and `columns` in
+  `opts.limits.json`; the first and the third shorten the drawing instead of giving an error. The
+  [support matrix](docs/support.md#json) says what is ignored.
 - Draws event modeling diagrams (`eventmodeling`): a grid with a column for each frame and a lane for each kind and
   namespace, the data of the frames, and arrows between them. What does not fit in `opts.width` goes on in another band
   below. The limits are `frames`, `links`, `rows` and `columns` in `opts.limits.eventmodeling`. The

@@ -17,7 +17,7 @@ local T = MiniTest.new_set()
 ---@return mermaid_text.EventModel
 local function parse(source)
   local text = assert(read(source, neovim))
-  local model, err = eventmodeling.parse(text.lines, neovim, text.raw)
+  local model, err = eventmodeling.parse(text.lines, neovim)
   return assert(model, err and err.message)
 end
 
@@ -153,6 +153,35 @@ T["reads"]["`%%` in inline data and in a comment as text"] = function()
   })
 end
 
+T["reads"]["comments with what is skipped in other places"] = function()
+  local one = { "1 ui " .. UI .. "/A" }
+  eq(outline("eventmodeling /* 5 %% a */ tf 1 ui A"), one)
+  eq(outline("eventmodeling tf 1 ui A 'x %% y'"), { one[1] .. ": x %% y" })
+  eq(outline("eventmodeling\n/*\ntf 2 cmd B\n%% old one */\ntf 1 ui A"), one)
+  eq(outline("eventmodeling\n/*\naccDescr { x\n*/\ntf 1 ui A"), one)
+  eq(outline("eventmodeling\n%%{init: {\n 'a': 1}\n}%% tf 1 ui A\n  AccTitle: b\n%%{c"), one)
+  eq(outline("%%{init: {}}%% eventmodeling %%{a}%%\ntf 1 ui A"), one)
+end
+
+T["reads"]["a diagram that is indented as a whole"] = function()
+  local source = "  eventmodeling\n  tf 1 ui A [[D]]\n  data D {\n    a: {\n    }\n  }\n  tf 2 ui B"
+  eq(outline(source), { "1 ui " .. UI .. "/A: a: {|}", "2 ui " .. UI .. "/B" })
+end
+
+T["reads"]["tabs after wide characters"] = function()
+  eq(
+    parse("eventmodeling tf 1 ui A [[D]]\ndata D {\néé\tx\n語\tx\nab\tx\n}").frames[1].data,
+    { "éé  x", "語  x", "ab  x" }
+  )
+end
+
+T["reads"]["many statements after many blanks in linear time"] = function()
+  local start = os.clock()
+  parse("eventmodeling\n" .. (" "):rep(20000) .. ("entity A "):rep(20000) .. "tf 1 ui A")
+  -- It took 14 seconds.
+  eq(os.clock() - start < 4, true)
+end
+
 T["reads"]["long lines of data in linear time"] = function()
   local count = 100000
   for _, text in ipairs({ ("a"):rep(count), "x" .. (" "):rep(count) .. "y", ("\t"):rep(count) .. "y" }) do
@@ -237,6 +266,19 @@ T["draws"]["the numbers of frames in another band whole"] = function()
     found[#found + 1] = line:match("► (.*)$")
   end
   eq(found, { "002", "003", "004" })
+end
+
+T["draws"]["data as deep as it is written, when it fits"] = function()
+  local source = ("eventmodeling tf 1 evt A [[D]]\ndata D {\na\n%sb\n%sc\n%sd e\n}"):format(
+    (" "):rep(16),
+    (" "):rep(20),
+    (" "):rep(28)
+  )
+  local found = {}
+  for index, line in ipairs(lines(source)) do
+    found[index] = line:match("│ │ (.-)%s*│$") or ""
+  end
+  eq({ unpack(found, 5, 9) }, { "a", (" "):rep(16) .. "b", (" "):rep(20) .. "c", (" "):rep(15) .. "d e", "" })
 end
 
 T["draws"]["a data block that many frames share only up to the limit"] = function()

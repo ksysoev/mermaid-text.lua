@@ -1,15 +1,15 @@
 # Supported diagram types
 
 The 34 diagram types of Mermaid v13.0.0 and what this package does with each. A type is a page of Mermaid's
-documentation. The types that are not drawn give an error of the kind `unsupported`; for them, the last column is the
-plan, which may change until the type is drawn.
+documentation; JSON and YAML diagrams share one and have a row each. The types that are not drawn give an error of the kind
+`unsupported`; for them, the last column is the plan, which may change until the type is drawn.
 
 In Mermaid the bare keyword is the official one, and the form with `-beta`, where there is one, is an alias of it. This
 package reads a keyword of every type it draws with `-beta` too.
 
 What is the same in every type is read for all of them. The `title` of the front matter is drawn above the diagram. The
 rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments, `accTitle` and `accDescr` are skipped.
-Only an [Ishikawa diagram](#ishikawa) takes some of these for text.
+Only an [Ishikawa diagram](#ishikawa) takes some of these for text, and so do the strings of a [JSON diagram](#json).
 
 ## Flowcharts and sequence diagrams
 
@@ -317,9 +317,10 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | yes | A list down a vertical line, a point for each period, fitted to [`opts.width`](../README.md#width); always vertical, also with `LR`. [Not drawn](#timelines): colors, icons, markdown strings, texts on the line below their keyword |
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | yes | A table of the tasks by section, each with its score as a bar and its actors, in at most [`opts.width`](../README.md#width). [Not drawn](#user-journeys): markdown strings, faces and colors, scores that are not from 1 to 5 |
 | [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph`, `gitGraph:` | yes | Commits as points on a lane for each branch, from left to right, down (`TB:`) or up (`BT:`). [Not drawn](#git-graphs): another name of the main branch |
-| [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | no | Rows of 32 bits, split into fields |
+| [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | yes | Rows of 32 bits, split into fields with the numbers of their bits above; they fit in [`opts.width`](../README.md#width). [Not drawn](#packet): other lengths of a row, a descending order of the bits, rows without numbers |
 | [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | yes | A horizontal spine that ends in the effect, with the causes above and below it and their sub-causes listed along them; [styling and the title](#ishikawa) are not drawn |
-| [JSON and YAML](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta`, `yaml`, `yaml-beta` | no | A tree of keys and values |
+| [JSON](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta` | yes | A tree of keys and values downwards, not linked cards as in Mermaid. [Not drawn](#json): colors, the direction, the end of long strings |
+| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | no | A tree of keys and values |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | yes | A grid with a column for each frame, from left to right, and a lane for each kind and namespace, joined by arrows; it goes on in another band below when it is wider than [`opts.width`](../README.md#width). [Not drawn](#event-modeling): frames that come from themselves, notes, specifications, colors, the `swimlane` layout |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
@@ -497,6 +498,43 @@ to that branch, merges it, or makes a branch `main` beside it. In other graphs t
 What Mermaid refuses is an error of the kind `syntax`, such as a merge of a branch into itself, a `checkout` of a branch
 that does not exist, or a cherry-pick of a commit that is on the branch already.
 
+### Packet
+
+```text
+ 0     3 4     7 8            15 16                           31
+┌───────┬───────┬───────────────┬───────────────────────────────┐
+│Version│  IHL  │Type of Service│         Total Length          │
+└───────┴───────┴───────────────┴───────────────────────────────┘
+ 32                                                          127
+┌────────────────────────────────────────────────────────────────
+│                             Data
+└────────────────────────────────────────────────────────────────
+                              Data
+────────────────────────────────────────────────────────────────┐
+                              Data                              │
+────────────────────────────────────────────────────────────────┘
+```
+
+A row is 32 bits, and every bit takes the same number of cells, the most that fit in [`opts.width`](../README.md#width):
+2 with the default of 80. A border between two fields is the last cell of a bit, so at 65 to 96 cells a field of one bit has
+room for one character, and at 129 for three. A label is one line, where a `<br>` is a space, and one that is too long for
+its field is cut with `…`. At fewer than 65 cells the label of a single bit is not shown.
+
+A field that goes on in the next row is open on that side, in both rows, and has its label in each of its rows. The
+numbers of its first and last bit are above the first of them. A row in which no field starts has no numbers. Numbers
+that would touch each other are left out, as in Mermaid: first those of last bits, then those of single bits.
+
+As in Mermaid, the first field starts at bit 0 and any other right after the one before it. A gap, an overlap, a field
+that ends before it starts and a field of no bits are errors of the kind `syntax`.
+
+The `title` of the diagram is drawn above it, rather than the one of the front matter. In a markdown string
+(``"`**text**`"``) the marks of bold and italic text are left out; in other labels they are drawn as written.
+
+Ignored: the `packet` part of the `config`. The rows always have 32 bits (`bitsPerRow`) and their numbers (`showBits`), in
+ascending order (`bitOrder`). Mermaid has no styling in packet diagrams. Here `classDef`, `class`, `style`, `linkStyle`,
+`click`, `link` and `links` are ignored, and so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a line.
+All the syntax of Mermaid 13 is read, so nothing is an error of the kind `unsupported`.
+
 ### Timelines
 
 ```text
@@ -564,6 +602,36 @@ names say the same, and the `journey` part of the `config` is ignored.
 Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), blank names of tasks and
 sections, and a `title` or a `section` with its text on the line below.
 
+### JSON
+
+```text
+├── "app": "billing"
+├── "regions"
+│   ├── [0]: "us-east"
+│   └── [1]: "eu-west"
+├── "database": {…} 3 keys
+└── "labels": {}
+```
+
+The entries keep the order of the source, and a key that is there twice is drawn twice. An item of an array has its index,
+from 0. The document itself has no row, unless it is a scalar or empty.
+
+Strings are drawn with their escapes decoded, in quotes, and with a space for each line break or other control character.
+Numbers are drawn as written. A string or a key wider than 80 cells is cut with a `…`.
+
+`path@{ view: collapsed }`, on a line before or after the document, draws an object or an array as `{…}` or `[…]` with the
+number of its entries. A path is `key`, `key[0].other`, `["a key"]` or `$.key`; of a key that is there twice it is the
+first. As in Mermaid, a path that leads to nothing, to a scalar or to the document itself is ignored. What is nested deeper
+than 20 levels is collapsed too, and `view: expanded` does not open it. Both numbers are [limits](../README.md#limits) that
+a host can change.
+
+The document is strict JSON (RFC 8259): a comment, a comma after the last entry or a key without quotes is an error of the
+kind `syntax` with its line and what was expected there. `%%` comments, `accTitle` and `accDescr` may be around the document,
+not in it. More than 256 levels are an error of the kind `too_large`, whatever the limits.
+
+Ignored: `direction`, `classDef`, `class`, `style`, `click` and `path:::name`, and `json.collapseDepth` in the `config` of
+the front matter.
+
 ### Event modeling
 
 ```text
@@ -599,9 +667,10 @@ again. An arrow from one band to another is drawn as two ends with the number of
 below the frame it comes from, and `03 ┐` above the one it goes to. The texts of a frame wrap at 30 cells, or less when the
 width is smaller.
 
-As in Mermaid, a `title` in the diagram counts only after something else on its line
-(`eventmodeling title My model`); a `title` at the start of a line is an error of the kind `syntax`. So are two frames
-of one number, and inline data of several lines, which needs a `data` block. The type of some data (`` `json` ``) is not shown.
+As in Mermaid, a `title` in the diagram counts only after something else on its line (`eventmodeling title My model`); a
+`title` at the start of a line is an error of the kind `syntax`. So are two frames of one number, and inline data of
+several lines, which needs a `data` block. `//` and `/* */` are comments too, and all of a `data` block is text. The type
+of some data (`` `json` ``) is not shown.
 
 Mermaid has no styling in event models. Here classes (`:::name`), icons (`::icon(...)`) and the statements `classDef`,
 `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, each with the rest of its line.

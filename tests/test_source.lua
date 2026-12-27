@@ -29,6 +29,23 @@ end
 
 T["read()"] = MiniTest.new_set()
 
+T["read()"]["knows the quotes of a packet diagram, and that a title has none"] = function()
+  -- { line, what is left of it }
+  for _, case in ipairs({
+    { "0: 'a %% b' %% c", "0: 'a %% b'" },
+    { [[+1: "a \" %% b"%% c]], [[+1: "a \" %% b"]] },
+    { "title It's 50 %% it's", "title It's 50" },
+    { "title a [50 %% b]", "title a [50" },
+    { "accTitle: a", "" },
+  }) do
+    eq(assert(read("packet\n" .. case[1])).lines, { "packet", case[2] })
+    eq(assert(read("packet " .. case[1])).lines, { case[2] == "" and "packet" or "packet " .. case[2] })
+  end
+  -- A label goes on over the lines below.
+  local body = '0: "a %% b\n%% c\naccTitle: d" %% e'
+  eq(assert(read("packet\n" .. body)).lines, { "packet", '0: "a %% b', "%% c", 'accTitle: d"' })
+end
+
 T["read()"]["knows the quotes of an architecture diagram, and no apostrophe is one"] = function()
   -- { line, what is left of it }
   for _, case in ipairs({

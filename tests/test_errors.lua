@@ -14,6 +14,8 @@ local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
 local ishikawa = require("mermaid_text.ishikawa")
 local ishikawa_layout = require("mermaid_text.ishikawa_layout")
+local json = require("mermaid_text.json")
+local json_tree = require("mermaid_text.json_tree")
 local kanban = require("mermaid_text.kanban")
 local kanban_layout = require("mermaid_text.kanban_layout")
 local gitgraph = require("mermaid_text.gitgraph")
@@ -27,6 +29,8 @@ local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
 local mindmap = require("mermaid_text.mindmap")
 local mindmap_layout = require("mermaid_text.mindmap_layout")
+local packet = require("mermaid_text.packet")
+local packet_layout = require("mermaid_text.packet_layout")
 local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
@@ -162,6 +166,11 @@ local KINDS = {
   { "a timeline that does not parse", "timeline\na :b", "syntax" },
   { "a timeline without periods", "timeline", "syntax" },
   { "a timeline of too many periods", "timeline" .. ("\na"):rep(201), "too_large" },
+  { "a JSON diagram that does not parse", "json\n[1,]", "syntax" },
+  { "a JSON diagram with a bad statement", "json\na@{ b: c }\n1", "syntax" },
+  { "a JSON diagram without a value", "json", "syntax" },
+  { "a JSON diagram of too many nodes", "json\n[1" .. (",1"):rep(500) .. "]", "too_large" },
+  { "a JSON diagram that is nested too deep", "json\n" .. ("["):rep(257), "too_large" },
   { "an ER diagram with a subgraph", "erDiagram\nsubgraph a\nb\nend", "unsupported" },
   { "an ER diagram that does not parse", "erDiagram\na ||-- b", "syntax" },
   { "an entity that is not closed", "erDiagram\na {", "syntax" },
@@ -196,6 +205,11 @@ local KINDS = {
   { "an Ishikawa diagram that does not parse", "ishikawa\na\nishikawa b", "syntax" },
   { "an Ishikawa diagram without an effect", "ishikawa", "syntax" },
   { "an Ishikawa diagram of too many columns", "ishikawa\na" .. ("\n b"):rep(999), "too_large" },
+  { "a packet that does not parse", "packet\n0-15 a", "syntax" },
+  { "a packet with a gap", 'packet\n0: "a"\n2: "b"', "syntax" },
+  { "a packet without fields", "packet", "syntax" },
+  { "a packet of too many fields", "packet" .. ('\n+1: "a"'):rep(501), "too_large" },
+  { "a packet of too many rows", 'packet\n+99999: "a"', "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
@@ -254,6 +268,8 @@ local THROWS = {
   { "the kanban layout", kanban_layout, "draw", "kanban\na" },
   { "the timeline parser", timeline, "parse", "timeline\na" },
   { "the timeline layout", timeline_layout, "draw", "timeline\na" },
+  { "the JSON parser", json, "parse", "json\n1" },
+  { "the entries of a JSON diagram", json_tree, "entries", "json\n1" },
   { "the ER parser", er, "parse", "erDiagram\na" },
   { "the architecture parser", architecture, "parse", "architecture\nservice a" },
   { "the architecture layout", architecture_layout, "draw", "architecture\nservice a" },
@@ -265,6 +281,8 @@ local THROWS = {
   { "the git graph layout", gitgraph_layout, "draw", "gitGraph\ncommit" },
   { "the Ishikawa parser", ishikawa, "parse", "ishikawa\na" },
   { "the Ishikawa layout", ishikawa_layout, "draw", "ishikawa\na" },
+  { "the packet parser", packet, "parse", 'packet\n0: "a"' },
+  { "the packet layout", packet_layout, "draw", 'packet\n0: "a"' },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
@@ -353,6 +371,7 @@ for _, case in ipairs(UNTYPED) do
       mindmap,
       gitgraph,
       ishikawa,
+      packet,
       journey,
       eventmodeling,
     }) do

@@ -25,7 +25,7 @@ local LIMITS = {
 ---@return mermaid_text.Canvas|nil
 ---@return mermaid_text.Error|nil err
 local function draw(source, measure, limits, width)
-  local model, err = require("mermaid_text.eventmodeling").parse(source.lines, measure, source.raw)
+  local model, err = require("mermaid_text.eventmodeling").parse(source.lines, measure)
   if not model then
     return nil, err
   end

@@ -109,7 +109,9 @@ local TAB = 4
 ---Reads the source from left to right and from line to line.
 ---@class mermaid_text.eventmodeling.Scanner
 ---@field lines string[]
----@field raw string[] the lines with their comments, which are no comments in a data block
+---@field measure mermaid_text.Measure
+---@field indent integer the characters before the keyword, which may be there on every line
+---@field behind boolean whether something was read before the statement on its line
 ---@field lnum integer
 ---@field pos integer
 local Scanner = {}
@@ -143,16 +145,18 @@ function Scanner:skip()
     local line = self.lines[self.lnum]
     self.pos = Text.skip_blanks(line, self.pos)
     local two = line:sub(self.pos, self.pos + 1)
-    if self.pos > #line or two == "//" or two == "%%" then
-      self:next_line()
-    elseif two ~= "/*" then
-      return true
-    else
-      self.pos = self.pos + 2
+    local from = self.pos
+    if two == "/*" then
+      self.pos = from + 2
       if not self:skip_to("*/") then
-        self.pos = self.pos - 2
+        self.pos = from
         return true
       end
+    elseif not line:find("^%%%%{", from) or not self:skip_to("}%%") then
+      if from <= #line and two ~= "//" and two ~= "%%" then
+        return true
+      end
+      self:next_line()
     end
   end
   return false
@@ -236,17 +240,18 @@ end
 ---The lines of `written`, a text of data: without the blank ones at its start and its end and without the indentation
 ---they share.
 ---@param written string[]
+---@param measure mermaid_text.Measure
 ---@return string[]
-local function data_lines(written)
+local function data_lines(written, measure)
   ---@type string[]
   local lines = {}
   local indent = math.huge
   for _, line in ipairs(written) do
     local pieces = util.split(line, "\t")
-    -- The characters before the tab, which are the columns of the text.
+    -- The cells before the tab.
     local at = 0
     for index = 1, #pieces - 1 do
-      at = at + #pieces[index]
+      at = at + measure.width(pieces[index])
       local blanks = TAB - at % TAB
       at, pieces[index] = at + blanks, pieces[index] .. (" "):rep(blanks)
     end
@@ -283,11 +288,12 @@ function Scanner:block()
     return nil
   end
   local lines = {}
-  for lnum = self.lnum + 1, #self.raw do
-    local line = self.raw[lnum]
-    if line:find("^}%s") or line == "}" then
-      self.lnum, self.pos = lnum, 2
-      return data_lines(lines)
+  for lnum = self.lnum + 1, #self.lines do
+    local line = self.lines[lnum]
+    local brace = line:match("^%s*()}%s") or line:match("^%s*()}$")
+    if brace and brace <= self.indent + 1 then
+      self.lnum, self.pos = lnum, brace + 1
+      return data_lines(lines, self.measure)
     end
     lines[#lines + 1] = line
   end
@@ -336,7 +342,7 @@ local function read_frame(scanner, reset)
   if typed and not data then
     return nil
   end
-  frame.data = data and data_lines({ data:sub(2, -2) })
+  frame.data = data and data_lines({ data:sub(2, -2) }, scanner.measure)
   scanner:skip_classes()
   return frame
 end
@@ -374,25 +380,27 @@ end
 ---@field frames mermaid_text.eventmodeling.Written[]
 ---@field blocks table<string, string[]> the data blocks by name, the first of each
 
----Read a title or a text for screen readers. They count only after something else on their line.
+---Read a title, which counts only after something else on its line, or a text for screen readers.
 ---@param scanner mermaid_text.eventmodeling.Scanner at the start of a statement
 ---@param statements mermaid_text.eventmodeling.Statements changed in place
 ---@return boolean found
 local function read_text(scanner, statements)
   local line = scanner.lines[scanner.lnum]
-  if Text.skip_blanks(line, 1) >= scanner.pos then
-    return false
-  end
-  local title = line:match("^title%s(.*)$", scanner.pos)
+  local title = scanner.behind and line:match("^title%s(.*)$", scanner.pos)
   if title then
     title = Text.trim(title:match("^(.-)%%%%") or title)
     if title ~= "" then
       statements.title = table.concat(Text.label_lines(title) or {}, " ")
     end
-  elseif line:find("^accDescr%s*{", scanner.pos) then
-    return scanner:skip_to("}")
-  elseif not line:find("^accTitle%s*:", scanner.pos) and not line:find("^accDescr%s*:", scanner.pos) then
-    return false
+  else
+    -- In any case, as in the other types.
+    local word, sign = line:match("^(%a+)%s*([:{])", scanner.pos)
+    word = word and word:lower()
+    if word == "accdescr" and sign == "{" then
+      return scanner:skip_to("}")
+    elseif sign ~= ":" or (word ~= "acctitle" and word ~= "accdescr") then
+      return false
+    end
   end
   scanner:next_line()
   return true
@@ -403,7 +411,6 @@ end
 ---@param statements mermaid_text.eventmodeling.Statements changed in place
 ---@return boolean ok
 local function read_statement(scanner, statements)
-  local line = scanner.lines[scanner.lnum]
   if read_text(scanner, statements) then
     return true
   end
@@ -428,7 +435,7 @@ local function read_statement(scanner, statements)
     return scanner:names() ~= nil
   elseif word == "gwt" then
     return skip_gwt(scanner)
-  elseif util.contains(STYLING, word) and Text.trim(line:sub(1, scanner.pos - 1)) == word then
+  elseif util.contains(STYLING, word) and not scanner.behind then
     scanner:next_line()
     return true
   end
@@ -526,11 +533,12 @@ end
 ---Read an event modeling diagram.
 ---@param source string[] its lines, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure what cuts the text an error quotes
----@param raw? string[] its lines as they are written; default `source`
 ---@return mermaid_text.EventModel|nil
 ---@return mermaid_text.Error|nil err
-function M.parse(source, measure, raw)
-  local scanner = setmetatable({ lines = source, raw = raw or source, lnum = 1, pos = 1 }, Scanner)
+function M.parse(source, measure)
+  ---@type mermaid_text.eventmodeling.Scanner
+  local scanner =
+    setmetatable({ lines = source, measure = measure, lnum = 1, pos = 1, indent = 0, behind = false }, Scanner)
   local word = scanner:take("^[%w%-]+")
   if not word or not Source.is_keyword(word, { "eventmodeling" }) then
     local lnum = math.min(scanner.lnum, math.max(#source, 1))
@@ -538,7 +546,13 @@ function M.parse(source, measure, raw)
   end
   ---@type mermaid_text.eventmodeling.Statements
   local statements = { frames = {}, blocks = {} }
-  while scanner:skip() do
+  scanner.indent = #source[scanner.lnum]:match("^%s*")
+  while true do
+    local before = scanner.pos > 1 and scanner.lnum
+    if not scanner:skip() then
+      break
+    end
+    scanner.behind = scanner.lnum == before
     local lnum, pos = scanner.lnum, scanner.pos
     if not read_statement(scanner, statements) then
       return nil, errors.cannot_parse(Text.trim(source[lnum]:sub(pos)), measure, lnum)

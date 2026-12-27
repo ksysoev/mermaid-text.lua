@@ -117,7 +117,9 @@ local function wrap_data(lines, room, measure)
   local wrapped = {}
   for _, line in ipairs(lines) do
     local blanks, text = line:match("^(%s*)(.*)$")
-    blanks = blanks:sub(1, math.floor(room / 2))
+    if measure.width(line) > room then
+      blanks = blanks:sub(1, math.floor(room / 2))
+    end
     for _, piece in ipairs(Text.wrap({ text }, room - #blanks, measure)) do
       wrapped[#wrapped + 1] = blanks .. piece
     end

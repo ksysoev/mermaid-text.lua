@@ -14,8 +14,9 @@
 -- https://mermaid.js.org/syntax/treeView.html, https://mermaid.js.org/syntax/mindmap.html,
 -- https://mermaid.js.org/syntax/kanban.html, https://mermaid.js.org/syntax/gitgraph.html,
 -- https://mermaid.js.org/syntax/ishikawa.html, https://mermaid.js.org/syntax/timeline.html,
--- https://mermaid.js.org/syntax/userJourney.html and https://mermaid.js.org/syntax/eventmodeling.html, MIT) that use
--- only syntax this package draws. They are copied as they are on the page, numbered in the page's order, without the
+-- https://mermaid.js.org/syntax/userJourney.html, https://mermaid.js.org/syntax/packet.html,
+-- https://mermaid.js.org/syntax/json.html and https://mermaid.js.org/syntax/eventmodeling.html, MIT) that use only
+-- syntax this package draws. They are copied as they are on the page, numbered in the page's order, without the
 -- indentation of the page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
@@ -10737,6 +10738,314 @@ journey
    the whole                 children
    family
    Sit down       ███   2.5  Cat
+]],
+  },
+  {
+    name = "packet example 1",
+    docs = { type = "packet", example = 1 },
+    source = [[
+---
+title: "TCP Packet"
+---
+packet
+0-15: "Source Port"
+16-31: "Destination Port"
+32-63: "Sequence Number"
+64-95: "Acknowledgment Number"
+96-99: "Data Offset"
+100-105: "Reserved"
+106: "URG"
+107: "ACK"
+108: "PSH"
+109: "RST"
+110: "SYN"
+111: "FIN"
+112-127: "Window"
+128-143: "Checksum"
+144-159: "Urgent Pointer"
+160-191: "(Options and Padding)"
+192-255: "Data (variable length)"
+]],
+    drawing = [[
+                           TCP Packet
+ 0                            15 16                           31
+┌───────────────────────────────┬───────────────────────────────┐
+│          Source Port          │       Destination Port        │
+└───────────────────────────────┴───────────────────────────────┘
+ 32                                                           63
+┌───────────────────────────────────────────────────────────────┐
+│                        Sequence Number                        │
+└───────────────────────────────────────────────────────────────┘
+ 64                                                           95
+┌───────────────────────────────────────────────────────────────┐
+│                     Acknowledgment Number                     │
+└───────────────────────────────────────────────────────────────┘
+ 96   99 100        106 108 110  112                         127
+┌───────┬───────────┬─┬─┬─┬─┬─┬─┬───────────────────────────────┐
+│Data O…│ Reserved  │…│…│…│…│…│…│            Window             │
+└───────┴───────────┴─┴─┴─┴─┴─┴─┴───────────────────────────────┘
+ 128                         143 144                         159
+┌───────────────────────────────┬───────────────────────────────┐
+│           Checksum            │        Urgent Pointer         │
+└───────────────────────────────┴───────────────────────────────┘
+ 160                                                         191
+┌───────────────────────────────────────────────────────────────┐
+│                     (Options and Padding)                     │
+└───────────────────────────────────────────────────────────────┘
+ 192                                                         255
+┌────────────────────────────────────────────────────────────────
+│                    Data (variable length)
+└───────────────────────────────────────────────────────────────┐
+                     Data (variable length)                     │
+────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "packet example 2",
+    docs = { type = "packet", example = 2 },
+    source = [[
+packet
+title UDP Packet
++16: "Source Port"
++16: "Destination Port"
+32-47: "Length"
+48-63: "Checksum"
+64-95: "Data (variable length)"
+]],
+    drawing = [[
+                           UDP Packet
+ 0                            15 16                           31
+┌───────────────────────────────┬───────────────────────────────┐
+│          Source Port          │       Destination Port        │
+└───────────────────────────────┴───────────────────────────────┘
+ 32                           47 48                           63
+┌───────────────────────────────┬───────────────────────────────┐
+│            Length             │           Checksum            │
+└───────────────────────────────┴───────────────────────────────┘
+ 64                                                           95
+┌───────────────────────────────────────────────────────────────┐
+│                    Data (variable length)                     │
+└───────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "packet example 3",
+    docs = { type = "packet", example = 3 },
+    source = [[
+---
+config:
+  packet:
+    showBits: true
+    bitOrder: descending
+    bitsPerRow: 16
+---
+packet
+0-7: "DATA"
+8-11: "TYPE"
+12: "EN"
+13-15: "RESERVED"
+]],
+    drawing = [[
+ 0             7 8      12 13 15
+┌───────────────┬───────┬─┬─────┐
+│     DATA      │ TYPE  │…│RESE…│
+└───────────────┴───────┴─┴─────┘
+]],
+  },
+  {
+    name = "a packet in the smallest width",
+    width = 33,
+    source = [[
+---
+title: "TCP Packet"
+---
+packet
+0-15: "Source Port"
+16-31: "Destination Port"
+32-63: "Sequence Number"
+64-95: "Acknowledgment Number"
+96-99: "Data Offset"
+100-105: "Reserved"
+106: "URG"
+107: "ACK"
+108: "PSH"
+109: "RST"
+110: "SYN"
+111: "FIN"
+112-127: "Window"
+128-143: "Checksum"
+144-159: "Urgent Pointer"
+160-191: "(Options and Padding)"
+192-255: "Data (variable length)"
+]],
+    drawing = [[
+           TCP Packet
+ 0            15 16           31
+┌───────────────┬───────────────┐
+│  Source Port  │Destination Po…│
+└───────────────┴───────────────┘
+ 32                           63
+┌───────────────────────────────┐
+│        Sequence Number        │
+└───────────────────────────────┘
+ 64                           95
+┌───────────────────────────────┐
+│     Acknowledgment Number     │
+└───────────────────────────────┘
+ 96  100 106 110 112         127
+┌───┬─────┬┬┬┬┬┬┬───────────────┐
+│Da…│Rese…│││││││    Window     │
+└───┴─────┴┴┴┴┴┴┴───────────────┘
+ 128         143 144         159
+┌───────────────┬───────────────┐
+│   Checksum    │Urgent Pointer │
+└───────────────┴───────────────┘
+ 160                         191
+┌───────────────────────────────┐
+│     (Options and Padding)     │
+└───────────────────────────────┘
+ 192                         255
+┌────────────────────────────────
+│    Data (variable length)
+└───────────────────────────────┐
+     Data (variable length)     │
+────────────────────────────────┘
+]],
+  },
+  {
+    name = "a packet with wide characters, long labels and styling",
+    width = 40,
+    source = [[
+packet-beta 0-3: 'Version' %% on the line of the keyword
+  title The "header" of a packet whose title is too long for one line
+  %% the lengths
+  +4: "`**IHL**`":::small
+  +16: "長さ<br/>in bytes" %% 50 %% of it
+  24-39: "Two rows"
+  40: "a \"flag\"" ::icon(fa:flag)
+  +60: "Data #amp; more, 50 %% of it"
+  classDef small fill:#f96
+  class IHL small
+  style IHL fill:#f96
+  click IHL "https://example.com"
+]],
+    drawing = [[
+The "header" of a packet whose title is
+         too long for one line
+    0 3 4 7 8            23 24   39
+   ┌───┬───┬───────────────┬────────
+   │Ve…│IHL│ 長さ in bytes │Two ro…
+   └───┴───┴───────────────┴────────
+             41                 100
+   ────────┬┬───────────────────────
+    Two ro…││Data & more, 50 %% of…
+   ────────┴┴───────────────────────
+       Data & more, 50 %% of it
+   ─────┬───────────────────────────
+    Dat…│
+   ─────┘
+]],
+  },
+  {
+    name = "json example 1",
+    docs = { type = "json", example = 1 },
+    source = [[
+---
+title: Service Manifest
+---
+json
+direction LR
+classDef accent fill:#fef3c7,stroke:#d97706
+
+{
+  "service": "checkout",
+  "version": 3,
+  "regions": ["us-east", "eu-west"],
+  "retry": {
+    "attempts": 3,
+    "backoff": "250ms"
+  },
+  "database": {
+    "engine": "postgres",
+    "poolSize": 20
+  }
+}
+
+class retry accent
+]],
+    drawing = [[
+      Service Manifest
+├── "service": "checkout"
+├── "version": 3
+├── "regions"
+│   ├── [0]: "us-east"
+│   └── [1]: "eu-west"
+├── "retry"
+│   ├── "attempts": 3
+│   └── "backoff": "250ms"
+└── "database"
+    ├── "engine": "postgres"
+    └── "poolSize": 20
+]],
+  },
+  {
+    name = "json example 3",
+    docs = { type = "json", example = 3 },
+    source = [[
+json
+database@{ view: collapsed }
+
+{
+  "app": "billing",
+  "status": "healthy",
+  "database": {
+    "host": "db.internal",
+    "port": 5432,
+    "replicas": 3
+  }
+}
+]],
+    drawing = [[
+├── "app": "billing"
+├── "status": "healthy"
+└── "database": {…} 3 keys
+]],
+  },
+  {
+    name = "json with nested values",
+    source = [=[
+json
+%% our own
+people[1].tags@{ view: collapsed }
+{
+  "people": [
+    { "name": "Zo\u00eb \"Z\" 日本", "age": 41, "tags": [] },
+    { "name": "Bob", "tags": ["a", { "b": null }], "ok": false }
+  ],
+  "note": "50 \" %% off, a text that is so long that it does not fit in a row, however wide the row may be",
+  "empty": {},
+  "matrix": [[1, -2.5e3], [true]]
+} %% the end
+style people fill:#f96
+]=],
+    drawing = [[
+├── "people"
+│   ├── [0]
+│   │   ├── "name": "Zoë "Z" 日本"
+│   │   ├── "age": 41
+│   │   └── "tags": []
+│   └── [1]
+│       ├── "name": "Bob"
+│       ├── "tags": […] 2 items
+│       └── "ok": false
+├── "note": "50 " %% off, a text that is so long that it does not fit in a row, however wide…"
+├── "empty": {}
+└── "matrix"
+    ├── [0]
+    │   ├── [0]: 1
+    │   └── [1]: -2.5e3
+    └── [1]
+        └── [0]: true
 ]],
   },
   {
