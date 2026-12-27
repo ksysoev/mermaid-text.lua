@@ -324,7 +324,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | yes | The same tree as for JSON. [Not drawn](#yaml): tags, complex keys, several documents, the links of aliases, and what is not drawn for JSON |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | yes | A grid with a column for each frame, from left to right, and a lane for each kind and namespace, joined by arrows; it goes on in another band below when it is wider than [`opts.width`](../README.md#width). [Not drawn](#event-modeling): frames that come from themselves, notes, specifications, colors, the `swimlane` layout |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta`, `cynefin:`, `cynefin-beta:` | yes | Four frames in a 2x2 grid, with confusion between them, items as lists and transitions as arrows, as wide as [`opts.width`](../README.md#width). [Not drawn](#cynefin): the subtitles of the domains, wavy boundaries; diagonal transitions are in a list |
-| [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | yes | A track from left to right for each rule, with branches, lines past what is optional and lines back from what is repeated. [Not drawn](#railroad): grammars in ABNF and PEG |
+| [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | yes | A track from left to right for each rule, with branches, lines past what is optional and lines back from what is repeated. [Not drawn](#railroad): in ABNF, repetitions of zero times, prose values (`<...>`) and texts with `%s` or `%i` |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | yes | As a [sequence diagram](#flowcharts-and-sequence-diagrams): calls activate the participant they go to, and blocks are frames. [Not drawn](#zenuml): groups, references, dividers, colors, icons, a box where a participant is created |
 
 ### Mindmaps
@@ -800,18 +800,23 @@ name of a rule in a box, and a special sequence, which describes something in wo
 along the lines from the left bar to the right one is a text that the rule allows. A line goes to the right, but one with
 a `◄` goes back:
 
-| Grammar | EBNF | Intermediate form | Drawn |
-| --- | --- | --- | --- |
-| Text, rule, description | `"a"`, `b`, `? c ?` | `terminal("a")`, `nonterminal("b")`, `special("c")` | A leaf of the drawing |
-| Sequence | `a b`, `a , b` | `sequence(a, b)` | One after another on the track |
-| Choice | `a \| b` | `choice(a, b)` | Branches below each other, the first one on the track |
-| Optional | `a?`, `[ a ]` | `optional(a)` | A line above it that passes it by |
-| Once or more | `a+` | `oneOrMore(a)` | A line below it that goes back |
-| Any number of times | `a*`, `{ a }` | `zeroOrMore(a)` | Both lines |
-| Exception | `a - b` | | A `-` between the two, as in Mermaid: `a` but not `b`. It is in brackets without quotes in a sequence, as is a sequence in it |
+| Grammar | EBNF | ABNF | PEG | Intermediate form | Drawn |
+| --- | --- | --- | --- | --- | --- |
+| Text | `"a"` | `"a"`, `%x61`, `%d13.10` | `"a"` | `terminal("a")` | In quotes |
+| Rule | `b` | `b` | `b` | `nonterminal("b")` | In a box |
+| Description | `? c ?` | | | `special("c")` | Between question marks |
+| One of several characters | | `%x30-39` | `[0-9]`, `[^a-z]`, `.` | | Without quotes: `[0-9]`, `[^a-z]`, `any character` |
+| Sequence | `a b`, `a , b` | `a b` | `a b` | `sequence(a, b)` | One after another on the track |
+| Choice | `a \| b` | `a / b` | `a / b` | `choice(a, b)` | Branches below each other, the first one on the track |
+| Optional | `a?`, `[ a ]` | `[ a ]`, `*1a` | `a?` | `optional(a)` | A line above it that passes it by |
+| Once or more | `a+` | `1*a` | `a+` | `oneOrMore(a)` | A line below it that goes back |
+| Any number of times | `a*`, `{ a }` | `*a` | `a*` | `zeroOrMore(a)` | Both lines |
+| A number of times | | `2*5a`, `3a`, `2*a`, `*5a` | | | The line back has the count: `2..5×`, `3×`, `2+×`, `0..5×`. From 0 on, there is a line above too |
+| Predicate | | | `&a`, `!a` | | A `&` (`a` must follow, but is not read) or `!` (`a` must not follow) before `a`; a sequence is in brackets without quotes |
+| Exception | `a - b` | | | | A `-` between the two, as in Mermaid: `a` but not `b`. It is in brackets without quotes in a sequence, as is a sequence in it |
 
 `railroad-ebnf` reads both notations of EBNF, also mixed, and the comments `/* */` and `(* *)`; `railroad`, the
-intermediate form, reads `/* */`. The same grammar gives the same drawing in both. In quotes, `\n`, `\r` and `\t` are
+intermediate form, reads `/* */`. The same grammar gives the same drawing in every form that can say it. In quotes, `\n`, `\r` and `\t` are
 control characters, which are drawn as they are written, and so is `\\`, a backslash; before any other character a `\` goes. A long rule stays on one
 track: the drawing is as wide as it needs, whatever `opts.width` is.
 
@@ -825,11 +830,25 @@ special sequence makes it clear. In `a-"b"` and `a- b` the `-` is the sign of an
 Two readings are Mermaid's, but not those of the W3C: `a - b*` is `(a - b)*`, for which `a - (b*)` is the way to write the
 other, and `[a-z]` is no class of characters but the rule `a-z`, optional.
 
+In ABNF (`railroad-abnf`), as in Mermaid, the `;` of a rule is the last thing on its line, but for a `%%` comment: with
+other text after it, it starts a comment, which the rule goes on after. Outside of a rule every `;` starts one, also
+without text. Names have no `_`, and texts are in double quotes, where a
+`\` is a character like any other. A numeric value is drawn as the text it stands for (`%x47.45.54` as `"GET"`, `%d13.10` as
+`"\r\n"`) and a range of digits or of letters of one case as `[0-9]`; one with other characters stays as it is written, such as
+`%x80-FF`. The drawing does not say that `"get"` stands for `GET` too in ABNF. `a =/ b` adds alternatives to the last rule `a` above
+it, whose name may be in another case, which Mermaid does not read. A count that goes down (`5*2a`) is an error of the
+kind `syntax`.
+
+In PEG (`railroad-peg`) a `#` starts a comment. An element has one `&` or `!` before it and one `?`, `*` or `+` after it at most,
+as in Mermaid, and `!a*` is `!(a*)`. Mermaid draws a predicate as one text, `!(...)`, where here the drawing has all of it. It does not
+read classes of characters. Here they are on one line, drawn as they are written, and `\]` is a `]` in one.
+
 Ignored: the `railroad` part of the `config`. Mermaid has no styling in railroad diagrams. Here classes (`:::name`), icons
 (`::icon(...)`) and the statements `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, each
 statement with the rest of its line.
 
-Not drawn, each an error of the kind `unsupported`: grammars in ABNF (`railroad-abnf`) and PEG (`railroad-peg`).
+Not drawn, each an error of the kind `unsupported`, are in ABNF: repetitions of zero times (`0a`, `*0a`), and two things that
+Mermaid does not read either, prose values (`<any octet>`) and texts that say whether case counts (`%s"a"`, `%i"a"`).
 
 ### ZenUML
 
@@ -897,8 +916,8 @@ block they stay as they are written), `/* ... */` comments, and the statements `
 parts. Mermaid has no such statements in ZenUML, so `style.apply()` is a call. As in Mermaid, comments in the brackets
 of a call or a condition are drawn with it, and `%%` starts a comment there too.
 
-Not drawn, each an error of the kind `unsupported`: participant groups (`group`), references (`ref`) and dividers (`==
-text ==`). A `{`, a `(`, a `/*` or a quote that nothing closes is an error of the kind `syntax`, where Mermaid draws
+Not drawn, each an error of the kind `unsupported`: participant groups (`group`), references (`ref`) and dividers
+(`== text ==`). A `{`, a `(`, a `/*` or a quote that nothing closes is an error of the kind `syntax`, where Mermaid draws
 what there is. The numbers that Mermaid gives the messages are not drawn either.
 
 ## Charts

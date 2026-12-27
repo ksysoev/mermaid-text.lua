@@ -59,6 +59,8 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
                                      eventmodeling         eventmodeling_layout
                                      railroad              railroad_layout
                                      railroad_ebnf         railroad_layout
+                                     railroad_abnf         railroad_layout
+                                     railroad_peg          railroad_layout
                                      zenuml                sequence_layout
 ```
 
@@ -96,7 +98,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `eventmodeling.lua` | new | Parser of event modeling diagrams, to a model of its own: lanes, and frames with their data and those they come from |
 | `railroad_scanner.lua` | new | What the parsers of railroad diagrams share: white space, comments, the title, styling, and rules but for their expressions |
 | `railroad.lua` | new | Model of a railroad diagram, rules with a tree of expressions, and the parser of its intermediate form |
-| `railroad_ebnf.lua` | new | Parser of railroad diagrams in EBNF, to the model of `railroad.lua` |
+| `railroad_ebnf.lua`, `railroad_abnf.lua`, `railroad_peg.lua` | new | Parsers of railroad diagrams in EBNF, ABNF and PEG, to the model of `railroad.lua` |
 | `zenuml.lua` | new | Parser of ZenUML diagrams, to the model of a sequence diagram |
 | `zenuml_scanner.lua` | new | The tokens of a ZenUML diagram, without what draws nothing |
 | `graph.lua` | same | Model of a flowchart, a state diagram, a class diagram, a requirement diagram, an ER diagram, an agentflow diagram, a C4 diagram and a use case diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
@@ -254,7 +256,7 @@ After 0.1.0 the package learns the other diagram types of Mermaid, in this order
 
 1. State, class and ER diagrams (drawn).
 2. The rest of the graph family: requirement (drawn), C4 (drawn), use case (drawn), swimlanes (drawn), agentflow (drawn), architecture (drawn), block (drawn).
-3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), packet (drawn), cynefin (drawn), timelines (drawn), user journeys (drawn), JSON (drawn), YAML (drawn), event modeling (drawn), railroad in EBNF (drawn), ZenUML (drawn), the others.
+3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), packet (drawn), cynefin (drawn), timelines (drawn), user journeys (drawn), JSON (drawn), YAML (drawn), event modeling (drawn), railroad (drawn), ZenUML (drawn), the others.
 4. Charts: pie (drawn), the others. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such
    as percent bars.
 

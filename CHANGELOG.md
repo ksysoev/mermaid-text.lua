@@ -77,10 +77,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   namespace, the data of the frames, and arrows between them. What does not fit in `opts.width` goes on in another band
   below. The limits are `frames`, `links`, `rows` and `columns` in `opts.limits.eventmodeling`. The
   [support matrix](docs/support.md#event-modeling) says what is not drawn.
-- Draws railroad diagrams of grammars in EBNF (`railroad-ebnf`) and in Mermaid's intermediate form (`railroad`): a track
-  for each rule, with branches, lines past what is optional and lines back from what is repeated. Grammars in ABNF and
-  PEG (`railroad-abnf`, `railroad-peg`) are not drawn. The limits are `items`, `depth`, `rows` and `columns` in
-  `opts.limits.railroad`. The [support matrix](docs/support.md#railroad) says how each expression is drawn.
+- Draws railroad diagrams of grammars in EBNF (`railroad-ebnf`), ABNF (`railroad-abnf`), PEG (`railroad-peg`) and in
+  Mermaid's intermediate form (`railroad`): a track for each rule, with branches, lines past what is optional and lines
+  back from what is repeated, with the count when that is limited (`2..5×`). The limits are `items`, `depth`, `rows` and
+  `columns` in `opts.limits.railroad`. The [support matrix](docs/support.md#railroad) says how each expression is drawn.
 - Draws ZenUML diagrams (`zenuml`) as sequence diagrams: calls with their activations and replies, async messages,
   creations, `if`, loops, `opt`, `par` and `try` as frames, annotators as marks (`«actor»`) and comments as notes. The
   limits are `participants`, `items`, `blocks`, `block_depth`, `rows` and `columns` in `opts.limits.zenuml`. The

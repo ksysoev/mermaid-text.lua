@@ -36,8 +36,10 @@ local packet_layout = require("mermaid_text.packet_layout")
 local pie = require("mermaid_text.pie")
 local pie_layout = require("mermaid_text.pie_layout")
 local railroad = require("mermaid_text.railroad")
+local railroad_abnf = require("mermaid_text.railroad_abnf")
 local railroad_ebnf = require("mermaid_text.railroad_ebnf")
 local railroad_layout = require("mermaid_text.railroad_layout")
+local railroad_peg = require("mermaid_text.railroad_peg")
 local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
@@ -262,8 +264,9 @@ local KINDS = {
     "eventmodeling" .. ("\ndata A {\n%s}\ntf 1 ui A [[A]]"):format(("a\n"):rep(999)),
     "too_large",
   },
-  { "a railroad diagram in ABNF", "railroad-abnf\na = b ;", "unsupported" },
-  { "a railroad diagram in PEG", "railroad-peg\na <- b ;", "unsupported" },
+  { "a prose value in a railroad diagram", "railroad-abnf\na = <b> ;", "unsupported" },
+  { "an ABNF rule without its `;`", "railroad-abnf\na = b ; c", "syntax" },
+  { "a PEG class that is not closed", "railroad-peg\na <- [b ;", "syntax" },
   { "a rule without its `;`", "railroad-ebnf\na = b", "syntax" },
   { "a railroad diagram without rules", "railroad", "syntax" },
   { "a railroad diagram of too many columns", "railroad-ebnf\na = " .. ("b "):rep(200) .. ";", "too_large" },
@@ -342,6 +345,8 @@ local THROWS = {
   { "the event modeling layout", eventmodeling_layout, "draw", "eventmodeling\ntf 1 ui A" },
   { "the railroad parser", railroad, "parse", 'railroad\na = terminal("b") ;' },
   { "the EBNF parser", railroad_ebnf, "parse", "railroad-ebnf\na = b ;" },
+  { "the ABNF parser", railroad_abnf, "parse", "railroad-abnf\na = b ;" },
+  { "the PEG parser", railroad_peg, "parse", "railroad-peg\na <- b ;" },
   { "the railroad layout", railroad_layout, "draw", "railroad-ebnf\na = b ;" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
@@ -433,7 +438,9 @@ for _, case in ipairs(UNTYPED) do
       journey,
       eventmodeling,
       railroad,
+      railroad_abnf,
       railroad_ebnf,
+      railroad_peg,
     }) do
       replace(parser, "parse", function()
         error("called")
