@@ -4,6 +4,7 @@
 local MiniTest = require("mini.test")
 
 local agentflow = require("mermaid_text.agentflow")
+local c4 = require("mermaid_text.c4")
 local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
@@ -117,6 +118,11 @@ local KINDS = {
     'requirementDiagram\nrequirement a {\ntext: "' .. ("x<br>"):rep(100) .. 'x"\n}',
     "too_large",
   },
+  { "a C4 diagram with a markdown name", 'C4Context\nPerson(a, "`a`")', "unsupported" },
+  { "a C4 diagram that does not parse", "C4Context\nPerson a", "syntax" },
+  { "a boundary that is not closed", "C4Context\nBoundary(a, b) {\nPerson(c, d)", "syntax" },
+  { "a C4 diagram without elements", "C4Context", "syntax" },
+  { "an element of too many rows", 'C4Context\nPerson(a, b, "' .. ("x<br>"):rep(100) .. 'x")', "too_large" },
   { "an ER diagram with a subgraph", "erDiagram\nsubgraph a\nb\nend", "unsupported" },
   { "an ER diagram that does not parse", "erDiagram\na ||-- b", "syntax" },
   { "an entity that is not closed", "erDiagram\na {", "syntax" },
@@ -155,6 +161,7 @@ local THROWS = {
   { "the agentflow parser", agentflow, "parse", "agentflow\na --> b" },
   { "the requirement parser", requirement, "parse", "requirementDiagram\nelement a {\n}" },
   { "the class parser", class, "parse", "classDiagram\nclass A" },
+  { "the C4 parser", c4, "parse", "C4Context\nPerson(a, b)" },
   { "the ER parser", er, "parse", "erDiagram\na" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }

@@ -21,6 +21,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws agentflow diagrams (`agentflow`): a box shape for each kind of step, containers as frames or, collapsed, as one
   box. The limits are `nodes`, `edges` and `subgraphs` in `opts.limits.agentflow`. The
   [support matrix](docs/support.md#agentflow) has the shapes and what is not drawn.
+- Draws C4 diagrams (`C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`): elements as boxes with
+  their type, technology and description, which wraps at 40 cells, boundaries and deployment nodes as frames, and every
+  kind of relation. The [support matrix](docs/support.md#c4-diagrams) says what is not drawn. Their size limits are in
+  `opts.limits.c4`.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's

@@ -15,6 +15,7 @@
 --- it starts one anywhere but in quotes and in the text after a `:`; in a note of several lines, whose lines are
 --- all text, only at the start of a line. In ER and class diagrams only quotes hold text:
 --- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
+--- In a C4 diagram the brackets of a macro hold text too, but not the braces of a boundary.
 --- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
 --- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
 
@@ -55,14 +56,15 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of an ER diagram, among those of a class diagram, on a line that starts in the braces of a class, among those of a
+---of an ER diagram, among those of a C4 diagram, among those of a class diagram, on a line that starts in the braces of a class, among those of a
 ---state diagram, or in a note of several lines of one.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"classes"|"members"|"states"|"note"
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"classes"|"members"|"states"|"note"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
 local PLACE_WORDS = {
   quotes = { "erDiagram" },
+  macros = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment" },
   classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
 }
@@ -71,7 +73,7 @@ local PLACE_WORDS = {
 local STOPS = '["%%;#|%[%({%-=]'
 -- The ones of a place that has its own.
 ---@type table<mermaid_text.source.Place, string>
-local PLACE_STOPS = { classes = '["`%%;#{]' }
+local PLACE_STOPS = { classes = '["`%%;#{]', macros = '["%%;#%(]' }
 -- Those before the text of a statement in a state diagram.
 local STATE_STOPS = '["%%;#:]'
 
@@ -274,11 +276,16 @@ local function find_members(line)
   end
 end
 
----Whether white space or a `;` is before `pos`, where a `%%` then starts a comment.
+---Whether white space or a `;` is before `pos`, where a `%%` then starts a comment, or one of the characters that end a
+---statement in a C4 diagram.
 ---@param line string
 ---@param pos integer
+---@param place mermaid_text.source.Place
 ---@return boolean
-local function after_space(line, pos)
+local function after_statement(line, pos, place)
+  if place == "macros" and line:find("^[%){}]", pos - 1) then
+    return true
+  end
   return line:find("^[%s;]", pos - 1) ~= nil or line:sub(pos - #Text.NBSP, pos - 1) == Text.NBSP
 end
 
@@ -326,7 +333,7 @@ local function find_skipped(line, place)
     local next_pos = pos + 1
     if char == "%" then
       if line:sub(pos + 1, pos + 1) == "%" then
-        if pos == start or bare or after_space(line, pos) then
+        if pos == start or bare or after_statement(line, pos, place) then
           if line:sub(pos + 2, pos + 2) == "{" then
             return "directive", pos, pos + 3
           end
