@@ -55,6 +55,12 @@
 --- A region of a subgraph is a cluster too, one without a frame. It spans every rank of the subgraph, so the
 --- regions are side by side, in their order, and the left border items of each but the first are
 --- where the dashed rule before it runs. The other border items of regions take no room.
+---
+--- Boxes that no edge starts or ends at, those of one subgraph or those of none, stand in one rank when they
+--- fit in ROW_WIDTH columns, top-down and bottom-up. Else they are filled into rows of that width, each in a
+--- rank of its own, and are a cluster too: a block without a frame, after all that is beside it. An edge to
+--- or from the subgraph they are in is never laid out at one of them, but at a point beside the block.
+---
 --- In a graph with lanes, each subgraph at the top is a band across the whole diagram: its cluster spans every
 --- rank. The cross axis is split into slots that are the same in every rank: one for each lane, in the
 --- graph's order, one after each lane for the points of the edges between lanes, and the last one for the
@@ -147,8 +153,9 @@ local M = {}
 
 ---A subgraph as it is laid out.
 ---@class mermaid_text.layout.Cluster
----@field subgraph mermaid_text.Subgraph
----@field index integer its position in the graph's list of subgraphs
+---@field subgraph? mermaid_text.Subgraph nil for a block of unconnected boxes
+---@field index integer its position in the graph's list of subgraphs; the blocks come after them
+---@field rows? mermaid_text.layout.Vertex[][] of a block of unconnected boxes: those of each of its ranks; nil for a subgraph
 ---@field region boolean whether it is a region of its parent, without a frame
 ---@field ruled boolean whether a rule runs before it: a region that is not the first
 ---@field parent? mermaid_text.layout.Cluster
@@ -300,6 +307,8 @@ local NOTE_GAP = { [true] = 1, [false] = 2 }
 local FIGURE_SIZE = 3
 -- The blank cells between two columns of a compartment.
 local COLUMN_GAP = 2
+-- The columns a row of unconnected boxes may take, top-down and bottom-up. A wider box has a row of its own.
+local ROW_WIDTH = 120
 
 ---What a shape adds to a box: cells across and down for its extra lines, and how far from the
 ---ends of a side a port must stay, on the top and bottom sides and on the left and right ones,
@@ -359,6 +368,42 @@ local function new_vertex(node, id)
   }
 end
 
+---A cluster without a parent.
+---@param index integer
+---@param title string
+---@param title_width integer
+---@return mermaid_text.layout.Cluster
+local function new_cluster(index, title, title_width)
+  return {
+    index = index,
+    region = false,
+    ruled = false,
+    children = {},
+    depth = 1,
+    lane = false,
+    slot = 0,
+    title = title,
+    title_width = title_width,
+    first = math.huge,
+    last = -math.huge,
+    lefts = {},
+    rights = {},
+    crossers = {},
+    top_side = "up",
+    top = 0,
+    bottom = 0,
+    clear_top = 1,
+    clear_bottom = 1,
+  }
+end
+
+---Whether `cluster` is drawn as a frame: a region and a block of unconnected boxes are not.
+---@param cluster mermaid_text.layout.Cluster
+---@return boolean
+local function has_frame(cluster)
+  return not cluster.region and not cluster.rows
+end
+
 ---The clusters of the subgraphs of `graph`, in the graph's order, and the cluster of each subgraph.
 ---@param graph mermaid_text.Graph
 ---@param measure mermaid_text.Measure
@@ -371,29 +416,9 @@ local function make_clusters(graph, measure)
   local by_subgraph = {}
   for index, subgraph in ipairs(graph.subgraphs) do
     local title = table.concat(subgraph.title, " ")
-    ---@type mermaid_text.layout.Cluster
-    local cluster = {
-      subgraph = subgraph,
-      index = index,
-      region = subgraph.region == true,
-      ruled = false,
-      children = {},
-      depth = 1,
-      lane = false,
-      slot = 0,
-      title = title,
-      title_width = measure.width(title),
-      first = math.huge,
-      last = -math.huge,
-      lefts = {},
-      rights = {},
-      crossers = {},
-      top_side = "up",
-      top = 0,
-      bottom = 0,
-      clear_top = 1,
-      clear_bottom = 1,
-    }
+    local cluster = new_cluster(index, title, measure.width(title))
+    cluster.subgraph = subgraph
+    cluster.region = subgraph.region == true
     clusters[index] = cluster
     by_subgraph[subgraph] = cluster
   end
@@ -601,9 +626,66 @@ local function orient(graph, by_subgraph)
   return vertices, edges
 end
 
+---Put the boxes that no edge starts or ends at in rows, when those of a subgraph, or those of none, do not fit in
+---ROW_WIDTH columns side by side: they become the members of a block, a new cluster in the one they were in. The
+---rows are filled in the order of the graph, and read from the top of the canvas down.
+---@param graph mermaid_text.Graph drawn top-down or bottom-up, without lanes
+---@param vertices mermaid_text.layout.Vertex[] the vertices of the nodes
+---@param clusters mermaid_text.layout.Cluster[] the blocks are added to it
+---@param fill fun(boxes: mermaid_text.layout.Vertex[]): mermaid_text.layout.Vertex[][] the rows of a list of boxes
+---@return mermaid_text.layout.Cluster[] blocks
+local function make_blocks(graph, vertices, clusters, fill)
+  ---@type table<string, boolean>
+  local connected = {}
+  for _, edge in ipairs(graph.edges) do
+    connected[edge.from], connected[edge.to] = true, true
+  end
+  ---@type { parent?: mermaid_text.layout.Cluster, boxes: mermaid_text.layout.Vertex[] }[]
+  local groups = {}
+  ---@type table<mermaid_text.layout.Cluster|"top", { parent?: mermaid_text.layout.Cluster, boxes: mermaid_text.layout.Vertex[] }>
+  local group_of = {}
+  for _, vertex in ipairs(vertices) do
+    if not connected[vertex.node.id] then
+      local key = vertex.cluster or "top"
+      if not group_of[key] then
+        group_of[key] = { parent = vertex.cluster, boxes = {} }
+        groups[#groups + 1] = group_of[key]
+      end
+      table.insert(group_of[key].boxes, vertex)
+    end
+  end
+  ---@type mermaid_text.layout.Cluster[]
+  local blocks = {}
+  for _, group in ipairs(groups) do
+    local rows = fill(group.boxes)
+    if #rows > 1 then
+      local block = new_cluster(#clusters + 1, "", 0)
+      block.rows = {}
+      for index = 1, #rows do
+        -- The ranks of a bottom-up diagram go up the canvas.
+        local row = rows[graph.direction == "BT" and #rows + 1 - index or index]
+        block.rows[index] = row
+        for _, vertex in ipairs(row) do
+          vertex.cluster = block
+        end
+      end
+      local parent = group.parent
+      if parent then
+        block.parent = parent
+        block.depth = parent.depth + 1
+        parent.children[#parent.children + 1] = block
+      end
+      clusters[#clusters + 1] = block
+      blocks[#blocks + 1] = block
+    end
+  end
+  return blocks
+end
+
 ---Give every vertex its rank: the highest rank that points at it plus the length of that edge,
 ---one for most edges. A vertex nothing points at then moves next to the first one it points at,
----so its edges are short.
+---so its edges are short. The rows of a block of unconnected boxes follow each other as if edges led from
+---each to the next, and move together.
 ---
 ---An edge to or from a subgraph keeps its other end out of the ranks the subgraph spans: after
 ---all of the subgraph's nodes for an edge from it, before them for one to it, so that its line can
@@ -615,7 +697,8 @@ end
 ---closes a cycle either way keeps only the rank of its own vertices, and the layout gives up on it.
 ---@param vertices mermaid_text.layout.Vertex[] the vertices of the nodes
 ---@param edges mermaid_text.layout.Edge[] without cycles; an edge to or from a subgraph may be turned around
-local function assign_ranks(vertices, edges)
+---@param blocks mermaid_text.layout.Cluster[] the blocks of unconnected boxes
+local function assign_ranks(vertices, edges, blocks)
   local count = #vertices
   local ranks, waiting, entering = {}, {}, {}
   ---@type table<integer, { to: integer, length: integer }[]>
@@ -631,6 +714,15 @@ local function assign_ranks(vertices, edges)
   for _, edge in ipairs(edges) do
     if not edge.upper_clip and not edge.lower_clip then
       link(edge.from, edge.to, edge.length)
+    end
+  end
+  for _, block in ipairs(blocks) do
+    for index = 2, #block.rows do
+      for _, before in ipairs(block.rows[index - 1]) do
+        for _, vertex in ipairs(block.rows[index]) do
+          link(before.id, vertex.id, 1)
+        end
+      end
     end
   end
   ---@type table<mermaid_text.layout.Cluster, table<"exit"|"entry", integer>>
@@ -718,15 +810,34 @@ local function assign_ranks(vertices, edges)
       end
     end
   end
-  for id = 1, #vertices do
-    if entering[id] == 0 and #leaving[id] > 0 then
-      local nearest = math.huge
-      for _, next in ipairs(leaving[id]) do
-        nearest = math.min(nearest, ranks[next.to] - next.length)
-      end
-      ranks[id] = nearest
+  ---The last rank the vertex `id` can be in, for those it points at.
+  ---@param id integer
+  ---@return integer
+  local function nearest(id)
+    local rank = math.huge
+    for _, next in ipairs(leaving[id]) do
+      rank = math.min(rank, ranks[next.to] - next.length)
     end
-    vertices[id].rank = ranks[id]
+    return rank
+  end
+  for id, vertex in ipairs(vertices) do
+    local in_block = vertex.cluster and vertex.cluster.rows
+    if not in_block and entering[id] == 0 and #leaving[id] > 0 then
+      ranks[id] = nearest(id)
+    end
+    vertex.rank = ranks[id]
+  end
+  for _, block in ipairs(blocks) do
+    -- Only the gates of the subgraphs it is in are linked to a block: the same ones to all of a row.
+    local last = block.rows[#block.rows][1].id
+    if entering[block.rows[1][1].id] == 0 and #leaving[last] > 0 then
+      local shift = nearest(last) - ranks[last]
+      for _, row in ipairs(block.rows) do
+        for _, vertex in ipairs(row) do
+          vertex.rank = vertex.rank + shift
+        end
+      end
+    end
   end
 end
 
@@ -803,7 +914,10 @@ end
 ---the lower end), and starts from the node there or, when the node is in an earlier rank, from a
 ---point of the subgraph's own in its last rank, which is not drawn: only the segment that leaves
 ---it is, from one cell outside the frame. When the other end is in a rank the subgraph spans, the
----line cannot meet the frame from outside its ranks, and the edge cannot be drawn.
+---line cannot meet the frame from outside its ranks, and the edge cannot be drawn. A box in a block of
+---unconnected ones is never the end of a line: it would grow for the line, and be pulled out of its row. A
+---point of the subgraph's own is there instead, whatever the box's rank: one for all the lines into the
+---subgraph and one for all those out of it, so that they join and fork as they do at a box.
 ---@param vertices mermaid_text.layout.Vertex[] the new vertices are added to it
 ---@param edges mermaid_text.layout.Edge[]
 ---@return mermaid_text.layout.Segment[][]|nil gaps the segments after each rank, by rank; nil for an edge that cannot be drawn
@@ -833,6 +947,29 @@ local function split_edges(vertices, edges)
     vertices[#vertices + 1] = point
     return point
   end
+  ---@param vertex mermaid_text.layout.Vertex
+  ---@return boolean
+  local function in_block(vertex)
+    return vertex.cluster ~= nil and vertex.cluster.rows ~= nil
+  end
+  ---@type table<mermaid_text.layout.Cluster, table<integer, mermaid_text.layout.Vertex>>
+  local shared = {}
+  ---The point in `rank` that `cluster` has for `edge` instead of the node `vertex`.
+  ---@param edge mermaid_text.layout.Edge
+  ---@param rank integer
+  ---@param cluster mermaid_text.layout.Cluster
+  ---@param vertex mermaid_text.layout.Vertex
+  ---@return mermaid_text.layout.Vertex
+  local function cut_point(edge, rank, cluster, vertex)
+    local points = shared[cluster] or {}
+    local point = in_block(vertex) and points[rank] or new_point(edge, rank, cluster, vertex.slot)
+    point.cut = true
+    if in_block(vertex) then
+      points[rank] = point
+      shared[cluster] = points
+    end
+    return point
+  end
   for _, edge in ipairs(edges) do
     local first, last = vertices[edge.from], vertices[edge.to]
     local upper_clip, lower_clip = edge.upper_clip, edge.lower_clip
@@ -846,13 +983,11 @@ local function split_edges(vertices, edges)
     end
     local middle = math.floor((top + bottom) / 2)
     local head, tail = first, last
-    if top > first.rank then
-      head = new_point(edge, top, upper_clip, first.slot)
-      head.cut = true
+    if top > first.rank or in_block(first) then
+      head = cut_point(edge, top, upper_clip --[[@as mermaid_text.layout.Cluster]], first)
     end
-    if bottom < last.rank then
-      tail = new_point(edge, bottom, lower_clip, last.slot)
-      tail.cut = true
+    if bottom < last.rank or in_block(last) then
+      tail = cut_point(edge, bottom, lower_clip --[[@as mermaid_text.layout.Cluster]], last)
     end
     local cluster = common_cluster(first.cluster, last.cluster)
     local slot = slot_between(first.slot, last.slot)
@@ -899,7 +1034,7 @@ local function add_borders(vertices, clusters, lanes)
         border.border = cluster
         border.side = side
         border.slot = cluster.slot
-        if cluster.region and not (side == "left" and cluster.ruled) then
+        if not has_frame(cluster) and not (side == "left" and cluster.ruled) then
           border.csize = 0
         end
         vertices[#vertices + 1] = border
@@ -962,7 +1097,8 @@ end
 
 ---Sort a rank by `keys`, keeping the vertices of each cluster next to each other, nested as the
 ---clusters are, with its border items at either end: the vertices and the nested blocks of a
----block are sorted by slot, then by key, a nested block by the mean key of its vertices.
+---block are sorted by slot, then by key, a nested block by the mean key of its vertices. A block of
+---unconnected boxes comes after them, and its own boxes stay in the order of the graph.
 ---@param rank mermaid_text.layout.Vertex[]
 ---@param keys table<integer, number> by vertex id
 ---@param places? table<mermaid_text.layout.Cluster, integer> an order the nested blocks of each block must be in, which they take in the places the sorting gave the blocks
@@ -985,7 +1121,8 @@ local function arrange(rank, keys, places)
           right = vertex
         end
       elseif own == cluster then
-        items[#items + 1] = { slot = vertex.slot, key = keys[vertex.id], order = vertex.order, vertex = vertex }
+        local key = cluster and cluster.rows and vertex.id or keys[vertex.id]
+        items[#items + 1] = { slot = vertex.slot, key = key, order = vertex.order, vertex = vertex }
       else
         -- The cluster nested directly in this one on the way to the vertex's own.
         local child = own --[[@as mermaid_text.layout.Cluster]]
@@ -1011,7 +1148,7 @@ local function arrange(rank, keys, places)
             sum, count = sum + keys[vertex.id], count + 1
           end
         end
-        item.key = count > 0 and sum / count or all / #item.members
+        item.key = item.cluster.rows and math.huge or count > 0 and sum / count or all / #item.members
       end
     end
     table.sort(items, function(a, b)
@@ -1062,7 +1199,7 @@ end
 
 ---Put the nested blocks of each cluster, and the blocks at the top, in one order in every rank:
 ---by where they are in the ranks they span, on average, the lanes by their slots, and regions as they are
----in the graph. Two clusters that changed places from one rank to the next would have frames that cross.
+---in the graph; a block of unconnected boxes is after the others. Two clusters that changed places from one rank to the next would have frames that cross.
 ---@param ranks mermaid_text.layout.Vertex[][]
 ---@param clusters mermaid_text.layout.Cluster[]
 local function settle_clusters(ranks, clusters)
@@ -1092,6 +1229,8 @@ local function settle_clusters(ranks, clusters)
     table.sort(sorted, function(a, b)
       if a.slot ~= b.slot then
         return a.slot < b.slot
+      elseif (a.rows ~= nil) ~= (b.rows ~= nil) then
+        return b.rows ~= nil
       elseif a.region then
         return a.index < b.index
       end
@@ -1729,6 +1868,15 @@ local function size_vertices(vertices, metrics, measure, direction)
       end
       vertex.csize = metrics.horizontal and #vertex.label or width + 2
       vertex.msize = metrics.horizontal and width + 2 or #vertex.label
+    elseif vertex.cut then
+      -- The lines of several nets may end at the frame here.
+      for _, side in ipairs({ "up", "down" }) do
+        local places = port_places(vertex.csize, vertex[side], side, metrics)
+        while #places > 0 and (places[1] < 0 or places[#places] >= vertex.csize) do
+          vertex.csize = vertex.csize + metrics.port_step
+          places = port_places(vertex.csize, vertex[side], side, metrics)
+        end
+      end
     end
     for _, side in ipairs({ "up", "down" }) do
       local places = port_places(vertex.csize, vertex[side], side, metrics)
@@ -1745,6 +1893,34 @@ local function size_vertices(vertices, metrics, measure, direction)
     vertex.csize = vertex.csize + vertex.beside
     size_notes(vertex, metrics, measure)
   end
+end
+
+---Fill rows of at most ROW_WIDTH columns with `boxes`, in their order: each box goes to the last row when it fits
+---there. No edge is at the boxes, so their sizes are known before the ranks are.
+---@param boxes mermaid_text.layout.Vertex[]
+---@param metrics mermaid_text.layout.Metrics
+---@param measure mermaid_text.Measure
+---@param direction mermaid_text.Direction
+---@return mermaid_text.layout.Vertex[][]
+local function fill_rows(boxes, metrics, measure, direction)
+  ---@type mermaid_text.layout.Vertex[]
+  local sized = {}
+  for index, vertex in ipairs(boxes) do
+    sized[index] = new_vertex(vertex.node, vertex.id)
+  end
+  size_vertices(sized, metrics, measure, direction)
+  ---@type mermaid_text.layout.Vertex[][]
+  local rows = {}
+  local used = math.huge
+  for index, vertex in ipairs(boxes) do
+    used = used + metrics.node_gap + sized[index].csize
+    if used > ROW_WIDTH then
+      rows[#rows + 1] = {}
+      used = sized[index].csize
+    end
+    table.insert(rows[#rows], vertex)
+  end
+  return rows
 end
 
 ---The room between two neighbours of a rank. The side of a frame keeps a blank cell to what the
@@ -1855,7 +2031,7 @@ end
 ---What the placing of a rank goes by, each by vertex id.
 ---@class mermaid_text.layout.Wishes
 ---@field wanted table<integer, integer> where the vertex would be; for one with a leader, how far after its leader
----@field weights table<integer, integer> how much holds the vertex there; 0 for one that only follows or stays
+---@field weights table<integer, integer> how much holds the vertex there; 0 for one that only follows or stays, -1 for one that is placed after those
 ---@field leaders table<integer, mermaid_text.layout.Vertex> the vertex it keeps its distance to
 
 ---The ports a net has on the rank of `port`, and the ones on the other rank. With lanes, only those in the
@@ -1916,7 +2092,8 @@ end
 ---it points at, the boxes of a fork or a merge stay as far apart as they are, and one line at
 ---least of a net is straight. A vertex with several nets there takes the middle one of what
 ---they ask. One without nets there keeps its distance to the vertex it follows on its other
----side, or stays where it is.
+---side, or stays where it is. In a rank with a row of a block of unconnected boxes, the row and the border items
+---weigh least: they are many, and their wish to stay would keep the others apart.
 ---@param rank mermaid_text.layout.Vertex[]
 ---@param side "up"|"down" the side of the vertices that faces the other rank
 ---@return mermaid_text.layout.Wishes
@@ -1925,13 +2102,19 @@ local function wishes_of(rank, side)
   local wishes = { wanted = {}, weights = {}, leaders = {} }
   ---@type mermaid_text.layout.Middles
   local middles = {}
+  local with_row = false
+  for _, vertex in ipairs(rank) do
+    with_row = with_row or (vertex.border ~= nil and vertex.border.rows ~= nil)
+  end
   for _, vertex in ipairs(rank) do
     local places = asked_places(vertex, side, middles)
     local total = 0
     for _, place in ipairs(places) do
       total = total + place.weight
     end
-    wishes.weights[vertex.id] = total
+    local cluster = home(vertex)
+    local yields = with_row and (vertex.border ~= nil or cluster ~= nil and cluster.rows ~= nil)
+    wishes.weights[vertex.id] = yields and -1 or total
     local leader = leader_of(vertex, side, middles) or leader_of(vertex, side == "up" and "down" or "up", middles)
     if #places > 0 then
       -- Between two nets, one is straight: the mean would bend both. The same one on either
@@ -2157,11 +2340,45 @@ local function title_place(cluster, left)
   return at, at + cluster.title_width + 3
 end
 
+---Move the points where lines end at the frame around `block` back to the left side of the frame, in the
+---ranks of the block: its rows all start after them, so points far apart in two ranks would leave a blank strip.
+---@param ranks mermaid_text.layout.Vertex[][]
+---@param block mermaid_text.layout.Cluster a block of unconnected boxes
+---@param metrics mermaid_text.layout.Metrics
+local function gather_points(ranks, block, metrics)
+  local parent = block.parent
+  if not parent then
+    return
+  end
+  ---@type { rank: mermaid_text.layout.Vertex[], first: integer, last: integer }[] what is before each row
+  local befores = {}
+  local start = math.huge
+  for _, border in ipairs(block.lefts) do
+    local rank = ranks[border.rank]
+    local first = parent.lefts[border.rank - parent.first + 1].order + 1
+    if first < border.order then
+      befores[#befores + 1] = { rank = rank, first = first, last = border.order - 1 }
+      start = math.min(start, rank[first].c)
+    end
+  end
+  for _, before in ipairs(befores) do
+    local least = start
+    for order = before.first, before.last do
+      local vertex = before.rank[order]
+      if vertex.cut then
+        vertex.c = math.min(vertex.c, least)
+      end
+      least = vertex.c + vertex.csize + room(vertex, before.rank[order + 1], metrics)
+    end
+  end
+end
+
 ---Put the sides of each frame as close to what it holds as the ranks allow: the left border items
 ---at the place of the one that can be furthest to the right, unless an item before one of them is
 ---in the way; the right ones at the place of the one that must be furthest to the right. Inner
 ---frames first, as an outer one goes around them. The placing of the ranks left the border items,
----which nothing pulls, where they were packed.
+---which nothing pulls, where they were packed. The rows of a block of unconnected boxes all start at its
+---left side, without spare room between their boxes.
 ---@param ranks mermaid_text.layout.Vertex[][]
 ---@param clusters mermaid_text.layout.Cluster[]
 ---@param metrics mermaid_text.layout.Metrics
@@ -2174,6 +2391,9 @@ local function fit_frames(ranks, clusters, metrics)
     return a.index < b.index
   end)
   for _, cluster in ipairs(inner_first) do
+    if cluster.rows then
+      gather_points(ranks, cluster, metrics)
+    end
     -- A rank where the frame holds nothing does not count: its two border items are where they
     -- were packed.
     local tight, least, packed = math.huge, -math.huge, -math.huge
@@ -2183,7 +2403,9 @@ local function fit_frames(ranks, clusters, metrics)
       if after.border ~= cluster then
         tight = math.min(tight, after.c - room(border, after, metrics) - border.csize)
       end
-      if before then
+      -- Around a block of unconnected boxes, the side of the frame it is in is still where it was packed, and
+      -- comes to it later: some rows may have moved away from there with what is beside them.
+      if before and not (cluster.rows and before.side == "left") then
         least = math.max(least, before.c + before.csize + room(before, border, metrics))
       end
       packed = math.max(packed, border.c)
@@ -2192,7 +2414,11 @@ local function fit_frames(ranks, clusters, metrics)
     local right = left + 1 + FRAME_PAD
     for index, border in ipairs(cluster.lefts) do
       border.c = left
-      local before = ranks[border.rank][cluster.rights[index].order - 1]
+      local rank, last = ranks[border.rank], cluster.rights[index].order - 1
+      for order = border.order + 1, cluster.rows and last or 0 do
+        rank[order].c = rank[order - 1].c + rank[order - 1].csize + room(rank[order - 1], rank[order], metrics)
+      end
+      local before = rank[last]
       if before ~= border then
         right = math.max(right, before.c + before.csize + room(before, cluster.rights[index], metrics))
       end
@@ -2229,7 +2455,7 @@ local function align_frames(ranks, clusters, metrics)
       for index, border in ipairs(cluster.lefts) do
         left, right = math.max(left, border.c), math.max(right, cluster.rights[index].c)
       end
-      if not metrics.horizontal and not cluster.region then
+      if not metrics.horizontal and has_frame(cluster) then
         right = math.max(right, select(2, title_place(cluster, left)))
       end
       for index, border in ipairs(cluster.lefts) do
@@ -2310,7 +2536,7 @@ local function close_gaps(ranks, nets, metrics, clusters)
   local taken = {}
   if not metrics.horizontal then
     for _, cluster in ipairs(clusters) do
-      if not cluster.region then
+      if has_frame(cluster) then
         local at = title_place(cluster, cluster.lefts[1].c)
         -- The title, the spaces around it and a line of the border on either side.
         taken[#taken + 1] = { at - 1, at + cluster.title_width + 2 }
@@ -2719,8 +2945,8 @@ local function framed_children(cluster)
   local framed = {}
   for _, child in ipairs(cluster.children) do
     if child.region then
-      util.extend(framed, child.children)
-    else
+      util.extend(framed, util.filter(child.children, has_frame))
+    elseif has_frame(child) then
       framed[#framed + 1] = child
     end
   end
@@ -2827,10 +3053,10 @@ local function blocked_columns(clusters, rank)
   local blocked = {}
   for _, cluster in ipairs(clusters) do
     if cluster.first <= rank and cluster.last > rank then
-      if not cluster.region or cluster.ruled then
+      if has_frame(cluster) or cluster.ruled then
         blocked[#blocked + 1] = cluster.lefts[1].c
       end
-      if not cluster.region then
+      if has_frame(cluster) then
         blocked[#blocked + 1] = cluster.rights[1].c
       end
     end
@@ -2849,7 +3075,7 @@ local function crossed_frames(parts, clusters, rank)
   local crossed = {}
   for _, cluster in ipairs(clusters) do
     local left = cluster.lefts[1].c
-    local passed = not cluster.region and cluster.first <= rank and cluster.last > rank
+    local passed = has_frame(cluster) and cluster.first <= rank and cluster.last > rank
     for _, part in ipairs(passed and parts or {}) do
       local first, last = span(part)
       if part.track and first < left and last > left then
@@ -2959,7 +3185,7 @@ local function place_main(ranks, nets, metrics, clusters, direction)
   ---@type table<integer, mermaid_text.layout.Cluster[]>
   local opening, closing = {}, {}
   for _, cluster in ipairs(clusters) do
-    if not cluster.region then
+    if has_frame(cluster) then
       opening[cluster.first] = opening[cluster.first] or {}
       table.insert(opening[cluster.first], cluster)
       closing[cluster.last] = closing[cluster.last] or {}
@@ -3608,7 +3834,14 @@ function M.draw(graph, measure, rounds)
   local metrics = (graph.direction == "LR" or graph.direction == "RL") and HORIZONTAL or VERTICAL
   local clusters, by_subgraph = make_clusters(graph, measure)
   local vertices, edges = orient(graph, by_subgraph)
-  assign_ranks(vertices, edges)
+  ---@type mermaid_text.layout.Cluster[]
+  local blocks = {}
+  if not metrics.horizontal and not graph.lanes then
+    blocks = make_blocks(graph, vertices, clusters, function(boxes)
+      return fill_rows(boxes, metrics, measure, graph.direction)
+    end)
+  end
+  assign_ranks(vertices, edges, blocks)
   span_clusters(vertices, clusters)
   local lanes = graph.lanes and #clusters > 0
   if lanes then
@@ -3663,7 +3896,7 @@ function M.draw(graph, measure, rounds)
     return a.index < b.index
   end)
   for _, cluster in ipairs(outer_first) do
-    if not cluster.region then
+    if has_frame(cluster) then
       frame_by_index[cluster.index] = pen:frame(cluster)
     elseif cluster.ruled then
       pen:rule(cluster)

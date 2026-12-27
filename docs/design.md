@@ -162,6 +162,20 @@ A diagram type is keywords, limits, a parser and a layout, declared by its modul
 and a line in the table of types; the rest of `init.lua`, the source's reader and the canvas know no type.
 [CONTRIBUTING](https://github.com/ksysoev/mermaid-text.lua/blob/main/CONTRIBUTING.md#adding-a-diagram-type) has the steps.
 
+**Unconnected boxes stand in rows.** Graph types ignore `opts.width`, but a rank of `layout.lua` may hold any number of
+boxes that no edge asks to be there. So in a drawing from top to bottom or bottom to top, the boxes without any relation are
+filled into rows of at most 120 columns, in the order of the source, along a row and then from row to row down the drawing.
+Each frame has rows of its own, and so have the boxes outside all frames. A wider box has a row of its own.
+
+- An edge from a box to itself is a relation. A note is not, and counts in the width of its box; nor is an edge to the
+  frame a box is in.
+- Boxes that fit in one row stay in the first rank, among the others. Several rows are a block without a frame: a rank for
+  each row, one column where they all start, and connected boxes and nested frames before it.
+- The limit is for the rows of one frame, not for the drawing: frames side by side, connected boxes and the blocks
+  beside them add up. A frame with several rows is taller, so two frames that would be one above the other may be side
+  by side. Only unconnected boxes are moved, as another row of connected ones would need lines that pass it.
+- Left to right and right to left, where such boxes are in one column, and in swimlanes, nothing is moved.
+
 **Architecture diagrams have a layout of their own.** `layout.lua` has one direction for all edges, and so two sides of a
 box that edges use. An edge of an architecture diagram names the sides it is at, any of four, so `a:R -- L:b` and
 `a:B -- T:c` in one diagram ask for a row and a column at once. Its layout takes the sides as constraints on a grid, drops

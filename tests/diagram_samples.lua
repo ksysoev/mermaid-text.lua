@@ -6284,6 +6284,50 @@ classDiagram-v2
 ]],
   },
   {
+    name = "flowchart with rows of unconnected nodes, in a frame and beside linked nodes",
+    source = [[
+graph TD
+Load --> Parse --> Draw
+subgraph Services
+  Billing[(Billing records)] & Mail[Outgoing mail service] & Search[Search index of documents]
+  Users[User accounts and roles] & Queue([Queue of jobs to run]) & Cache[Cache]
+end
+Draw --> Services
+One[A first box without a link] & Two[A second box without a link] & Three[A third box without a link]
+Four[A fourth box without a link] & Five[A fifth box without a link] & Six[The last one]
+]],
+    drawing = [[
+ ┌──────┐   ┌────────────────────────────┐   ┌─────────────────────────────┐   ┌────────────────────────────┐
+ │ Load │   │ A first box without a link │   │ A second box without a link │   │ A third box without a link │
+ └──┬───┘   └────────────────────────────┘   └─────────────────────────────┘   └────────────────────────────┘
+    │
+    ▼
+┌───────┐   ┌─────────────────────────────┐   ┌────────────────────────────┐   ┌──────────────┐
+│ Parse │   │ A fourth box without a link │   │ A fifth box without a link │   │ The last one │
+└───┬───┘   └─────────────────────────────┘   └────────────────────────────┘   └──────────────┘
+    │
+    ▼
+ ┌──────┐
+ │ Draw │
+ └──┬───┘
+    │
+    ▼
+  ┌─── Services ─────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │                                                                                                                  │
+  │    ╭─────────────────╮   ┌───────────────────────┐   ┌───────────────────────────┐   ┌─────────────────────────┐ │
+  │    ├─────────────────┤   │ Outgoing mail service │   │ Search index of documents │   │ User accounts and roles │ │
+  │    │ Billing records │   └───────────────────────┘   └───────────────────────────┘   └─────────────────────────┘ │
+  │    ╰─────────────────╯                                                                                           │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │    ╭──────────────────────╮   ┌───────┐                                                                          │
+  │    ( Queue of jobs to run )   │ Cache │                                                                          │
+  │    ╰──────────────────────╯   └───────┘                                                                          │
+  │                                                                                                                  │
+  └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
     name = "c4 example 1",
     docs = { type = "c4", example = 1 },
     source = [[
