@@ -26,8 +26,10 @@ local M = {}
 ---How the line of an edge is drawn.
 ---@alias mermaid_text.Line "normal"|"dotted"|"thick"
 
----What an end of an edge has on it: an arrowhead, a circle or a cross.
----@alias mermaid_text.Head "arrow"|"circle"|"cross"
+---What an end of an edge has on it: an arrowhead, a circle or a cross; of UML, an open arrowhead, a
+---hollow triangle (inheritance), a filled diamond (composition) or a hollow one (aggregation); or how
+---many there are at that end, as a crow's foot.
+---@alias mermaid_text.Head "arrow"|"circle"|"cross"|"open"|"triangle"|"diamond"|"hollow_diamond"|"one"|"zero_or_one"|"one_or_more"|"zero_or_more"
 
 ---A compartment of a node: rows of text under its title, below a rule.
 ---@class mermaid_text.Section
@@ -56,6 +58,8 @@ local M = {}
 ---@field length integer the least number of ranks the edge spans, from 1
 ---@field label? string[] the lines of the edge's text
 ---@field lnum? integer the line of the source it is written on, for the error when it cannot be laid out
+---@field head_label? string the text next to the end at `to`, one line, such as `0..*`; nil for none
+---@field tail_label? string the text next to the end at `from`
 
 ---What an edge looks like, for `add_edge()`. A field left out is the one of a `-->` link,
 ---except the heads: with options, an end without a head has none.
@@ -66,6 +70,8 @@ local M = {}
 ---@field length? integer default 1
 ---@field label? string[]
 ---@field lnum? integer
+---@field head_label? string an empty one is none
+---@field tail_label? string
 
 ---A group of nodes drawn in a frame with a title. Its own nodes are its direct members; the nodes
 ---of the subgraphs nested in it are inside its frame too. A region is a part of the subgraph it is in, drawn
@@ -84,6 +90,7 @@ local M = {}
 ---@field nodes mermaid_text.Node[] in the order they were first named
 ---@field edges mermaid_text.Edge[] in the order they were first written
 ---@field subgraphs mermaid_text.Subgraph[] in the order they were added, but a subgraph after the one it is nested in
+---@field lanes? boolean the subgraphs at the top are lanes: bands side by side across the whole diagram, in their order
 ---@field private by_id table<string, mermaid_text.Node>
 ---@field private seen table<string, mermaid_text.Edge[]> the edges added, by "from\0to"
 ---@field private subgraph_by_id table<string, mermaid_text.Subgraph>
@@ -159,6 +166,8 @@ local function same_look(a, b)
     and a.head == b.head
     and a.tail == b.tail
     and a.length == b.length
+    and a.head_label == b.head_label
+    and a.tail_label == b.tail_label
     and util.same_list(a.label, b.label)
 end
 
@@ -188,6 +197,8 @@ function Graph:add_edge(from, to, opts)
       length = opts.length or 1,
       label = opts.label,
       lnum = opts.lnum,
+      head_label = opts.head_label ~= "" and opts.head_label or nil,
+      tail_label = opts.tail_label ~= "" and opts.tail_label or nil,
     }
   else
     edge = { from = from, to = to, line = "normal", head = "arrow", length = 1 }
@@ -290,6 +301,26 @@ function Graph:nest(subgraph, parent)
   end)
   add(top)
   self.subgraphs = ordered
+end
+
+---Take subgraphs at the top out of the graph, with the subgraphs in them. None of them may have a node or be
+---an end of an edge.
+---@param drop fun(subgraph: mermaid_text.Subgraph): boolean whether to take out this one, asked for each at the top
+function Graph:remove_subgraphs(drop)
+  ---@type table<mermaid_text.Subgraph, boolean>
+  local removed = {}
+  -- In one pass, as there may be thousands: a subgraph comes after the one it is in.
+  self.subgraphs = util.filter(self.subgraphs, function(each)
+    if each.parent then
+      removed[each] = removed[each.parent]
+    else
+      removed[each] = drop(each)
+    end
+    if removed[each] then
+      self.subgraph_by_id[each.id] = nil
+    end
+    return not removed[each]
+  end)
 end
 
 ---Make the node `id` a direct member of `subgraph`. A node is a member of one subgraph at most:

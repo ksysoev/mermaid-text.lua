@@ -5,14 +5,19 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 
 ## Unreleased
 
-- State diagrams (`stateDiagram-v2`, `stateDiagram`) are drawn: states, transitions, starts and ends, composite states
-  with concurrent regions, choices, forks, joins and notes. The support matrix lists
-  [what is not](docs/support.md#state-diagrams). Their size limits are `opts.limits.state`.
+- Draws state diagrams (`stateDiagram-v2`, `stateDiagram`): states, transitions, starts and ends, composite states with
+  concurrent regions, choices, forks, joins and notes. The [support matrix](docs/support.md#state-diagrams) says what is
+  not drawn. Their size limits are in `opts.limits.state`.
+- Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in
+  `opts.limits.requirement`.
+- Draws swimlane diagrams (`swimlane`): flowcharts whose subgraphs at the top are lanes, bands across the whole drawing,
+  as columns or rows. The [support matrix](docs/support.md#swimlanes) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
   message or a subgraph's title, now ends at ` %%`; text in quotes, brackets, bars or a link does not.
 - A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
+- A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 
 ## 0.1.0
 

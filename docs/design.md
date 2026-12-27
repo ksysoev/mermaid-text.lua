@@ -33,19 +33,21 @@ Mermaid's own layout.
 
 ```
 text ─► source ─► init ─► types/* ─► parser ─► model ─► layout ─► canvas ─► diagram
-        (lines,   (type)  (limits)   flowchart graph    layout              lines, chunks
-         title)                      sequence           sequence_layout
-                                     state
+        (lines,   (type)  (limits)   flowchart    graph    layout           lines, chunks
+         title)                      requirement  graph    layout
+                                     state        graph    layout
+                                     sequence              sequence_layout
 ```
 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/requirement.lua`, `types/swimlane.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
-| `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own) |
-| `state.lua` | new | Parser of state diagrams, to the model of `graph.lua` |
-| `graph.lua` | same | Model of a flowchart or a state diagram: nodes, with or without compartments and notes, edges and subgraphs, with or without regions |
+| `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
+| `state.lua` | new | Parser of state diagrams, to the model of a flowchart |
+| `requirement.lua` | new | Parser of requirement diagrams, to the model of a flowchart |
+| `graph.lua` | same | Model of a flowchart, a state diagram and a requirement diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
@@ -109,7 +111,8 @@ many cells each character takes.
 
   Where it differs from Neovim, and why, is in `tests/measure_samples.lua`.
 - **Box characters must be one cell wide.** `render()` checks them with the given `width` and returns `glyph_width`
-  when they are not, as with `'ambiwidth'` set to `double`.
+  when they are not, as with `'ambiwidth'` set to `double`. The heads of UML and ER lines count only in a drawing that
+  has them.
 
 ## Portability
 
@@ -174,7 +177,7 @@ they cannot wait.
 After 0.1.0 the package learns the other diagram types of Mermaid, in this order:
 
 1. State, class and ER diagrams.
-2. The rest of the graph family: requirement, C4, use case, swimlanes, agentflow, architecture, block.
+2. The rest of the graph family: requirement (drawn), C4, use case, swimlanes, agentflow, architecture, block.
 3. Trees, lists and lanes, from mindmaps to ZenUML.
 4. Charts. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such as percent bars.
 

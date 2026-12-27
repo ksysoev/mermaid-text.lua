@@ -14,8 +14,8 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence diagrams and state diagrams are drawn today. The [support matrix](docs/support.md) lists all 34
-diagram types of Mermaid and what is planned for each.
+Flowcharts, sequence diagrams, state diagrams, requirement diagrams and swimlane diagrams are drawn today. The
+[support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -180,6 +180,12 @@ nil	too_large: too large to draw (more than 100 edges)
 | `state` | `subgraphs` | 50 | composite states, and the regions of those that have several |
 | `state` | `notes` | 50 | notes |
 | `state` | `node_rows` | 100 | lines of a note, and of a state's descriptions after the first |
+| `requirement` | `nodes` | 100 | requirements and elements; also the relations between two different ones |
+| `requirement` | `edges` | 100 | relations; one written twice is drawn once |
+| `requirement` | `node_rows` | 100 | rows of the fields in one box |
+| `swimlane` | `nodes` | 100 | as for `flowchart` |
+| `swimlane` | `edges` | 100 | as for `flowchart` |
+| `swimlane` | `subgraphs` | 50 | lanes that have nodes, and the subgraphs in them |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

@@ -11,6 +11,7 @@ local flowchart = require("mermaid_text.flowchart")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
 local read = require("mermaid_text.source").read
+local requirement = require("mermaid_text.requirement")
 local samples = require("tests.diagram_samples")
 local state = require("mermaid_text.state")
 
@@ -30,6 +31,15 @@ local CHECKS = {
   end,
   state = function(source)
     local graph = assert(state.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
+  requirement = function(source)
+    local graph = assert(requirement.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
+  swimlane = function(source)
+    local lines = assert(read(source, neovim)).lines
+    local graph = assert(flowchart.parse(lines, neovim, nil, { keywords = { "swimlane" }, lanes = true }))
     eq(check.problem(graph), nil)
   end,
 }

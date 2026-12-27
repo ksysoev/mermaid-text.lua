@@ -19,6 +19,33 @@ rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments,
 
 Mermaid's `flowchart-elk`, a flowchart with another layout, is not drawn.
 
+### Line ends
+
+What the ends of the lines between boxes look like, here at a box to the right (`─►│`). A pointed one turns with its
+line. Flowcharts have arrows, circles and crosses, on either end or on both, alike or not; the others are for the class
+and ER diagrams to come. A flowchart's link with different ends, such as `A o--> B`, is drawn as it is written, where
+Mermaid leaves out the end at its start.
+
+| End | Drawn | Up, down, left | Meaning |
+| --- | --- | --- | --- |
+| Arrow | `─►` | `▲` `▼` `◄` | Direction |
+| Circle | `─○` | the same | A flowchart's `--o` |
+| Cross | `─×` | the same | A flowchart's `--x` |
+| Open arrow | `─>` | `^` `v` `<` | Association, dependency (dashed line) |
+| Hollow triangle | `─▷` | `△` `▽` `◁` | Inheritance, realization (dashed line) |
+| Filled diamond | `─◆` | the same | Composition |
+| Hollow diamond | `─◇` | the same | Aggregation |
+| Two bars | `─╂╂` | `┿` on lines up and down | Exactly one |
+| Circle and bar | `─○╂` | `┿` on lines up and down | Zero or one |
+| Bar and toes | `─╂<` | toes `v` `^` `>`, bar `┿` on lines up and down | One or more |
+| Circle and toes | `─○<` | toes `v` `^` `>` | Zero or more |
+
+The last four are the crow's feet of ER diagrams. The sign next to the box is the most there may be, one (a bar) or many
+(toes that spread towards the box); the one behind it is the least, none (a circle) or one (a bar).
+
+An end may also have a text, such as `1` or `0..*`: to the right of a line that runs up or down, and on a line that runs
+left or right. A dashed line, solid line or thick line goes with every end.
+
 ## Graph family
 
 Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
@@ -28,13 +55,18 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [State](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2`, `stateDiagram` | yes | Rounded boxes; `●` and `◉` for start and end; composite states are frames, with a dashed rule between concurrent regions. [Not drawn](#state-diagrams): some transitions and notes of composite states, history states |
 | [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram`, `classDiagram-v2` | no | Boxes with compartments for attributes and methods; UML line ends |
 | [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | no | Boxes with a table of attributes; crow's-foot line ends |
-| [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | no | Boxes with the fields as rows; arrows labelled with the relation |
+| [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation |
 | [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`, `c4-beta` | no | Boxes with name, technology and wrapped description; boundaries are frames |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | no | Stick figures for actors and rounded boxes for use cases; the system is a frame |
-| [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | no | A flowchart in lanes, each a band across the whole drawing |
+| [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | no | Boxes shaped by the kind of step; flows are frames |
 | [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | no | Services as boxes, placed by the sides their lines leave from; groups are frames |
 | [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | no | Boxes on the grid of columns the source gives, with a layout of its own |
+
+Not drawn in a requirement diagram: markdown strings (``"`**text**`"``) and quoted texts of several lines, which give
+an error of the kind `unsupported`. The marks of `**bold**` and `*italic*` in other texts are drawn as written. Every
+relation is a solid arrow, also those that Mermaid dashes. As in Mermaid, a relation to a name that is not defined is
+left out.
 
 ### State diagrams
 
@@ -53,6 +85,19 @@ Not drawn, an error of the kind `unsupported`:
 
 Styles, classes and links (`classDef`, `class`, `style`, `:::`, `click`) are ignored. As in Mermaid, `state id` alone and
 a floating note (`note "text" as id`) draw nothing.
+
+### Swimlanes
+
+The lanes are the subgraphs at the top, in source order: columns side by side when the diagram runs up or down, rows when
+it runs left or right. A subgraph in a lane is a frame. A node named in two lanes is in the first, and a lane without
+nodes is left out. Nodes in no lane come after the last one.
+
+Not drawn, each an error of the kind `unsupported`:
+
+- links to or from a lane as a whole;
+- a diagram without nodes, and an empty subgraph in a lane that has nodes;
+- what is not drawn in a flowchart either: `direction` in a subgraph, the shapes written `@{ ... }`, flags,
+  parallelograms, trapezoids and double circles, markdown strings, invisible links (`~~~`) and ids of links (`e1@-->`).
 
 ## Trees, lists and lanes
 

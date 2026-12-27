@@ -7,6 +7,7 @@ local flowchart = require("mermaid_text.flowchart")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
+local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
 
@@ -60,7 +61,6 @@ local KINDS = {
   { "a direction by its letter", "graph v\nA --> B", "unsupported" },
   { "the direction BR", "graph BR\nA --> B", "unsupported" },
   { "a link with a head only at its start", "graph TD\nA <--- B", "unsupported" },
-  { "a link with two different heads", "graph TD\nA x--> B", "unsupported" },
   { "a blank text between bars", "graph TD\nA -->| | B", "unsupported" },
   { "no text between bars", "graph TD\nA -->|| B", "syntax" },
   { "a blank quoted text in a link", 'graph TD\nA -- " " --> B', "unsupported" },
@@ -74,6 +74,10 @@ local KINDS = {
     "too_large",
   },
   { "a flowchart of too long links", "graph TD\nA " .. ("-"):rep(200) .. "> B", "too_large" },
+  { "a swimlane diagram with a link to a lane", "swimlane\nsubgraph L\na\nend\nb --> L", "unsupported" },
+  { "a swimlane diagram without nodes", "swimlane", "unsupported" },
+  { "a swimlane diagram that does not parse", "swimlane\nsubgraph L\nA -->\nend", "syntax" },
+  { "a swimlane diagram of too long links", "swimlane\nA " .. ("-"):rep(200) .. "> B", "too_large" },
   { "a sequence diagram with a participant box", "sequenceDiagram\nbox Aqua\nA->>B: x\nend", "unsupported" },
   { "a sequence diagram that does not parse", "sequenceDiagram\nA ? B", "syntax" },
   { "a participant with a type", 'sequenceDiagram\nparticipant A@{ "type": "database" }', "unsupported" },
@@ -90,6 +94,15 @@ local KINDS = {
   { "a composite state that is not closed", "stateDiagram-v2\nstate A {", "syntax" },
   { "a state diagram without states", "stateDiagram", "syntax" },
   { "a state diagram of too many notes", "stateDiagram" .. ("\nnote left of A : x"):rep(51), "too_large" },
+  { "a requirement with a markdown name", 'requirementDiagram\nrequirement "`a`" {\n}', "unsupported" },
+  { "a requirement diagram that does not parse", "requirementDiagram\na - b", "syntax" },
+  { "a requirement that is not closed", "requirementDiagram\nrequirement a {", "syntax" },
+  { "a requirement diagram without boxes", "requirementDiagram", "syntax" },
+  {
+    "a requirement of too many rows",
+    'requirementDiagram\nrequirement a {\ntext: "' .. ("x<br>"):rep(100) .. 'x"\n}',
+    "too_large",
+  },
 }
 
 T["kind"] = MiniTest.new_set()
@@ -120,6 +133,7 @@ local THROWS = {
   { "the flowchart parser", flowchart, "parse", "graph TD\nA --> B" },
   { "the flowchart layout", layout, "draw", "graph TD\nA --> B" },
   { "the sequence parser", sequence, "parse", "sequenceDiagram\nA->>B: x" },
+  { "the requirement parser", requirement, "parse", "requirementDiagram\nelement a {\n}" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -192,7 +206,7 @@ local UNTYPED = {
 
 for _, case in ipairs(UNTYPED) do
   T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
-    for _, parser in ipairs({ flowchart, sequence }) do
+    for _, parser in ipairs({ flowchart, sequence, requirement }) do
       replace(parser, "parse", function()
         error("called")
       end)

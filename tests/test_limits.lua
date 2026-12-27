@@ -23,6 +23,8 @@ local DEFAULTS = {
     columns = 700,
   },
   state = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
+  requirement = { nodes = 100, edges = 100, node_rows = 100 },
+  swimlane = { nodes = 100, edges = 100, subgraphs = 50 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -63,6 +65,9 @@ local function nodes(count)
   return table.concat(lines, "\n")
 end
 
+-- Three elements in a line.
+local ELEMENTS = "requirementDiagram\nelement a {\n}\nelement b {\n}\nelement c {\n}\n"
+
 T["opts.limits"] = MiniTest.new_set()
 
 -- { type, limit, a diagram that needs `needs` of it, the message when that is too much }
@@ -97,6 +102,32 @@ local CASES = {
   },
   { "state", "notes", "stateDiagram\nnote left of A : x\nnote left of A : y", 2, "more than 1 notes" },
   { "state", "node_rows", "stateDiagram\nnote left of A : x<br>y", 2, "2 rows in a note" },
+  { "requirement", "nodes", ELEMENTS, 3, "3 nodes, 0 edges" },
+  {
+    "requirement",
+    "nodes",
+    ELEMENTS .. "a - traces -> b\na - copies -> b\nb - traces -> c\nb - copies -> c",
+    4,
+    "links 4 ranks longer than the shortest",
+  },
+  { "requirement", "edges", ELEMENTS .. "a - traces -> b\nb - traces -> c", 2, "3 nodes, 2 edges" },
+  {
+    "requirement",
+    "node_rows",
+    'requirementDiagram\nelement a {\ntype: "x<br>y"\ndocref: z\n}',
+    3,
+    "3 rows in a node",
+  },
+  { "swimlane", "nodes", "swimlane\nsubgraph L\nA\nB\nC\nend", 3, "3 nodes, 0 edges" },
+  { "swimlane", "edges", "swimlane\nsubgraph L\nA --> B --> C --> D\nend", 3, "more than 2 edges" },
+  -- The empty lane does not count.
+  {
+    "swimlane",
+    "subgraphs",
+    "swimlane\nsubgraph L\nsubgraph S\nA\nend\nend\nsubgraph M\nend\nsubgraph N\nB\nend",
+    3,
+    "3 subgraphs",
+  },
 }
 
 for _, case in ipairs(CASES) do

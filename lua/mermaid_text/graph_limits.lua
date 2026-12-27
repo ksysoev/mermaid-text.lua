@@ -44,8 +44,8 @@ local function row_count(node)
 end
 
 ---Why `graph` is too large to draw, or nil when it is not. The limits are `nodes`, also the most ranks
----that long links may add, `edges`, `subgraphs`, and `node_rows`, the most rows in the compartments of
----one node, or in one note. A node counts once, whatever is in it.
+---that long links may add, `edges`, `subgraphs`, which a type without them leaves out, and `node_rows`,
+---the most rows in the compartments of one node, or in one note. A node counts once, whatever is in it.
 ---@param graph mermaid_text.Graph
 ---@param limits table<string, integer>
 ---@return mermaid_text.Error|nil
@@ -53,7 +53,7 @@ function M.check(graph, limits)
   if #graph.nodes > limits.nodes or #graph.edges > limits.edges then
     return errors.too_large(("too large to draw (%d nodes, %d edges)"):format(#graph.nodes, #graph.edges))
   end
-  if #graph.subgraphs > limits.subgraphs then
+  if #graph.subgraphs > (limits.subgraphs or 0) then
     return errors.too_large(("too large to draw (%d subgraphs)"):format(#graph.subgraphs))
   end
   -- Each rank a long link crosses is laid out like a node: a few links of a thousand dashes
