@@ -928,8 +928,8 @@ faithful shape in text, so a substitute shows their data, or will: pie, radar, v
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
 | [Gantt](https://mermaid.js.org/syntax/gantt.html) | `gantt` | yes | A row for each task, with a bar on an axis of dates, as wide as [`opts.width`](../README.md#width). [Not drawn](#gantt): `vert` markers, compact mode, the line of today, other tokens of `dateFormat` than those of numeric dates and times |
-| [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart`, `xychart-beta` | no | Bars and lines between two axes |
-| [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | no | A frame split in four, with the points at their places |
+| [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart`, `xychart-beta` | yes | Bars and lines between two axes, as wide as [`opts.width`](../README.md#width). [Not drawn](#xy-chart): labels of points, values on the bars, the colors |
+| [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | yes | A frame split in four, with the points at their places, as wide as [`opts.width`](../README.md#width). [Not drawn](#quadrant): the styles of points, the colors, the places of the axes |
 | [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap`, `treemap-beta` | no | Nested boxes with areas proportional to their values |
 | [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | no | Components at their places in a frame: visibility up, evolution to the right |
 | [Pie](https://mermaid.js.org/syntax/pie.html) | `pie`, `pie-beta` | yes | Substitute: a bar for each slice, with its percentage, as wide as [`opts.width`](../README.md#width). [Not drawn](#pie): the circle and its hole, the colors, a highlighted slice |
@@ -988,8 +988,8 @@ brackets. The other settings are for the axis:
 
 An error of the kind `syntax`, with its line, is some of what Mermaid draws in another way: an id that no task has (today,
 in Mermaid), an end that is neither a date nor a duration (a duration of 0), a date in another format than `dateFormat`,
-a word in `excludes` that is no day, a year before 100, and tasks that wait for each other. So are more than 10,000 excluded days
-in a task, as in Mermaid, and a chart without tasks, which is empty there.
+a word in `excludes` that is no day, a year before 100, and tasks that wait for each other. So are more than 10,000
+excluded days in a task, as in Mermaid, and a chart without tasks, which is empty there.
 
 A `%` in the name of a task is a part of it (`5% buffer :3d`), unless the line starts with it. To Mermaid it may start a
 comment.
@@ -997,13 +997,138 @@ comment.
 The last `title` of the chart is drawn above it, rather than the one of the front matter.
 
 Not drawn, each an error of the kind `unsupported`: vertical markers (`vert`), the other tokens of `dateFormat`, such as
-`MMM`, `X` and `x`, weekdays in `excludes` when `dateFormat` has no year, dates there when it has no year, month or day, dates after the year
-9999, and names in markdown.
+`MMM`, `X` and `x`, weekdays in `excludes` when `dateFormat` has no year, dates there when it has no year, month or day,
+dates after the year 9999, and names in markdown.
 
 Ignored: the line of today and `todayMarker`, `topAxis`, and `click`. So is the front matter but for its title, `displayMode:
 compact` with it: each task has a row of its own. Mermaid has no other styling in gantt charts. Here classes (`:::name`),
 icons (`::icon(...)`) and the statements `classDef`, `class`, `style`, `linkStyle`, `link` and `links` are ignored, unless
 the line ends like a task: `style guide :3d` is one.
+
+### Quadrant
+
+```text
+             Reach and engagement of campaigns
+      High ┌───────────────────────┬───────────────────────┐
+Engagement │    Need to promote    │   We should expand    │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+           │     Campaign F ●      │                       │
+           │                       │                       │
+           │                       │  ● Campaign C         │
+           │                       │                       │
+           │   Campaign A ●        │                       │
+           │                       │                       │
+           ├───────────────────────┼───────────────────────┤
+           │      Re-evaluate      │    May be improved    │
+           │                       │                       │
+           │                       │                       │
+           │       Campaign E ●    │ Campaign D ●          │
+           │                       │                       │
+           │          Campaign B ● │                       │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+           │                       │                       │
+       Low │                       │                       │
+Engagement └───────────────────────┴───────────────────────┘
+           Low Reach                              High Reach
+```
+
+The frame takes the whole width that the labels of the y-axis leave, and is half as high as it is wide in cells, so that
+it looks square in a terminal. The labels of the x-axis are below it and those of the y-axis at its left, each at its end
+of the axis: the first one of the y-axis is at the bottom. The labels wrap, those of the y-axis to at most a quarter of
+the width. As in Mermaid, an arrow without a label after it (`x-axis Low -->`) is drawn as `⟶`.
+
+A point is a `●` on the cell of its coordinates. It is always inside the frame, and on a line in the middle only when a
+coordinate is exactly 0.5. Its name is beside it, at the right or at the left. A name that would overlap another one, a
+point or a title, or that does not fit in the frame, is a number instead, and is in a list below the chart with the
+coordinates, rounded to two decimals. Points on the same cell share a number. Where points are so close that a number has
+no room either, it is left out, and the coordinates tell which point it is.
+
+The title of a quadrant is in the first of its rows without a point, or in its middle when the chart has no points. In a
+crowded quadrant it may share its rows with points. One without room is in the list below (`Top right: ...`). The last
+`title` of the diagram is drawn above it, rather than the one of the front matter.
+
+As in Mermaid, a text with a `:` or a bracket needs double quotes: `"a: (b)"`. In a markdown string (``"`**text**`"``) the
+marks of bold and italic text are left out. The numbers `1.0` and `.5`, which Mermaid does not read, are coordinates too.
+One under 0 or over 1 is an error of the kind `syntax`.
+
+Not drawn: the styles of points (`radius`, `color`, `stroke-color`, `stroke-width`), direct ones and those of a
+`classDef`; they are not checked either. The `quadrantChart` part of the `config` is ignored: the sizes, and the places of
+the axes (`xAxisPosition`, `yAxisPosition`). Mermaid has no other styling in quadrant charts. Here a line that starts with
+`class`, `style`, `linkStyle`, `click`, `link` or `links` is ignored unless it is a point (`style guide: [0.1, 0.2]`), and
+so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a statement. No syntax of Mermaid's quadrant charts is
+an error of the kind `unsupported`.
+
+### XY chart
+
+```text
+ Boxes sold
+ 80 ┐                                              ▓▓▓▓▓
+    │                                              ▓▓▓▓▓
+ 70 ┤                                              ▓▓▓▓▓
+    │                            ▃▃▃▃▃             ▓▓▓▓▓
+ 60 ┤                            █████      ╭─────●▓▓▓▓▓
+    │                            █████      │      ▓▓▓▓▓
+ 50 ┤                            █████▓▓▓▓▓ │      ▓▓▓▓▓
+    │                          ╭─────●──────╯ ▂▂▂▂▂▓▓▓▓▓
+ 40 ┤               ▁▁▁▁▁      │ █████▓▓▓▓▓   █████▓▓▓▓▓
+    │               █████      │ █████▓▓▓▓▓   █████▓▓▓▓▓
+ 30 ┤             ╭─────●▅▅▅▅▅─╯ █████▓▓▓▓▓   █████▓▓▓▓▓
+    │             │ █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓
+ 20 ┤  █████      │ █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓
+    │  ████●▃▃▃▃▃─╯ █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓
+ 10 ┤  █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓
+    │  █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓   █████▓▓▓▓▓
+  0 ┴──────┬────────────┬────────────┬────────────┬──────
+         spring       summer       autumn       winter
+ █ apples   ▓ pears   ● planned
+```
+
+The categories are side by side, each with its bars, and the values go up. The drawing fits in
+[`opts.width`](../README.md#width), and has 16 rows between the axes, or as many as `opts.limits.xychart.height`. A bar
+is exact to an eighth of a row. The label of a category is one line, cut with `…` when it is wider than its columns.
+
+`xychart horizontal` has the categories below each other, and bars that grow to the right, exact to an eighth of a cell.
+A label is cut there to a third of the width, but a number of the x axis is not.
+
+Several bars of a category are side by side, with the fills `█ ▓ ▒ ░`. The points of the lines are `● ◆ ■ ▲`, each on
+the row where a bar of its value would end. The fifth one starts again with the first fill or point, and the end of a
+bar that is only a part of a cell has the same block in every fill. A line goes over the bars, but behind the cells
+where they end, so that their length can be read; a point is drawn over them. Where lines are on the same cells, the
+last one shows. The legend has the series with a name, as in Mermaid. When there are several bars, or several lines,
+those without a name are in it too, as `bar 1` or `line 2`.
+
+A range of the y axis is honored: a value outside it is drawn at its edge. Without a range it goes from the smallest
+value to the largest one, and with bars it has 0 in it, as otherwise the smallest bar would have no length, as in
+Mermaid. A range from a larger number to a smaller one turns the axis around. When all values are the same, or both ends
+of the range, the axis goes from half of that number to one and a half of it, or from 0 to 1. When 0 is in a range that
+goes below it, bars start at 0, and those below it go the other way. Unicode has fewer blocks for these: they are exact
+to about a third of a cell. In any other range bars start at its first number, and one whose value is not beyond that
+has no length.
+
+As in Mermaid, values without a category are left out. Without categories, the x axis has a range, or goes from 1 to the
+number of values of the first series, and each line goes over all of it. Bars beside a series with another number of
+values are then `unsupported`. Categories with the same name are drawn beside each other, where Mermaid draws them over
+each other, and an `x-axis` holds for the series before it too.
+
+A number beyond 10^300 is an error of the kind `too_large`.
+
+Text without quotes is, as in Mermaid, words of ASCII letters, digits and the signs `+ = * # _ . & -`, which no keyword
+such as `line` or `title` may be among; any other text needs double quotes. After `x-axis` and `y-axis`, a digit starts
+a range. Unlike in Mermaid, a list in brackets may be on several lines.
+
+The last `title` of the diagram is drawn above it, rather than the one of the front matter. The titles of the axes are
+above the axis on the left and below the other one.
+
+Not drawn, an error of the kind `unsupported`: labels of points (`line [5 "peak"]`). On bars they are ignored, as in
+Mermaid. The `config` is ignored: `chartOrientation`, the values on the bars (`showDataLabel`), what of the axes, the
+titles and the legend is shown, the sizes, and the colors. Mermaid has no styling in XY charts. Here `classDef`,
+`class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, and so are a class (`:::name`) and an icon
+(`::icon(...)`) after a statement.
 
 ### Pie
 

@@ -17,10 +17,10 @@
 -- https://mermaid.js.org/syntax/userJourney.html, https://mermaid.js.org/syntax/packet.html,
 -- https://mermaid.js.org/syntax/cynefin.html, https://mermaid.js.org/syntax/json.html,
 -- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html,
--- https://mermaid.js.org/syntax/zenuml.html, https://mermaid.js.org/syntax/pie.html and
--- https://mermaid.js.org/syntax/gantt.html, MIT) that use only syntax this package draws. They are copied as they are on
--- the page, numbered in the page's order, without the indentation of the page's code block. The other diagrams are our
--- own.
+-- https://mermaid.js.org/syntax/zenuml.html, https://mermaid.js.org/syntax/pie.html,
+-- https://mermaid.js.org/syntax/gantt.html and https://mermaid.js.org/syntax/xyChart.html, MIT) that use only syntax this
+-- package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
+-- page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -13681,6 +13681,664 @@ gantt
                9:30 AM       10:30 AM      11:30 AM 12:30 PM
 
  █ task   ▓ active
+]],
+  },
+  {
+    name = "quadrant example 1",
+    docs = { type = "quadrant", example = 1 },
+    source = [[
+quadrantChart
+    title Reach and engagement of campaigns
+    x-axis Low Reach --> High Reach
+    y-axis Low Engagement --> High Engagement
+    quadrant-1 We should expand
+    quadrant-2 Need to promote
+    quadrant-3 Re-evaluate
+    quadrant-4 May be improved
+    Campaign A: [0.3, 0.6]
+    Campaign B: [0.45, 0.23]
+    Campaign C: [0.57, 0.69]
+    Campaign D: [0.78, 0.34]
+    Campaign E: [0.40, 0.34]
+    Campaign F: [0.35, 0.78]
+]],
+    drawing = [[
+                       Reach and engagement of campaigns
+      High ┌─────────────────────────────────┬─────────────────────────────────┐
+Engagement │         Need to promote         │        We should expand         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │            Campaign F ●         │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │    ● Campaign C                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                    ● Campaign A │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           ├─────────────────────────────────┼─────────────────────────────────┤
+           │           Re-evaluate           │         May be improved         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │               Campaign E ●      │                  ● Campaign D   │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                   Campaign B ●  │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+       Low │                                 │                                 │
+Engagement └─────────────────────────────────┴─────────────────────────────────┘
+           Low Reach                                                  High Reach
+]],
+  },
+  {
+    name = "quadrant example 2",
+    docs = { type = "quadrant", example = 2 },
+    source = [[
+quadrantChart
+    title This is a sample example
+]],
+    drawing = [[
+                            This is a sample example
+┌──────────────────────────────────────┬──────────────────────────────────────┐
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+├──────────────────────────────────────┼──────────────────────────────────────┤
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+│                                      │                                      │
+└──────────────────────────────────────┴──────────────────────────────────────┘
+]],
+  },
+  {
+    name = "quadrant example 3",
+    docs = { type = "quadrant", example = 3 },
+    source = [[
+---
+config:
+  quadrantChart:
+    chartWidth: 400
+    chartHeight: 400
+  themeVariables:
+    quadrant1TextFill: "ff0000"
+---
+quadrantChart
+  x-axis Urgent --> Not Urgent
+  y-axis Not Important --> "Important ❤"
+  quadrant-1 Plan
+  quadrant-2 Do
+  quadrant-3 Delegate
+  quadrant-4 Delete
+]],
+    drawing = [[
+Important ┌─────────────────────────────────┬─────────────────────────────────┐
+        ❤ │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │               Do                │              Plan               │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          ├─────────────────────────────────┼─────────────────────────────────┤
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │            Delegate             │             Delete              │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+          │                                 │                                 │
+      Not │                                 │                                 │
+Important └─────────────────────────────────┴─────────────────────────────────┘
+          Urgent                                                     Not Urgent
+]],
+  },
+  {
+    name = "quadrant example 4",
+    docs = { type = "quadrant", example = 4 },
+    source = [[
+quadrantChart
+  title Reach and engagement of campaigns
+  x-axis Low Reach --> High Reach
+  y-axis Low Engagement --> High Engagement
+  quadrant-1 We should expand
+  quadrant-2 Need to promote
+  quadrant-3 Re-evaluate
+  quadrant-4 May be improved
+  Campaign A: [0.9, 0.0] radius: 12
+  Campaign B:::class1: [0.8, 0.1] color: #ff3300, radius: 10
+  Campaign C: [0.7, 0.2] radius: 25, color: #00ff33, stroke-color: #10f0f0
+  Campaign D: [0.6, 0.3] radius: 15, stroke-color: #00ff0f, stroke-width: 5px ,color: #ff33f0
+  Campaign E:::class2: [0.5, 0.4]
+  Campaign F:::class3: [0.4, 0.5] color: #0000ff
+  classDef class1 color: #109060
+  classDef class2 color: #908342, radius : 10, stroke-color: #310085, stroke-width: 10px
+  classDef class3 color: #f00fff, radius : 10
+]],
+    drawing = [[
+                       Reach and engagement of campaigns
+      High ┌─────────────────────────────────┬─────────────────────────────────┐
+Engagement │         Need to promote         │        We should expand         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           ├────────────── Campaign F ●──────┼─────────────────────────────────┤
+           │           Re-evaluate           │         May be improved         │
+           │                                 │                                 │
+           │                                 ● Campaign E                      │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │      ● Campaign D               │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │            ● Campaign C         │
+           │                                 │                                 │
+           │                                 │                                 │
+           │                                 │                   ● Campaign B  │
+           │                                 │                                 │
+           │                                 │                                 │
+       Low │                                 │               Campaign A ●      │
+Engagement └─────────────────────────────────┴─────────────────────────────────┘
+           Low Reach                                                  High Reach
+]],
+  },
+  {
+    name = "a quadrant chart with points close to each other",
+    source = [[
+---
+title: 優先順位
+---
+quadrantChart
+    x-axis Cheap
+    y-axis Useless --> Useful
+    quadrant-1 "Later<br>(maybe)"
+    quadrant-2 "`**Now**`"
+    Same cell: [0.2, 0.7]
+    Same cell too: [0.201, 0.7]
+    Above the title: [0.7, 1]
+    On the line: [0.6, 0.5]
+    Beside it: [0.64, 0.5]
+    "検索: 改善": [0.7, 0.1]
+]],
+    drawing = [[
+                                    優先順位
+ Useful ┌──────────────────────────────────┬──────────────────────────────────┐
+        │               Now                │             ● Above the title    │
+        │                                  │              Later               │
+        │                                  │             (maybe)              │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │             ●1                   │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        ├──────────────────────────── On the line ●──● Beside it ─────────────┤
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │             ● 検索: 改善         │
+        │                                  │                                  │
+        │                                  │                                  │
+        │                                  │                                  │
+Useless └──────────────────────────────────┴──────────────────────────────────┘
+        Cheap
+
+1  Same cell [0.2, 0.7]
+   Same cell too [0.2, 0.7]
+]],
+  },
+  {
+    name = "xychart example 1",
+    docs = { type = "xychart", example = 1 },
+    source = [[
+xychart
+    title "Sales Revenue"
+    x-axis [jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec]
+    y-axis "Revenue (in $)" 4000 --> 11000
+    bar [5000, 6000, 7500, 8200, 9500, 10500, 11000, 10200, 9200, 8500, 7000, 6000]
+    line [5000, 6000, 7500, 8200, 9500, 10500, 11000, 10200, 9200, 8500, 7000, 6000]
+]],
+    drawing = [[
+ Sales Revenue
+ Revenue (in $)
+ 11000 ┐                                    ╭██●██╮
+       │                              ╭▇▇●▇▇╯█████╰▁▁●▁▁╮
+ 10000 ┤                              │█████ █████ █████│
+       │                        ╭▅▅●▅▅╯█████ █████ █████│
+  9000 ┤                        │█████ █████ █████ █████╰▇▇●▇▇╮
+       │                        │█████ █████ █████ █████ █████╰▂▂●▂▂╮
+  8000 ┤                  ╭▅▅●▅▅╯█████ █████ █████ █████ █████ █████│
+       │                  │█████ █████ █████ █████ █████ █████ █████│
+       │            ╭██●██╯█████ █████ █████ █████ █████ █████ █████│
+  7000 ┤            │█████ █████ █████ █████ █████ █████ █████ █████╰▇▇●▇▇╮
+       │            │█████ █████ █████ █████ █████ █████ █████ █████ █████│
+  6000 ┤      ╭▅▅●▅▅╯█████ █████ █████ █████ █████ █████ █████ █████ █████╰▅▅●▅▅
+       │      │█████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+  5000 ┤ ▂▂●▂▂╯█████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+       │ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+       │ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+  4000 ┴───┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬──
+          jan   feb   mar   apr   may   jun   jul   aug   sep   oct   nov   dec
+]],
+  },
+  {
+    name = "xychart example 2",
+    docs = { type = "xychart", example = 2 },
+    source = [[
+xychart
+  title "An Example Chart"
+  x-axis ["90d", "60d", "30d", "7d", "1d", "Current"]
+  y-axis "Seconds" 0 --> 198.2
+  line "avg" [48.1, 41.5, 45.7, 72.8, 67.7, 59.9]
+  line "p50" [38.2, 36.8, 39.7, 54.5, 49.0, 38.4]
+  line "p95" [112.2, 75.3, 103.0, 177.0, 180.2, 109.4]
+]],
+    drawing = [[
+ An Example Chart
+ Seconds
+     │
+     │                                        ╭─■───────────■─────────╮
+     │                                        │                       │
+ 150 ┤                                        │                       │
+     │                                        │                       │
+     │                                        │                       │
+     │                                        │                       │
+ 100 ┤      ■─────────╮           ╭─■─────────╯                       ╰─■
+     │                │           │
+     │                ╰─■─────────╯
+     │                                ╭─────────●───────────●─╮
+     │                                │   ╭─────◆─────╮       ╰─────────●
+  50 ┤      ◆─────╮─────●─────╭─────◆─────╯           ╰─────◆───────────◆
+     │            ╰─────◆─────╯
+     │
+     │
+   0 ┴──────┬───────────┬───────────┬───────────┬───────────┬───────────┬─────
+           90d         60d         30d          7d          1d       Current
+ ● avg   ◆ p50   ■ p95
+]],
+  },
+  {
+    name = "xychart example 3",
+    docs = { type = "xychart", example = 3 },
+    source = [[
+xychart
+    line [+1.3, .6, 2.4, -.34]
+]],
+    drawing = [[
+     │                                    ╭────────●────────╮
+     │                                    │                 │
+   2 ┤                                    │                 │
+     │                                    │                 │
+     │                                    │                 │
+ 1.5 ┤                                    │                 │
+     │         ●────────╮                 │                 │
+     │                  │                 │                 │
+   1 ┤                  │                 │                 │
+     │                  │                 │                 │
+     │                  ╰────────●────────╯                 │
+ 0.5 ┤                                                      │
+     │                                                      │
+     │                                                      │
+   0 ┤                                                      │
+     │                                                      ╰────────●
+     └─────────┬─────────────────┬─────────────────┬─────────────────┬────────
+               1                 2                 3                 4
+]],
+  },
+  {
+    name = "xychart example 4",
+    docs = { type = "xychart", example = 4 },
+    source = [[
+---
+config:
+  themeVariables:
+    xyChart:
+      plotColorPalette: '#000000, #0000FF, #00FF00, #FF0000'
+---
+xychart
+title "Different Colors in xyChart"
+x-axis "categoriesX" ["Category 1", "Category 2", "Category 3", "Category 4"]
+y-axis "valuesY" 0 --> 50
+%% Black line
+line [10,20,30,40]
+%% Blue bar
+bar [20,30,25,35]
+%% Green bar
+bar [15,25,20,30]
+%% Red line
+line [5,15,25,35]
+]],
+    drawing = [[
+ Different Colors in xyChart
+ valuesY
+ 50 ┐
+    │
+    │
+ 40 ┤                                                     ╭────────●
+    │                                                     │ ╭▂▂▂▂▂▂◆
+    │                                                     │ │███████
+ 30 ┤                    ▅▅▅▅▅▅▅        ╭────────●────────╯ │███████▅▅▅▅▅▅▅
+    │                    ███████        │                   │███████▓▓▓▓▓▓▓
+    │                    ███████▓▓▓▓▓▓▓ │ ╭██████◆──────────╯███████▓▓▓▓▓▓▓
+ 20 ┤  ▃▃▃▃▃▃▃        ╭────────●────────╯ │███████▃▃▃▃▃▃▃    ███████▓▓▓▓▓▓▓
+    │  ███████        │  ███████▓▓▓▓▓▓▓   │███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+    │  ███████▆▆▆▆▆▆▆ │ ╭──────◆──────────╯███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+ 10 ┤  ██████●────────╯ │███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+    │  ███████▓▓▓▓▓▓▓   │███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+    │  ██████◆──────────╯███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+    │  ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓    ███████▓▓▓▓▓▓▓
+  0 ┴────────┬─────────────────┬─────────────────┬─────────────────┬─────────
+         Category 1        Category 2        Category 3        Category 4
+                                   categoriesX
+ ● line 1   █ bar 1   ▓ bar 2   ◆ line 2
+]],
+  },
+  {
+    name = "xychart example 5",
+    docs = { type = "xychart", example = 5 },
+    source = [[
+---
+config:
+    xyChart:
+        showDataLabel: true
+---
+xychart
+    title "Genres in top 100 book survey of 2025"
+    x-axis [comedy, romance, mystery, crime, "non fiction", other]
+    y-axis "Number of Books" 0 --> 30
+    bar [12,2,20,25,17,24]
+]],
+    drawing = [[
+ Genres in top 100 book survey of 2025
+ Number of Books
+ 30 ┐
+    │
+ 25 ┤                                      ▃▃▃▃▃▃▃▃▃
+    │                                      █████████               ▆▆▆▆▆▆▆▆▆
+    │                                      █████████               █████████
+ 20 ┤                          ▅▅▅▅▅▅▅▅▅   █████████               █████████
+    │                          █████████   █████████   ▁▁▁▁▁▁▁▁▁   █████████
+    │                          █████████   █████████   █████████   █████████
+ 15 ┤                          █████████   █████████   █████████   █████████
+    │  ▃▃▃▃▃▃▃▃▃               █████████   █████████   █████████   █████████
+ 10 ┤  █████████               █████████   █████████   █████████   █████████
+    │  █████████               █████████   █████████   █████████   █████████
+    │  █████████               █████████   █████████   █████████   █████████
+  5 ┤  █████████               █████████   █████████   █████████   █████████
+    │  █████████   ▁▁▁▁▁▁▁▁▁   █████████   █████████   █████████   █████████
+    │  █████████   █████████   █████████   █████████   █████████   █████████
+  0 ┴──────┬───────────┬───────────┬───────────┬───────────┬───────────┬─────
+         comedy     romance     mystery      crime    non fiction    other
+]],
+  },
+  {
+    name = "xychart example 6",
+    docs = { type = "xychart", example = 6 },
+    source = [[
+---
+config:
+    xyChart:
+        showDataLabel: true
+        showDataLabelOutsideBar: true
+---
+xychart
+    title "Genres in top 100 book survey of 2025"
+    x-axis [comedy, romance, mystery, crime, "non fiction", other]
+    y-axis "Number of Books" 0 --> 30
+    bar [12,2,20,25,17,24]
+]],
+    drawing = [[
+ Genres in top 100 book survey of 2025
+ Number of Books
+ 30 ┐
+    │
+ 25 ┤                                      ▃▃▃▃▃▃▃▃▃
+    │                                      █████████               ▆▆▆▆▆▆▆▆▆
+    │                                      █████████               █████████
+ 20 ┤                          ▅▅▅▅▅▅▅▅▅   █████████               █████████
+    │                          █████████   █████████   ▁▁▁▁▁▁▁▁▁   █████████
+    │                          █████████   █████████   █████████   █████████
+ 15 ┤                          █████████   █████████   █████████   █████████
+    │  ▃▃▃▃▃▃▃▃▃               █████████   █████████   █████████   █████████
+ 10 ┤  █████████               █████████   █████████   █████████   █████████
+    │  █████████               █████████   █████████   █████████   █████████
+    │  █████████               █████████   █████████   █████████   █████████
+  5 ┤  █████████               █████████   █████████   █████████   █████████
+    │  █████████   ▁▁▁▁▁▁▁▁▁   █████████   █████████   █████████   █████████
+    │  █████████   █████████   █████████   █████████   █████████   █████████
+  0 ┴──────┬───────────┬───────────┬───────────┬───────────┬───────────┬─────
+         comedy     romance     mystery      crime    non fiction    other
+]],
+  },
+  {
+    name = "xychart example 9",
+    docs = { type = "xychart", example = 9 },
+    source = [[
+---
+config:
+    xyChart:
+        width: 900
+        height: 600
+        showDataLabel: true
+    themeVariables:
+        xyChart:
+            titleColor: "#ff0000"
+---
+xychart
+    title "Sales Revenue"
+    x-axis [jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec]
+    y-axis "Revenue (in $)" 4000 --> 11000
+    bar [5000, 6000, 7500, 8200, 9500, 10500, 11000, 10200, 9200, 8500, 7000, 6000]
+    line [5000, 6000, 7500, 8200, 9500, 10500, 11000, 10200, 9200, 8500, 7000, 6000]
+]],
+    drawing = [[
+ Sales Revenue
+ Revenue (in $)
+ 11000 ┐                                    ╭██●██╮
+       │                              ╭▇▇●▇▇╯█████╰▁▁●▁▁╮
+ 10000 ┤                              │█████ █████ █████│
+       │                        ╭▅▅●▅▅╯█████ █████ █████│
+  9000 ┤                        │█████ █████ █████ █████╰▇▇●▇▇╮
+       │                        │█████ █████ █████ █████ █████╰▂▂●▂▂╮
+  8000 ┤                  ╭▅▅●▅▅╯█████ █████ █████ █████ █████ █████│
+       │                  │█████ █████ █████ █████ █████ █████ █████│
+       │            ╭██●██╯█████ █████ █████ █████ █████ █████ █████│
+  7000 ┤            │█████ █████ █████ █████ █████ █████ █████ █████╰▇▇●▇▇╮
+       │            │█████ █████ █████ █████ █████ █████ █████ █████ █████│
+  6000 ┤      ╭▅▅●▅▅╯█████ █████ █████ █████ █████ █████ █████ █████ █████╰▅▅●▅▅
+       │      │█████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+  5000 ┤ ▂▂●▂▂╯█████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+       │ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+       │ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████ █████
+  4000 ┴───┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬──
+          jan   feb   mar   apr   may   jun   jul   aug   sep   oct   nov   dec
+]],
+  },
+  {
+    name = "a horizontal XY chart with bars both ways, a clipped one, a line and styling",
+    width = 48,
+    source = [[
+xychart-beta horizontal %% a comment
+    title "Stock<br>by fruit"
+    x-axis Fruit [apples, "very long pears indeed", "梨"]
+    y-axis Boxes -5 --> 20
+    bar "2023" [3, -4, 40]
+    bar "2024" [5.5, -0.1, 12] :::red
+    line average [1, 2, -3]
+    classDef red fill:#f00;
+    click apples "https://example.com"
+]],
+    drawing = [[
+ Stock by fruit
+ Fruit
+                  │
+           apples ┤      █●█▌
+                  │      ▓│▓▓▓▓▍
+                  │       ╰╮
+ very long pears… ┤ ▐████  ●
+                  │     ▕  │
+                  │  ╭─────╯
+               梨 ┤  ●   ███████████████████████
+                  │      ▓▓▓▓▓▓▓▓▓▓▓▓▓▊
+                  └┬────┬─────┬─────┬─────┬────┐
+                   -5   0     5     10    15  20
+                               Boxes
+ █ 2023   ▓ 2024   ● average
+]],
+  },
+  {
+    name = "an XY chart with two lines of different lengths over a range of numbers",
+    width = 40,
+    source = [[
+---
+title: Population
+---
+xychart
+    x-axis Year 1990 --> 2020
+    line [1, 2, 3, 2, 1, 5, 6, 7, 8, 9, 10, 3, 4]
+    line "expected" [5, 3]
+]],
+    drawing = [[
+ Population
+ 10 ┐                    ╭●╮
+    │                  ╭●╯ │
+    │                  │   │
+  8 ┤                ╭●╯   │
+    │                │     │
+    │              ╭●╯     │
+    │              │       │
+  6 ┤            ╭●╯       │
+    │ ◆─────────●───────╮  │
+    │          │        │  │
+  4 ┤          │        │  │ ╭●
+    │          │        │  │ │
+    │    ╭●╮   │        ╰───●─◆
+    │    │ │   │
+  2 ┤  ╭●╯ ╰●╮ │
+    │ ●╯     ╰●╯
+    └─┬─────┬─────┬─────┬─────┐
+     1990 1997.5 2005 2012.5 2020
+                Year
+ ● line 1   ◆ expected
+]],
+  },
+  {
+    name = "a narrow XY chart with cut categories and bars below zero",
+    width = 40,
+    source = [[
+xychart
+    accTitle: Profit
+    x-axis [spring, summer, autumn, "the winter"]
+    bar "north" [3, -4, 1.5, -0.01]
+    bar "south" [-1, 2.25, 0, 4]
+]],
+    drawing = [[
+  4 ┐                            ▓▓▓
+    │                            ▓▓▓
+  3 ┤ ███                        ▓▓▓
+    │ ███        ▄▄▄             ▓▓▓
+  2 ┤ ███        ▓▓▓             ▓▓▓
+    │ ███        ▓▓▓  ███        ▓▓▓
+  1 ┤ ███        ▓▓▓  ███        ▓▓▓
+    │ ███        ▓▓▓  ███        ▓▓▓
+  0 ┤    ▓▓▓  ███             ▔▔▔
+    │    ▓▓▓  ███
+ -1 ┤         ███
+    │         ███
+ -2 ┤         ███
+    │         ███
+ -3 ┤         ███
+    │         ███
+ -4 ┴───┬───────┬───────┬───────┬────
+      spring  summer  autumn the wi…
+ █ north   ▓ south
 ]],
   },
 }

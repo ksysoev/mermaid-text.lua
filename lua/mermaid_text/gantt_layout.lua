@@ -30,13 +30,13 @@ local MAX_WIDTH = 2 ^ 31
 
 ---The kinds of tasks, in the order of the legend. Of the kinds that a task is, the first one here with the least `rank` is
 ---the one that shows.
----@type { name: string, tag?: mermaid_text.gantt.Tag, series: mermaid_text.chart.Series, rank: integer }[]
+---@type { name: string, tag?: mermaid_text.gantt.Tag, series?: integer, rank: integer }[]
 local KINDS = {
   { name = "task", series = 1, rank = 5 },
   { name = "active", tag = "active", series = 2, rank = 3 },
   { name = "critical", tag = "crit", series = 3, rank = 2 },
   { name = "done", tag = "done", series = 4, rank = 4 },
-  { name = "milestone", tag = "milestone", series = "milestone", rank = 1 },
+  { name = "milestone", tag = "milestone", rank = 1 },
 }
 
 ---A row of a chart: the name of a section, or a task.
@@ -107,12 +107,10 @@ local function place_rows(chart, measure, width, name_width)
   return rows, height
 end
 
----The legend of the kinds of tasks that are in `rows`, or nil when all are plain ones.
+---The kinds of tasks that are in `rows`, for the legend; none when all are plain ones.
 ---@param rows mermaid_text.gantt.Row[]
----@param width integer
----@param measure mermaid_text.Measure
----@return mermaid_text.chart.Legend|nil
-local function make_legend(rows, width, measure)
+---@return integer[] indices in KINDS
+local function kinds_in(rows)
   ---@type table<integer, boolean>
   local present = {}
   for _, row in ipairs(rows) do
@@ -120,18 +118,14 @@ local function make_legend(rows, width, measure)
       present[row.kind] = true
     end
   end
-  ---@type string[], mermaid_text.chart.Series[]
-  local names, series = {}, {}
-  for index, kind in ipairs(KINDS) do
+  ---@type integer[]
+  local kinds = {}
+  for index in ipairs(KINDS) do
     if present[index] then
-      names[#names + 1] = kind.name
-      series[#series + 1] = kind.series
+      kinds[#kinds + 1] = index
     end
   end
-  if #names == 1 and present[1] then
-    return nil
-  end
-  return Chart.legend(names, width, measure, series)
+  return (#kinds > 1 or not present[1]) and kinds or {}
 end
 
 ---The instants the axis goes from and to: as in Mermaid, from the first start to the last end, or to a start after it.
@@ -207,8 +201,14 @@ function M.draw(chart, spans, measure, width, limits, title)
   local heading = chart.title or (title and { title })
   local above = heading and Text.wrap(heading, width - LEFT, measure) or {}
   local rows, height = place_rows(chart, measure, width, name_width)
-  local legend = make_legend(rows, width - LEFT, measure)
-  local count = #above + height + AXIS_ROWS + (legend and 1 + legend.rows or 0)
+  local kinds = kinds_in(rows)
+  ---@type string[]
+  local names = {}
+  for index, kind in ipairs(kinds) do
+    names[index] = KINDS[kind].name
+  end
+  local legend = Chart.legend(names, width - LEFT, measure)
+  local count = #above + height + AXIS_ROWS + (#kinds > 0 and 1 + legend.rows or 0)
   if count > limits.rows then
     return nil, errors.too_large(("too large to draw (%d rows)"):format(count))
   end
@@ -251,16 +251,19 @@ function M.draw(chart, spans, measure, width, limits, title)
     elseif kind and span.finish >= span.start then
       -- One cell at least, also at the end of the axis. There is no bar for a task that ends before it starts.
       local from = math.min(column(span.start), axis_width - 1)
-      local series = kind.series
-      ---@cast series integer
-      canvas:meter(axis_x + from, y, math.max(column(span.drawn_finish) - from, 1), series)
+      canvas:meter(axis_x + from, y, math.max(column(span.drawn_finish) - from, 1), kind.series)
     end
     y = y + #row.lines
   end
   draw_axis(canvas, axis_x, y, axis_width, Axis.ticks(chart, first, last, axis_width, measure), column, measure)
-  if legend then
-    Chart.draw_legend(canvas, LEFT, y + AXIS_ROWS + 1, legend)
-  end
+  Chart.draw_legend(canvas, LEFT, y + AXIS_ROWS + 1, legend, function(at_x, at_y, index)
+    local series = KINDS[kinds[index]].series
+    if series then
+      canvas:meter(at_x, at_y, 1, series)
+    else
+      canvas:box(at_x, at_y, 1, 1, "milestone")
+    end
+  end)
   return canvas
 end
 

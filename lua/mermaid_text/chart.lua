@@ -1,5 +1,5 @@
----@brief What the chart types share: numbers and percentages as they are shown, and the legend, which tells the fills of
---- the series apart. The bars themselves are drawn by the canvas (`Canvas:meter()` of lua/mermaid_text/canvas.lua), by the
+---@brief What the chart types share: numbers and percentages as they are shown, the ticks of an axis, and the legend, which
+--- tells the fills of the series apart. The bars themselves are drawn by the canvas (`Canvas:meter()` of lua/mermaid_text/canvas.lua), by the
 --- number of their series.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
@@ -15,15 +15,14 @@ local M = {}
 local FILL, ENTRY_GAP = 2, 3
 -- From here on a number is shown with an exponent. Every Lua counts with exactly those below it.
 local LARGE = 1e15
-
----The number of a series, which chooses its fill, or the mark that stands for it.
----@alias mermaid_text.chart.Series integer|"milestone"
+-- Below this step the values of an axis are shown with an exponent where that is shorter.
+local SMALL = 1e-6
 
 ---The place of a series in a legend.
 ---@class mermaid_text.chart.Entry
 ---@field x integer of its fill, from the left of the legend
 ---@field y integer from its top
----@field series mermaid_text.chart.Series
+---@field series integer
 ---@field name string cut to the width of the legend
 
 ---@class mermaid_text.chart.Legend
@@ -51,6 +50,22 @@ function M.number(value, decimals)
   return value > 0 and "<" .. least or ">-" .. least
 end
 
+---`value` with all its digits: the shortest text that is read as the same number.
+---@param value number
+---@return string
+function M.exact(value)
+  local size = math.abs(value)
+  -- With fewer digits than it has before its point, a number would have an exponent.
+  local first = size >= 1 and size < 1e16 and math.floor(math.log(size) / math.log(10)) + 2 or 1
+  for digits = first, 17 do
+    local text = ("%." .. digits .. "g"):format(value)
+    if tonumber(text) == value then
+      return text
+    end
+  end
+  return ("%.17g"):format(value)
+end
+
 ---`share`, a part of 1, as a percentage with at most one decimal.
 ---@param share number
 ---@return string
@@ -58,23 +73,69 @@ function M.percent(share)
   return M.number(share * 100, 1) .. "%"
 end
 
+---The round numbers from `low` to `high` to put on an axis: the multiples of 1, 2 or 5 times a power of ten.
+---@param low number
+---@param high number more than `low`
+---@param count integer about how many there should be: at most one more, and none when there is no round number between
+---@return number[] values from low to high
+---@return number step between two of them
+function M.ticks(low, high, count)
+  -- In parts, as the difference may be too large for a number.
+  local least = high / count - low / count
+  if least <= 0 then
+    return {}, 1
+  end
+  local power = 10 ^ math.floor(math.log(least) / math.log(10))
+  local step = 10 * power
+  for _, factor in ipairs({ 5, 2, 1 }) do
+    step = factor * power >= least and factor * power or step
+  end
+  if step == math.huge then
+    return {}, step
+  end
+  ---@type number[]
+  local values = {}
+  -- A little less and more, as a multiple may be rounded to just outside.
+  local first, last = math.ceil(low / step - 1e-9), math.floor(high / step + 1e-9)
+  for index = 0, math.min(last - first, count) do
+    values[index + 1] = (first + index) * step
+  end
+  return values, step
+end
+
+---A value on an axis as it is shown, with as many decimals as tell it from the next one.
+---@param value number
+---@param step number between two values there, more than 0
+---@return string
+function M.tick_label(value, step)
+  if math.abs(value) < step * 1e-9 then
+    return "0"
+  end
+  local place = math.floor(math.log(step) / math.log(10))
+  if step < SMALL or math.abs(value) >= LARGE then
+    -- The digits from the first one of the value to the second one of the step.
+    local digits = math.floor(math.log(math.abs(value)) / math.log(10)) - place + 2
+    return ("%." .. math.max(math.min(digits, 17), 1) .. "g"):format(value)
+  end
+  return M.number(value, math.max(1 - place, 1))
+end
+
 ---Place the legend of the series `names`, in their order: side by side, in as many rows as they need.
 ---@param names string[] one line each
 ---@param width integer the cells it may take, at least 3
 ---@param measure mermaid_text.Measure
----@param shown? mermaid_text.chart.Series[] the series each name is of; default the first, the second and so on
 ---@return mermaid_text.chart.Legend
-function M.legend(names, width, measure, shown)
+function M.legend(names, width, measure)
   ---@type mermaid_text.chart.Legend
   local legend = { entries = {}, columns = 0, rows = #names > 0 and 1 or 0 }
   local x = 0
-  for index, name in ipairs(names) do
+  for series, name in ipairs(names) do
     name = Text.cut(name, width - FILL, measure)
     local cells = FILL + measure.width(name)
     if x > 0 and x + cells > width then
       x, legend.rows = 0, legend.rows + 1
     end
-    legend.entries[index] = { x = x, y = legend.rows - 1, series = shown and shown[index] or index, name = name }
+    legend.entries[series] = { x = x, y = legend.rows - 1, series = series, name = name }
     legend.columns = math.max(legend.columns, x + cells)
     x = x + cells + ENTRY_GAP
   end
@@ -86,14 +147,13 @@ end
 ---@param x integer
 ---@param y integer
 ---@param legend mermaid_text.chart.Legend
-function M.draw_legend(canvas, x, y, legend)
+---@param draw_mark? fun(x: integer, y: integer, series: integer) draws what stands for a series; default its fill
+function M.draw_legend(canvas, x, y, legend, draw_mark)
   for _, entry in ipairs(legend.entries) do
-    local series = entry.series
-    if type(series) == "number" then
-      canvas:meter(x + entry.x, y + entry.y, 1, series)
+    if draw_mark then
+      draw_mark(x + entry.x, y + entry.y, entry.series)
     else
-      ---@cast series "milestone"
-      canvas:box(x + entry.x, y + entry.y, 1, 1, series)
+      canvas:meter(x + entry.x, y + entry.y, 1, entry.series)
     end
     canvas:text(x + entry.x + FILL, y + entry.y, entry.name, "text")
   end

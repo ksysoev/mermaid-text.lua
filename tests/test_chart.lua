@@ -1,5 +1,5 @@
--- What the chart types share: the bars of the canvas (`Canvas:meter()` of lua/mermaid_text/canvas.lua), and the numbers and
--- the legend of lua/mermaid_text/chart.lua.
+-- What the chart types share: the bars and points of the canvas (`Canvas:meter()` of lua/mermaid_text/canvas.lua), and the
+-- numbers, the ticks and the legend of lua/mermaid_text/chart.lua.
 
 local MiniTest = require("mini.test")
 
@@ -108,12 +108,6 @@ T["a legend"]["cuts a name that is wider than its room"] = function()
   eq(legend({ "a", "bcdefgh", "名前名前" }, 8), { "█ a", "▓ bcdef…", "▒ 名前…" })
 end
 
-T["a legend"]["has the series and the marks it is given"] = function()
-  local drawn = canvas.new(neovim)
-  chart.draw_legend(drawn, 0, 0, chart.legend({ "a", "b" }, 80, neovim, { 4, "milestone" }))
-  eq(drawn:lines(drawn:chunks()), { "░ a   ◆ b" })
-end
-
 T["a legend"]["is drawn where it is told, its names as text"] = function()
   local drawn = canvas.new(neovim)
   chart.draw_legend(drawn, 1, 1, chart.legend({ "a", "b" }, 80, neovim))
@@ -121,6 +115,74 @@ T["a legend"]["is drawn where it is told, its names as text"] = function()
     {},
     { { " " }, { "█", "node" }, { " " }, { "a", "text" }, { "   " }, { "▓", "node" }, { " " }, { "b", "text" } },
   })
+end
+
+T["a bar in another direction"] = MiniTest.new_set()
+
+-- The cells of a bar from its start on, and how many it says it takes.
+local function grown(direction, length)
+  local drawn = canvas.new(neovim)
+  local cells = drawn:meter(5, 5, length, 1, direction)
+  local steps = { up = { 0, -1 }, down = { 0, 1 }, left = { -1, 0 } }
+  local found = {}
+  for at = 0, 4 do
+    found[at + 1] = drawn:get(5 + at * steps[direction][1], 5 + at * steps[direction][2]) or ""
+  end
+  return table.concat(found), cells
+end
+
+T["a bar in another direction"]["is exact to an eighth when it grows up"] = function()
+  local glyphs = { "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" }
+  for eighths, glyph in ipairs(glyphs) do
+    eq({ grown("up", 2 + eighths / 8) }, { "██" .. glyph, 3 })
+  end
+  eq({ grown("up", 0) }, { "", 0 })
+  eq({ grown("up", 0.001) }, { "▁", 1 })
+end
+
+T["a bar in another direction"]["is exact to a quarter when it grows down or to the left"] = function()
+  for direction, glyphs in pairs({ down = { "▔", "▀" }, left = { "▕", "▐" } }) do
+    eq({ grown(direction, 0.001) }, { glyphs[1], 1 })
+    eq({ grown(direction, 1.25) }, { "█" .. glyphs[1], 2 })
+    eq({ grown(direction, 1.375) }, { "█" .. glyphs[2], 2 })
+    eq({ grown(direction, 1.75) }, { "█" .. glyphs[2], 2 })
+    eq({ grown(direction, 1.875) }, { "██", 2 })
+    eq({ grown(direction, 2) }, { "██", 2 })
+  end
+end
+
+T["the ticks of an axis"] = MiniTest.new_set()
+
+T["the ticks of an axis"]["are round numbers in its range"] = function()
+  -- { low, high, count, the labels }
+  for _, case in ipairs({
+    { 4000, 11000, 8, "4000 5000 6000 7000 8000 9000 10000 11000" },
+    { 4000, 11000, 4, "4000 6000 8000 10000" },
+    { 0, 198.2, 8, "0 50 100 150" },
+    { -0.34, 2.4, 6, "0 0.5 1 1.5 2" },
+    { 0, 0.3, 3, "0 0.1 0.2 0.3" },
+    { -10, 1000, 2, "0 1000" },
+    { 0, 1000, 1, "0 1000" },
+    { 0.001, 0.0035, 5, "0.001 0.0015 0.002 0.0025 0.003 0.0035" },
+    { 0, 4e-7, 4, "0 1e-07 2e-07 3e-07 4e-07" },
+    { 3, 9, 1, "" },
+    { 1.0000001, 1.0000003, 2, "1.0000001 1.0000002 1.0000003" },
+    { 1e15, 1.01e15, 2, "1e+15 1.005e+15 1.01e+15" },
+  }) do
+    local values, step = chart.ticks(case[1], case[2], case[3])
+    local labels = {}
+    for index, value in ipairs(values) do
+      labels[index] = chart.tick_label(value, step)
+    end
+    eq(table.concat(labels, " "), case[4])
+  end
+end
+
+T["the ticks of an axis"]["are few in a range of any size"] = function()
+  eq(chart.ticks(1e17, 1e17 + 16, 9), {})
+  for _, range in ipairs({ { -1e308, 1e308 }, { 1e17, 1e17 + 16 }, { 1e-300, 2e-300 }, { -1e-300, 1e300 } }) do
+    eq(#chart.ticks(range[1], range[2], 8) <= 9, true)
+  end
 end
 
 T["a number"] = MiniTest.new_set()

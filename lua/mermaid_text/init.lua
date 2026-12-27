@@ -68,6 +68,8 @@ M.TYPES = {
   (require("mermaid_text.types.zenuml")),
   (require("mermaid_text.types.pie")),
   (require("mermaid_text.types.gantt")),
+  (require("mermaid_text.types.quadrant")),
+  (require("mermaid_text.types.xychart")),
 }
 
 ---The type of a diagram that starts with `word`.

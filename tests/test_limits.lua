@@ -2,7 +2,8 @@
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
 -- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua,
--- tests/test_cynefin.lua, tests/test_railroad.lua, tests/test_pie.lua and tests/test_gantt.lua.
+-- tests/test_cynefin.lua, tests/test_railroad.lua, tests/test_pie.lua, tests/test_gantt.lua, tests/test_quadrant.lua and
+-- tests/test_xychart.lua.
 
 local MiniTest = require("mini.test")
 
@@ -50,6 +51,8 @@ local DEFAULTS = {
   zenuml = { participants = 30, items = 200, blocks = 50, block_depth = 20, rows = 1000, columns = 700 },
   pie = { slices = 500, rows = 1000, columns = 700 },
   gantt = { tasks = 500, days = 100000, rows = 1000, columns = 700 },
+  quadrant = { points = 500, rows = 1000, columns = 700 },
+  xychart = { series = 50, values = 2000, height = 16, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -257,6 +260,13 @@ local CASES = {
   { "gantt", "days", "gantt\nexcludes sunday\na :2024-01-01, 3d\nb :3d", 7, "7 days" },
   { "gantt", "rows", "gantt\ntitle t\nsection s\na<br>b :done, 2024-01-01, 1d", 8, "8 rows" },
   { "gantt", "columns", "gantt\na :2024-01-01, 1d", 80, "80 columns" },
+  { "quadrant", "points", "quadrantChart\na: [0, 0]\nb: [1, 1]", 2, "2 points" },
+  { "quadrant", "rows", "quadrantChart\ntitle a\nx-axis b", 41, "41 rows" },
+  { "quadrant", "columns", "quadrantChart", 80, "80 columns" },
+  { "xychart", "series", "xychart\nbar [1]\nline [1]", 2, "2 series" },
+  { "xychart", "values", "xychart\nbar [1, 2]\nline [1, 2]", 4, "4 values" },
+  { "xychart", "rows", "xychart\ntitle a\nbar [1]", 19, "19 rows" },
+  { "xychart", "columns", "xychart\nbar [1]", 80, "80 columns" },
   { "timeline", "periods", "timeline\na\nsection b\nc", 2, "2 periods" },
   { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
   { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },
