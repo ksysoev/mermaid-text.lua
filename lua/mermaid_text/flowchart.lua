@@ -4,7 +4,8 @@
 --- text and entity codes, links of each kind (`-->`, `---`, `-.->`, `==>`, longer ones, with
 --- arrowheads, circles or crosses on one end or both, and labels), also several between two nodes and
 --- one from a node to itself, chains of them, `&` between nodes,
---- subgraphs (`subgraph` … `end`, nested, with links to and from them), `;` and `%%` comment lines.
+--- subgraphs (`subgraph` … `end`, nested, with links to and from them) and `;`. What draws
+--- nothing in any type, such as comments, is taken out before (lua/mermaid_text/source.lua).
 --- Styles, classes and click actions are read and left out: this package does not apply them. Anything
 --- else is an error that names the line and the construct, never a guess: a diagram this package cannot
 --- draw right is left as its source. Errors are returned, not thrown.
@@ -21,6 +22,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
 end
 
 local Graph = require("mermaid_text.graph")
+local Source = require("mermaid_text.source")
 local errors = require("mermaid_text.errors")
 local Text = require("mermaid_text.text")
 local util = require("mermaid_text.util")
@@ -129,7 +131,7 @@ end
 ---@return nil
 ---@return mermaid_text.Error
 local function unsupported(scanner, what)
-  return nil, errors.at_line(errors.unsupported(what .. " not supported yet"), scanner.lnum)
+  return nil, errors.not_supported(what, scanner.lnum)
 end
 
 ---The error for `raw`, the text of a node or a title, that has no line to draw. Mermaid draws a blank
@@ -160,9 +162,7 @@ end
 ---@return nil
 ---@return mermaid_text.Error
 local function cannot_parse(scanner, known)
-  local message = ('cannot parse "%s"'):format(clip(scanner.text:sub(scanner.pos), scanner.measure))
-  local err = known and errors.unsupported(message) or errors.syntax(message)
-  return nil, errors.at_line(err, scanner.lnum)
+  return nil, errors.cannot_parse(scanner.text:sub(scanner.pos), scanner.measure, scanner.lnum, known)
 end
 
 ---@param scanner mermaid_text.flowchart.Scanner
@@ -716,11 +716,8 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_header(scanner)
   local word, stop = scanner.text:match("^([^%s;]+)()")
-  if word == "---" then
-    return unsupported(scanner, "front matter is")
-  end
-  if not util.contains(M.KEYWORDS, word) then
-    return nil, errors.unsupported(('"%s" is not supported'):format(clip(word, scanner.measure)))
+  if not Source.is_keyword(word, M.KEYWORDS) then
+    return nil, errors.unknown_type(word, scanner.measure)
   end
   scanner.pos = stop
   skip_spaces(scanner)
@@ -800,7 +797,7 @@ local function resolve_subgraphs(state)
 end
 
 ---Parse a flowchart.
----@param lines string[] the lines of the diagram, without the fences of its code block
+---@param lines string[] the lines of the diagram, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure
 ---@param max_edges? integer the most edges to read: the parse stops at one more, with the reason
 ---"too large to draw (more than … edges)"; nil for no limit
@@ -811,8 +808,7 @@ function M.parse(lines, measure, max_edges)
   local state
   for lnum, line in ipairs(lines) do
     local text = util.trim(line)
-    -- Only a whole line is a comment in Mermaid.
-    if text ~= "" and not util.starts_with(text, "%%") then
+    if text ~= "" then
       ---@type mermaid_text.flowchart.Scanner
       local scanner = { text = text, pos = 1, lnum = lnum, measure = measure }
       if not state then

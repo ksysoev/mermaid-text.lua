@@ -173,7 +173,15 @@ local UNTYPED = {
   { "an unknown first word", "\nfoo bar", "unsupported", '"foo" is not supported' },
   { "a type not drawn yet", "%% x\npie title Pets", "unsupported", '"pie" is not supported' },
   { "a long first word", ("x"):rep(30), "unsupported", '"' .. ("x"):rep(20) .. '…" is not supported' },
-  { "front matter", "\n---\ntitle: T\n---\ngraph TD", "unsupported", "line 2: front matter is not supported yet" },
+  { "a word with an alias's end", "foo-beta TD", "unsupported", '"foo-beta" is not supported' },
+  {
+    "front matter that is not closed",
+    "\n---\ntitle: T\ngraph TD",
+    "syntax",
+    "line 2: the front matter is not closed",
+  },
+  { "front matter alone", "---\ntitle: T\n---", "syntax", "the diagram is empty" },
+  { "a description that is not closed", "graph TD\nA\naccDescr {\nB", "syntax", "line 3: `accDescr` is not closed" },
   { "a source that starts with `;`", "\n; graph TD", "syntax", 'line 2: cannot parse "; graph TD"' },
 }
 

@@ -35,19 +35,26 @@ T["lists the 34 types of Mermaid v13, each with a keyword and a shape"] = functi
   eq(vim.tbl_count(names), 34)
 end
 
+-- `words` in order, without the `-beta` form of one of them: every type reads that without declaring it.
+local function declared(words)
+  local bare = vim.tbl_filter(function(word)
+    local base = word:match("^(.*)%-beta$")
+    return not base or not vim.tbl_contains(words, base)
+  end, words)
+  table.sort(bare)
+  return table.concat(bare, " ")
+end
+
 T["marks the types that are drawn, with their keywords"] = function()
   local marked, drawn = {}, {}
   for _, row in ipairs(rows()) do
     eq({ row.name, row.drawn == "yes" or row.drawn == "no" }, { row.name, true })
     if row.drawn == "yes" then
-      table.sort(row.keywords)
-      marked[#marked + 1] = table.concat(row.keywords, " ")
+      marked[#marked + 1] = declared(row.keywords)
     end
   end
   for _, kind in ipairs(mermaid.TYPES) do
-    local keywords = vim.deepcopy(kind.keywords)
-    table.sort(keywords)
-    drawn[#drawn + 1] = table.concat(keywords, " ")
+    drawn[#drawn + 1] = declared(kind.keywords)
   end
   table.sort(marked)
   table.sort(drawn)

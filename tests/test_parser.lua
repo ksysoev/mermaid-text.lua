@@ -7,6 +7,7 @@ local MiniTest = require("mini.test")
 local flowchart = require("mermaid_text.flowchart")
 local neovim = require("tests.neovim_measure")
 local Graph = require("mermaid_text.graph")
+local read = require("mermaid_text.source").read
 
 local eq = MiniTest.expect.equality
 
@@ -41,7 +42,11 @@ end
 -- `-->` link, and, when there are subgraphs, a subgraph as "id=title: members", with "<parent"
 -- after the id of a nested one ("inner<outer=Inner: b c").
 local function parse(source)
-  local graph, err = flowchart.parse(vim.split(source, "\n", { plain = true }), neovim)
+  local read_source, graph, err
+  read_source, err = read(source, neovim)
+  if read_source then
+    graph, err = flowchart.parse(read_source.lines, neovim)
+  end
   if not graph then
     return { err = err and err.message }
   end
@@ -639,12 +644,18 @@ end
 
 T["comments"] = MiniTest.new_set()
 
-T["comments"]["are whole lines that start with %%"] = function()
+T["comments"]["are left out"] = function()
   eq(parse("%% first\ngraph TD\n  %% indented\nA --> B\n%%{init: {}}%%").edges, { "A>B" })
 end
 
-T["comments"]["do not end a line"] = function()
-  eq(err_of("graph TD\nA --> B %% not a comment"), 'line 2: cannot parse "%% not a comment"')
+T["comments"]["end a line"] = function()
+  eq(parse("graph TD %% one\nA --> B %% two\nB --> C; %% three").edges, { "A>B", "B>C" })
+end
+
+T["comments"]["do not start in the text of a node or a link"] = function()
+  local source = 'graph TD\nA[50 %% off] -->|a %% b| B("a %% b") -- "a %% b" --> C{100%%}'
+  eq(parse(source).nodes, { "A=50 %% off", "B=a %% b (round)", "C=100%% (rhombus)" })
+  eq(parse(source).edges, { "A>B label=a %% b", "B>C label=a %% b" })
 end
 
 T["unsupported syntax"] = MiniTest.new_set()
@@ -677,10 +688,6 @@ end
 
 T["unsupported syntax"]["names the line of the construct"] = function()
   eq(err_of("graph TD\nA --> B\n\n%% comment\nB ~~~ C"), "line 5: invisible links are not supported yet")
-end
-
-T["unsupported syntax"]["rejects front matter"] = function()
-  eq(err_of("---\ntitle: One\n---\ngraph TD\nA"), "line 1: front matter is not supported yet")
 end
 
 T["unsupported syntax"]["quotes only the start of a long piece of text"] = function()

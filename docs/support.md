@@ -4,7 +4,11 @@ The 34 diagram types of Mermaid v13.0.0 and what this package does with each. A 
 documentation. The types that are not drawn give an error of the kind `unsupported`; for them, the last column is the
 plan, which may change until the type is drawn.
 
-In Mermaid the bare keyword is the official one, and the form with `-beta`, where there is one, is an alias of it.
+In Mermaid the bare keyword is the official one, and the form with `-beta`, where there is one, is an alias of it. This
+package reads a keyword of every type it draws with `-beta` too.
+
+What is the same in every type is read for all of them. The `title` of the front matter is drawn above the diagram. The
+rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments, `accTitle` and `accDescr` are skipped.
 
 ## Flowcharts and sequence diagrams
 

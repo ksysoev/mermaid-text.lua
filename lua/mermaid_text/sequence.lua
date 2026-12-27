@@ -6,10 +6,11 @@
 --- `-)` and `--)`, messages of a participant to itself, `activate` and `deactivate` with the
 --- `+` and `-` of a message, notes (`Note left of`, `right of`, `over` one or two
 --- participants), the blocks `loop`, `alt` with `else`, `opt`, `par` with `and`, `critical`
---- with `option` and `break`, nested or not, `autonumber`, `;` between statements, `%%`
---- comment lines and `#` comments to the end of a line. Keywords are read in any case, as in
+--- with `option` and `break`, nested or not, `autonumber`, `;` between statements,
+--- and `#` comments to the end of a line. Keywords are read in any case, as in
 --- Mermaid. `link`, `links`, `properties` and `details` draw nothing but the participant they
---- name; `accTitle` and `accDescr` draw nothing and are left out. Anything else is an error
+--- name. What draws nothing in any type, such as `%%` comments, is taken out before
+--- (lua/mermaid_text/source.lua). Anything else is an error
 --- that names the line and the construct, never a guess: a diagram this package cannot draw right is
 --- left as its source. Errors are returned, not thrown.
 ---
@@ -21,6 +22,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Source = require("mermaid_text.source")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
@@ -149,10 +151,6 @@ local UNSUPPORTED = {
   par_over = "`par_over` blocks are",
 }
 
----Statements that draw nothing in the diagram: the texts for screen readers.
----@type table<string, boolean>
-local IGNORED = { acctitle = true, accdescr = true }
-
 ---Statements that draw nothing but the participant they name: the links and the properties of
 ---its menu.
 ---@type table<string, boolean>
@@ -172,7 +170,7 @@ end
 ---@return nil
 ---@return mermaid_text.Error
 local function unsupported(state, what)
-  return nil, errors.at_line(errors.unsupported(what .. " not supported yet"), state.lnum)
+  return nil, errors.not_supported(what, state.lnum)
 end
 
 ---The error for a statement that is no sequence diagram syntax this package knows.
@@ -181,9 +179,7 @@ end
 ---@return nil
 ---@return mermaid_text.Error
 local function cannot_parse(state, known)
-  local message = ('cannot parse "%s"'):format(clip(state.statement, state.measure))
-  local err = known and errors.unsupported(message) or errors.syntax(message)
-  return nil, errors.at_line(err, state.lnum)
+  return nil, errors.cannot_parse(state.statement, state.measure, state.lnum, known)
 end
 
 local NBSP = Text.NBSP
@@ -609,14 +605,8 @@ local function read_statement(state)
   local following = word and statement:sub(after, after)
   if word and (following == "" or following:match("[%s:{]")) then
     local keyword = word:lower()
-    if keyword == "accdescr" and statement:match("^%s*{", after) then
-      return unsupported(state, "descriptions of several lines are")
-    end
-    -- With an arrow before its `:`, the statement is a message of a participant of that name.
-    if IGNORED[keyword] and not find_arrow(statement:match("^[^:]*")) then
-      return true
-    end
-    -- So is one with an arrow right after the word: a name further on may hold one (`linux-x86`).
+    -- With an arrow right after the word, the statement is a message of a participant of that name. A name
+    -- further on may hold one (`linux-x86`).
     local rest = trim(statement:sub(after))
     if MENUS[keyword] and find_arrow(rest) ~= 1 then
       return menu(state, rest)
@@ -637,13 +627,10 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_header(state)
   local word = state.statement:match("^%S+")
-  if word == "---" then
-    return unsupported(state, "front matter is")
+  if not Source.is_keyword(word, { M.KEYWORD }) then
+    return nil, errors.unknown_type(word, state.measure)
   end
-  if word ~= M.KEYWORD then
-    return nil, errors.unsupported(('"%s" is not supported'):format(clip(word, state.measure)))
-  end
-  if state.statement ~= M.KEYWORD then
+  if state.statement ~= word then
     return cannot_parse(state)
   end
   return true
@@ -670,7 +657,7 @@ local function new_state(measure)
 end
 
 ---Parse a sequence diagram.
----@param lines string[] the lines of the diagram, without the fences of its code block
+---@param lines string[] the lines of the diagram, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure
 ---@return mermaid_text.Sequence|nil sequence
 ---@return mermaid_text.Error|nil err a short reason, with the line it is about when there is one
@@ -679,8 +666,7 @@ function M.parse(lines, measure)
   local header = false
   for lnum, line in ipairs(lines) do
     local text = trim(line)
-    -- Only a whole line is a `%%` comment in Mermaid.
-    if text ~= "" and not util.starts_with(text, "%%") then
+    if text ~= "" then
       state.lnum = lnum
       for _, statement in ipairs(split_statements(without_comment(text))) do
         state.statement = header and spaced(statement) or statement

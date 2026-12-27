@@ -22,13 +22,13 @@ local LIMITS = {
   subgraphs = 50,
 }
 
----@param lines string[]
+---@param source mermaid_text.Source
 ---@param measure mermaid_text.Measure
 ---@param limits table<string, integer>
 ---@return mermaid_text.Canvas|nil
 ---@return mermaid_text.Error|nil err
-local function draw(lines, measure, limits)
-  local graph, err = require("mermaid_text.flowchart").parse(lines, measure, limits.edges)
+local function draw(source, measure, limits)
+  local graph, err = require("mermaid_text.flowchart").parse(source.lines, measure, limits.edges)
   if not graph then
     return nil, err
   end
@@ -39,6 +39,9 @@ local function draw(lines, measure, limits)
   local canvas, boxes = require("mermaid_text.layout").draw(graph, measure)
   if not canvas then
     return nil, boxes --[[@as mermaid_text.Error]]
+  end
+  if source.title then
+    canvas:title(source.title)
   end
   return canvas
 end

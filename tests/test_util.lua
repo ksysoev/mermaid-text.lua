@@ -55,24 +55,6 @@ T["split()"] = function()
   end
 end
 
-T["starts_with()"] = function()
-  local cases = {
-    { "", "", true },
-    { "a", "", true },
-    { "", "%%", false },
-    { "%", "%%", false },
-    { "%%", "%%", true },
-    { "%% a", "%%", true },
-    { " %%", "%%", false },
-    -- The prefix is text, not a pattern.
-    { "abc", "a.", false },
-  }
-  for _, case in ipairs(cases) do
-    eq(util.starts_with(case[1], case[2]), case[3])
-    eq(util.starts_with(case[1], case[2]), vim.startswith(case[1], case[2]))
-  end
-end
-
 T["utf8_char()"] = function()
   -- The first and the last code of each length, and some between them.
   local cases = {
