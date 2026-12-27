@@ -239,7 +239,8 @@ local function place_names(spots, frame, taken, measure)
   end
   for number, spot in ipairs(numbered) do
     local text = tostring(number)
-    for gap = FREE_GAP, 0, -1 do
+    -- With a free cell at least: next to another number or point it would be read as a part of that one.
+    for gap = FREE_GAP, 1, -1 do
       local label = place_beside(text, #text, spot, frame, taken, 0, gap)
       if label then
         labels[#labels + 1] = label

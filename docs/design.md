@@ -288,7 +288,7 @@ Made on 2026-12-26.
    a railroad diagram and in the text of a message in a ZenUML diagram.
    In an Ishikawa diagram, whose lines are all text, only a line that starts with `%%` is a comment.
    In git graphs, packet and cynefin diagrams and pie charts only quotes hold text, `'` too, and any other `%%` starts a
-   comment.
+   comment. In a quadrant chart double quotes hold text over several lines too, but not in a title.
    In a JSON diagram comments are around the document only, as JSON has none. In a YAML diagram they are before the document
    only, as in it `%%` is text.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under

@@ -71,6 +71,17 @@ local READS = {
   { "markdown strings", 'quadrant-1 "`**a** b`"\n"`_c_`": [0, 0]\n*d*: [1, 1]', { "1: a b", "c @ 0 0", "*d* @ 1 1" } },
   { "line breaks and entity codes", 'quadrant-1 "a<br>b #amp; c"\n"d<br/>e": [0, 0]', { "1: a/b & c", "d e @ 0 0" } },
   { "comments", "%% x\nA: [0, 1] %% y\nquadrant-1 a %% z", { "1: a", "A @ 0 1" } },
+  {
+    "percent signs in quotes over several lines",
+    'quadrant-1 "20 %% off\nnow %% x" %% y\nA: [0, 1]',
+    { "1: 20 %% off now %% x", "A @ 0 1" },
+  },
+  { "comments after a title with a quote", 'title 5" of; "it %% x\nA: [0, 1] %% y', { "A @ 0 1" }, '5" of; "it' },
+  {
+    "texts for screen readers after a semicolon",
+    'quadrant-1 a#35;; accTitle: "x\nA: [0, 1]; accDescr { b\n} B: [1, 1]',
+    { "1: a#", "A @ 0 1", "B @ 1 1" },
+  },
   { "no-break and wide spaces", "\194\160A\194\160:\227\128\128[0,\194\1601]\194\160", { "A @ 0 1" } },
   { "a name without a text", '" ": [0, 1]', { " @ 0 1" } },
   { "a title to the end of its line", 'title a; "b": c --> d\nquadrant-1 e', { "1: e" }, 'a; "b": c --> d' },
@@ -100,7 +111,12 @@ for _, case in ipairs(READS) do
 end
 
 T["reads"]["a statement on the line of the keyword"] = function()
-  for _, header in ipairs({ "quadrantChart", "\n quadrantChart;", "%%{init: {}}%% quadrantChart" }) do
+  for _, header in ipairs({
+    "quadrantChart",
+    "\n quadrantChart;",
+    "%%{init: {}}%% quadrantChart",
+    "quadrantChart%% x\n",
+  }) do
     eq(outline(header .. " x-axis a\nA: [0, 1]"), { "x: a > ", "A @ 0 1" })
   end
 end
@@ -223,6 +239,15 @@ T["draws"]["numbers for points whose names would overlap"] = function()
     "1  First [0.05, 0.8]",
     "2  Second [0.25, 0.8]",
   })
+end
+
+T["draws"]["no number next to another one or to another point"] = function()
+  local source = "quadrantChart"
+  for _, x in ipairs({ 0, 0.095, 0.12 }) do
+    source = source .. ('\n"%s": [%f, 0.2]'):format(("long "):rep(10), x)
+  end
+  local text = table.concat(assert(draw(source, 40)), "\n")
+  eq({ text:find("%d%d *●") or text:find("●%d[●%d]"), text:find("●●", 1, true) ~= nil }, { nil, true })
 end
 
 T["draws"]["a title below the points on the first rows of its quadrant"] = function()
