@@ -28,13 +28,18 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [State](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2`, `stateDiagram` | no | Rounded boxes; `●` and `◉` for start and end; composite states are frames |
 | [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram`, `classDiagram-v2` | no | Boxes with compartments for attributes and methods; UML line ends |
 | [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | no | Boxes with a table of attributes; crow's-foot line ends |
-| [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | no | Boxes with the fields as rows; arrows labelled with the relation |
+| [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation |
 | [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`, `c4-beta` | no | Boxes with name, technology and wrapped description; boundaries are frames |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | no | Stick figures for actors and rounded boxes for use cases; the system is a frame |
 | [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | no | A flowchart in lanes, each a band across the whole drawing |
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | no | Boxes shaped by the kind of step; flows are frames |
 | [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | no | Services as boxes, placed by the sides their lines leave from; groups are frames |
 | [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | no | Boxes on the grid of columns the source gives, with a layout of its own |
+
+Not drawn in a requirement diagram: markdown strings (``"`**text**`"``) and quoted texts of several lines, which give
+an error of the kind `unsupported`. The marks of `**bold**` and `*italic*` in other texts are drawn as written. Every
+relation is a solid arrow, also those that Mermaid dashes. As in Mermaid, a relation to a name that is not defined is
+left out.
 
 ## Trees, lists and lanes
 

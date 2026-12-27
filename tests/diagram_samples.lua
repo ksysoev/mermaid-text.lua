@@ -4,8 +4,9 @@
 -- The drawings are made with the default measure (lua/mermaid_text/measure.lua), and are the same with
 -- Neovim's. A text the two measure differently does not belong here: see tests/measure_samples.lua.
 --
--- The examples are those of Mermaid's documentation (https://mermaid.js.org/syntax/flowchart.html and
--- https://mermaid.js.org/syntax/sequenceDiagram.html, MIT) that use only syntax this package draws. They
+-- The examples are those of Mermaid's documentation (https://mermaid.js.org/syntax/flowchart.html,
+-- https://mermaid.js.org/syntax/sequenceDiagram.html and https://mermaid.js.org/syntax/requirementDiagram.html,
+-- MIT) that use only syntax this package draws. They
 -- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
 -- code block. The other diagrams are our own.
 
@@ -1810,6 +1811,419 @@ A long title for so small a drawing 日本
                 │  Hi  │
                 │─────►│
                 │      │
+]],
+  },
+  {
+    name = "requirement example 1",
+    docs = { type = "requirement", example = 1 },
+    source = [[
+requirementDiagram
+
+requirement test_req {
+id: 1
+text: the test text.
+risk: high
+verifymethod: test
+}
+
+element test_entity {
+type: simulation
+}
+
+test_entity - satisfies -> test_req
+]],
+    drawing = [[
+  ┌──────────────────┐
+  │    «element»     │
+  │   test_entity    │
+  ├──────────────────┤
+  │ Type: simulation │
+  └────────┬─────────┘
+           │
+           │
+       satisfies
+           │
+           ▼
+┌──────────────────────┐
+│    «requirement»     │
+│       test_req       │
+├──────────────────────┤
+│ ID: 1                │
+│ Text: the test text. │
+│ Risk: High           │
+│ Verification: Test   │
+└──────────────────────┘
+]],
+  },
+  {
+    name = "requirement example 2",
+    docs = { type = "requirement", example = 2 },
+    source = [[
+requirementDiagram
+
+requirement "__test_req__" {
+    id: 1
+    text: "*italicized text* **bold text**"
+    risk: high
+    verifymethod: test
+}
+]],
+    drawing = [[
+┌───────────────────────────────────────┐
+│             «requirement»             │
+│             __test_req__              │
+├───────────────────────────────────────┤
+│ ID: 1                                 │
+│ Text: *italicized text* **bold text** │
+│ Risk: High                            │
+│ Verification: Test                    │
+└───────────────────────────────────────┘
+]],
+  },
+  {
+    name = "requirement example 3",
+    docs = { type = "requirement", example = 3 },
+    source = [[
+requirementDiagram
+
+requirement test_req {
+id: 1
+text: the test text.
+risk: high
+verifymethod: test
+}
+
+functionalRequirement test_req2 {
+id: 1.1
+text: the second test text.
+risk: low
+verifymethod: inspection
+}
+
+performanceRequirement test_req3 {
+id: 1.2
+text: the third test text.
+risk: medium
+verifymethod: demonstration
+}
+
+interfaceRequirement test_req4 {
+id: 1.2.1
+text: the fourth test text.
+risk: medium
+verifymethod: analysis
+}
+
+physicalRequirement test_req5 {
+id: 1.2.2
+text: the fifth test text.
+risk: medium
+verifymethod: analysis
+}
+
+designConstraint test_req6 {
+id: 1.2.3
+text: the sixth test text.
+risk: medium
+verifymethod: analysis
+}
+
+element test_entity {
+type: simulation
+}
+
+element test_entity2 {
+type: word doc
+docRef: reqs/test_entity
+}
+
+element test_entity3 {
+type: "test suite"
+docRef: github.com/all_the_tests
+}
+
+
+test_entity - satisfies -> test_req2
+test_req - traces -> test_req2
+test_req - contains -> test_req3
+test_req3 - contains -> test_req4
+test_req4 - derives -> test_req5
+test_req5 - refines -> test_req6
+test_entity3 - verifies -> test_req5
+test_req <- copies - test_entity2
+]],
+    drawing = [[
+                          ┌───────────────────────────┐
+                          │         «element»         │
+                          │       test_entity2        │
+                          ├───────────────────────────┤
+                          │ Type: word doc            │
+                          │ Doc Ref: reqs/test_entity │
+                          └─────────────┬─────────────┘
+                                        │
+                                        │
+                                      copies
+                                        │
+                                        ▼
+                             ┌──────────────────────┐
+                             │    «requirement»     │                             ┌──────────────────┐
+                             │       test_req       │                             │    «element»     │
+                             ├──────────────────────┤                             │   test_entity    │
+                             │ ID: 1                │                             ├──────────────────┤
+                             │ Text: the test text. │                             │ Type: simulation │
+                             │ Risk: High           │                             └────────┬─────────┘
+                             │ Verification: Test   │                                      │
+                             └──────────┬───────────┘                                      │
+   ┌────────────────────────────────────┴─────────────────────────────────────┐            │
+   │                                                                          │            │
+ traces                                                                    contains    satisfies
+   └──────────────────────────────────────────┬───────────────────────────────│────────────┘
+                                              │                               └─┐
+                                              ▼                                 ▼
+                               ┌─────────────────────────────┐   ┌─────────────────────────────┐
+                               │   «functionalRequirement»   │   │  «performanceRequirement»   │
+                               │          test_req2          │   │          test_req3          │
+                               ├─────────────────────────────┤   ├─────────────────────────────┤
+                               │ ID: 1.1                     │   │ ID: 1.2                     │
+                               │ Text: the second test text. │   │ Text: the third test text.  │
+                               │ Risk: Low                   │   │ Risk: Medium                │
+                               │ Verification: Inspection    │   │ Verification: Demonstration │
+                               └─────────────────────────────┘   └──────────────┬──────────────┘
+                                                                                │
+                                                                                │
+                                                                             contains
+                                                                                │
+                                                                                ▼
+                                                                 ┌─────────────────────────────┐
+                                                                 │   «interfaceRequirement»    │              ┌───────────────────────────────────┐
+                                                                 │          test_req4          │              │             «element»             │
+                                                                 ├─────────────────────────────┤              │           test_entity3            │
+                                                                 │ ID: 1.2.1                   │              ├───────────────────────────────────┤
+                                                                 │ Text: the fourth test text. │              │ Type: test suite                  │
+                                                                 │ Risk: Medium                │              │ Doc Ref: github.com/all_the_tests │
+                                                                 │ Verification: Analysis      │              └─────────────────┬─────────────────┘
+                                                                 └──────────────┬──────────────┘                                │
+                                                                                │                                               │
+                                                                                │                                               │
+                                                                             derives                                         verifies
+                                                                                └───────────────────────┬───────────────────────┘
+                                                                                                        ▼
+                                                                                          ┌────────────────────────────┐
+                                                                                          │   «physicalRequirement»    │
+                                                                                          │         test_req5          │
+                                                                                          ├────────────────────────────┤
+                                                                                          │ ID: 1.2.2                  │
+                                                                                          │ Text: the fifth test text. │
+                                                                                          │ Risk: Medium               │
+                                                                                          │ Verification: Analysis     │
+                                                                                          └─────────────┬──────────────┘
+                                                                                                        │
+                                                                                                        │
+                                                                                                     refines
+                                                                                                        │
+                                                                                                        ▼
+                                                                                          ┌────────────────────────────┐
+                                                                                          │     «designConstraint»     │
+                                                                                          │         test_req6          │
+                                                                                          ├────────────────────────────┤
+                                                                                          │ ID: 1.2.3                  │
+                                                                                          │ Text: the sixth test text. │
+                                                                                          │ Risk: Medium               │
+                                                                                          │ Verification: Analysis     │
+                                                                                          └────────────────────────────┘
+]],
+  },
+  {
+    name = "requirement example 4",
+    docs = { type = "requirement", example = 4 },
+    source = [[
+requirementDiagram
+
+direction LR
+
+requirement test_req {
+    id: 1
+    text: the test text.
+    risk: high
+    verifymethod: test
+}
+
+element test_entity {
+    type: simulation
+}
+
+test_entity - satisfies -> test_req
+]],
+    drawing = [[
+                                     ┌──────────────────────┐
+                                     │    «requirement»     │
+┌──────────────────┐                 │       test_req       │
+│    «element»     │                 ├──────────────────────┤
+│   test_entity    ├─── satisfies ──►│ ID: 1                │
+├──────────────────┤                 │ Text: the test text. │
+│ Type: simulation │                 │ Risk: High           │
+└──────────────────┘                 │ Verification: Test   │
+                                     └──────────────────────┘
+]],
+  },
+  {
+    name = "requirement example 5",
+    docs = { type = "requirement", example = 5 },
+    source = [[
+requirementDiagram
+
+requirement test_req {
+    id: 1
+    text: styling example
+    risk: low
+    verifymethod: test
+}
+
+element test_entity {
+    type: simulation
+}
+
+style test_req fill:#ffa,stroke:#000, color: green
+style test_entity fill:#f9f,stroke:#333, color: blue
+]],
+    drawing = [[
+┌───────────────────────┐
+│     «requirement»     │   ┌──────────────────┐
+│       test_req        │   │    «element»     │
+├───────────────────────┤   │   test_entity    │
+│ ID: 1                 │   ├──────────────────┤
+│ Text: styling example │   │ Type: simulation │
+│ Risk: Low             │   └──────────────────┘
+│ Verification: Test    │
+└───────────────────────┘
+]],
+  },
+  {
+    name = "requirement example 6",
+    docs = { type = "requirement", example = 6 },
+    source = [[
+requirementDiagram
+
+requirement test_req {
+    id: 1
+    text: "class styling example"
+    risk: low
+    verifymethod: test
+}
+
+element test_entity {
+    type: simulation
+}
+
+classDef important fill:#f96,stroke:#333,stroke-width:4px
+classDef test fill:#ffa,stroke:#000
+]],
+    drawing = [[
+┌─────────────────────────────┐
+│        «requirement»        │   ┌──────────────────┐
+│          test_req           │   │    «element»     │
+├─────────────────────────────┤   │   test_entity    │
+│ ID: 1                       │   ├──────────────────┤
+│ Text: class styling example │   │ Type: simulation │
+│ Risk: Low                   │   └──────────────────┘
+│ Verification: Test          │
+└─────────────────────────────┘
+]],
+  },
+  {
+    name = "requirement example 7",
+    docs = { type = "requirement", example = 7 },
+    source = [[
+requirementDiagram
+
+requirement test_req:::important {
+    id: 1
+    text: "class styling example"
+    risk: low
+    verifymethod: test
+}
+
+element test_entity {
+    type: simulation
+}
+
+classDef important font-weight:bold
+
+class test_entity important
+style test_entity fill:#f9f,stroke:#333
+]],
+    drawing = [[
+┌─────────────────────────────┐
+│        «requirement»        │   ┌──────────────────┐
+│          test_req           │   │    «element»     │
+├─────────────────────────────┤   │   test_entity    │
+│ ID: 1                       │   ├──────────────────┤
+│ Text: class styling example │   │ Type: simulation │
+│ Risk: Low                   │   └──────────────────┘
+│ Verification: Test          │
+└─────────────────────────────┘
+]],
+  },
+  {
+    name = "requirement diagram of CJK and emoji texts, with a title and both notations",
+    source = [[
+---
+title: 要件 👍
+---
+requirementDiagram
+  direction LR
+  requirement "ログイン, 2FA" {
+    id: "R-1"
+    text: "パスワード: 8+ 文字 <br> 👋 & #quot;OK#quot;"
+  }
+  element "login.lua" {
+    docref: "src/login.lua"
+  }
+  "ログイン, 2FA" <- satisfies - "login.lua"
+]],
+    drawing = [[
+                                要件 👍
+                                           ┌───────────────────────────┐
+┌────────────────────────┐                 │       «requirement»       │
+│       «element»        │                 │       ログイン, 2FA       │
+│       login.lua        ├─── satisfies ──►├───────────────────────────┤
+├────────────────────────┤                 │ ID: R-1                   │
+│ Doc Ref: src/login.lua │                 │ Text: パスワード: 8+ 文字 │
+└────────────────────────┘                 │ 👋 & "OK"                 │
+                                           └───────────────────────────┘
+]],
+  },
+  {
+    name = "requirement diagram from bottom to top, with a self-loop",
+    source = [[
+requirementDiagram
+  direction BT
+  requirement a {
+    risk: low
+  }
+  designConstraint b {
+  }
+  a - refines -> b
+  b - traces -> b
+]],
+    drawing = [[
+┌────────────────────┐
+│                    │
+│ «designConstraint» │◄──┐
+│         b          │ traces
+│                    ├───┘
+└────────────────────┘
+          ▲
+          │
+       refines
+          │
+          │
+  ┌───────┴───────┐
+  │ «requirement» │
+  │       a       │
+  ├───────────────┤
+  │ Risk: Low     │
+  └───────────────┘
 ]],
   },
 }

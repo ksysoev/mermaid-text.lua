@@ -7,6 +7,7 @@ local flowchart = require("mermaid_text.flowchart")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
+local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
 
@@ -85,6 +86,15 @@ local KINDS = {
   { "a sequence diagram without participants", "sequenceDiagram", "syntax" },
   { "a sequence diagram of too many columns", "sequenceDiagram\nA->>B: " .. ("x"):rep(2000), "too_large" },
   { "a sequence diagram of too many rows", "sequenceDiagram\nA->>B: x" .. ("<br>x"):rep(2000), "too_large" },
+  { "a requirement with a markdown name", 'requirementDiagram\nrequirement "`a`" {\n}', "unsupported" },
+  { "a requirement diagram that does not parse", "requirementDiagram\na - b", "syntax" },
+  { "a requirement that is not closed", "requirementDiagram\nrequirement a {", "syntax" },
+  { "a requirement diagram without boxes", "requirementDiagram", "syntax" },
+  {
+    "a requirement of too many rows",
+    'requirementDiagram\nrequirement a {\ntext: "' .. ("x<br>"):rep(100) .. 'x"\n}',
+    "too_large",
+  },
 }
 
 T["kind"] = MiniTest.new_set()
@@ -115,6 +125,7 @@ local THROWS = {
   { "the flowchart parser", flowchart, "parse", "graph TD\nA --> B" },
   { "the flowchart layout", layout, "draw", "graph TD\nA --> B" },
   { "the sequence parser", sequence, "parse", "sequenceDiagram\nA->>B: x" },
+  { "the requirement parser", requirement, "parse", "requirementDiagram\nelement a {\n}" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -187,7 +198,7 @@ local UNTYPED = {
 
 for _, case in ipairs(UNTYPED) do
   T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
-    for _, parser in ipairs({ flowchart, sequence }) do
+    for _, parser in ipairs({ flowchart, sequence, requirement }) do
       replace(parser, "parse", function()
         error("called")
       end)
