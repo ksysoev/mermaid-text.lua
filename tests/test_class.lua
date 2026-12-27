@@ -174,11 +174,17 @@ T["class"]["takes every part of its declaration on one line"] = function()
 end
 
 T["class"]["is read the same with no-break spaces"] = function()
-  local lines = { "class A {", "  +int x", "}", 'A "1" --> B : a b' }
+  local lines = { "class A {", "  +x", "}", 'A "1" --> B : a' }
   local spaced = vim.tbl_map(function(line)
     return (line:gsub(" ", "\194\160"))
   end, lines)
   eq(draw(unpack(spaced)), draw(unpack(lines)))
+end
+
+T["class"]["keeps the no-break spaces of its texts"] = function()
+  local graph = graph_of("class A {", "+int\194\160x", "}", "A --> B : a\194\160b")
+  eq(graph.nodes[1].sections, { { rows = { { "+int\194\160x" } } } })
+  eq(graph.edges[1].label, { "a\194\160b" })
 end
 
 T["member"] = MiniTest.new_set()

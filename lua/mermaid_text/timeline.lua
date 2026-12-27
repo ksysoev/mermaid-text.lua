@@ -11,6 +11,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Source = require("mermaid_text.source")
 local Styling = require("mermaid_text.styling")
 local Text = require("mermaid_text.text")
@@ -31,9 +32,6 @@ local M = {}
 ---@field title? string[] the lines of its `title` statement
 ---@field sections mermaid_text.timeline.Section[] at least one
 
--- White space to Mermaid, but not to Lua's `%s`.
-local WIDE_BLANKS = { Text.NBSP, Text.WIDE_SPACE }
-
 -- A class, which the other types read after a name.
 local CLASS = ":::[%w_%-]+"
 
@@ -42,14 +40,7 @@ local CLASS = ":::[%w_%-]+"
 ---@param pos integer
 ---@return integer|nil
 local function after_blank(text, pos)
-  if pos > #text or text:find("^%s", pos) then
-    return pos + 1
-  end
-  for _, blank in ipairs(WIDE_BLANKS) do
-    if text:sub(pos, pos + #blank - 1) == blank then
-      return pos + #blank
-    end
-  end
+  return pos > #text and pos + 1 or Blanks.after(text, pos)
 end
 
 ---Where the next `:` with white space after it is, at `pos` or after it.
@@ -94,7 +85,7 @@ end
 ---@return integer|nil
 local function after_decoration(text, pos)
   local after = text:match("^" .. CLASS .. "()", pos) or text:match("^::icon%([^)]*%)()", pos)
-  after = after and Text.skip_blanks(text, after)
+  after = after and Blanks.skip(text, after)
   return after and (after > #text or text:find("^[:#]", after)) and after or nil
 end
 
@@ -132,10 +123,10 @@ end
 ---@return string[]|nil
 ---@return mermaid_text.Error|nil err
 local function read_text(reader, raw, what)
-  raw = Text.strip(raw)
+  raw = Blanks.strip(raw)
   local class = what ~= "a title" and raw:match("()" .. CLASS .. "$")
   if class then
-    raw = Text.strip(raw:sub(1, class - 1))
+    raw = Blanks.strip(raw:sub(1, class - 1))
   end
   if raw:find('^"`.*`"$') then
     return nil, errors.not_supported("markdown strings are", reader.lnum)
@@ -152,7 +143,7 @@ end
 ---@param what string "an event"
 ---@return mermaid_text.Error
 local function without_text(reader, what)
-  if Text.strip(reader.lines[reader.lnum + 1] or "") ~= "" then
+  if Blanks.strip(reader.lines[reader.lnum + 1] or "") ~= "" then
     return errors.not_supported(what .. " with its text on the line below is", reader.lnum)
   end
   return errors.at_line(errors.syntax(what .. " has no text"), reader.lnum)
@@ -167,7 +158,7 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_heading(reader, keyword, text, pos)
   local what = "a " .. keyword
-  if Text.skip_blanks(text, pos) > #text then
+  if Blanks.skip(text, pos) > #text then
     return nil, without_text(reader, what)
   end
   -- To Mermaid a title may have a `:`, and a section may not. The one of a `:::` belongs to a class.
@@ -238,7 +229,7 @@ end
 ---@param pos integer
 ---@return mermaid_text.Error|nil err
 local function read_statements(reader, text, pos)
-  pos = Text.skip_blanks(text, pos)
+  pos = Blanks.skip(text, pos)
   while pos <= #text do
     local keyword, text_pos = keyword_at(text, pos)
     ---@type integer|nil, mermaid_text.Error|nil
@@ -261,24 +252,24 @@ local function read_statements(reader, text, pos)
     if not after then
       return err
     end
-    pos = Text.skip_blanks(text, after)
+    pos = Blanks.skip(text, after)
   end
 end
 
 ---The names of the periods that the lines may have.
----@param lines string[]
+---@param lines string[] with plain spaces for their other blanks
 ---@return table<string, boolean>
 local function find_names(lines)
   local names = {}
   for _, line in ipairs(lines) do
-    names[Text.strip(line:sub(1, period_end(line, 1) - 1))] = true
+    names[util.trim(line:sub(1, period_end(line, 1) - 1))] = true
   end
   return names
 end
 
 ---Whether `text`, a line, is a styling statement: one for a period of the diagram, or for anything when Mermaid cannot
 ---read the line here, as its first `:` has no white space after it (`style a fill:#f00`, `click a "https://b.c"`).
----@param text string without white space around it
+---@param text string without white space around it, with plain spaces for its other blanks
 ---@param classes table<string, boolean> the classes that are defined
 ---@param names table<string, boolean> of the periods
 ---@return boolean
@@ -303,10 +294,10 @@ end
 ---@return mermaid_text.Error|nil err
 function M.parse(source, measure)
   local lnum = 1
-  while source[lnum] and Text.trim(source[lnum]) == "" do
+  while source[lnum] and Blanks.strip(source[lnum]) == "" do
     lnum = lnum + 1
   end
-  local header = Text.trim(source[lnum] or "")
+  local header = Blanks.strip(source[lnum] or "")
   local word = header:match("^[%w%-]*")
   if not Source.is_keyword(word, { "timeline" }) then
     return nil, errors.cannot_parse(header, measure, lnum)
@@ -314,21 +305,26 @@ function M.parse(source, measure)
   local lines = util.copy(source)
   -- The first statement may be on the line of the keyword.
   local rest = header:sub(#word + 1)
-  local direction, after = rest:match("^[ \t]+(%a%a)()")
+  local direction, after = Blanks.mask(rest):match("^%s+(%a%a)()")
   direction = direction and direction:lower()
   if (direction == "lr" or direction == "td") and not rest:find("^[%w_]", after) then
     rest = rest:sub(after)
   end
   lines[lnum] = rest
 
-  local classes, names = Styling.classes(lines), find_names(lines)
+  ---@type string[]
+  local masked = {}
+  for index, line in ipairs(lines) do
+    masked[index] = Blanks.mask(line)
+  end
+  local classes, names = Styling.classes(masked), find_names(masked)
   ---@type mermaid_text.timeline.Reader
   local reader = { measure = measure, lines = lines, lnum = lnum, sections = {} }
   for index = lnum, #lines do
     reader.lnum = index
     -- The end of the line stays: a `:` with only white space after it is no event.
     local text = lines[index]:gsub("\r$", "")
-    if not is_styling(Text.strip(text), classes, names) then
+    if not is_styling(util.trim(masked[index]), classes, names) then
       local err = read_statements(reader, text, 1)
       if err then
         return nil, err

@@ -184,7 +184,7 @@ end
 
 T["read()"]["gives the first word and its line"] = function()
   local lines = { "", "  graph TD", "A" }
-  eq(read("\n  graph TD\nA"), { lines = lines, raw = lines, word = "graph", lnum = 2 })
+  eq(read("\n  graph TD\nA"), { lines = lines, raw = lines, left_out = {}, word = "graph", lnum = 2 })
   eq(assert(read("graph;A")).word, "graph")
   eq(assert(read("%%{init: {\n}}%% graph TD")).lnum, 2)
 end
@@ -194,6 +194,7 @@ T["read()"]["keeps the number of every line"] = function()
   eq(read(source), {
     lines = { "", "", "", "", "", "", "graph TD", "", "", "", "A" },
     raw = vim.split(source, "\n"),
+    left_out = { [6] = true },
     title = "T",
     word = "graph",
     lnum = 7,
@@ -408,6 +409,27 @@ T["read()"]["keeps the texts of the nodes of a mindmap, but comments on a line o
     eq({ case[1], table.concat(assert(read("mindmap\n" .. case[1])).lines, "\n") }, { case[1], "mindmap\n" .. case[2] })
   end
   eq(assert(read("mindmap a[b\n5 %% c] %% d\n e %% f")).lines, { "mindmap a[b", "5 %% c]", " e" })
+end
+
+T["read()"]["lists the lines that are no part of a text over several lines"] = function()
+  -- { source, the numbers of these lines }
+  for _, case in ipairs({
+    { "mindmap\na[b\n\n%% c\n\nd]", { 3, 4 } },
+    { "mindmap\na[b\n%%{c}%%\nd]", {} },
+    { 'mindmap\na["b\n%%{c\n}%%\nd"]', { 2 } },
+    { "mindmap\na[b\n%%{c\n\n}%%\nd]", { 3, 4 } },
+    { "mindmap\na[b\n%%{c\n}%% %% d\n]", { 3, 4 } },
+    { "stateDiagram-v2\nnote left of A\nb\n\n%% c\nd %% e\nend note", { 4, 5 } },
+    { "stateDiagram-v2\nnote left of A\nb\n%%{c\n}%%\nd\nend note", { 5 } },
+    { "stateDiagram-v2\nnote left of A %%{c\n}%%\n%% d\nb\nend note", { 3, 4 } },
+    -- In metadata nothing is a comment, and the parser of a kanban board reads them.
+    { 'agentflow\na@{ x: "b\n\n%% c\nd" }', {} },
+    { 'kanban\na["b\n\n%% c\nd"]', {} },
+  }) do
+    local left_out = vim.tbl_keys(assert(read(case[1])).left_out)
+    table.sort(left_out)
+    eq({ case[1], left_out }, case)
+  end
 end
 
 T["read()"]["leaves out directives"] = function()

@@ -15,7 +15,8 @@ local T = MiniTest.new_set()
 
 -- The columns of a board in short: { title, task, ... }, a task as its lines and details joined by "|".
 local function columns(source)
-  local board, err = kanban.parse(assert(read(source, neovim)).lines, neovim)
+  local read_source = assert(read(source, neovim))
+  local board, err = kanban.parse(read_source.lines, neovim, read_source.left_out)
   assert(board, err and err.message)
   local found = {}
   for index, column in ipairs(board.columns) do
@@ -129,6 +130,24 @@ local TEXTS = {
     'a[b\n%% ] x\n 5 %% c\n  %% y\nd] %% z\n e["f\n%% "]\ng"]\n h@{ label: "i\n%% " }\n  j" }\n k[l %% m\n n]',
     { { "b|5 %% c|d", "f|g", "i|j", "l %% m|n" } },
   },
+  {
+    "comments and blank lines in a label",
+    'a@{ label: "x\n%% c\n %% d\ny" }\n b@{ label: "x\n\n \n%% c\n\n%% d\ny" }\n c@{ label: "x\n\n%% c\n\ny" }\n'
+      .. ' d@{\n label: "x\n\ny"\n }',
+    { { "x|y", "x|y", "x||y", "x||y" } },
+  },
+  { "blank lines above a comment in brackets", 'a[x\n\n%% c\ny]\n b["x\n\n%% c\n\ny"]', { { "x|y", "x||y" } } },
+  {
+    "directives in a label",
+    'a@{ label: "x %%{init:\n{}\n}%% z" }\n b@{ label: "x\n%%{init: {}}%%\ny" }\n'
+      .. ' c@{ label: "x\n%%{init:\n{}\n}%%\ny" }\n d@{ label: "x\n%%{init:\n{}}%%\n%% c\ny" }',
+    { { "x z", "x||y", "x||y", "x|y" } },
+  },
+  {
+    "a directive below a bracket in a label",
+    'a@{ label: "x } y\n%%{init:\n{}\n}%%\nz" }',
+    { { "x } y||z" } },
+  },
   { "comments in metadata", "a\n b@{\n %% x }\n  ticket: 1\n }", { { "a", "b|#1" } } },
   {
     "lines like those of a board in a text",
@@ -231,6 +250,11 @@ local TEXTS = {
     "a directive over lines after a tag with a brace in metadata",
     'a@{ label: "<b\n c="}">d\n e %%{f\n}%% g" }\n h',
     { { "<b|c='}'>d|e g", "h" } },
+  },
+  {
+    "a comment with a blank line above it in a tag in metadata",
+    'a@{ label: "<b\n\n%% "> }\n c="}">d</b>" }\n e',
+    { { "<b|c='}'>d</b>", "e" } },
   },
   {
     "a directive before the rest of a tag in metadata",
@@ -341,6 +365,13 @@ local REFUSES = {
   { "a bad shape after a text of several lines", "a[b\nc]@{\nshape: D }", "syntax", 'line 2: "D" is no node shape' },
   { "a quoted text that is not closed on a line below", 'a\n b["c\nd]\ne', "syntax", 'line 3: cannot parse ""c"' },
   { "a description that is not closed", "a\naccDescr {\nb", "syntax", "line 3: `accDescr` is not closed" },
+  {
+    "a bad item after a comment in a label",
+    'a@{ label: "b\n\n%% x\nc" }\n d[e]f',
+    "syntax",
+    'line 6: cannot parse "f"',
+  },
+  { "a bad item after a directive", 'a@{ label: "b\n%%{x\ny\n}%%\nc" }\n d[e]f', "syntax", 'line 7: cannot parse "f"' },
   { "a blank text", "a\n b[ ]", "unsupported", "line 3: an item has no text" },
   { "a blank label", "a@{\n label: ' '\n}", "unsupported", "line 2: an item has no text" },
   { "brackets without a text", "a[]", "syntax", "line 2: an item has no text" },

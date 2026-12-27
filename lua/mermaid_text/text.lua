@@ -5,6 +5,9 @@
 --- lines wrapped or cut to a width, and a piece of the source cut short for an error message. The parsers of the diagram types
 --- (lua/mermaid_text/flowchart.lua, lua/mermaid_text/sequence.lua) share it, so a label
 --- reads the same in each of them.
+---
+--- White space here is that of the types with less of it than JavaScript's `\s`: ASCII, no-break spaces and, for some,
+--- U+3000. The parsers of the other types take theirs from lua/mermaid_text/blanks.lua.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -185,10 +188,15 @@ end
 ---@param text string
 ---@param pos integer
 ---@param over_lines boolean whether line breaks are white space
+---@param skip? fun(text: string, pos: integer, in_line?: boolean): integer what skips white space, for a type that has
+---more of it: `skip()` of lua/mermaid_text/blanks.lua
 ---@return integer
-function M.skip_comments(text, pos, over_lines)
+function M.skip_comments(text, pos, over_lines, skip)
   local blank = over_lines and "^%s+()" or "^[ \t\r\v\f]+()"
   while true do
+    if skip then
+      pos = skip(text, pos, not over_lines)
+    end
     local after = text:match(blank, pos)
     if not after then
       if text:sub(pos, pos + 1) == "%%" then
@@ -295,11 +303,11 @@ M.ATTRIBUTE_QUOTE = "\3"
 ---@param pos integer where a `<` is
 ---@param lines string[]
 ---@param lnum integer
----@param comments? boolean whether comments, lines that start with `%%` but not with a whole directive, are left out
+---@param left_out? fun(lnum: integer): boolean whether a line below is no part of the text
 ---@return string|nil tag with its line breaks; nil when there is none
 ---@return integer lnum the line it ends on
 ---@return integer after the position after it there
-function M.open_tag(line, pos, lines, lnum, comments)
+function M.open_tag(line, pos, lines, lnum, left_out)
   local pieces = {}
   local from = pos + 1
   if not line:find("^%w", from) then
@@ -317,8 +325,7 @@ function M.open_tag(line, pos, lines, lnum, comments)
     repeat
       lnum = lnum + 1
       line = lines[lnum]
-      local comment = comments and line and line:find("^%s*%%%%") and not line:find("^%s*%%%%{.-}%%%%")
-    until not comment
+    until not (left_out and line and left_out(lnum))
     from = 1
   end
   return nil, lnum, pos
@@ -432,6 +439,28 @@ function M.label_lines(raw)
     from = last + 1
   end
   return not empty and lines or nil
+end
+
+---`raw`, the text of a label, with nothing in the place of its lines that have only plain and no-break spaces. In types
+---whose no-break spaces are white space, such a line is an empty one, and such a text is none.
+---@param raw string
+---@return string
+function M.without_blank_lines(raw)
+  if not raw:find(M.NBSP, 1, true) then
+    return raw
+  end
+  local pieces = {}
+  local from = 1
+  while true do
+    local first, last = raw:find("<[bB][rR]%s*/?>", from)
+    local line = raw:sub(from, first and first - 1 or -1)
+    pieces[#pieces + 1] = M.trim(line) ~= "" and line or ""
+    if not first then
+      return table.concat(pieces)
+    end
+    pieces[#pieces + 1] = raw:sub(first, last)
+    from = last + 1
+  end
 end
 
 ---The lines of `raw`, a text that breaks where its source does and at `<br>`, without the blank ones at its start and
@@ -548,10 +577,12 @@ end
 ---The position after the classes (`:::name`) and icons (`::icon(name)`) at `pos` of `text`, and the white space there.
 ---@param text string
 ---@param pos integer
+---@param skip? fun(text: string, pos: integer): integer what skips white space: see `skip_comments()`
 ---@return integer
-function M.skip_decorations(text, pos)
+function M.skip_decorations(text, pos, skip)
+  skip = skip or M.skip_blanks
   while true do
-    pos = M.skip_blanks(text, pos)
+    pos = skip(text, pos)
     -- The dashes of an arrow are not part of the name before it.
     local after = text:match("^:::[%w_%-]-()%-%->", pos)
       or text:match("^:::[%w_%-]+()", pos)
@@ -765,15 +796,17 @@ end
 ---(`Vec~&str~`, `List~?~`), and two tildes are a pair whatever follows them (`List~int~items`). A text whose pairs are
 ---still not clear stays as it is.
 ---@param text string one line
+---@param masked? string `text` with plain spaces for its other blanks, as long as it is
 ---@return string
-function M.generics(text)
+function M.generics(text, masked)
+  masked = masked or text
   ---@type integer[]
   local positions = {}
   for pos in text:gmatch("()~") do
     positions[#positions + 1] = pos --[[@as integer]]
   end
-  local opens = match_tildes(text, positions, false) or match_tildes(text, positions, true)
-  if not opens and #positions == 2 and text:find("^[^%s~]", positions[1] + 1) then
+  local opens = match_tildes(masked, positions, false) or match_tildes(masked, positions, true)
+  if not opens and #positions == 2 and masked:find("^[^%s~]", positions[1] + 1) then
     opens = { true, false }
   end
   if not opens then

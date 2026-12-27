@@ -10,6 +10,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Source = require("mermaid_text.source")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
@@ -50,7 +51,7 @@ local TRAILING_ARROW = " ⟶"
 ---@return mermaid_text.Error
 local function cannot_parse(text, pos, measure)
   local _, breaks = text:sub(1, pos - 1):gsub("\n", "")
-  return errors.cannot_parse(Text.strip(text:match("^[^\n]*", pos)), measure, breaks + 1)
+  return errors.cannot_parse(Blanks.strip(text:match("^[^\n]*", pos)), measure, breaks + 1)
 end
 
 ---The position of the first character at `pos` or after it that is no white space on the line.
@@ -58,18 +59,7 @@ end
 ---@param pos integer
 ---@return integer
 local function skip_in_line(text, pos)
-  while true do
-    local after = text:match("^[ \t\r\f\v]+()", pos)
-    if not after and text:sub(pos, pos + #Text.NBSP - 1) == Text.NBSP then
-      after = pos + #Text.NBSP
-    elseif not after and text:sub(pos, pos + #Text.WIDE_SPACE - 1) == Text.WIDE_SPACE then
-      after = pos + #Text.WIDE_SPACE
-    end
-    if not after then
-      return pos
-    end
-    pos = after
-  end
+  return (Blanks.skip(text, pos, true))
 end
 
 ---The position after the statement that ends at `pos`, or nil when something else is there. Classes and icons are skipped.
@@ -77,7 +67,7 @@ end
 ---@param pos integer
 ---@return integer|nil
 local function after_statement(text, pos)
-  local stop = Text.skip_decorations(text, pos)
+  local stop = Text.skip_decorations(text, pos, Blanks.skip)
   if stop > #text or text:sub(stop, stop) == ";" or text:sub(pos, stop - 1):find("\n", 1, true) then
     return stop
   end
@@ -130,22 +120,24 @@ local function read_text(text, pos)
     end
   end
   local plain = text:sub(from, after - 1)
+  local stripped = Blanks.strip(plain)
   if raw then
-    return { text = raw.text .. plain, markdown = raw.markdown }, after
-  elseif Text.strip(plain) == "" then
+    -- The white space between the two is a part of the text.
+    plain = plain:sub(1, Blanks.skip(plain, 1) - 1) .. stripped
+    return { text = raw.text .. (stripped ~= "" and plain or ""), markdown = raw.markdown }, after
+  elseif stripped == "" then
     return nil, pos
   end
-  return { text = plain, markdown = false }, after
+  return { text = stripped, markdown = false }, after
 end
 
----The lines of a text, without those that are empty.
+---The lines of a text, without those that are blank.
 ---@param raw mermaid_text.quadrant.Raw
 ---@return string[]
 local function lines_of(raw)
   local lines = {}
   for _, line in ipairs(Text.label_lines(raw.markdown and Text.strip_markers(raw.text) or raw.text) or {}) do
-    line = Text.strip(line)
-    if line ~= "" then
+    if Blanks.strip(line) ~= "" then
       lines[#lines + 1] = line
     end
   end
@@ -192,10 +184,10 @@ end
 ---@param pos integer after the name
 ---@return integer|nil
 local function coordinates_start(text, pos)
-  pos = Text.skip_blanks(text, pos)
+  pos = Blanks.skip(text, pos)
   pos = text:match("^:::[%w_%-]+()", pos) or pos
-  local colon = Text.skip_blanks(text, pos)
-  local bracket = text:sub(colon, colon) == ":" and Text.skip_blanks(text, colon + 1)
+  local colon = Blanks.skip(text, pos)
+  local bracket = text:sub(colon, colon) == ":" and Blanks.skip(text, colon + 1)
   return bracket and text:sub(bracket, bracket) == "[" and bracket + 1 or nil
 end
 
@@ -207,9 +199,9 @@ end
 ---@return integer after the position after `closer`
 ---@return string digits as they are written
 local function read_coordinate(text, pos, closer)
-  local digits, after = text:match("^([%-+]?[%d%.]+)()", Text.skip_blanks(text, pos))
+  local digits, after = text:match("^([%-+]?[%d%.]+)()", (Blanks.skip(text, pos)))
   local value = digits and tonumber(digits)
-  after = after and Text.skip_blanks(text, after)
+  after = after and Blanks.skip(text, after)
   if not value or text:sub(after, after) ~= closer then
     return nil, pos, ""
   end
@@ -241,12 +233,23 @@ local function read_point(text, pos, name, measure)
   if not after then
     -- Its styles: `radius: 10, color: #ff0000`.
     pos = skip_in_line(text, pos)
-    after = text:find("^%a[%a%-]*[ \t]*:", pos) and text:match("^[^\n;]*()", pos) or nil
+    local property_end = text:match("^%a[%a%-]*()", pos)
+    local colon = property_end and skip_in_line(text, property_end)
+    after = colon and text:sub(colon, colon) == ":" and text:match("^[^\n;]*()", pos) or nil
   end
   if not after then
     return nil, pos
   end
   return { name = name, x = x, y = y }, after
+end
+
+---Whether a statement that styles the diagram may be at `pos`: one of its words with white space after it.
+---@param text string
+---@param pos integer
+---@return boolean
+local function starts_styling(text, pos)
+  local word, after = text:match("^(%a+)()", pos)
+  return Text.STYLING_WORDS[word] == true and Blanks.after(text, after) ~= nil
 end
 
 ---The position after the keyword of the diagram.
@@ -255,14 +258,14 @@ end
 ---@return integer|nil after
 ---@return mermaid_text.Error|nil err
 local function read_header(text, measure)
-  local start = Text.skip_blanks(text, 1)
+  local start = Blanks.skip(text, 1)
   if start > #text then
     return nil, errors.syntax("the diagram is empty")
   end
   local word, after = text:match("^([%w%-]*)()", start)
   if
     not Source.is_keyword(word, { "quadrantChart" })
-    or not (after > #text or text:sub(after, after) == ";" or Text.skip_blanks(text, after) > after)
+    or not (after > #text or text:sub(after, after) == ";" or Blanks.after(text, after))
   then
     return nil, cannot_parse(text, start, measure)
   end
@@ -284,7 +287,7 @@ function M.parse(lines, measure)
   ---@type mermaid_text.Quadrant
   local chart = { x = {}, y = {}, titles = {}, points = {} }
   while true do
-    local start = Text.skip_decorations(text, pos)
+    local start = Text.skip_decorations(text, pos, Blanks.skip)
     if start > #text then
       break
     end
@@ -297,7 +300,7 @@ function M.parse(lines, measure)
     if head:sub(1, 1) == ";" then
       after = start + 1
     elseif head:find("^title%f[^%w_]") then
-      local value = Text.strip(text:match("^[^\n]*", start + #"title"))
+      local value = Blanks.strip(text:match("^[^\n]*", start + #"title"))
       local title = Text.quoted_line(value:match('^"(`.*`)"$') or value)
       chart.title = title ~= "" and title or nil
       after = text:find("\n", start, true) or #text + 1
@@ -322,10 +325,10 @@ function M.parse(lines, measure)
         end
         chart.points[#chart.points + 1] = point
         after = point and point_end
-      elseif Text.STYLING_WORDS[text:match("^%a+%f[%s\194\227]", start)] then
+      elseif starts_styling(text, start) then
         -- Not for the name of a point, which may start with such a word (`style guide: [0.1, 0.2]`): with coordinates on
         -- the line, it is a point with a mistake.
-        local line = text:match("^[^\n]*", start)
+        local line = Blanks.mask(text:match("^[^\n]*", start))
         if not line:find(":%s*%[") and not line:find("%[%s*[%d%.%-+]+%s*,") then
           after = start + #line
         end

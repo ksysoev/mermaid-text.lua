@@ -7,12 +7,15 @@
 --- column again: its tasks are added there, and a new title replaces the old one. A text goes on over lines until it is
 --- closed. Classes, icons and styling statements are read and left out. Comments and the texts for screen readers are
 --- skipped here, as only the parser knows which lines are in the text of an item. Errors are returned, not thrown.
+---
+--- White space is all of lua/mermaid_text/blanks.lua, but in metadata.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Blanks = require("mermaid_text.blanks")
 local Metadata = require("mermaid_text.metadata")
 local Scan = require("mermaid_text.flow_scanner")
 local Source = require("mermaid_text.source")
@@ -45,7 +48,7 @@ local M = {}
 
 ---The line being read, or the last one of what goes on over several.
 ---@class mermaid_text.kanban.Scanner: mermaid_text.metadata.Scanner
----@field comments table<integer, boolean>
+---@field left_out table<integer, boolean>
 ---@field plain string[] the lines before their attributes got single quotes, each as long as in `lines`
 ---@field metadata string[] the lines as they are read in metadata
 
@@ -54,9 +57,6 @@ local M = {}
 local OPENERS = { "^%-%)()", "^%(%-()", "^%(%(()", "^%)%)()", "^{{()", "^%(()", "^%)()", "^%[()" }
 ---@type string[]
 local CLOSERS = { "^%(%-()", "^%(%(()", "^%)%)()", "^}}()", "^%(()", "^%)()", "^%]()" }
-
--- U+3000, the space of Chinese and Japanese input methods, in UTF-8.
-local IDEOGRAPHIC_SPACE = "\227\128\128"
 
 -- An id ends at a bracket or an `@`.
 local ID = "^[^%[(){}@]*"
@@ -119,7 +119,7 @@ end
 local function read_text(scanner)
   local opener = scanner.text:match('^"`?', scanner.pos) or ""
   local closer = opener:reverse()
-  local text, pos, lnum = scanner.text, scanner.pos + #opener, scanner.lnum
+  local text, pos, lnum = scanner.raw, scanner.pos + #opener, scanner.lnum
   ---@type string[]
   local parts = {}
   local tag, attribute = false, false
@@ -132,7 +132,7 @@ local function read_text(scanner)
       local closed = not attribute and text:sub(found, found + #closer - 1) == closer
       local after = closed and after_any(text, found + #closer, CLOSERS)
       if after then
-        scanner.text, scanner.pos, scanner.lnum = text, after, lnum
+        scanner.raw, scanner.text, scanner.pos, scanner.lnum = text, Blanks.mask(text), after, lnum
         return table.concat(parts), opener == '"`'
       end
       local quote = text:sub(found, found) == '"'
@@ -145,7 +145,7 @@ local function read_text(scanner)
       parts[#parts + 1] = "\n"
       repeat
         lnum = lnum + 1
-      until not scanner.comments[lnum]
+      until not scanner.left_out[lnum]
       text, pos = scanner.lines[lnum], 1
     end
   end
@@ -171,6 +171,31 @@ local function label_lines(label)
   return read_lines(markdown or label, markdown ~= nil)
 end
 
+---`line`, one of metadata, with a plain space for each no-break or wide space it is indented with or has before a `%%`,
+---and without those at its end.
+---@param line string
+---@return string
+local function with_plain_ends(line)
+  for _, blank in ipairs({ Text.NBSP, Text.WIDE_SPACE }) do
+    line = line:gsub(blank .. "%%%%", " %%%%")
+  end
+  local last = #line
+  while last > 0 do
+    if line:find("^%s", last) then
+      last = last - 1
+    elseif line:sub(last - #Text.NBSP + 1, last) == Text.NBSP then
+      last = last - #Text.NBSP
+    elseif line:sub(last - #Text.WIDE_SPACE + 1, last) == Text.WIDE_SPACE then
+      last = last - #Text.WIDE_SPACE
+    else
+      break
+    end
+  end
+  line = line:sub(1, last)
+  local start, indent = Text.skip_blanks(line, 1)
+  return (" "):rep(indent) .. line:sub(start)
+end
+
 ---Read the metadata at the scanner's position.
 ---@param scanner mermaid_text.kanban.Scanner
 ---@return mermaid_text.metadata.Data|nil data empty when there is none
@@ -179,18 +204,21 @@ local function read_metadata(scanner)
   if scanner.text:sub(scanner.pos, scanner.pos + 1) ~= "@{" then
     return {}
   end
-  local rest = scanner.text:sub(scanner.pos)
+  local rest = scanner.raw:sub(scanner.pos)
+  local plain = scanner.plain[scanner.lnum]:sub(-#rest)
+  local text = double_quotes(with_plain_ends(rest), with_plain_ends(plain))
   ---@type mermaid_text.metadata.Scanner
   local inner = {
-    text = double_quotes(rest, scanner.plain[scanner.lnum]:sub(-#rest)),
+    text = text,
+    raw = text,
     pos = 1,
     lnum = scanner.lnum,
     measure = scanner.measure,
     lines = scanner.metadata,
-    comments = scanner.comments,
+    left_out = scanner.left_out,
   }
   local data, err = Metadata.read(inner, true)
-  scanner.text, scanner.pos, scanner.lnum = inner.text, inner.pos, inner.lnum
+  scanner.raw, scanner.text, scanner.pos, scanner.lnum = inner.raw, Blanks.mask(inner.raw), inner.pos, inner.lnum
   return data, err
 end
 
@@ -200,21 +228,23 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_item(scanner)
   local lnum = scanner.lnum
-  local id = ""
+  -- The id, as it is written: it may be the text too.
+  local name = ""
   if not scanner.text:find("^%-%)", scanner.pos) then
     -- A comment ends an id, whatever brackets are in it.
-    id = scanner.text:match(ID)
-    local comment = id:find(COMMENT)
+    local comment = scanner.text:match(ID):match("%s()%%%%")
     if comment then
-      id, scanner.text = id:sub(1, comment - 1), id:sub(1, comment - 1)
+      scanner.raw, scanner.text = scanner.raw:sub(1, comment - 1), scanner.text:sub(1, comment - 1)
     end
-    scanner.pos = scanner.pos + #id
+    name = scanner.raw:match(ID)
+    scanner.pos = scanner.pos + #name
     -- To Mermaid the class is a part of the id. A `:::` with more than a name after it is text.
-    id = Text.trim(id)
-    id = Text.trim(id:match("^(.-):::[%w_%-]+$") or id)
+    name = Blanks.strip(name)
+    name = Blanks.strip(name:match("^(.-):::[%w_%-]+$") or name)
   end
+  local id = Blanks.spaced(name)
   ---@type string|nil, boolean|nil, mermaid_text.Error|nil
-  local raw, markdown, err = id, false, nil
+  local raw, markdown, err = name, false, nil
   local opened = after_any(scanner.text, scanner.pos, OPENERS)
   if opened then
     scanner.pos = opened
@@ -254,7 +284,7 @@ local function read_item(scanner)
       return nil, errors.at_line(errors.unsupported("an item has no text"), lnum)
     end
   end
-  return { id = id ~= "" and id or raw, text = lines, named = opened ~= nil or label ~= nil, data = data }
+  return { id = id ~= "" and id or Blanks.spaced(raw), text = lines, named = opened ~= nil or label ~= nil, data = data }
 end
 
 ---`value`, one of the metadata, on one line and after `sign`, unless it starts with it.
@@ -281,46 +311,22 @@ local function details(data)
   return #parts > 0 and table.concat(parts, "  ") or nil
 end
 
----`line` with a plain space for each no-break or ideographic space it is indented with or has before a comment, and
----without those at its end: they are white space to Mermaid.
+---`line` with plain spaces for the blanks it is indented with, one for each, and without those at its end.
 ---@param line string
 ---@return string
-local function with_plain_blanks(line)
-  for _, blank in ipairs({ Text.NBSP, IDEOGRAPHIC_SPACE }) do
-    line = line:gsub(blank .. "%%%%", " %%%%")
-  end
-  local last = #line
-  while last > 0 do
-    if line:find("^%s", last) then
-      last = last - 1
-    elseif line:sub(last - #Text.NBSP + 1, last) == Text.NBSP then
-      last = last - #Text.NBSP
-    elseif line:sub(last - #IDEOGRAPHIC_SPACE + 1, last) == IDEOGRAPHIC_SPACE then
-      last = last - #IDEOGRAPHIC_SPACE
-    else
-      break
-    end
-  end
-  line = line:sub(1, last)
-  local indent, pos = 0, 1
-  while true do
-    local after = line:match("^%s()", pos) or line:match("^" .. Text.NBSP .. "()", pos)
-    after = after or line:match("^" .. IDEOGRAPHIC_SPACE .. "()", pos)
-    if not after then
-      return (" "):rep(indent) .. line:sub(pos)
-    end
-    indent, pos = indent + 1, after
-  end
+local function with_plain_indent(line)
+  local text, indent = Blanks.strip(line)
+  return (" "):rep(indent) .. text
 end
 
 ---The ids of the items that may be on `lines`.
----@param lines string[] those that statements start on
+---@param lines string[] those that statements start on, with plain spaces for their blanks
 ---@return table<string, boolean>
 local function find_ids(lines)
   local ids = {}
   for _, line in ipairs(lines) do
     local id = line:gsub(COMMENT, ""):match("^[^%[(){}@:]*")
-    ids[Text.trim(id)] = true
+    ids[util.trim(id)] = true
   end
   return ids
 end
@@ -334,11 +340,13 @@ local function next_statement(scanner)
   local lines = scanner.lines
   while lines[scanner.lnum] do
     local lnum = scanner.lnum
-    local text = Text.trim(lines[lnum])
+    Scan.set_text(scanner, lines[lnum])
+    local text = scanner.text
     local what, after = Source.accessibility(text, 1)
     if what == "block" then
       ---@type integer|nil
       local close = text:find("}", after, true)
+      text = scanner.raw
       while not close do
         lines[lnum] = ""
         lnum = lnum + 1
@@ -352,7 +360,6 @@ local function next_statement(scanner)
     elseif what or text == "" or text:find("^%%%%") or text:find("^:::") or text:find("^::icon%(") then
       scanner.lnum = lnum + 1
     else
-      scanner.text, scanner.pos = text, 1
       return true
     end
   end
@@ -367,7 +374,8 @@ end
 ---@return mermaid_text.Error|nil err
 local function find_names(scanner)
   -- All that may be a class or an id: what is no styling with these is an item.
-  local maybe_classes, maybe_ids = Styling.classes(scanner.lines), find_ids(scanner.lines)
+  local lines = util.split(Blanks.mask(table.concat(scanner.lines, "\n")), "\n")
+  local maybe_classes, maybe_ids = Styling.classes(lines), find_ids(lines)
   ---@type string[]
   local starts = {}
   -- Whether a line that may be styling was no item. No other such line is read then: each may look for its end in all of
@@ -399,16 +407,19 @@ end
 ---Read a kanban board.
 ---@param source string[] its lines, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure what cuts the text an error quotes
+---@param added? table<integer, boolean> the lines that are no part of a text but for the comments, as lua/mermaid_text/source.lua
+---gives them
 ---@return mermaid_text.Kanban|nil
 ---@return mermaid_text.Error|nil err
-function M.parse(source, measure)
+function M.parse(source, measure, added)
   local lines = util.copy(source)
   local lnum = 1
-  while lines[lnum] and Text.trim(lines[lnum]) == "" do
+  while lines[lnum] and Blanks.strip(lines[lnum]) == "" do
     lnum = lnum + 1
   end
-  local header = Text.trim(lines[lnum] or "")
-  local word = header:match("^%S*")
+  local header = lines[lnum] or ""
+  header = header:sub((Blanks.skip(header, 1)))
+  local word = Blanks.mask(header):match("^%S*")
   if not Source.is_keyword(word, { "kanban" }) then
     return nil, errors.cannot_parse(header, measure, lnum)
   end
@@ -419,21 +430,23 @@ function M.parse(source, measure)
   ---@type string[], string[]
   local quoted, metadata = {}, {}
   for index, line in ipairs(lines) do
-    line = with_plain_blanks(line)
+    local inner = with_plain_ends(line)
+    metadata[index] = double_quotes(Text.quote_attributes(inner), inner)
+    line = with_plain_indent(line)
     lines[index], comments[index] = line, line:find("^%s*%%%%") ~= nil
     quoted[index] = Text.quote_attributes(line)
-    metadata[index] = double_quotes(quoted[index], line)
   end
   ---@type mermaid_text.kanban.Scanner
   local scanner = {
     text = "",
+    raw = "",
     pos = 1,
     lnum = lnum,
     measure = measure,
     lines = quoted,
     plain = lines,
     metadata = metadata,
-    comments = comments,
+    left_out = Source.left_out(lines, comments, added),
   }
 
   local classes, ids, name_err = find_names(scanner)
@@ -457,7 +470,7 @@ function M.parse(source, measure)
       break
     end
     if not Styling.applies(scanner.text:gsub(COMMENT, ""), classes, ids) then
-      local indent = #quoted[scanner.lnum]:match("^%s*")
+      local _, indent = Blanks.skip(quoted[scanner.lnum], 1)
       level = level or indent
       if indent < level then
         return fail(scanner, "the item is indented less than the first column")

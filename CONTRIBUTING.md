@@ -56,6 +56,8 @@ returns a table (`mermaid_text.Type`):
 diagram, the one with the keyword included, and an index in it is the line number of an error. Front matter,
 `%%{...}%%` directives, `%%` comments, `accTitle` and `accDescr` are blank there: a parser has no code for them.
 A statement around a directive of several lines is one line, the last of them.
+A type whose texts may go on over several lines leaves the lines of `source.left_out` out of them, by their numbers: they
+are blank in `source.lines`, but were none in the text.
 `source.title` is the title of the front matter, or nil. A type that shows it calls `canvas:title(source.title)` last,
 which puts it above the drawing. A title of several lines, such as one that `Text.wrap()` gave, goes to it as a list in
 one call, never line by line: each call moves all that is drawn. The title counts in a limit on rows or columns.
@@ -67,7 +69,9 @@ When the width is too small, the error is `errors.too_large()` with the width th
 under [Width](README.md#width). Any other type leaves the argument out.
 
 **The parser** starts with the keyword's line, and compares the word with `Source.is_keyword()`, so that the `-beta`
-form passes. It returns errors, made by `lua/mermaid_text/errors.lua`, and never throws one:
+form passes. When the type's grammar in Mermaid has `\s` between words, the parser takes its white space from
+`lua/mermaid_text/blanks.lua`, which has every character of it, and the keyword goes into `BLANK_WORDS` of the source's
+reader. It returns errors, made by `lua/mermaid_text/errors.lua`, and never throws one:
 
 - `errors.not_supported(what, lnum)` for syntax that Mermaid draws and this package does not;
 - `errors.cannot_parse(text, measure, lnum)` for text it does not know, quoted in the message;
