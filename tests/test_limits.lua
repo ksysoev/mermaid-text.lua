@@ -30,6 +30,7 @@ local DEFAULTS = {
   agentflow = { nodes = 100, edges = 100, subgraphs = 50 },
   c4 = { nodes = 100, edges = 100, subgraphs = 50, node_rows = 100 },
   usecase = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
+  treeview = { nodes = 500, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -184,6 +185,8 @@ local CASES = {
   { "usecase", "subgraphs", "usecase\nsystemBoundary a\nA\nend\nsystemBoundary b\nB\nend", 2, "2 subgraphs" },
   { "usecase", "notes", 'usecase\nA\nnote for A "x"\nnote for A "y"', 2, "2 notes" },
   { "usecase", "node_rows", 'usecase\nA\nnote for A "x<br>y"', 2, "2 rows in a note" },
+  { "treeview", "nodes", "treeView\na\n b\n c", 3, "3 nodes" },
+  { "treeview", "columns", "treeView\na\n b ## x", 8, "8 columns" },
 }
 
 for _, case in ipairs(CASES) do

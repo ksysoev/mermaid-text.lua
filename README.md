@@ -14,8 +14,8 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4 and use
-case diagrams are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is
+Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case
+and treeView diagrams are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is
 planned for each.
 
 ## Install
@@ -207,6 +207,8 @@ nil	too_large: too large to draw (more than 100 edges)
 | `usecase` | `subgraphs` | 50 | boundaries that hold something |
 | `usecase` | `notes` | 50 | notes |
 | `usecase` | `node_rows` | 100 | lines of a note, once wrapped |
+| `treeview` | `nodes` | 500 | entries |
+| `treeview` | `columns` | 700 | columns of the drawing; each level of the tree takes four |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.
