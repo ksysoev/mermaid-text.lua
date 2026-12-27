@@ -52,6 +52,8 @@ local CLOSERS = { "^%(%-()", "^%(%(()", "^%)%)()", "^}}()", "^%(()", "^%)()", "^
 local ID = "^[^%[%](){}@]*"
 -- What an unquoted text in brackets may not have.
 local TEXT = "^[^%](){}]*"
+-- Classes after the brackets or the metadata of an item.
+local CLASSES = "^%s*:::[^%[%](){}@:]*()"
 
 ---The position after the first of `patterns` that `text` has at `pos`.
 ---@param text string
@@ -151,11 +153,10 @@ local function read_item(scanner)
   local id = ""
   if not scanner.text:find("^%-%)", scanner.pos) then
     id = scanner.text:match(ID, scanner.pos)
-    -- A class after an id without brackets.
-    local class = id:find(":::", 1, true)
-    id = class and id:sub(1, class - 1) or id
     scanner.pos = scanner.pos + #id
+    -- To Mermaid the class is a part of the id. A `:::` with more than a name after it is text.
     id = Text.trim(id)
+    id = Text.trim(id:match("^(.-):::[%w_%-]+$") or id)
   end
   ---@type string|nil, mermaid_text.Error|nil
   local raw, err = id, nil
@@ -176,13 +177,15 @@ local function read_item(scanner)
   if not lines then
     return nil, err
   end
+  scanner.pos = scanner.text:match(CLASSES, scanner.pos) or scanner.pos
   local data
   data, err = Metadata.read(scanner)
   if not data then
     return nil, err
   end
+  scanner.pos = scanner.text:match(CLASSES, scanner.pos) or scanner.pos
   local rest = Text.trim(scanner.text:sub(scanner.pos))
-  if rest ~= "" and not rest:find("^:::") and not rest:find("^::icon%([^)]*%)$") then
+  if rest ~= "" and not rest:find("^::icon%([^)]*%)$") then
     return cannot_parse(scanner)
   end
 

@@ -59,6 +59,17 @@ local READS = {
   { "other metadata", "a@{ ticket: 1 }\n b@{ icon: c, shape: rect, due: 'd, e' }", { { "a", "b" } } },
   { "classes and icons", "a\n:::x y\n b\n ::icon(mdi:c)\n c[d]:::x\n e:::x", { { "a", "b", "d", "e" } } },
   {
+    "classes before brackets and metadata",
+    "a\n b:::x[c]\n d:::x@{ ticket: 1 }\n e[f]:::x y@{\n  ticket: 2\n }\n g[h]@{ ticket: 3 }:::x",
+    { { "a", "c", "d|#1", "f|#2", "h|#3" } },
+  },
+  { "colons that give no class", "a\n fix a:::b scoping\n b:::", { { "a", "fix a:::b scoping", "b:::" } } },
+  {
+    "percent signs in quoted metadata",
+    "a\n b@{\n  label: '50 %% off'\n  assigned: \"c %% d\" %% e\n }\n it's f %% g",
+    { { "a", "50 %% off|@c %% d", "it's f" } },
+  },
+  {
     "styling statements",
     'classDef x fill:#f00\na\n b\nstyle b fill:#f00\nclass b x\nclick b "https://x.y"\nclick b href "z"',
     { { "a", "b" } },
@@ -107,6 +118,7 @@ local REFUSES = {
   { "a text after a quoted one", 'a["b" c]', "syntax", 'line 2: cannot parse ""b" c]"' },
   { "brackets in a text", "a[b [c]]", "syntax", 'line 2: cannot parse "]"' },
   { "a text after the brackets", "a[b] c", "syntax", 'line 2: cannot parse " c"' },
+  { "brackets after a class", "a[b]:::x[c]", "syntax", 'line 2: cannot parse "[c]"' },
   { "metadata without an item", "@{ ticket: 1 }", "syntax", 'line 2: cannot parse "@{ ticket: 1 }"' },
   { "metadata that is not closed", "a@{ ticket: 1\nb", "syntax", "line 2: `@{` is not closed" },
   { "a shape that is none", "a@{ shape: Rect }", "syntax", 'line 2: "Rect" is no node shape' },
