@@ -10,7 +10,8 @@ local M = {}
 
 ---`unsupported`: Mermaid knows the diagram type or the syntax, this package does not draw it yet. Also
 ---any word that names no diagram type.
----`syntax`: the source cannot be parsed, or has nothing to draw.
+---`syntax`: the source cannot be parsed, or has nothing to draw. Mostly a mistake in it, but Mermaid syntax
+---that a parser here does not recognize gives it too.
 ---`too_large`: a size limit is exceeded.
 ---`glyph_width`: the box characters are not one cell wide.
 ---`internal`: a bug in a parser or a layout.

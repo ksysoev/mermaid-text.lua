@@ -49,7 +49,7 @@ fit to show to a user, and a `kind`:
 | `kind` | When |
 | --- | --- |
 | `"unsupported"` | Mermaid knows the diagram type or the syntax, but it is not drawn yet; also any unknown type |
-| `"syntax"` | The source cannot be parsed, or has nothing to draw |
+| `"syntax"` | The source cannot be parsed, or has nothing to draw; Mermaid syntax the parser does not recognize gives this too |
 | `"too_large"` | The diagram exceeds a size limit |
 | `"glyph_width"` | The box characters are not one cell wide, as with Neovim's `'ambiwidth'` set to `double` |
 | `"internal"` | A bug in a parser or a layout; `detail` has the original error and its traceback, to log |

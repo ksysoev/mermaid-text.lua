@@ -176,10 +176,13 @@ end
 
 ---The error for a statement that is no sequence diagram syntax this package knows.
 ---@param state mermaid_text.sequence.State
+---@param known? boolean the statement is one Mermaid draws: `unsupported`, not `syntax`
 ---@return nil
 ---@return mermaid_text.Error
-local function cannot_parse(state)
-  return fail(state, ('cannot parse "%s"'):format(clip(state.statement)))
+local function cannot_parse(state, known)
+  local message = ('cannot parse "%s"'):format(clip(state.statement))
+  local err = known and errors.unsupported(message) or errors.syntax(message)
+  return nil, errors.at_line(err, state.lnum)
 end
 
 local NBSP = Text.NBSP
@@ -290,7 +293,8 @@ local function declaration(actor)
     local id, alias = rest:match("^(.-)%s+[aA][sS]%s+(.+)$")
     id = trim(id or rest)
     if not is_id(id) then
-      return cannot_parse(state)
+      -- With a type (`A@{ "type": "database" }`), Mermaid draws it.
+      return cannot_parse(state, id:find("^[^@{}]+@{.*}$") ~= nil)
     end
     local known = state.by_id[id] ~= nil
     local declared = participant(state, id)

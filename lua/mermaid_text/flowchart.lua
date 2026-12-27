@@ -36,6 +36,10 @@ M.KEYWORDS = { "flowchart", "graph" }
 ---@type table<string, mermaid_text.Direction>
 local DIRECTIONS = { TD = "TB", TB = "TB", BT = "BT", LR = "LR", RL = "RL" }
 
+---Mermaid's other names of the directions, which this package does not read.
+---@type table<string, boolean>
+local OTHER_DIRECTIONS = { [">"] = true, ["<"] = true, ["^"] = true, v = true }
+
 ---Statements that are not nodes and links and that this package does not read, and what to call them in
 ---an error.
 ---@type table<string, string>
@@ -150,10 +154,13 @@ end
 
 ---The error for text that is no flowchart syntax this package knows, from the scanner's position on.
 ---@param scanner mermaid_text.flowchart.Scanner
+---@param known? boolean the text is a construct Mermaid draws: `unsupported`, not `syntax`
 ---@return nil
 ---@return mermaid_text.Error
-local function cannot_parse(scanner)
-  return fail(scanner, ('cannot parse "%s"'):format(clip(scanner.text:sub(scanner.pos))))
+local function cannot_parse(scanner, known)
+  local message = ('cannot parse "%s"'):format(clip(scanner.text:sub(scanner.pos)))
+  local err = known and errors.unsupported(message) or errors.syntax(message)
+  return nil, errors.at_line(err, scanner.lnum)
 end
 
 ---@param scanner mermaid_text.flowchart.Scanner
@@ -359,6 +366,7 @@ end
 ---@param line mermaid_text.Line
 ---@return mermaid_text.flowchart.Link|nil link without its tail; nil when it does not parse
 ---@return mermaid_text.Error|nil err
+---@return boolean|nil blank whether it does not parse for its text, which is blank but not empty
 local function read_inner_label(scanner, line)
   local text = scanner.text
   skip_spaces(scanner)
@@ -395,7 +403,7 @@ local function read_inner_label(scanner, line)
   end
   local label = label_lines(raw)
   if not label then
-    return nil
+    return nil, nil, raw ~= ""
   end
   scanner.pos = head and stop + 1 or stop
   return { line = line, head = head, length = link_length(line, #run, head), label = label }
@@ -444,10 +452,13 @@ local function read_link(scanner)
   end
   ---@type mermaid_text.flowchart.Link|nil
   local link
+  -- Whether the link has a text without a line to draw, which Mermaid accepts: `A -->| | B`.
+  ---@type boolean|nil
+  local blank
   if opener then
     scanner.pos = stop
     local err
-    link, err = read_inner_label(scanner, opener)
+    link, err, blank = read_inner_label(scanner, opener)
     if err then
       return nil, err
     end
@@ -464,13 +475,14 @@ local function read_link(scanner)
       link.label = raw and label_lines(raw)
       if not link.label then
         link = nil
+        blank = raw ~= nil and raw ~= ""
       end
     end
   end
   if not link or (tail and tail ~= link.head) then
-    -- A head only at the start of a link, or another one than at its end.
+    -- A head only at the start of a link, or another one than at its end: Mermaid draws these links.
     scanner.pos = start
-    return cannot_parse(scanner)
+    return cannot_parse(scanner, link ~= nil or blank)
   end
   link.tail = tail
   skip_spaces(scanner)
@@ -722,7 +734,9 @@ local function read_header(scanner)
     return "TB"
   end
   if not DIRECTIONS[direction] then
-    return fail(scanner, ('unknown direction "%s"'):format(clip(direction)))
+    local message = ('unknown direction "%s"'):format(clip(direction))
+    local err = OTHER_DIRECTIONS[direction] and errors.unsupported(message) or errors.syntax(message)
+    return nil, errors.at_line(err, scanner.lnum)
   end
   scanner.pos = after
   skip_spaces(scanner)

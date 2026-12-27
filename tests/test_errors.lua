@@ -34,8 +34,8 @@ local T = MiniTest.new_set({
   },
 })
 
--- { name, source, kind }. For flowcharts, `unsupported` and `syntax` follow Mermaid's own parser: it accepts the
--- ones, and rejects the others.
+-- { name, source, kind }. Mermaid's own parser accepts the `unsupported` ones and rejects the `syntax` ones, but for
+-- the diagrams with nothing to draw.
 local KINDS = {
   { "a flowchart with an invisible link", "graph TD\nA ~~~ B", "unsupported" },
   { "a flowchart with parallel edges", "graph TD\nA --> B\nA --- B", "unsupported" },
@@ -54,6 +54,14 @@ local KINDS = {
   { "a link the layout cannot end", "graph TD\nsubgraph S\na\nb\nend\na --> x --> b\nx --> S", "unsupported" },
   { "a flowchart that does not parse", "graph TD\nA -->", "syntax" },
   { "an unknown direction", "graph XX\nA", "syntax" },
+  { "a direction by its sign", "graph >\nA --> B", "unsupported" },
+  { "a direction by its letter", "graph v\nA --> B", "unsupported" },
+  { "a link with a head only at its start", "graph TD\nA <--- B", "unsupported" },
+  { "a link with two different heads", "graph TD\nA x--> B", "unsupported" },
+  { "a blank text between bars", "graph TD\nA -->| | B", "unsupported" },
+  { "no text between bars", "graph TD\nA -->|| B", "syntax" },
+  { "a blank quoted text in a link", 'graph TD\nA -- " " --> B', "unsupported" },
+  { "no text in a link", "graph TD\nA --  --> B", "syntax" },
   { "a subgraph that is not closed", "graph TD\nsubgraph one\na", "syntax" },
   { "an end without a subgraph", "graph TD\na\nend", "syntax" },
   { "a flowchart without nodes", "graph TD", "syntax" },
@@ -65,6 +73,8 @@ local KINDS = {
   { "a flowchart of too long links", "graph TD\nA " .. ("-"):rep(200) .. "> B", "too_large" },
   { "a sequence diagram with a participant box", "sequenceDiagram\nbox Aqua\nA->>B: x\nend", "unsupported" },
   { "a sequence diagram that does not parse", "sequenceDiagram\nA ? B", "syntax" },
+  { "a participant with a type", 'sequenceDiagram\nparticipant A@{ "type": "database" }', "unsupported" },
+  { "a participant without a name", "sequenceDiagram\nparticipant", "syntax" },
   { "a participant that is not active", "sequenceDiagram\ndeactivate A", "syntax" },
   { "a block that is not closed", "sequenceDiagram\nloop\nA->>B: x", "syntax" },
   { "a sequence diagram without participants", "sequenceDiagram", "syntax" },

@@ -151,8 +151,8 @@ Made on 2026-12-26.
 
 1. **Distribution:** each plugin copies in a pinned release, under its own module prefix. LuaRocks serves everyone else.
 2. **Git history:** imported from rubric with `git filter-repo`, since the layout's reasons are in its commits.
-3. **Errors:** `err` is a table with a `kind` and a `message`, so hosts need not match on text. **Done.** What Mermaid
-   itself accepts is `unsupported`, what it rejects is `syntax`.
+3. **Errors:** `err` is a table with a `kind` and a `message`, so hosts need not match on text. **Done.** A
+   construct the parser recognizes and Mermaid accepts is `unsupported`; what cannot be parsed is `syntax`.
 4. **duet:** this package draws by default, and a program set in `diagrams.cmd` wins over it. duet no longer picks up
    `mmdflux` or `mermaid-ascii` from `PATH` by itself: the same diagram then looks the same on every machine.
 5. **Lua versions:** 5.1, LuaJIT and 5.4 from 0.1.0. The trial above needed one small fix for 5.4, and CI keeps it so.
