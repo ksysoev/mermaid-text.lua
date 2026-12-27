@@ -5,6 +5,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 
 ## Unreleased
 
+- Draws entity relationship diagrams (`erDiagram`), with the limits `nodes`, `edges` and `node_rows` in
+  `opts.limits.er`.
 - Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in
   `opts.limits.requirement`.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.

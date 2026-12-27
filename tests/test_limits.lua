@@ -23,6 +23,7 @@ local DEFAULTS = {
     columns = 700,
   },
   requirement = { nodes = 100, edges = 100, node_rows = 100 },
+  er = { nodes = 100, edges = 100, node_rows = 100 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -66,6 +67,9 @@ end
 -- Three elements in a line.
 local ELEMENTS = "requirementDiagram\nelement a {\n}\nelement b {\n}\nelement c {\n}\n"
 
+-- Three relationships of two entities.
+local ER_PAIR = "erDiagram\na ||--|| b : x\na ||--|| b : y\na ||--|| b : z"
+
 T["opts.limits"] = MiniTest.new_set()
 
 -- { type, limit, a diagram that needs `needs` of it, the message when that is too much }
@@ -105,6 +109,10 @@ local CASES = {
     3,
     "3 rows in a node",
   },
+  { "er", "nodes", "erDiagram\na\nb\nc", 3, "3 nodes, 0 edges" },
+  { "er", "nodes", ER_PAIR, 3, "links 3 ranks longer than the shortest" },
+  { "er", "edges", ER_PAIR, 3, "more than 2 edges" },
+  { "er", "node_rows", 'erDiagram\na {\nint x\nint y "1<br>2"\n}', 3, "3 rows in a node" },
 }
 
 for _, case in ipairs(CASES) do
