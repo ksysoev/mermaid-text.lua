@@ -37,18 +37,21 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
          title)                      requirement  graph    layout
                                      er           graph    layout
                                      sequence              sequence_layout
+                                     architecture          architecture_layout
 ```
 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/architecture.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `requirement.lua`, `er.lua` | new | Parsers of requirement and ER diagrams, to the model of a flowchart |
+| `architecture.lua` | new | Parser of architecture diagrams, to a model of its own: groups, nodes, and edges between sides of nodes |
 | `graph.lua` | same | Model of a flowchart, a requirement diagram and an ER diagram: nodes, with or without compartments, edges with a head and a text at each end, and subgraphs, which may be lanes |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
+| `architecture_grid.lua`, `architecture_routes.lua`, `architecture_layout.lua` | new | Layout of architecture diagrams: the cells of the nodes on a grid, the ways of the edges between them, and the canvas |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
 | `errors.lua` | new | Why a diagram is not drawn: the kinds and their messages |
 | `text.lua` | same | Labels: `<br>`, entity codes, trimming |
@@ -59,6 +62,11 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 A diagram type is keywords, limits, a parser and a layout, declared by its module in `types/`. Adding one adds modules
 and a line in the table of types; the rest of `init.lua`, the source's reader and the canvas know no type.
 [CONTRIBUTING](https://github.com/ksysoev/mermaid-text.lua/blob/main/CONTRIBUTING.md#adding-a-diagram-type) has the steps.
+
+**Architecture diagrams have a layout of their own.** `layout.lua` has one direction for all edges, and so two sides of a
+box that edges use. An edge of an architecture diagram names the sides it is at, any of four, so `a:R -- L:b` and
+`a:B -- T:c` in one diagram ask for a row and a column at once. Its layout takes the sides as constraints on a grid, drops
+those that contradict earlier ones, and finds each edge the shortest way through the lanes and channels of the grid.
 
 ## API
 
@@ -176,7 +184,7 @@ they cannot wait.
 After 0.1.0 the package learns the other diagram types of Mermaid, in this order:
 
 1. State, class and ER (drawn) diagrams.
-2. The rest of the graph family: requirement (drawn), C4, use case, swimlanes, agentflow, architecture, block.
+2. The rest of the graph family: requirement (drawn), C4, use case, swimlanes, agentflow, architecture (drawn), block.
 3. Trees, lists and lanes, from mindmaps to ZenUML.
 4. Charts. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such as percent bars.
 

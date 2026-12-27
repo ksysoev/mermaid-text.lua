@@ -6,6 +6,7 @@
 
 local MiniTest = require("mini.test")
 
+local architecture_check = require("tests.architecture_check")
 local check = require("tests.check")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
@@ -24,6 +25,9 @@ local eq = MiniTest.expect.equality
 ---What else must hold for a drawn example, by type.
 ---@type table<string, fun(source: string)>
 local CHECKS = {
+  architecture = function(source)
+    eq(architecture_check.problem(source), nil)
+  end,
   -- The invariants of tests/check.lua.
   flowchart = function(source)
     local graph = assert(flowchart.parse(assert(read(source, neovim)).lines, neovim))

@@ -6,8 +6,8 @@
 --
 -- The examples are those of Mermaid's documentation (https://mermaid.js.org/syntax/flowchart.html,
 -- https://mermaid.js.org/syntax/sequenceDiagram.html, https://mermaid.js.org/syntax/requirementDiagram.html,
--- https://mermaid.js.org/syntax/entityRelationshipDiagram.html and https://mermaid.js.org/syntax/swimlanes.html,
--- MIT) that use only syntax this package draws. They
+-- https://mermaid.js.org/syntax/entityRelationshipDiagram.html, https://mermaid.js.org/syntax/swimlanes.html and
+-- https://mermaid.js.org/syntax/architecture.html, MIT) that use only syntax this package draws. They
 -- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
 -- code block. The other diagrams are our own.
 
@@ -3653,6 +3653,391 @@ swimlane RL
 │                         └─┘              │
 │                                          │
 └──────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "architecture example 1",
+    docs = { type = "architecture", example = 1 },
+    source = [[
+architecture
+    group api(cloud)[API]
+
+    service db(database)[Database] in api
+    service disk1(disk)[Storage] in api
+    service disk2(disk)[Storage] in api
+    service server(server)[Server] in api
+
+    db:L -- R:server
+    disk1:T -- B:server
+    disk2:T -- B:db
+]],
+    drawing = [[
+┌─ API ─────────────────────────┐
+│                               │
+│                ╭────────────╮ │
+│ ┌──────────┐   ├────────────┤ │
+│ │  Server  ├───┤  Database  │ │
+│ │ (server) │   │ (database) │ │
+│ └────┬─────┘   ╰─────┬──────╯ │
+│      │               │        │
+│      │               │        │
+│ ┌────┴────┐     ┌────┴────┐   │
+│ │ Storage │     │ Storage │   │
+│ │ (disk)  │     │ (disk)  │   │
+│ └─────────┘     └─────────┘   │
+│                               │
+└───────────────────────────────┘
+]],
+  },
+  {
+    name = "architecture example 2",
+    docs = { type = "architecture", example = 2 },
+    source = [[
+architecture
+    group api(cloud)[API]
+    service db1(database)[DB1] in api
+    service db2(database)[DB2] in api
+    service db3(database)[DB3] in api
+    service mcp(server)[MCP] in api
+    db1:R --> L:mcp
+    db2:R --> L:mcp
+    db3:R --> L:mcp
+    align column db1 db2 db3
+]],
+    drawing = [[
+┌─ API ─────────────────────────────┐
+│                                   │
+│ ╭────────────╮                    │
+│ ├────────────┤                    │
+│ │    DB1     ├──┐                 │
+│ │ (database) │  │                 │
+│ ╰────────────╯  │                 │
+│                 │                 │
+│ ╭────────────╮  │    ┌──────────┐ │
+│ ├────────────┤  └───►│   MCP    │ │
+│ │    DB2     ├──────►│ (server) │ │
+│ │ (database) │    ┌─►│          │ │
+│ ╰────────────╯    │  └──────────┘ │
+│                   │               │
+│ ╭────────────╮    │               │
+│ ├────────────┤    │               │
+│ │    DB3     ├────┘               │
+│ │ (database) │                    │
+│ ╰────────────╯                    │
+│                                   │
+└───────────────────────────────────┘
+]],
+  },
+  {
+    name = "architecture example 3",
+    docs = { type = "architecture", example = 3 },
+    source = [[
+architecture
+    service src1(server)[Source 1]
+    service src2(server)[Source 2]
+    service src3(server)[Source 3]
+    service proc(server)[Processor]
+    src1:B --> T:proc
+    src2:B --> T:proc
+    src3:B --> T:proc
+    align row src1 src2 src3
+]],
+    drawing = [[
+┌──────────┐    ┌──────────┐   ┌──────────┐
+│ Source 1 │    │ Source 2 │   │ Source 3 │
+│ (server) │    │ (server) │   │ (server) │
+└────┬─────┘    └────┬─────┘   └────┬─────┘
+     │               │              │
+     └─────────────┐ │              │
+                   │ │ ┌────────────┘
+                   ▼ ▼ ▼
+               ┌───────────┐
+               │ Processor │
+               │ (server)  │
+               └───────────┘
+]],
+  },
+  {
+    name = "architecture example 4",
+    docs = { type = "architecture", example = 4 },
+    source = [[
+architecture
+    group sources(cloud)[Sources]
+        service src_a(server)[Source A] in sources
+        service src_b(server)[Source B] in sources
+        service src_c(server)[Source C] in sources
+
+    group storage(database)[Storage]
+        service db_one(database)[DB One] in storage
+        service db_two(database)[DB Two] in storage
+        service db_three(database)[DB Three] in storage
+
+    group output(disk)[Output]
+        service brief(disk)[Brief] in output
+        service analyst(server)[Analyst] in output
+        service delivery(cloud)[Delivery] in output
+
+    src_a:B --> T:db_one
+    src_b:B --> T:db_two
+    src_c:B --> T:db_three
+    db_two:B --> T:brief
+    brief:R --> L:analyst
+    analyst:R --> L:delivery
+
+    align row src_a src_b src_c
+    align row db_one db_two db_three
+    align row brief analyst delivery
+
+    align column src_a db_one
+    align column src_b db_two brief
+    align column src_c db_three
+]],
+    drawing = [[
+┌─ Sources ──────────────────────────────────────────┐
+│                                                    │
+│  ┌──────────┐       ┌──────────┐     ┌──────────┐  │
+│  │ Source A │       │ Source B │     │ Source C │  │
+│  │ (server) │       │ (server) │     │ (server) │  │
+│  └────┬─────┘       └────┬─────┘     └────┬─────┘  │
+│       │                  │                │        │
+└───────│──────────────────│────────────────│────────┘
+        │                  │                │
+        │                  │                │
+┌───────│─ Storage ────────│────────────────│────────┐
+│       ▼                  ▼                ▼        │
+│ ╭────────────╮     ╭────────────╮   ╭────────────╮ │
+│ ├────────────┤     ├────────────┤   ├────────────┤ │
+│ │   DB One   │     │   DB Two   │   │  DB Three  │ │
+│ │ (database) │     │ (database) │   │ (database) │ │
+│ ╰────────────╯     ╰─────┬──────╯   ╰────────────╯ │
+│                          │                         │
+└──────────────────────────│─────────────────────────┘
+                           │
+                           │
+                   ┌───────│─ Output ─────────────────────────────────┐
+                   │       ▼                                          │
+                   │   ┌────────┐      ┌──────────┐      ┌──────────┐ │
+                   │   │ Brief  ├─────►│ Analyst  ├─────►│ Delivery │ │
+                   │   │ (disk) │      │ (server) │      │ (cloud)  │ │
+                   │   └────────┘      └──────────┘      └──────────┘ │
+                   │                                                  │
+                   └──────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "architecture example 5",
+    docs = { type = "architecture", example = 5 },
+    source = [[
+architecture
+    service left_disk(disk)[Disk]
+    service top_disk(disk)[Disk]
+    service bottom_disk(disk)[Disk]
+    service top_gateway(internet)[Gateway]
+    service bottom_gateway(internet)[Gateway]
+    junction junctionCenter
+    junction junctionRight
+
+    left_disk:R -- L:junctionCenter
+    top_disk:B -- T:junctionCenter
+    bottom_disk:T -- B:junctionCenter
+    junctionCenter:R -- L:junctionRight
+    top_gateway:B -- T:junctionRight
+    bottom_gateway:T -- B:junctionRight
+]],
+    drawing = [[
+             ┌────────┐   ┌────────────┐
+             │  Disk  │   │  Gateway   │
+             │ (disk) │   │ (internet) │
+             └───┬────┘   └─────┬──────┘
+                 │              │
+                 │              │
+┌────────┐       │              │
+│  Disk  ├───────┼──────────────┤
+│ (disk) │       │              │
+└────────┘       │              │
+                 │              │
+                 │              │
+             ┌───┴────┐   ┌─────┴──────┐
+             │  Disk  │   │  Gateway   │
+             │ (disk) │   │ (internet) │
+             └────────┘   └────────────┘
+]],
+  },
+  {
+    name = "architecture example 6",
+    docs = { type = "architecture", example = 6 },
+    source = [[
+---
+config:
+  architecture:
+    randomize: true
+---
+architecture
+    group api(cloud)[API]
+    service db(database)[Database] in api
+    service server(server)[Server] in api
+    db:R --> L:server
+]],
+    drawing = [[
+┌─ API ─────────────────────────┐
+│                               │
+│ ╭────────────╮                │
+│ ├────────────┤   ┌──────────┐ │
+│ │  Database  ├──►│  Server  │ │
+│ │ (database) │   │ (server) │ │
+│ ╰────────────╯   └──────────┘ │
+│                               │
+└───────────────────────────────┘
+]],
+  },
+  {
+    name = "architecture example 7",
+    docs = { type = "architecture", example = 7 },
+    source = [[
+---
+config:
+  architecture:
+    idealEdgeLengthMultiplier: 3
+---
+architecture
+    service a(server)[A]
+    service b(server)[B]
+    service c(server)[C]
+    a:R --> L:b
+    b:R --> L:c
+]],
+    drawing = [[
+┌──────────┐   ┌──────────┐   ┌──────────┐
+│    A     ├──►│    B     ├──►│    C     │
+│ (server) │   │ (server) │   │ (server) │
+└──────────┘   └──────────┘   └──────────┘
+]],
+  },
+  {
+    name = "architecture example 8",
+    docs = { type = "architecture", example = 8 },
+    source = [[
+architecture
+    group api(logos:aws-lambda)[API]
+
+    service db(logos:aws-aurora)[Database] in api
+    service disk1(logos:aws-glacier)[Storage] in api
+    service disk2(logos:aws-s3)[Storage] in api
+    service server(logos:aws-ec2)[Server] in api
+
+    db:L -- R:server
+    disk1:T -- B:server
+    disk2:T -- B:db
+]],
+    drawing = [[
+┌─ API ──────────────────────┐
+│                            │
+│  ┌────────┐   ┌──────────┐ │
+│  │ Server ├───┤ Database │ │
+│  └───┬────┘   └────┬─────┘ │
+│      │             │       │
+│      │             │       │
+│ ┌────┴────┐   ┌────┴────┐  │
+│ │ Storage │   │ Storage │  │
+│ └─────────┘   └─────────┘  │
+│                            │
+└────────────────────────────┘
+]],
+  },
+  {
+    name = "architecture groups in a group, edges at their frames",
+    source = [[
+architecture-beta
+    group vpc(cloud)[VPC]
+    group public(cloud)[Public subnet] in vpc
+    group private(cloud)[Private subnet] in vpc
+    service user(internet)[User]
+    service lb(server)[Load balancer] in public
+    service web(server)[Web] in private
+    service db(database)[Orders] in private
+    user:R -[https]-> L:lb
+    lb{group}:R <--> L:web{group}
+    web:B --> T:db
+    user:B --> L:db{group}
+]],
+    drawing = [[
+                           ┌─ VPC ────────────────────────────────────────┐
+                           │                                              │
+                           │ ┌─ Public subnet ───┐   ┌─ Private subnet ─┐ │
+                           │ │                   │   │                  │ │
+┌────────────┐             │ │ ┌───────────────┐ │   │   ┌──────────┐   │ │
+│    User    ├─── https ──────►│ Load balancer │ │◄─►│   │   Web    │   │ │
+│ (internet) │             │ │ │   (server)    │ │   │   │ (server) │   │ │
+└─────┬──────┘             │ │ └───────────────┘ │   │   └────┬─────┘   │ │
+      │                    │ │                   │   │        │         │ │
+      │                    │ └───────────────────┘   │        │         │ │
+      │                    │                         │        │         │ │
+      │                    │                         │        ▼         │ │
+      │                    │                         │  ╭────────────╮  │ │
+      │                    │                         │  ├────────────┤  │ │
+      └─────────────────────────────────────────────►│  │   Orders   │  │ │
+                           │                         │  │ (database) │  │ │
+                           │                         │  ╰────────────╯  │ │
+                           │                         │                  │ │
+                           │                         └──────────────────┘ │
+                           │                                              │
+                           └──────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "architecture junction with four edges and heads",
+    source = [[
+architecture
+    service gw(internet)[Gateway]
+    service orders[Orders]
+    service billing[Billing]
+    service users[Users]
+    junction center
+    gw:R -- L:center
+    orders:B <-- T:center
+    center:R -[invoices]-> L:billing
+    center:B --> T:users
+]],
+    drawing = [[
+                 ┌────────┐
+                 │ Orders │
+                 └────────┘
+                     ▲
+                     │
+                     │
+┌────────────┐       │                     ┌─────────┐
+│  Gateway   ├───────┼──────── invoices ──►│ Billing │
+│ (internet) │       │                     └─────────┘
+└────────────┘       │
+                     │
+                     │
+                     ▼
+                 ┌───────┐
+                 │ Users │
+                 └───────┘
+]],
+  },
+  {
+    name = "architecture sides that contradict each other",
+    source = [[
+architecture
+    service a[A]
+    service b[B]
+    service c[C]
+    a:R --> L:b
+    b:R --> L:c
+    c:R --> L:a
+    a:L -- R:b
+]],
+    drawing = [[
+  ┌─────────────────┐
+  │                 │
+  │  ┌───┐   ┌───┐  │  ┌───┐
+  └──┤ A ├──►│ B ├──┘  │ C ├──┐
+┌───►│   │   │   ├────►│   │  │
+│    └───┘   └───┘     └───┘  │
+│                             │
+└─────────────────────────────┘
 ]],
   },
 }

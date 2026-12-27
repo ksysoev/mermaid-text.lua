@@ -14,7 +14,7 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence, entity relationship (ER), requirement and swimlane diagrams are drawn today. The
+Flowcharts, sequence, entity relationship (ER), requirement, swimlane and architecture diagrams are drawn today. The
 [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
@@ -184,6 +184,11 @@ nil	too_large: too large to draw (more than 100 edges)
 | `er` | `nodes` | 100 | entities; also the relationships with a label between two different ones |
 | `er` | `edges` | 100 | relationships; one written twice alike is drawn once |
 | `er` | `node_rows` | 100 | rows of the attributes in one box |
+| `architecture` | `nodes` | 100 | services and junctions |
+| `architecture` | `edges` | 100 | edges |
+| `architecture` | `groups` | 50 | groups |
+| `architecture` | `aligned` | 200 | members of all `align` statements together |
+| `architecture` | `node_rows` | 100 | lines in the box of one service, its icon's included |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

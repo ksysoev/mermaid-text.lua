@@ -25,6 +25,7 @@ local DEFAULTS = {
   requirement = { nodes = 100, edges = 100, node_rows = 100 },
   swimlane = { nodes = 100, edges = 100, subgraphs = 50 },
   er = { nodes = 100, edges = 100, node_rows = 100 },
+  architecture = { nodes = 100, edges = 100, groups = 50, aligned = 200, node_rows = 100 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -123,6 +124,23 @@ local CASES = {
   { "er", "nodes", "erDiagram\na\nb\nc", 3, "3 nodes, 0 edges" },
   { "er", "nodes", ER_PAIR, 3, "links 3 ranks longer than the shortest" },
   { "er", "edges", ER_PAIR, 3, "more than 2 edges" },
+  { "architecture", "nodes", "architecture\nservice a\nservice b\njunction c", 3, "3 nodes, 0 edges" },
+  {
+    "architecture",
+    "edges",
+    "architecture\nservice a\nservice b\na:R -- L:b\na:T -- T:b\na:B -- B:b",
+    3,
+    "2 nodes, 3 edges",
+  },
+  { "architecture", "groups", "architecture\ngroup a\ngroup b in a", 2, "2 groups" },
+  {
+    "architecture",
+    "aligned",
+    "architecture\nservice a\nservice b\nservice c\nalign row a b\nalign column b c",
+    4,
+    "4 aligned nodes",
+  },
+  { "architecture", "node_rows", "architecture\nservice a(server)[1<br>2]", 3, "3 rows in a node" },
   { "er", "node_rows", 'erDiagram\na {\nint x\nint y "1<br>2"\n}', 3, "3 rows in a node" },
 }
 
