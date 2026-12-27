@@ -303,13 +303,28 @@ local function after_comment(text, pos)
   return text:find("\n", pos, true) or #text + 1
 end
 
+---The position of the first character at `pos` or after it that is no white space, on the same line. Around the value
+---no-break spaces are white space, as in the other types.
+---@param text string
+---@param pos integer
+---@return integer
+local function skip_blanks(text, pos)
+  while true do
+    pos = text:match("^[ \t\r\v\f]*()", pos) --[[@as integer]]
+    if text:sub(pos, pos + #Text.NBSP - 1) ~= Text.NBSP then
+      return pos
+    end
+    pos = pos + #Text.NBSP
+  end
+end
+
 ---Move `state` to the next statement or value: over white space, comments, directives, and the texts for screen readers.
 ---@param state mermaid_text.json.State
 ---@return mermaid_text.Error|nil err
 local function skip_to_statement(state)
   local text = state.text
   while true do
-    state.pos = text:match("^%s*()", state.pos) --[[@as integer]]
+    state.pos = Text.skip_blanks(text, state.pos)
     local after = after_comment(text, state.pos)
     if not after then
       local word, sign, sign_pos = text:match("^(%a+)[ \t]*([:{])()", state.pos)
@@ -337,7 +352,7 @@ end
 local function check_line_end(state, what)
   local text = state.text
   while true do
-    state.pos = text:match("^[ \t\r\v\f]*()", state.pos) --[[@as integer]]
+    state.pos = skip_blanks(text, state.pos)
     local after = after_comment(text, state.pos)
     if not after then
       break
@@ -440,7 +455,7 @@ local function read_statement(state, folds)
   end
   local word, after = text:match("^(%a+)()%f[^%w_%-]", state.pos)
   if word == "direction" then
-    state.pos = text:match("^[ \t]*()", after) --[[@as integer]]
+    state.pos = skip_blanks(text, after)
     local direction = text:match("^%a+%f[^%w_%-]", state.pos)
     if not DIRECTIONS[direction] then
       return false, expected(state, "`TB`, `TD`, `BT`, `LR` or `RL` after `direction`")
@@ -501,7 +516,7 @@ function M.parse(lines, measure)
   -- Without the no-break spaces around the keyword.
   local below = table.concat(lines, "\n", lnum + 1)
   ---@type mermaid_text.json.State
-  local state = { text = util.trim(header .. "\n" .. below), pos = #word + 1, lnum = lnum, measure = measure }
+  local state = { text = Text.trim(header .. "\n" .. below), pos = #word + 1, lnum = lnum, measure = measure }
   local err = check_line_end(state, "`" .. word .. "`")
   if err then
     return nil, err
