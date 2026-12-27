@@ -9,10 +9,10 @@
 -- https://mermaid.js.org/syntax/requirementDiagram.html,
 -- https://mermaid.js.org/syntax/classDiagram.html, https://mermaid.js.org/syntax/entityRelationshipDiagram.html,
 -- https://mermaid.js.org/syntax/swimlanes.html, https://mermaid.js.org/syntax/c4.html,
--- https://mermaid.js.org/syntax/usecase.html, https://mermaid.js.org/syntax/treeView.html and
--- https://mermaid.js.org/syntax/agentflow.html, MIT) that use only syntax this package draws. They are copied as they
--- are on the page, numbered in the page's order, without the indentation of the page's code block. The other diagrams
--- are our own.
+-- https://mermaid.js.org/syntax/usecase.html, https://mermaid.js.org/syntax/agentflow.html,
+-- https://mermaid.js.org/syntax/block.html and https://mermaid.js.org/syntax/treeView.html, MIT) that use only syntax
+-- this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of
+-- the page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -7184,6 +7184,631 @@ Admin -- cleans up --- Archive
                ╭────────╮   ┌───────┴────┐
                ( Browse )   │ Old orders │
                ╰────────╯   └────────────┘
+]],
+  },
+  {
+    name = "block example 1",
+    docs = { type = "block", example = 1 },
+    source = [[
+block
+columns 1
+  db(("DB"))
+  blockArrowId6<["&nbsp;&nbsp;&nbsp;"]>(down)
+  block:ID
+    A
+    B["A wide one in the middle"]
+    C
+  end
+  space
+  D
+  ID --> D
+  C --> D
+  style B fill:#969,stroke:#333,stroke-width:4px
+]],
+    drawing = [[
+ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+(                                               DB                                               )
+ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                │
+└───────────────────────────────────────────────▼────────────────────────────────────────────────┘
+
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                │
+│  ┌──────────────────────────┐    ┌──────────────────────────┐    ┌──────────────────────────┐  │
+│  │            A             │    │ A wide one in the middle │    │            C             │  │
+│  └──────────────────────────┘    └──────────────────────────┘    └────────────┬─────────────┘  │
+│                                                                               │                │
+└───────────────────────────────────────────────┬───────────────────────────────│────────────────┘
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                ▼                               ▼
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                               D                                                │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "block example 2",
+    docs = { type = "block", example = 2 },
+    source = [[
+block
+  a b c
+]],
+    drawing = [[
+┌───┐  ┌───┐  ┌───┐
+│ a │  │ b │  │ c │
+└───┘  └───┘  └───┘
+]],
+  },
+  {
+    name = "block example 3",
+    docs = { type = "block", example = 3 },
+    source = [[
+block
+  columns 3
+  a b c d
+]],
+    drawing = [[
+┌───┐  ┌───┐  ┌───┐
+│ a │  │ b │  │ c │
+└───┘  └───┘  └───┘
+
+┌───┐
+│ d │
+└───┘
+]],
+  },
+  {
+    name = "block example 4",
+    docs = { type = "block", example = 4 },
+    source = [[
+block
+  columns 3
+  a["A label"] b:2 c:2 d
+]],
+    drawing = [[
+┌─────────┐  ┌──────────────────────┐
+│ A label │  │          b           │
+└─────────┘  └──────────────────────┘
+
+┌──────────────────────┐  ┌─────────┐
+│          c           │  │    d    │
+└──────────────────────┘  └─────────┘
+]],
+  },
+  {
+    name = "block example 5",
+    docs = { type = "block", example = 5 },
+    source = [[
+block
+    block
+      D
+    end
+    A["A: I am a wide one"]
+]],
+    drawing = [[
+┌────────────────────┐  ┌────────────────────┐
+│ ┌────────────────┐ │  │                    │
+│ │       D        │ │  │ A: I am a wide one │
+│ └────────────────┘ │  │                    │
+└────────────────────┘  └────────────────────┘
+]],
+  },
+  {
+    name = "block example 6",
+    docs = { type = "block", example = 6 },
+    source = [[
+block
+  columns 3
+  a:3
+  block:group1:2
+    columns 2
+    h i j k
+  end
+  g
+  block:group2:3
+    %% columns auto (default)
+    l m n o p q r
+  end
+]],
+    drawing = [[
+┌──────────────────────────────────────────────────┐
+│                        a                         │
+└──────────────────────────────────────────────────┘
+
+┌────────────────────────────────┐  ┌──────────────┐
+│ ┌────────────┐  ┌────────────┐ │  │              │
+│ │     h      │  │     i      │ │  │              │
+│ └────────────┘  └────────────┘ │  │              │
+│                                │  │      g       │
+│ ┌────────────┐  ┌────────────┐ │  │              │
+│ │     j      │  │     k      │ │  │              │
+│ └────────────┘  └────────────┘ │  │              │
+└────────────────────────────────┘  └──────────────┘
+
+┌──────────────────────────────────────────────────┐
+│ ┌───┐  ┌───┐  ┌───┐  ┌───┐  ┌───┐  ┌───┐  ┌───┐  │
+│ │ l │  │ m │  │ n │  │ o │  │ p │  │ q │  │ r │  │
+│ └───┘  └───┘  └───┘  └───┘  └───┘  └───┘  └───┘  │
+└──────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "block example 7",
+    docs = { type = "block", example = 7 },
+    source = [[
+block
+  block
+    columns 1
+    a["A label"] b c d
+  end
+]],
+    drawing = [[
+┌─────────────┐
+│ ┌─────────┐ │
+│ │ A label │ │
+│ └─────────┘ │
+│             │
+│ ┌─────────┐ │
+│ │    b    │ │
+│ └─────────┘ │
+│             │
+│ ┌─────────┐ │
+│ │    c    │ │
+│ └─────────┘ │
+│             │
+│ ┌─────────┐ │
+│ │    d    │ │
+│ └─────────┘ │
+└─────────────┘
+]],
+  },
+  {
+    name = "block example 8",
+    docs = { type = "block", example = 8 },
+    source = [[
+block
+    id1("This is the text in the box")
+]],
+    drawing = [[
+╭─────────────────────────────╮
+│ This is the text in the box │
+╰─────────────────────────────╯
+]],
+  },
+  {
+    name = "block example 9",
+    docs = { type = "block", example = 9 },
+    source = [[
+block
+    id1(["This is the text in the box"])
+]],
+    drawing = [[
+╭─────────────────────────────╮
+( This is the text in the box )
+╰─────────────────────────────╯
+]],
+  },
+  {
+    name = "block example 10",
+    docs = { type = "block", example = 10 },
+    source = [=[
+block
+    id1[["This is the text in the box"]]
+]=],
+    drawing = [[
+┌┬─────────────────────────────┬┐
+││ This is the text in the box ││
+└┴─────────────────────────────┴┘
+]],
+  },
+  {
+    name = "block example 11",
+    docs = { type = "block", example = 11 },
+    source = [[
+block
+    id1[("Database")]
+]],
+    drawing = [[
+╭──────────╮
+├──────────┤
+│ Database │
+╰──────────╯
+]],
+  },
+  {
+    name = "block example 12",
+    docs = { type = "block", example = 12 },
+    source = [[
+block
+    id1(("This is the text in the circle"))
+]],
+    drawing = [[
+ ╭──────────────────────────────╮
+( This is the text in the circle )
+ ╰──────────────────────────────╯
+]],
+  },
+  {
+    name = "block example 14",
+    docs = { type = "block", example = 14 },
+    source = [[
+block
+    id1{"This is the text in the box"}
+]],
+    drawing = [[
+╱─────────────────────────────╲
+< This is the text in the box >
+╲─────────────────────────────╱
+]],
+  },
+  {
+    name = "block example 15",
+    docs = { type = "block", example = 15 },
+    source = [[
+block
+    id1{{"This is the text in the box"}}
+]],
+    drawing = [[
+ ╱───────────────────────────╲
+< This is the text in the box >
+ ╲───────────────────────────╱
+]],
+  },
+  {
+    name = "block example 18",
+    docs = { type = "block", example = 18 },
+    source = [[
+block
+  blockArrowId<["Label"]>(right)
+  blockArrowId2<["Label"]>(left)
+  blockArrowId3<["Label"]>(up)
+  blockArrowId4<["Label"]>(down)
+  blockArrowId5<["Label"]>(x)
+  blockArrowId6<["Label"]>(y)
+  blockArrowId7<["Label"]>(x, down)
+]],
+    drawing = [[
+┌───────┐  ┌───────┐  ┌───▲───┐  ┌───────┐  ┌───────┐  ┌───▲───┐  ┌───────┐
+│ Label ►  ◄ Label │  │ Label │  │ Label │  ◄ Label ►  │ Label │  ◄ Label ►
+└───────┘  └───────┘  └───────┘  └───▼───┘  └───────┘  └───▼───┘  └───▼───┘
+]],
+  },
+  {
+    name = "block example 19",
+    docs = { type = "block", example = 19 },
+    source = [[
+block
+  columns 3
+  a space b
+  c   d   e
+]],
+    drawing = [[
+┌───┐         ┌───┐
+│ a │         │ b │
+└───┘         └───┘
+
+┌───┐  ┌───┐  ┌───┐
+│ c │  │ d │  │ e │
+└───┘  └───┘  └───┘
+]],
+  },
+  {
+    name = "block example 20",
+    docs = { type = "block", example = 20 },
+    source = [[
+block
+  ida space:3 idb idc
+]],
+    drawing = [[
+┌─────┐                             ┌─────┐  ┌─────┐
+│ ida │                             │ idb │  │ idc │
+└─────┘                             └─────┘  └─────┘
+]],
+  },
+  {
+    name = "block example 21",
+    docs = { type = "block", example = 21 },
+    source = [[
+block
+  A space B
+  A-->B
+]],
+    drawing = [[
+┌───┐             ┌───┐
+│ A ├────────────►│ B │
+└───┘             └───┘
+]],
+  },
+  {
+    name = "block example 22",
+    docs = { type = "block", example = 22 },
+    source = [[
+block
+  A space:2 B
+  A-- "X" -->B
+]],
+    drawing = [[
+┌───┐                      ┌───┐
+│ A ├───────── X ─────────►│ B │
+└───┘                      └───┘
+]],
+  },
+  {
+    name = "block example 23",
+    docs = { type = "block", example = 23 },
+    source = [[
+block
+columns 1
+  db(("DB"))
+  blockArrowId6<["&nbsp;&nbsp;&nbsp;"]>(down)
+  block:ID
+    A
+    B["A wide one in the middle"]
+    C
+  end
+  space
+  D
+  ID --> D
+  C --> D
+  style B fill:#939,stroke:#333,stroke-width:4px
+]],
+    drawing = [[
+ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+(                                               DB                                               )
+ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                │
+└───────────────────────────────────────────────▼────────────────────────────────────────────────┘
+
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                │
+│  ┌──────────────────────────┐    ┌──────────────────────────┐    ┌──────────────────────────┐  │
+│  │            A             │    │ A wide one in the middle │    │            C             │  │
+│  └──────────────────────────┘    └──────────────────────────┘    └────────────┬─────────────┘  │
+│                                                                               │                │
+└───────────────────────────────────────────────┬───────────────────────────────│────────────────┘
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                ▼                               ▼
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                               D                                                │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "block example 24",
+    docs = { type = "block", example = 24 },
+    source = [[
+block
+  id1 space id2
+  id1("Start")-->id2("Stop")
+  style id1 fill:#636,stroke:#333,stroke-width:4px
+  style id2 fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
+]],
+    drawing = [[
+╭───────╮                 ╭───────╮
+│ Start ├────────────────►│ Stop  │
+╰───────╯                 ╰───────╯
+]],
+  },
+  {
+    name = "block example 25",
+    docs = { type = "block", example = 25 },
+    source = [[
+block
+  A space B
+  A-->B
+  classDef blue fill:#6e6ce6,stroke:#333,stroke-width:4px;
+  class A blue
+  style B fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
+]],
+    drawing = [[
+┌───┐             ┌───┐
+│ A ├────────────►│ B │
+└───┘             └───┘
+]],
+  },
+  {
+    name = "block example 26",
+    docs = { type = "block", example = 26 },
+    source = [[
+block
+  columns 3
+  Frontend blockArrowId6<[" "]>(right) Backend
+  space:2 down<[" "]>(down)
+  Disk left<[" "]>(left) Database[("Database")]
+
+  classDef front fill:#696,stroke:#333;
+  classDef back fill:#969,stroke:#333;
+  class Frontend front
+  class Backend,Database back
+]],
+    drawing = [[
+┌──────────┐  ┌──────────┐  ┌──────────┐
+│ Frontend │  │          ►  │ Backend  │
+└──────────┘  └──────────┘  └──────────┘
+
+                            ┌──────────┐
+                            │          │
+                            └────▼─────┘
+
+┌──────────┐  ┌──────────┐  ╭──────────╮
+│   Disk   │  ◄          │  ├──────────┤
+│          │  │          │  │ Database │
+└──────────┘  └──────────┘  ╰──────────╯
+]],
+  },
+  {
+    name = "block example 27",
+    docs = { type = "block", example = 27 },
+    source = [[
+block
+  columns 3
+  Start(("Start")) space:2
+  down<[" "]>(down) space:2
+  Decision{{"Make Decision"}} right<["Yes"]>(right) Process1["Process A"]
+  downAgain<["No"]>(down) space r3<["Done"]>(down)
+  Process2["Process B"] r2<["Done"]>(right) End(("End"))
+
+  style Start fill:#969;
+  style End fill:#696;
+]],
+    drawing = [[
+ ╭─────────────╮
+(     Start     )
+ ╰─────────────╯
+
+┌───────────────┐
+│               │
+└───────▼───────┘
+
+ ╱─────────────╲   ┌───────────────┐  ┌───────────────┐
+< Make Decision >  │      Yes      ►  │   Process A   │
+ ╲─────────────╱   └───────────────┘  └───────────────┘
+
+┌───────────────┐                     ┌───────────────┐
+│      No       │                     │     Done      │
+└───────▼───────┘                     └───────▼───────┘
+
+┌───────────────┐  ┌───────────────┐   ╭─────────────╮
+│   Process B   │  │     Done      ►  (      End      )
+└───────────────┘  └───────────────┘   ╰─────────────╯
+]],
+  },
+  {
+    name = "block example 29",
+    docs = { type = "block", example = 29 },
+    source = [[
+block
+  A space B
+  A --> B
+]],
+    drawing = [[
+┌───┐             ┌───┐
+│ A ├────────────►│ B │
+└───┘             └───┘
+]],
+  },
+  {
+    name = "block example 30",
+    docs = { type = "block", example = 30 },
+    source = [[
+block
+  A
+  style A fill#969;
+]],
+    drawing = [[
+┌───┐
+│ A │
+└───┘
+]],
+  },
+  {
+    name = "block example 31",
+    docs = { type = "block", example = 31 },
+    source = [[
+block
+  A
+  style A fill:#969,stroke:#333;
+]],
+    drawing = [[
+┌───┐
+│ A │
+└───┘
+]],
+  },
+  {
+    name = "block diagram with spans, a space and a block with columns of its own",
+    source = [[
+block
+  columns 3
+  gateway["API gateway"]:3
+  auth["Auth"] space block:data["Data"]
+    columns 2
+    db[("Main")] cache["Cache"]
+    backup["Backup"]:2
+  end
+  log(["Log"]):2 jobs{{"Jobs"}}
+]],
+    drawing = [[
+┌──────────────────────────────────────────────────────────────────────────┐
+│                               API gateway                                │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────┐                            ┌─ Data ───────────────┐
+│                      │                            │ ╭───────╮  ┌───────┐ │
+│                      │                            │ ├───────┤  │ Cache │ │
+│                      │                            │ │ Main  │  │       │ │
+│         Auth         │                            │ ╰───────╯  └───────┘ │
+│                      │                            │                      │
+│                      │                            │ ┌──────────────────┐ │
+│                      │                            │ │      Backup      │ │
+│                      │                            │ └──────────────────┘ │
+└──────────────────────┘                            └──────────────────────┘
+
+╭────────────────────────────────────────────────╮   ╱────────────────────╲
+(                      Log                       )  <         Jobs         >
+╰────────────────────────────────────────────────╯   ╲────────────────────╱
+]],
+  },
+  {
+    name = "block diagram with links around blocks and into a frame",
+    source = [[
+---
+title: Orders
+---
+block
+  columns 3
+  web["Web"] api["API"] queue(["Queue"])
+  space:3
+  block:store["Store"]:2
+    db[("Orders")] log["Log"]
+  end
+  mail["Mail"]
+  web -- "order" --> queue
+  web <--> api
+  api == "write" ==> db
+  queue -.-> mail
+  mail --x log
+]],
+    drawing = [[
+                    Orders
+      ┌───────────── order ─────────────┐
+      │                                 ▼
+┌─────┴─────┐    ┌───────────┐    ╭───────────╮
+│    Web    │◄──►│    API    │    (   Queue   )
+└───────────┘    └─────┬─────┘    ╰─────┬─────╯
+                       ┃                ┆
+                       ┃                ┆
+                       ┃                ┆
+                       ┃                ┆
+                       ┃                ┆
+                       ┃                ┆
+         ┏━━━ write ━━━┛                ▼
+┌─ Store ┃───────────────────┐    ┌───────────┐
+│        ▼                   │    │           │
+│  ╭────────╮    ┌────────┐  │    │           │
+│  ├────────┤    │  Log   │×──────┤   Mail    │
+│  │ Orders │    │        │  │    │           │
+│  ╰────────╯    └────────┘  │    │           │
+│                            │    │           │
+└────────────────────────────┘    └───────────┘
 ]],
   },
   {

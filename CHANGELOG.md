@@ -29,6 +29,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   wraps at 40 cells, and every kind of relation, with `«include»` and `«extend»`. The
   [support matrix](docs/support.md#use-case-diagrams) says what is not drawn. Their size limits are in
   `opts.limits.usecase`.
+- Draws block diagrams (`block`): blocks on the grid of columns the source gives, with spans, spaces, block arrows and
+  blocks in blocks, and links that go around the blocks between. The limits are `blocks`, `edges`, `block_depth`, `rows`
+  and `columns` in `opts.limits.block`. The [support matrix](docs/support.md#block-diagrams) says what is not drawn.
 - Draws treeView diagrams (`treeView`): a tree of lines like a listing of folders, given by indentation or by box-drawing
   connectors, with the descriptions in a column. The [support matrix](docs/support.md#treeview) says what is not drawn.
   The limits are `nodes` and `columns` in `opts.limits.treeview`.

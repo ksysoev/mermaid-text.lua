@@ -46,6 +46,7 @@ M.TYPES = {
   (require("mermaid_text.types.agentflow")),
   (require("mermaid_text.types.c4")),
   (require("mermaid_text.types.usecase")),
+  (require("mermaid_text.types.block")),
   (require("mermaid_text.types.treeview")),
 }
 
