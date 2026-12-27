@@ -5,6 +5,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 
 ## Unreleased
 
+- Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in
+  `opts.limits.requirement`.
 - Draws swimlane diagrams (`swimlane`): flowcharts whose subgraphs at the top are lanes, bands across the whole drawing,
   as columns or rows. The [support matrix](docs/support.md#swimlanes) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
