@@ -44,6 +44,8 @@ local xychart = require("mermaid_text.xychart")
 local xychart_layout = require("mermaid_text.xychart_layout")
 local radar = require("mermaid_text.radar")
 local radar_layout = require("mermaid_text.radar_layout")
+local wardley = require("mermaid_text.wardley")
+local wardley_layout = require("mermaid_text.wardley_layout")
 local treemap = require("mermaid_text.treemap")
 local treemap_layout = require("mermaid_text.treemap_layout")
 local railroad = require("mermaid_text.railroad")
@@ -293,6 +295,16 @@ local KINDS = {
   },
   { "a radar chart of too many axes", "radar" .. ("\naxis a"):rep(201) .. "\ncurve b{a: 1}", "too_large" },
   { "an XY chart with more categories than fit", "xychart\nx-axis [" .. ("a, "):rep(40) .. "a]\nbar [1]", "too_large" },
+  { "a wardley map that does not parse", "wardley\na", "syntax" },
+  { "a wardley map with a component outside", "wardley\ncomponent a [0.1, 200]", "syntax" },
+  { "a wardley map with a pipeline of no component", "wardley\npipeline a {\ncomponent b [0.1]\n}", "syntax" },
+  { "a wardley map with an accelerator", "wardley\naccelerator a [0.1, 0.1]", "unsupported" },
+  {
+    "a wardley map of too many links",
+    "wardley\ncomponent a [0, 0]\ncomponent b [1, 1]\na -> b; " .. table.concat(vim.fn.range(301), "\na -> b; "),
+    "too_large",
+  },
+  { "a wardley map of too many rows", "wardley\ntitle " .. ("a "):rep(40000), "too_large" },
   { "a treemap that does not parse", "treemap\na", "syntax" },
   { "a treemap with a negative value", 'treemap\n"a": -1', "syntax" },
   { "a treemap of too many nodes", "treemap" .. ('\n"a": 1'):rep(501), "too_large" },
@@ -393,6 +405,8 @@ local THROWS = {
   { "the XY chart layout", xychart_layout, "draw", "xychart\nbar [1]" },
   { "the radar parser", radar, "parse", "radar\naxis a\ncurve b{1}" },
   { "the radar layout", radar_layout, "draw", "radar\naxis a\ncurve b{1}" },
+  { "the wardley parser", wardley, "parse", "wardley" },
+  { "the wardley layout", wardley_layout, "draw", "wardley" },
   { "the treemap parser", treemap, "parse", "treemap" },
   { "the treemap layout", treemap_layout, "draw", 'treemap\n"a": 1' },
   { "the journey parser", journey, "parse", "journey\na: 1" },
@@ -495,6 +509,7 @@ for _, case in ipairs(UNTYPED) do
       quadrant,
       xychart,
       radar,
+      wardley,
       treemap,
       journey,
       eventmodeling,

@@ -17,7 +17,8 @@ The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that
 Flowcharts, sequence, ZenUML, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
 architecture, block, treeView, Ishikawa (fishbone), packet and cynefin diagrams, mindmaps, kanban boards, git graphs,
 timelines, user journeys, JSON and YAML documents, event models, railroad diagrams of grammars, pie charts, gantt
-charts, quadrant charts, XY charts, radar charts and treemaps are drawn today. The [support matrix](docs/support.md)
+charts, quadrant charts, XY charts, radar charts, Wardley maps and treemaps are drawn today. The
+[support matrix](docs/support.md)
 lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
@@ -142,6 +143,8 @@ are:
   to its columns. A horizontal chart gives its values the width, and cuts a label to a third of it.
 - `radar`: a bar as long as the scale takes the room that the texts leave. The labels of the axes get up to a third of the
   width and wrap there.
+- `wardley`: the map takes the whole width, and has three rows for each eight cells of it, and more with pipelines. A name
+  that does not fit beside its component is in a list below.
 - `treemap`: the map takes the whole width, and is half as high as it is wide, or higher when its boxes need it. A text
   that does not fit in its box is cut, or in a list below.
 
@@ -153,9 +156,9 @@ less when their texts are short. An event model needs up to 28, by the names of 
 more with `showData`, by its longest value, a gantt chart up to 19, and a quadrant chart 15, or up to 21 with labels
 of the y-axis. An XY chart needs 3 cells for each category, or 2 for each value without categories, or one for each of
 its bars and one more, and those of the numbers on its left. A horizontal one needs 8 beside its labels, or more by
-the numbers below it. A radar chart needs up to 13, or more when a value has more than one digit, and a treemap
-10, or more with many levels. Below that the error is of the kind `"too_large"`, and its message has the width that is
-needed.
+the numbers below it. A radar chart needs up to 13, or more when a value has more than one digit. A wardley map needs
+40, and a treemap 10, or more with many levels. Below that the error is of the kind `"too_large"`, and its message has the
+width that is needed.
 
 ### The diagram
 
@@ -329,6 +332,11 @@ nil	too_large: too large to draw (more than 100 edges)
 | `radar` | `curves` | 50 | curves |
 | `radar` | `rows` | 1000 | rows of the drawing: at least one for each curve of each axis |
 | `radar` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
+| `wardley` | `components` | 200 | components and anchors, those of pipelines included |
+| `wardley` | `links` | 300 | links between components; one written twice alike is drawn once |
+| `wardley` | `notes` | 100 | notes and annotations |
+| `wardley` | `rows` | 1000 | rows of the drawing, with the list below the map |
+| `wardley` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
 | `treemap` | `nodes` | 500 | sections and leaves, all levels together |
 | `treemap` | `rows` | 1000 | rows of the drawing, with the list below the map |
 | `treemap` | `columns` | 700 | columns of the drawing: as many as `opts.width` |

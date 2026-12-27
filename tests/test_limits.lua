@@ -3,7 +3,8 @@
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
 -- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua,
 -- tests/test_cynefin.lua, tests/test_railroad.lua, tests/test_pie.lua, tests/test_gantt.lua, tests/test_quadrant.lua,
--- tests/test_xychart.lua, tests/test_radar.lua and tests/test_treemap.lua.
+-- tests/test_xychart.lua, tests/test_radar.lua, tests/test_wardley.lua and
+-- tests/test_treemap.lua.
 
 local MiniTest = require("mini.test")
 
@@ -54,6 +55,7 @@ local DEFAULTS = {
   quadrant = { points = 500, rows = 1000, columns = 700 },
   xychart = { series = 50, values = 2000, height = 16, rows = 1000, columns = 700 },
   radar = { axes = 200, curves = 50, rows = 1000, columns = 700 },
+  wardley = { components = 200, links = 300, notes = 100, rows = 1000, columns = 700 },
   treemap = { nodes = 500, rows = 1000, columns = 700 },
 }
 
@@ -273,6 +275,11 @@ local CASES = {
   { "radar", "curves", "radar\naxis a\ncurve b{1}, c{2}", 2, "2 curves" },
   { "radar", "rows", "radar\naxis a, b\ncurve c{1, 2}\ncurve d{1, 2}", 5, "5 rows" },
   { "radar", "columns", "radar\naxis a\ncurve b{1}", 80, "80 columns" },
+  { "wardley", "components", "wardley\nanchor a [0, 0]\npipeline a {\ncomponent b [1]\n}", 2, "2 components" },
+  { "wardley", "links", "wardley\nanchor a [0, 0]\nanchor b [1, 1]\na -> b\nb -> a", 2, "2 links" },
+  { "wardley", "notes", 'wardley\nnote "a" [0, 0]\nannotation 1,[1, 1] "b"', 2, "2 notes" },
+  { "wardley", "rows", "wardley\ntitle a", 36, "36 rows" },
+  { "wardley", "columns", "wardley", 80, "80 columns" },
   { "treemap", "nodes", 'treemap\n"A"\n  "a": 1\n  "b": 0', 3, "3 nodes" },
   { "treemap", "rows", 'treemap\ntitle a\n"a": 1', 41, "41 rows" },
   { "treemap", "columns", 'treemap\n"a": 1', 80, "80 columns" },

@@ -46,7 +46,7 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
   packet and cynefin diagrams, timelines, user journeys, event models, pie charts, gantt charts, quadrant charts, XY
-  charts, radar charts and treemaps are such types; the others ignore it.
+  charts, radar charts, wardley maps and treemaps are such types; the others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
@@ -103,6 +103,11 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws radar charts (`radar`) as a group of bars for each axis: a bar for each curve, exact to an eighth of a cell, on one
   scale from `min` to `max`, with its value, and a legend. The limits are `axes`, `curves`, `rows` and `columns` in
   `opts.limits.radar`. The [support matrix](docs/support.md#radar) says what is not drawn.
+- Draws wardley maps (`wardley`): components and anchors at their places in a frame, visibility up and evolution to the right
+  with its stages, links as lines that go around everything else, movements as arrows, pipelines as boxes, notes and
+  annotations. A name that would overlap something is a number, with the name in a list below. The limits are
+  `components`, `links`, `notes`, `rows` and `columns` in `opts.limits.wardley`. The
+  [support matrix](docs/support.md#wardley) says what is not drawn.
 - Draws treemaps (`treemap`): nested boxes that take the width, with the cells of each leaf in proportion to its value. A
   section is a frame with its name on it, and a leaf a box with its name and its value. A text without room is cut, or is a
   number, with the text in a list below. The limits are `nodes`, `rows` and `columns` in `opts.limits.treemap`. The

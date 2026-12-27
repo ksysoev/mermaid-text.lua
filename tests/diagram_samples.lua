@@ -18,7 +18,8 @@
 -- https://mermaid.js.org/syntax/cynefin.html, https://mermaid.js.org/syntax/json.html,
 -- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html,
 -- https://mermaid.js.org/syntax/zenuml.html, https://mermaid.js.org/syntax/pie.html,
--- https://mermaid.js.org/syntax/gantt.html and https://mermaid.js.org/syntax/xyChart.html, MIT) that use only syntax this
+-- https://mermaid.js.org/syntax/gantt.html, https://mermaid.js.org/syntax/xyChart.html,
+-- https://mermaid.js.org/syntax/radar.html and https://mermaid.js.org/syntax/wardley.html, MIT) that use only syntax this
 -- package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
 -- page's code block. The other diagrams are our own.
 
@@ -14479,6 +14480,1040 @@ radar-beta:
                ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▌      9
                ░░░░░░░░░░░░▌           7
                ██████████              6
+]],
+  },
+  {
+    name = "wardley example 1",
+    docs = { type = "wardley", example = 1 },
+    source = [[
+wardley
+title Tea Shop Value Chain
+
+anchor Business [0.95, 0.63]
+component Cup of Tea [0.79, 0.61]
+component Tea [0.63, 0.81]
+component Hot Water [0.52, 0.80]
+component Kettle [0.43, 0.35]
+component Power [0.10, 0.70]
+
+Business -> Cup of Tea
+Cup of Tea -> Tea
+Cup of Tea -> Hot Water
+Hot Water -> Kettle
+Kettle -> Power
+
+evolve Kettle 0.62
+evolve Power 0.89
+
+note "Standardising power allows Kettles to evolve faster" [0.30, 0.49]
+]],
+    drawing = [[
+                              Tea Shop Value Chain
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                               ┌─■ Business                   │
+│                                               │                              │
+│                                               │                              │
+│                                               │                              │
+│                                               │                              │
+│                                               ● Cup of Tea                   │
+│                                               │          │                   │
+│                                               │          │                   │
+│                                               │          │                   │
+│                                               │          │                   │
+│                                               │          └────● Tea          │
+│                                               │                              │
+│                                               │                              │
+│                                               └──────────────● Hot Water     │
+│                                                              │               │
+│                                                              │               │
+│                    Kettle ●┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄►             │               │
+│                         │ │                                  │               │
+│                         │ └──────────────────────────────────┘               │
+│                         │                                                    │
+│                         │            Standardising power allows              │
+│                         │            Kettles to evolve faster                │
+│                         │                                                    │
+│                         │                                                    │
+│                         │                                                    │
+│                         │                                                    │
+│                         └──────────────────────Power ●┄┄┄┄┄┄┄┄┄┄┄┄┄┄►        │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 2",
+    docs = { type = "wardley", example = 2 },
+    source = [[
+wardley
+title Your Map Title
+size [1100, 600]
+]],
+    drawing = [[
+                                 Your Map Title
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 3",
+    docs = { type = "wardley", example = 3 },
+    source = [[
+wardley
+title Coordinate Examples
+
+component Infrastructure [0.30, 0.20]        %% Low visibility, low evolution
+component Product [0.70, 0.60]               %% High visibility, mid evolution
+component User Need [0.90, 0.95]             %% High visibility, high evolution
+]],
+    drawing = [[
+                              Coordinate Examples
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                User Need ●   │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                              ● Product                       │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│               ● Infrastructure                                               │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 4",
+    docs = { type = "wardley", example = 4 },
+    source = [[
+wardley
+title Components
+
+component API [0.60, 0.70]
+component Database [0.40, 0.85] label [-50, 10]
+component "Custom Service" [0.55, 0.35]
+]],
+    drawing = [[
+                                   Components
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                      ● API                   │
+│                           ● Custom Service                                   │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                  ● Database  │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 5",
+    docs = { type = "wardley", example = 5 },
+    source = [[
+wardley
+title Hyphenated Names
+
+component real-time processing [0.55, 0.40]
+component end-user [0.90, 0.95]
+
+end-user -> real-time processing
+]],
+    drawing = [[
+                                Hyphenated Names
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                 end-user ●   │
+│                                                                          │   │
+│                                                                          │   │
+│                                                                          │   │
+│                                                                          │   │
+│                                                                          │   │
+│                                                                          │   │
+│                                                                          │   │
+│                                                                          │   │
+│                                                                          │   │
+│                                                                          │   │
+│                               ● real-time processing─────────────────────┘   │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 6",
+    docs = { type = "wardley", example = 6 },
+    source = [[
+wardley
+title Anchors
+
+anchor Customer [0.90, 0.95]
+anchor Business [0.85, 0.90]
+
+component Service [0.70, 0.75]
+
+Customer -> Service
+Business -> Service
+]],
+    drawing = [[
+                                    Anchors
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                 Customer ■   │
+│                                                                          │   │
+│                                                          ┌──Business ■   │   │
+│                                                          │               │   │
+│                                                          │               │   │
+│                                                          │               │   │
+│                                                          │               │   │
+│                                                          ● Service───────┘   │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 7",
+    docs = { type = "wardley", example = 7 },
+    source = [[
+wardley
+title Inertia
+
+component Legacy System [0.45, 0.40] (inertia)
+component New Platform [0.65, 0.45]
+
+Legacy System -> New Platform
+]],
+    drawing = [[
+                                    Inertia
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                   ● New Platform                             │
+│                                   │                                          │
+│                                   │                                          │
+│                                   │                                          │
+│                                   │                                          │
+│                                   │                                          │
+│                               ● Legacy System (inertia)                      │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 8",
+    docs = { type = "wardley", example = 8 },
+    source = [[
+wardley
+title Sourcing Strategy
+
+anchor Customer [0.80, 0.95]
+component Custom App [0.45, 0.85] (build)
+component Off-the-shelf Tool [0.85, 0.65] (buy)
+component Managed Service [0.60, 0.40] (outsource)
+component Cloud Platform [0.95, 0.25] (market)
+
+Customer -> Custom App
+Custom App -> Off-the-shelf Tool
+Custom App -> Managed Service
+Off-the-shelf Tool -> Cloud Platform
+]],
+    drawing = [[
+                               Sourcing Strategy
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                   ● Cloud Platform (market)──────┐                           │
+│                                                  │                           │
+│                                                  │                           │
+│                                                  ● Off-the-shelf Tool (buy)  │
+│                                                             │   Customer ■   │
+│                                                             │    │           │
+│                                                             │    │           │
+│                                                             │    │           │
+│                                                             │    │           │
+│                                                             │    │           │
+│                                                             │    │           │
+│                               ● Managed Service (outsource) │    │           │
+│                                               │             │    │           │
+│                                               │             │    │           │
+│                                               │             │    │           │
+│                                               Custom App (build) ●           │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 9",
+    docs = { type = "wardley", example = 9 },
+    source = [[
+wardley
+title Link Types
+
+component User [0.90, 0.95]
+component App [0.75, 0.75]
+component API [0.60, 0.60]
+component Cache [0.65, 0.45]
+component Database [0.15, 0.80]
+
+User -> App
+App +> API
+API -> Database
+API +<> Cache
+Cache +'backup'> Database
+]],
+    drawing = [[
+                                   Link Types
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                          ┌──────────User ●   │
+│                                                          │                   │
+│                                                          │                   │
+│                                                          │                   │
+│                                                          │                   │
+│                                              ┌───────────● App               │
+│                                              │                               │
+│                                              │                               │
+│                                   ● Cache─────── backup ─────┐               │
+│                                   ▲          ▼               │               │
+│                                   └─────────►● API           │               │
+│                                              │               │               │
+│                                              │               │               │
+│                                              │               │               │
+│                                              │               │               │
+│                                              │               │               │
+│                                              │               │               │
+│                                              │               │               │
+│                                              │               │               │
+│                                              │               │               │
+│                                              │               │               │
+│                                              │               │               │
+│                                              │               ▼               │
+│                                              └───────────────● Database      │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 10",
+    docs = { type = "wardley", example = 10 },
+    source = [[
+wardley
+title Evolution
+
+component Database [0.40, 0.50]
+component API [0.55, 0.60]
+
+Database -> API
+
+evolve Database 0.75
+evolve API 0.80
+]],
+    drawing = [[
+                                   Evolution
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                       ┌──API ●┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄►               │
+│                                       │                                      │
+│                                       │                                      │
+│                                       │                                      │
+│                                       │                                      │
+│                              Database ●┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄►                   │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 11",
+    docs = { type = "wardley", example = 11 },
+    source = [[
+wardley
+title Pipeline Evolution
+
+component Database [0.40, 0.60]
+
+pipeline Database {
+  component "File System" [0.25]
+  component "SQL DB" [0.50]
+  component "NoSQL" [0.70]
+  component "Cloud DB" [0.85]
+}
+]],
+    drawing = [[
+                               Pipeline Evolution
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                              ● Database                      │
+│                  ┌─ Database ─────────────────────────────────────────────┐  │
+│                  │                                                        │  │
+│                  │ ● File System      ● SQL DB      ● NoSQL    ● Cloud DB │  │
+│                  │                                                        │  │
+│                  └────────────────────────────────────────────────────────┘  │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└────────────────────┬──────────────────┬─────────────────┬────────────────────┘
+       Genesis           Custom Built         Product           Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 12",
+    docs = { type = "wardley", example = 12 },
+    source = [[
+wardley
+title Custom Stages
+
+evolution Unmodelled -> Divergent -> Convergent -> Modelled
+
+component Raw Data [0.15, 0.20]
+component Analysis [0.45, 0.50]
+component Reports [0.75, 0.70]
+]],
+    drawing = [[
+                                 Custom Stages
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                      ● Reports               │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                       ● Analysis                             │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│               ● Raw Data                                                     │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+     Unmodelled           Divergent          Convergent          Modelled
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 13",
+    docs = { type = "wardley", example = 13 },
+    source = [[
+wardley
+title Dual Label Stages
+
+evolution Genesis / Concept -> Custom / Emerging -> Product / Converging -> Commodity / Accepted
+
+component Novel Idea [0.05, 0.20]
+component Custom Solution [0.35, 0.50]
+component Product [0.65, 0.70]
+component Utility [0.95, 0.90]
+]],
+    drawing = [[
+                               Dual Label Stages
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                              Utility ●       │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                      ● Product               │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                       ● Custom Solution                      │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│               ● Novel Idea                                                   │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+  Genesis / Concept   Custom / Emerging      Product /          Commodity /
+                                             Converging          Accepted
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 14",
+    docs = { type = "wardley", example = 14 },
+    source = [[
+wardley
+title Custom Widths
+
+evolution Genesis@0.2 -> Custom@0.4 -> Product@0.75 -> Commodity@1.0
+
+component Novel [0.75, 0.15]
+component Bespoke [0.70, 0.35]
+component Product [0.65, 0.65]
+component Utility [0.60, 0.90]
+]],
+    drawing = [[
+                                 Custom Widths
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│           ● Novel                                                            │
+│                                                                              │
+│                           ● Bespoke                                          │
+│                                                  ● Product                   │
+│                                                                              │
+│                                                              Utility ●       │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────┬───────────────┬──────────────────────────┬───────────────────┘
+     Genesis         Custom               Product                Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 15",
+    docs = { type = "wardley", example = 15 },
+    source = [[
+wardley
+title Notes
+
+component API [0.60, 0.70]
+component Database [0.40, 0.50]
+
+API -> Database
+
+note "Critical decision point" [0.65, 0.55]
+note "High risk area" [0.40, 0.35]
+]],
+    drawing = [[
+                                     Notes
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                          Critical decision point             │
+│                                                                              │
+│                                       ┌──────────────● API                   │
+│                                       │                                      │
+│                                       │                                      │
+│                                       │                                      │
+│                                       │                                      │
+│                                       │                                      │
+│                                       ● Database                             │
+│                           High risk area                                     │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "wardley example 16",
+    docs = { type = "wardley", example = 16 },
+    source = [[
+wardley
+title Annotations
+
+component API [0.60, 0.70]
+component Cache [0.50, 0.55]
+component Database [0.40, 0.40]
+
+API -> Cache
+Cache -> Database
+
+annotations [0.10, 0.90]
+annotation 1,[0.60, 0.65] "Critical component"
+annotation 2,[0.50, 0.50] "Performance layer"
+annotation 3,[0.40, 0.35] "Data persistence"
+]],
+    drawing = [[
+                                  Annotations
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                  [1]                         │
+│                                          ┌───────────● API                   │
+│                                          │                                   │
+│                                          │                                   │
+│                               ┌──────────● Cache                             │
+│                               │       [2]                                    │
+│                               │                                              │
+│                          [3]  ● Database                                     │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+
+[1]  Critical component [0.6, 0.65]
+[2]  Performance layer [0.5, 0.5]
+[3]  Data persistence [0.4, 0.35]
+]],
+  },
+  {
+    name = "wardley example 18",
+    docs = { type = "wardley", example = 18 },
+    source = [[
+wardley
+title Custom Size
+size [800, 1000]
+]],
+    drawing = [[
+                                  Custom Size
+▲ Visibility
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└───────────────────┬───────────────────┬──────────────────┬───────────────────┘
+       Genesis          Custom Built          Product            Commodity
+                                                                     Evolution ►
+]],
+  },
+  {
+    name = "a narrow wardley map with two pipelines, movements, links of every kind and styling",
+    width = 60,
+    source = [[
+---
+title: Kettles
+---
+wardley-beta
+  %% styling draws nothing
+  classDef hot fill:#f96
+  evolution New@0.3 -> Known@0.7 -> "Bought, or #quot;rented#quot;"@1.0
+  anchor User [0.98, 0.7]
+  component Tea [0.8, 0.6]:::hot (build)
+  component Kettle [0.55, 0.3] label [-20, 10] inertia
+  component Power [0.2, 0.5]
+  component Gas [0.18, 0.5]
+  pipeline Kettle {
+    component Stove [0.15]
+    component Electric [0.55]
+    component Smart [0.6]
+  }
+  pipeline Power {
+    component Coal [0.4]
+    component Solar [0.6]
+  }
+  User +> Tea
+  Tea +'boils'> Electric
+  Kettle -.-> Power; needs
+  Gas +<> Stove
+  evolve Power 0.9
+  evolve Kettle_Stove 0.05
+  style Tea fill:#fff
+  click Tea "https://example.com"
+  note "Smart kettles need an app" [0.9, 0.05]
+  annotation 1,[0.4, 0.9] "A crowded market"
+]],
+    drawing = [[
+                          Kettles
+▲ Visibility
+┌──────────────────────────────────────────────────────────┐
+│                                       ■ User             │
+│                                       │                  │
+│    Smart kettles need an              │                  │
+│    app                                ▼                  │
+│                                  ● Tea (build)           │
+│                                    │                     │
+│                                    │                     │
+│                                    │                     │
+│                                  boils                   │
+│   ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄● Kettle (inertia)│                     │
+│   ┆    ┌─ Kettle (inertia) ────────│─────┐               │
+│   ┆    │                        ┌──┘     │               │
+│   ┆◄┄┄┄┄┄● Stove     Electric ●◄┘● Smart │               │
+│ needs  │ ▲                               │               │
+│   ┆    └─│───────────────────────────────┘               │
+│   ┆      │                                               │
+│   ┆      │                                       [1]     │
+│   └┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄Power ●┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄►       │
+│          │          ┌─ Power ────────────┐               │
+│          │          │                    │               │
+│          │          │ ● Coal     ● Solar │               │
+│          │          │                    │               │
+│          │          └────────────────────┘               │
+│          │                                               │
+│          └─────────────────►● Gas                        │
+└──────────────────┬────────────────────┬──────────────────┘
+        New                Known             Bought, or
+                                              "rented"
+                                                 Evolution ►
+
+[1]  A crowded market [0.4, 0.9]
+]],
+  },
+  {
+    name = "a wardley map with wide characters and components on one cell",
+    width = 44,
+    source = [[
+wardley
+title 茶店
+anchor "お客様" [0.95, 0.5]
+component "お茶" [0.7, 0.6] (market)
+component "お湯" [0.7, 0.62]
+component Water [0.3, 0.8]
+component Tap [0.3, 0.8]
+"お客様" -> "お茶"
+"お客様" -> "お湯"
+"お湯" -> Water
+Tap -> "お茶"
+note "水は どこにでも ある" [0.3, 0.1]
+]],
+    drawing = [[
+                    茶店
+▲ Visibility
+┌──────────────────────────────────────────┐
+│                     ■ お客様             │
+│                     │    │               │
+│                     │    │               │
+│                     │    │               │
+│           お茶 (market) ●● お湯          │
+│                         ││               │
+│                         └───────┐        │
+│                          │      │        │
+│                          │      │        │
+│                          │      │        │
+│                          │      │        │
+│    水は どこにでも       └──────●1       │
+│    ある                                  │
+│                                          │
+│                                          │
+│                                          │
+└──────────┬──────────┬─────────┬──────────┘
+  Genesis     Custom    Product  Commodity
+              Built
+                                 Evolution ►
+
+1  Water [0.3, 0.8]
+   Tap [0.3, 0.8]
+お湯 -> Water
+Tap -> お茶
 ]],
   },
   {
