@@ -1,6 +1,6 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
--- default, are in tests/test_layout.lua and tests/test_sequence.lua.
+-- default, are in tests/test_layout.lua, tests/test_sequence.lua and tests/test_state.lua.
 
 local MiniTest = require("mini.test")
 
@@ -22,9 +22,13 @@ local DEFAULTS = {
     activations = 1000,
     columns = 700,
   },
+  state = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
+  class = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
   requirement = { nodes = 100, edges = 100, node_rows = 100 },
   swimlane = { nodes = 100, edges = 100, subgraphs = 50 },
   er = { nodes = 100, edges = 100, node_rows = 100 },
+  agentflow = { nodes = 100, edges = 100, subgraphs = 50 },
+  c4 = { nodes = 100, edges = 100, subgraphs = 50, node_rows = 100 },
   architecture = { nodes = 100, edges = 100, groups = 50, aligned = 200, node_rows = 100 },
 }
 
@@ -72,6 +76,12 @@ local ELEMENTS = "requirementDiagram\nelement a {\n}\nelement b {\n}\nelement c 
 -- Three relationships of two entities.
 local ER_PAIR = "erDiagram\na ||--|| b : x\na ||--|| b : y\na ||--|| b : z"
 
+-- Three relations of two classes.
+local CLASS_PAIR = "classDiagram\nA --> B : x\nA --> B : y\nA --> B : z"
+
+-- Three relations of two elements.
+local C4_PAIR = "C4Context\nSystem(a, A)\nSystem(b, B)\nRel(a, b, x)\nRel(a, b, y)\nRel(a, b, z)"
+
 T["opts.limits"] = MiniTest.new_set()
 
 -- { type, limit, a diagram that needs `needs` of it, the message when that is too much }
@@ -95,6 +105,27 @@ local CASES = {
   { "sequence", "rows", "sequenceDiagram\nA->>B: x", 7, "7 rows" },
   { "sequence", "activations", "sequenceDiagram\nA->>B: x\nactivate B\ndeactivate B", 2, "2 activations" },
   { "sequence", "columns", "sequenceDiagram\nA->>B: " .. ("x"):rep(12), 20, "20 columns" },
+  { "state", "nodes", "stateDiagram\n[*] --> A\nA --> [*]", 3, "3 nodes, 2 edges" },
+  { "state", "edges", "stateDiagram\nA --> B\nB --> A", 2, "more than 1 transitions" },
+  {
+    "state",
+    "subgraphs",
+    "stateDiagram\nstate A {\na\n--\nb\n}",
+    3,
+    "more than 2 composite states and regions",
+  },
+  { "state", "notes", "stateDiagram\nnote left of A : x\nnote left of A : y", 2, "more than 1 notes" },
+  { "state", "node_rows", "stateDiagram\nnote left of A : x<br>y", 2, "2 rows in a note" },
+  -- The interface of a lollipop and a note beside no class are nodes too.
+  { "class", "nodes", 'classDiagram\nA ()-- B\nnote "x"', 3, "3 nodes, 1 edges" },
+  { "class", "nodes", CLASS_PAIR, 3, "links 3 ranks longer than the shortest" },
+  { "class", "edges", CLASS_PAIR, 3, "more than 2 relations" },
+  { "class", "subgraphs", "classDiagram\nnamespace A.B.C {\nclass X\n}", 3, "more than 2 namespaces" },
+  { "class", "notes", 'classDiagram\nnote "x"\nnote for A "y"\nclass A', 2, "more than 1 notes" },
+  { "class", "node_rows", "classDiagram\nA : x\nA : y()", 2, "2 rows in a node" },
+  { "class", "node_rows", "classDiagram\nclass A <<x>>\n<<y>> A\nA : z", 3, "3 rows in a node" },
+  { "class", "node_rows", 'classDiagram\nclass A\nnote for A "x<br>y"', 2, "2 rows in a note" },
+  { "class", "node_rows", 'classDiagram\nnote "x\\ny"', 2, "2 rows in a note" },
   { "requirement", "nodes", ELEMENTS, 3, "3 nodes, 0 edges" },
   {
     "requirement",
@@ -142,6 +173,28 @@ local CASES = {
   },
   { "architecture", "node_rows", "architecture\nservice a(server)[1<br>2]", 3, "3 rows in a node" },
   { "er", "node_rows", 'erDiagram\na {\nint x\nint y "1<br>2"\n}', 3, "3 rows in a node" },
+  -- The nodes in a collapsed container do not count, its links and the containers in it do.
+  { "agentflow", "nodes", "agentflow\nflow f@{ view: collapsed }\na\nb\nend\nc", 2, "2 nodes, 0 edges" },
+  { "agentflow", "edges", "agentflow\nflow f@{ view: collapsed }\na --> b --> c\nend", 2, "more than 1 edges" },
+  {
+    "agentflow",
+    "subgraphs",
+    "agentflow\nflow f@{ view: collapsed }\nflow g\na\nend\nend",
+    2,
+    "more than 1 containers",
+  },
+  -- A boundary that holds nothing is a node, not a subgraph.
+  { "c4", "nodes", "C4Context\nSystem(a, A)\nBoundary(b, B) {\n}", 2, "2 nodes, 0 edges" },
+  { "c4", "nodes", C4_PAIR, 3, "links 3 ranks longer than the shortest" },
+  { "c4", "edges", C4_PAIR, 3, "more than 2 relations" },
+  {
+    "c4",
+    "subgraphs",
+    "C4Context\nBoundary(a, A) {\nBoundary(b, B) {\nBoundary(c, C) {\n}\n}\n}",
+    2,
+    "more than 1 subgraphs",
+  },
+  { "c4", "node_rows", 'C4Context\nSystem(a, A, "x<br>y")', 4, "4 rows in a node" },
 }
 
 for _, case in ipairs(CASES) do

@@ -82,9 +82,21 @@ local CORNERS = {
   rhombus = { "╱", 0 },
   hexagon = { "╱", 1 },
 }
+-- The glyphs of the shapes without an outline.
+local MARKS = { start = "●", ["end"] = "◉" }
 
 local function connects(glyph, side)
   return SIDES[glyph] ~= nil and vim.tbl_contains(SIDES[glyph], side)
+end
+
+-- Whether a line leaves the cell `glyph` of `box` on `side`, where `next_glyph` is: from a straight part of the
+-- border, which it joins, or from a fixed part of a shape, which it ends on. So does a line from a bar or a
+-- mark, whose own line ends at the end of it.
+local function line_leaves(box, glyph, next_glyph, side)
+  if glyph and (box.shape == "bar" or MARKS[box.shape] or not SIDES[glyph]) then
+    return connects(next_glyph, BACK[side])
+  end
+  return connects(glyph, side)
 end
 
 local function box_at(boxes, x, y)
@@ -478,11 +490,8 @@ function M.read_edges(canvas, boxes, frames)
           local nx, ny = x + step[1], y + step[2]
           if not box_at(boxes, nx, ny) then
             local next_glyph = canvas:get(nx, ny)
-            -- A line leaves from a straight part of the border, which it joins, or from a fixed
-            -- part of a shape, which it ends on.
-            local leaves = connects(glyph, side) or (glyph and not SIDES[glyph] and connects(next_glyph, BACK[side]))
             -- Or from a head that points at the box.
-            if leaves or head_at(canvas, nx, ny, side) then
+            if line_leaves(box, glyph, next_glyph, side) or head_at(canvas, nx, ny, side) then
               walk_from(box, nx, ny, side)
             end
           end
@@ -571,6 +580,74 @@ local function edge_labels(canvas, boxes, frames, width, height)
   return labels
 end
 
+-- What is wrong with `box`, drawn for `node`, whose shape has no outline, or nil: not one row or column, not in
+-- the glyphs of its shape, or not of kind "node".
+local function bare_problem(canvas, node, box)
+  if box.width ~= 1 and box.height ~= 1 then
+    return ("%s is not a row or a column"):format(box.id)
+  end
+  local marks = 0
+  for y = box.y, box.y + box.height - 1 do
+    for x = box.x, box.x + box.width - 1 do
+      local glyph, kind = canvas:get(x, y)
+      marks = marks + (glyph == MARKS[node.shape] and 1 or 0)
+      local bar = box.width > 1 and "━" or "┃"
+      local fits = node.shape == "bar" and glyph == bar
+        or node.shape ~= "bar" and (glyph == MARKS[node.shape] or SIDES[glyph] ~= nil)
+      if kind ~= "node" or not fits then
+        return ("%s is drawn with %s"):format(box.id, glyph)
+      end
+    end
+  end
+  if node.shape ~= "bar" and marks ~= 1 then
+    return ("%s has %d marks"):format(box.id, marks)
+  end
+  return nil
+end
+
+local function meet(a, b)
+  return a.x < b.x + b.width and b.x < a.x + a.width and a.y < b.y + b.height and b.y < a.y + a.height
+end
+
+-- What is wrong with the box of the note at `index` of `notes`, or nil: it is on a box, another note or the border
+-- of a frame, or its border or its text is broken.
+local function note_problem(canvas, boxes, frames, notes, index)
+  local note = notes[index]
+  for _, box in ipairs(boxes) do
+    if meet(note, box) then
+      return ("a note of %s is on %s"):format(note.id, box.id)
+    end
+  end
+  for other = index + 1, #notes do
+    if meet(note, notes[other]) then
+      return ("a note of %s is on another note"):format(note.id)
+    end
+  end
+  for y = note.y, note.y + note.height - 1 do
+    local glyphs = {}
+    for x = note.x, note.x + note.width - 1 do
+      local glyph, kind = canvas:get(x, y)
+      if on_border(note, x, y) then
+        if kind ~= "node" or not SIDES[glyph] or #SIDES[glyph] ~= 2 then
+          return ("the border of a note of %s is broken"):format(note.id)
+        end
+      else
+        glyphs[#glyphs + 1] = glyph or " "
+      end
+      for _, frame in ipairs(frames) do
+        if on_border(frame, x, y) then
+          return ("a note of %s is on the frame of %s"):format(note.id, frame.id)
+        end
+      end
+    end
+    local line = note.text[y - note.y]
+    if line and vim.trim(table.concat(glyphs)) ~= vim.trim(line) then
+      return ("a note of %s has the row %s"):format(note.id, table.concat(glyphs))
+    end
+  end
+  return nil
+end
+
 -- What is wrong with the texts `drawn`, a sorted list, or nil: they must be `labels`, those of edges, and
 -- `ends`, those of the ends of edges. One text may be that of several ends alike: of edges that share the
 -- line there.
@@ -597,6 +674,159 @@ local function texts_problem(drawn, labels, ends)
       local expected = vim.list_extend(vim.list_extend({}, labels), ends)
       table.sort(expected)
       return ("%s, not %s"):format(vim.inspect(drawn), vim.inspect(expected))
+    end
+  end
+  return nil
+end
+
+-- The names of the fields of a box along the axis its notes, and the regions around it, are on, and along the
+-- other one.
+local function cross_axes(graph)
+  if graph.direction == "TB" or graph.direction == "BT" then
+    return "x", "width", "y", "height"
+  end
+  return "y", "height", "x", "width"
+end
+
+-- The cells of the dotted line between `first` and `last`, a box and a note or two notes in the order they are in
+-- along the axis of the notes, or nil when none joins them.
+local function note_join(graph, canvas, first, last)
+  local at, size, across, breadth = cross_axes(graph)
+  local from, to = first[at] + first[size], last[at] - 1
+  local low = math.max(first[across], last[across])
+  local high = math.min(first[across] + first[breadth], last[across] + last[breadth]) - 1
+  for place = low, high do
+    local cells = {}
+    for step = from, to do
+      local x, y = step, place
+      if at == "y" then
+        x, y = place, step
+      end
+      if canvas:get(x, y) == (at == "x" and "┄" or "┆") then
+        cells[#cells + 1] = x .. "," .. y
+      end
+    end
+    if #cells == to - from + 1 then
+      return cells
+    end
+  end
+  return nil
+end
+
+-- `canvas` without the notes and the dotted lines that join them; or nil and what is wrong with them: not the
+-- notes of the graph, a wrong box (see note_problem()), one on another side of its node, or not joined to what is
+-- before it on that side: the box, but for the first one after the self-loops of a node, or a note.
+local function without_notes(graph, canvas, boxes, frames, notes)
+  local expected, drawn, looped, by_id = {}, {}, {}, {}
+  for _, node in ipairs(graph.nodes) do
+    for _, note in ipairs(node.notes or {}) do
+      expected[#expected + 1] = { node.id, note.side, note.text }
+    end
+  end
+  for index, note in ipairs(notes) do
+    drawn[index] = { note.id, note.side, note.text }
+  end
+  if not vim.deep_equal(drawn, expected) then
+    return nil, ("the notes are %s, not %s"):format(vim.inspect(drawn), vim.inspect(expected))
+  end
+  for _, edge in ipairs(graph.edges) do
+    looped[edge.from] = looped[edge.from] or edge.from == edge.to
+  end
+  for _, box in ipairs(boxes) do
+    by_id[box.id] = box
+  end
+  local at, size = cross_axes(graph)
+  -- What is before the next note of a side of a node.
+  local before, erased = {}, {}
+  for index, note in ipairs(notes) do
+    local err = note_problem(canvas, boxes, frames, notes, index)
+    if err then
+      return nil, err
+    end
+    local key = note.id .. "\0" .. note.side
+    local first, last = before[key] or by_id[note.id], note
+    if note.side == "left" then
+      first, last = last, first
+    end
+    if first[at] + first[size] > last[at] then
+      return nil, ("a note of %s is not on its %s side"):format(note.id, note.side)
+    end
+    local joined = note_join(graph, canvas, first, last)
+    if not joined and (note.side == "left" or before[key] or not looped[note.id]) then
+      return nil, ("a note of %s is not joined to it"):format(note.id)
+    end
+    for _, cell in ipairs(joined or {}) do
+      erased[cell] = true
+    end
+    for y = note.y, note.y + note.height - 1 do
+      for x = note.x, note.x + note.width - 1 do
+        erased[x .. "," .. y] = true
+      end
+    end
+    before[key] = note
+  end
+  return {
+    get = function(_, x, y)
+      if not erased[x .. "," .. y] then
+        return canvas:get(x, y)
+      end
+      return nil, nil
+    end,
+  }
+end
+
+-- What is wrong with the regions of `subgraph`, whose frame is `frame`, or nil: the boxes in them are not side by
+-- side in the order of the regions, or have no dashed rule from one side of the frame to the other between them.
+local function regions_problem(graph, canvas, boxes, frame, subgraph)
+  local at, size, across, breadth = cross_axes(graph)
+  local reached = frame[at]
+  for index, region in ipairs(subgraph.children) do
+    local first, last = math.huge, -math.huge
+    for _, box in ipairs(boxes) do
+      if Graph.within(graph:subgraph_of(box.id), region) then
+        first, last = math.min(first, box[at]), math.max(last, box[at] + box[size] - 1)
+      end
+    end
+    local ruled = index == 1
+    for place = reached + 1, first - 1 do
+      local whole = true
+      for step = frame[across] + 1, frame[across] + frame[breadth] - 2 do
+        local x, y = place, step
+        if at == "y" then
+          x, y = step, place
+        end
+        local glyph, kind = canvas:get(x, y)
+        -- A line that passes over the rule.
+        whole = whole and kind == "edge" and (glyph == (at == "x" and "┆" or "┄") or SIDES[glyph] ~= nil)
+      end
+      ruled = ruled or whole
+    end
+    if first <= reached or not ruled then
+      return ("the region %s of %s is not after a rule"):format(region.id, subgraph.id)
+    end
+    reached = last
+  end
+  return nil
+end
+
+-- The subgraphs of `graph` that have a frame: all but the regions.
+local function framed_subgraphs(graph)
+  return vim.tbl_filter(function(subgraph)
+    return not subgraph.region
+  end, graph.subgraphs)
+end
+
+-- What is wrong with the regions of all subgraphs of `graph`, or with the number of the frames, or nil.
+local function all_regions_problem(graph, canvas, boxes, frames)
+  local framed = framed_subgraphs(graph)
+  if #frames ~= #framed then
+    return ("%d frames for %d subgraphs"):format(#frames, #framed)
+  end
+  for index, subgraph in ipairs(framed) do
+    local first = subgraph.children[1]
+    local err = first and first.region and regions_problem(graph, canvas, boxes, frames[index], subgraph)
+    if err then
+      return err
     end
   end
   return nil
@@ -658,7 +888,8 @@ local function frame_problem(graph, canvas, boxes, frames, labels)
   local function apart(a, b)
     return a.x + a.width <= b.x or b.x + b.width <= a.x or a.y + a.height <= b.y or b.y + b.height <= a.y
   end
-  for _, subgraph in ipairs(graph.subgraphs) do
+  local framed = framed_subgraphs(graph)
+  for _, subgraph in ipairs(framed) do
     local frame = by_id[subgraph.id]
     if not frame then
       return ("the subgraph %s has no frame"):format(subgraph.id)
@@ -695,7 +926,7 @@ local function frame_problem(graph, canvas, boxes, frames, labels)
         return ("%s is on the frame of %s"):format(box.id, subgraph.id)
       end
     end
-    for _, other in ipairs(graph.subgraphs) do
+    for _, other in ipairs(framed) do
       local other_frame = by_id[other.id]
       if other ~= subgraph and Graph.within(other, subgraph) then
         if not holds(frame, other_frame) then
@@ -764,7 +995,7 @@ local function label_problem(canvas, node, box, area)
     end
     inside[#inside + 1] = vim.trim(table.concat(row))
   end
-  if vim.trim(table.concat(inside, "\n")) ~= table.concat(node.label, "\n") then
+  if vim.trim(table.concat(inside, "\n")) ~= vim.trim(table.concat(node.label, "\n")) then
     return ("the label of %s is not in its box"):format(box.id)
   end
   return nil
@@ -827,6 +1058,39 @@ local function sections_problem(canvas, node, box, area)
   return nil
 end
 
+-- What is wrong with `box`, drawn for `node`, or nil: its border or its inside.
+local function box_problem(canvas, node, box)
+  local bare = node.shape == "bar" or MARKS[node.shape] ~= nil
+  local bare_err = bare and bare_problem(canvas, node, box)
+  if bare_err then
+    return bare_err
+  end
+  local cell, area = outline(box, bare and "rect" or node.shape)
+  for y = box.y, box.y + box.height - 1 do
+    for x = box.x, box.x + box.width - 1 do
+      local part = cell(x, y)
+      local _, kind = canvas:get(x, y)
+      if part == "border" and kind ~= "node" then
+        return ("the border of %s is broken"):format(box.id)
+      elseif part == "blank" and kind ~= nil then
+        return ("the corner of %s is not blank"):format(box.id)
+      elseif part == "inside" and kind ~= nil and kind ~= "text" and not (node.sections and kind == "node") then
+        return ("a line runs through %s"):format(box.id)
+      end
+    end
+  end
+  local corner = CORNERS[node.shape]
+  if not bare and canvas:get(box.x + corner[2], box.y) ~= corner[1] then
+    return ("%s is not drawn as a %s"):format(box.id, node.shape)
+  end
+  local content_problem = node.sections and sections_problem or label_problem
+  local content_err = not bare and content_problem(canvas, node, box, area)
+  if content_err then
+    return content_err
+  end
+  return nil
+end
+
 -- What is wrong with the drawing of `graph`, or nil: two boxes that overlap, a box whose border
 -- is broken, not of its shape, or that has a line through it, a label outside its box, a row
 -- wider than the width the canvas reports, text outside the boxes other than the labels of the
@@ -835,14 +1099,21 @@ end
 -- from a subgraph must be read as one to or from its frame: read as one to or from a node in it,
 -- it is another edge. All of it is read from the drawing as it is shown.
 function M.problem(graph)
-  local drawn, boxes, frames = layout.draw(graph, neovim)
+  local drawn, boxes, frames, notes = layout.draw(graph, neovim)
   if not drawn then
     ---@cast boxes mermaid_text.Error
     return ("the graph is not drawn: %s"):format(boxes.message)
   end
+  -- With their shapes, for read_edges().
+  boxes = vim.tbl_map(function(box)
+    return vim.tbl_extend("force", box, { shape = graph:node(box.id).shape })
+  end, boxes)
   ---@cast boxes mermaid_text.layout.Box[]
   frames = frames or {}
-  local canvas = M.printed(drawn)
+  local canvas, notes_err = without_notes(graph, M.printed(drawn), boxes, frames, notes or {})
+  if not canvas then
+    return notes_err
+  end
   for index, box in ipairs(boxes) do
     for other = index + 1, #boxes do
       local b = boxes[other]
@@ -850,29 +1121,9 @@ function M.problem(graph)
         return ("%s and %s overlap"):format(box.id, b.id)
       end
     end
-    local node = graph:node(box.id)
-    local cell, area = outline(box, node.shape)
-    for y = box.y, box.y + box.height - 1 do
-      for x = box.x, box.x + box.width - 1 do
-        local part = cell(x, y)
-        local _, kind = canvas:get(x, y)
-        if part == "border" and kind ~= "node" then
-          return ("the border of %s is broken"):format(box.id)
-        elseif part == "blank" and kind ~= nil then
-          return ("the corner of %s is not blank"):format(box.id)
-        elseif part == "inside" and kind ~= nil and kind ~= "text" and not (node.sections and kind == "node") then
-          return ("a line runs through %s"):format(box.id)
-        end
-      end
-    end
-    local corner = CORNERS[node.shape]
-    if canvas:get(box.x + corner[2], box.y) ~= corner[1] then
-      return ("%s is not drawn as a %s"):format(box.id, node.shape)
-    end
-    local content_problem = node.sections and sections_problem or label_problem
-    local content_err = content_problem(canvas, node, box, area)
-    if content_err then
-      return content_err
+    local box_err = box_problem(canvas, graph:node(box.id), box)
+    if box_err then
+      return box_err
     end
   end
   for _, line in ipairs(drawn:lines()) do
@@ -901,7 +1152,8 @@ function M.problem(graph)
   if wrong then
     return ("the texts outside the boxes are %s"):format(wrong)
   end
-  local frame_err = frame_problem(graph, canvas, boxes, frames, drawn_labels)
+  local frame_err = all_regions_problem(graph, canvas, boxes, frames)
+    or frame_problem(graph, canvas, boxes, frames, drawn_labels)
   if frame_err then
     return frame_err
   end

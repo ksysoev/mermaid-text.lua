@@ -6,8 +6,11 @@
 
 local MiniTest = require("mini.test")
 
+local agentflow = require("mermaid_text.agentflow")
+local c4 = require("mermaid_text.c4")
 local architecture_check = require("tests.architecture_check")
 local check = require("tests.check")
+local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
 local mermaid = require("mermaid_text")
@@ -15,6 +18,7 @@ local neovim = require("tests.neovim_measure")
 local read = require("mermaid_text.source").read
 local requirement = require("mermaid_text.requirement")
 local samples = require("tests.diagram_samples")
+local state = require("mermaid_text.state")
 
 local eq = MiniTest.expect.equality
 
@@ -25,12 +29,28 @@ local eq = MiniTest.expect.equality
 ---What else must hold for a drawn example, by type.
 ---@type table<string, fun(source: string)>
 local CHECKS = {
+  agentflow = function(source)
+    local graph = assert(agentflow.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
+  c4 = function(source)
+    local graph = assert(c4.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
   architecture = function(source)
     eq(architecture_check.problem(source), nil)
   end,
   -- The invariants of tests/check.lua.
   flowchart = function(source)
     local graph = assert(flowchart.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
+  state = function(source)
+    local graph = assert(state.parse(assert(read(source, neovim)).lines, neovim))
+    eq(check.problem(graph), nil)
+  end,
+  class = function(source)
+    local graph = assert(class.parse(assert(read(source, neovim)).lines, neovim))
     eq(check.problem(graph), nil)
   end,
   er = function(source)

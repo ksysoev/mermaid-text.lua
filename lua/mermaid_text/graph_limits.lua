@@ -45,7 +45,7 @@ end
 
 ---Why `graph` is too large to draw, or nil when it is not. The limits are `nodes`, also the most ranks
 ---that long links may add, `edges`, `subgraphs`, which a type without them leaves out, and `node_rows`,
----the most rows in the compartments of one node. A node counts once, whatever is in it.
+---the most rows in the compartments of one node, or in one note. A node counts once, whatever is in it.
 ---@param graph mermaid_text.Graph
 ---@param limits table<string, integer>
 ---@return mermaid_text.Error|nil
@@ -66,6 +66,11 @@ function M.check(graph, limits)
     local rows = row_count(node)
     if rows > (limits.node_rows or M.NODE_ROWS) then
       return errors.too_large(("too large to draw (%d rows in a node)"):format(rows))
+    end
+    for _, note in ipairs(node.notes or {}) do
+      if #note.text > (limits.node_rows or M.NODE_ROWS) then
+        return errors.too_large(("too large to draw (%d rows in a note)"):format(#note.text))
+      end
     end
   end
   return nil

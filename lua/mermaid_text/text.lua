@@ -1,7 +1,7 @@
 ---@brief The text of Mermaid diagrams, as every diagram type reads it: the lines of a label
 --- (`<br>` starts a new one, entity codes such as `#quot;` and `#9829;` become their characters),
---- a line without the white space around it, no-break spaces included, and a piece of the
---- source cut short for an error message. The parsers of the diagram types
+--- a line without the white space around it, no-break spaces included, the type parameters of a
+--- line (`List~T~`), lines wrapped to a width, and a piece of the source cut short for an error message. The parsers of the diagram types
 --- (lua/mermaid_text/flowchart.lua, lua/mermaid_text/sequence.lua) share it, so a label
 --- reads the same in each of them.
 
@@ -10,6 +10,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local decode = require("mermaid_text.measure").decode
 local util = require("mermaid_text.util")
 
 local M = {}
@@ -23,6 +24,26 @@ local QUOTE_LENGTH = 20
 
 ---A no-break space (U+00A0) in UTF-8: white space to Mermaid, but not to Lua's `%s`.
 M.NBSP = "\194\160"
+
+---The cells the text of a note wraps at, in state and class diagrams.
+M.NOTE_WIDTH = 40
+
+-- The characters of scripts written without spaces between words, as the first and last code points of ranges:
+-- Chinese and Japanese, their punctuation and full-width forms, and Yi. Not Hangul: Korean has spaces.
+---@type integer[][]
+local UNSPACED = {
+  { 0x2E80, 0x312F },
+  { 0x3190, 0x31FF },
+  { 0x3220, 0x325F },
+  { 0x3280, 0x4DBF },
+  { 0x4E00, 0xA4CF },
+  { 0xF900, 0xFAFF },
+  { 0xFE30, 0xFE4F },
+  { 0xFF01, 0xFF9F },
+  { 0xFFE0, 0xFFE6 },
+  { 0x1AFF0, 0x1B2FF },
+  { 0x20000, 0x3FFFF },
+}
 
 -- The pattern of a no-break space at the position a search starts from.
 local NBSP_HERE = "^" .. M.NBSP
@@ -105,6 +126,182 @@ function M.label_lines(raw)
     from = last + 1
   end
   return not empty and lines or nil
+end
+
+---`raw`, a text that will be wrapped, with `#nbsp;` written as `#160;`. `label_lines()` reads the first as a plain
+---space, at which a line may break, and the second as a no-break space.
+---@param raw string
+---@return string
+function M.keep_nbsp(raw)
+  return (raw:gsub("#nbsp;", "#160;"))
+end
+
+---Whether `char` is of a script without spaces: a line may break before and after it.
+---@param char string one character of a measure
+---@return boolean
+local function is_unspaced(char)
+  local code = decode(char, 1)
+  if not code or code < UNSPACED[1][1] then
+    return false
+  end
+  for _, range in ipairs(UNSPACED) do
+    if code <= range[2] then
+      return code >= range[1]
+    end
+  end
+  return false
+end
+
+---Whether a line may break between two characters that are no spaces.
+---@param before string
+---@param after string
+---@return boolean
+local function may_break(before, after)
+  return before ~= M.NBSP and after ~= M.NBSP and (is_unspaced(before) or is_unspaced(after))
+end
+
+---Add `line`, broken into lines of at most `width` cells, to `wrapped`.
+---@param wrapped string[] changed in place
+---@param line string
+---@param width integer
+---@param measure mermaid_text.Measure
+local function wrap_line(wrapped, line, width, measure)
+  local chars = measure.chars(line)
+  -- The line being filled: its first character, its last one that is no space, and its cells up to `at`.
+  local first, cells = 1, 0
+  ---@type integer|nil
+  local last
+  -- The last place to break it: the character it would end with, and the one the next line would start with.
+  ---@type integer|nil, integer|nil
+  local stop, next_first
+  local at = 1
+  while at <= #chars do
+    local char = chars[at]
+    local after = cells + measure.width(char)
+    if char == " " then
+      if last then
+        cells = after
+      else
+        first = at + 1
+      end
+      at = at + 1
+    else
+      if last and (last < at - 1 or may_break(chars[last], char)) then
+        stop, next_first = last, at
+      end
+      if last and after > width then
+        -- With no place to break, the word is longer than the width: it breaks here.
+        wrapped[#wrapped + 1] = table.concat(chars, "", first, stop or last)
+        first = next_first or at
+        at, cells = first, 0
+        last, stop, next_first = nil, nil, nil
+      else
+        cells, last = after, at
+        at = at + 1
+      end
+    end
+  end
+  wrapped[#wrapped + 1] = last and table.concat(chars, "", first, last) or ""
+end
+
+---`lines` with each one wider than `width` broken into several. A line breaks at spaces, which are left out there,
+---and beside a character of a script without spaces (Chinese, Japanese), but not at a no-break space. A word that
+---is wider than `width` alone starts a line and breaks between its characters. The lines given stay apart, and one
+---that fits stays as it is.
+---
+---No line of the result is wider than `width`, unless a single character is: that one has a line of its own.
+---@param lines string[] as `label_lines()` gives them
+---@param width integer in cells, at least 1
+---@param measure mermaid_text.Measure
+---@return string[] wrapped a new list
+function M.wrap(lines, width, measure)
+  local wrapped = {}
+  for _, line in ipairs(lines) do
+    if measure.width(line) <= width then
+      wrapped[#wrapped + 1] = line
+    else
+      wrap_line(wrapped, line, width, measure)
+    end
+  end
+  return wrapped
+end
+
+---Whether the text after a tilde in a pair may start a type, though it starts with no letter or digit: `&str`, `[u8]`,
+---`?` alone or `? extends T`. A `[]`, a `& ` and any other `?` belong to the type before the tilde.
+---@param text string
+---@param after integer the position after the tilde
+---@return boolean
+local function may_open(text, after)
+  if text:find("^%?", after) then
+    return text:find("^%?~", after) ~= nil
+      or text:find("^%?%s+extends%s", after) ~= nil
+      or text:find("^%?%s+super%s", after) ~= nil
+  end
+  return text:find("^[^%s~,%)%]>};:=]", after) ~= nil
+    and not text:find("^%[%]", after)
+    and not text:find("^[&*][%s,%)~]", after)
+end
+
+---Which of the tildes of `text` open a pair, or nil when that is not clear. A tilde before a letter or a digit opens
+---one, any other closes one.
+---@param text string
+---@param positions integer[] of the tildes
+---@param guess boolean whether to look for those that open one before another character too
+---@return boolean[]|nil opens by the index of the tilde
+local function match_tildes(text, positions, guess)
+  local depth = 0
+  local opens = {}
+  -- The tildes read as closing ones that may open a pair instead.
+  local doubtful = {}
+  for index, pos in ipairs(positions) do
+    opens[index] = text:find("^[%w_\128-\255]", pos + 1) ~= nil
+    if guess and not opens[index] then
+      if depth == 0 and #doubtful == 0 then
+        opens[index] = text:find("^[^%s~,%)%]>};:=]", pos + 1) ~= nil
+      elseif may_open(text, pos + 1) then
+        if depth == 0 then
+          return nil
+        end
+        doubtful[#doubtful + 1] = index
+      elseif depth == 0 then
+        -- Nothing is open for this one to close: the last doubtful one opened a pair.
+        opens[table.remove(doubtful)] = true
+        depth = 2
+      end
+    end
+    depth = depth + (opens[index] and 1 or -1)
+    if depth < 0 then
+      return nil
+    end
+  end
+  return depth == 0 and opens or nil
+end
+
+---`Type~T~` as `Type<T>`, also nested: `Map~string, List~int~~`. A tilde before a letter or a digit opens a pair, any
+---other closes one. When that leaves one without a partner, a tilde before another character may open one too
+---(`Vec~&str~`, `List~?~`), and two tildes are a pair whatever follows them (`List~int~items`). A text whose pairs are
+---still not clear stays as it is.
+---@param text string one line
+---@return string
+function M.generics(text)
+  ---@type integer[]
+  local positions = {}
+  for pos in text:gmatch("()~") do
+    positions[#positions + 1] = pos --[[@as integer]]
+  end
+  local opens = match_tildes(text, positions, false) or match_tildes(text, positions, true)
+  if not opens and #positions == 2 and text:find("^[^%s~]", positions[1] + 1) then
+    opens = { true, false }
+  end
+  if not opens then
+    return text
+  end
+  local index = 0
+  local shown = text:gsub("~", function()
+    index = index + 1
+    return opens[index] and "<" or ">"
+  end)
+  return shown
 end
 
 return M

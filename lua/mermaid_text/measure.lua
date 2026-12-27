@@ -35,7 +35,7 @@ local EMOJI_STYLE = 0xFE0F
 ---@param at integer
 ---@return integer|nil code
 ---@return integer after one byte further when there is no code point
-local function decode(text, at)
+function M.decode(text, at)
   local lead, second, third, fourth = text:byte(at, at + 3)
   if not lead then
     return nil, at + 1
@@ -130,10 +130,10 @@ end
 ---@return integer after
 ---@return integer width
 local function character(text, from)
-  local first, after = decode(text, from)
+  local first, after = M.decode(text, from)
   local width = first and code_width(first) or 1
   if is_regional(first) then
-    local second, after_second = decode(text, after)
+    local second, after_second = M.decode(text, after)
     if is_regional(second) then
       after = after_second
     end
@@ -144,7 +144,7 @@ local function character(text, from)
   -- The emoji a skin tone would color: one tone each.
   local toned = first
   while true do
-    local code, after_code = decode(text, after)
+    local code, after_code = M.decode(text, after)
     if not code or code < 0x300 then
       return after, width
     elseif is_skin_tone(code) then
@@ -157,7 +157,7 @@ local function character(text, from)
     elseif code == EMOJI_STYLE and previous and within(unicode.emoji, previous) then
       width = 2
     elseif code == ZWJ and pictograph and previous ~= ZWJ then
-      local joined, after_joined = decode(text, after_code)
+      local joined, after_joined = M.decode(text, after_code)
       if is_pictograph(joined) then
         code, after_code, width = joined, after_joined, 2
         toned = joined

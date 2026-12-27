@@ -11,8 +11,14 @@
 ---
 --- `%%` may be text too. It starts a comment only at the start of a statement or after white space, and
 --- not in quotes, brackets, bars or the text of a link (`A -- 50 %% off --> B`) that are closed after it:
---- `100%%` and `A[50 %% off]` stay whole. In an ER diagram only quotes hold text: its brackets, bars and dashes are
---- those of the relationships (`A ||--o{ B`), which nothing closes. In an architecture diagram `'` quotes a text too.
+--- `100%%` and `A[50 %% off]` stay whole. In a state diagram, whose `{` and `--` are statements and open no text,
+--- it starts one anywhere but in quotes and in the text after a `:`; in a note of several lines, whose lines are
+--- all text, only at the start of a line. In ER and class diagrams only quotes hold text:
+--- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
+--- In a C4 diagram the brackets of a macro hold text too, but not the braces of a boundary.
+--- In an architecture diagram quotes, `'` too, and brackets hold text, but not its lines (`a:R -- L:b`).
+--- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
+--- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -40,6 +46,7 @@ local M = {}
 ---@type table<string, string>
 local CLOSERS = {
   ['"'] = '"',
+  ["`"] = "`",
   ["|"] = "|",
   ["["] = "]",
   ["("] = ")",
@@ -49,18 +56,28 @@ local CLOSERS = {
   ["=="] = "==",
 }
 
----The diagrams in which only quotes hold text.
----@type string[]
-local QUOTES_ONLY = { "erDiagram" }
+---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
+---of an ER diagram, among those of a C4 diagram, among those of an architecture diagram, among those of a class diagram,
+---on a line that starts in the braces of a class, among those of a state diagram, or in a note of several lines of one.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"classes"|"members"|"states"|"note"
 
----The diagrams in which `'` quotes a text as `"` does, and `\` escapes a quote: only right after a `[` and in place of an
----icon (`service a 'text'`), as an apostrophe may be in any other text.
----@type string[]
-local BOTH_QUOTES = { "architecture" }
+---The first words of the diagrams whose lines are not read as those of a "body", by their place.
+---@type table<mermaid_text.source.Place, string[]>
+local PLACE_WORDS = {
+  quotes = { "erDiagram" },
+  macros = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment" },
+  services = { "architecture" },
+  classes = { "classDiagram", "classDiagram-v2" },
+  states = { "stateDiagram", "stateDiagram-v2" },
+}
 
--- The characters `find_skipped()` stops at, and those in a diagram of BOTH_QUOTES.
+-- The characters `find_skipped()` stops at.
 local STOPS = '["%%;#|%[%({%-=]'
-local STOPS_BOTH_QUOTES = "['" .. STOPS:sub(2)
+-- The ones of a place that has its own.
+---@type table<mermaid_text.source.Place, string>
+local PLACE_STOPS = { classes = '["`%%;#{]', macros = '["%%;#%(]', services = "[\"'%%;#%[%({]" }
+-- Those before the text of a statement in a state diagram.
+local STATE_STOPS = '["%%;#:]'
 
 ---YAML's ways to write no value: no title.
 ---@type table<string, boolean>
@@ -112,7 +129,7 @@ local function after_closed(line, pos, opener)
   local closer = CLOSERS[opener]
   local from = pos + #opener
   local found = line:find(closer, from, true)
-  if opener == '"' or (opener == "|" and line:sub(from, from) ~= '"') then
+  if opener == '"' or opener == "`" or (opener == "|" and line:sub(from, from) ~= '"') then
     return found and found + 1
   end
   while found do
@@ -129,12 +146,12 @@ local function after_closed(line, pos, opener)
   end
 end
 
----The position after the text at `pos` in a diagram of BOTH_QUOTES, or nil when none that is closed starts there:
----`'text'` and `"text"`, which may be all there is between brackets.
+---The position after the text at `pos` in an architecture diagram, or nil when none that is closed starts there:
+---`'text'` and `"text"`, in which `\` escapes a quote, and which may be all there is between brackets.
 ---@param line string
 ---@param pos integer
 ---@return integer|nil
-local function after_text(line, pos)
+local function after_label(line, pos)
   local bracket = line:sub(pos, pos) == "["
   local first = bracket and pos + 1 or pos
   local quote = line:match("^[\"']", first)
@@ -147,6 +164,56 @@ local function after_text(line, pos)
   end
   -- Without a quote right before its end, the text in brackets ends at the first one.
   return bracket and line:match("^%[[^%[%]]*%]()", pos) or nil
+end
+
+---The position after the text that `opener` at `pos` opens, or nil when nothing closes it.
+---@param line string
+---@param pos integer
+---@param opener string
+---@param place mermaid_text.source.Place
+---@return integer|nil
+local function after_text(line, pos, opener, place)
+  if place == "services" and opener:find("^[%[\"']$") then
+    return after_label(line, pos)
+  end
+  return after_closed(line, pos, opener)
+end
+
+---Where a line is that starts at `start`: in an architecture diagram a statement may be on the line of the first word.
+---@param line string
+---@param start integer
+---@param place mermaid_text.source.Place
+---@return mermaid_text.source.Place
+local function place_on_line(line, start, place)
+  if place == "header" and M.is_keyword(line:match("^[^%s;]*", start), PLACE_WORDS.services) then
+    return "services"
+  end
+  return place
+end
+
+---Whether `char` at `pos` opens no text though it is one that may: a bracket, bar or dash of a relation in an ER
+---diagram, or an apostrophe in an architecture diagram.
+---@param char string
+---@param pos integer
+---@param place mermaid_text.source.Place
+---@param icon? integer see icon_place()
+---@return boolean
+local function opens_nothing(char, pos, place, icon)
+  return (place == "quotes" and char ~= '"') or (char == "'" and pos ~= icon)
+end
+
+---Where the text in place of an icon may start in a statement of an architecture diagram: `service a 'text'`. Only
+---there and after a `[` does a `'` quote, as an apostrophe may be in any other text.
+---@param line string
+---@param start integer where the statement starts, or the word of the diagram before it
+---@param place mermaid_text.source.Place
+---@return integer|nil
+local function icon_place(line, start, place)
+  if place ~= "services" then
+    return nil
+  end
+  local after = line:match("^%s*service%s+[%w_][%w_%-]*()", line:match("^architecture%S*()", start) or start)
+  return after and skip_spaces(line, line:match("^%s*:::%s*[%w_%-,]+()", after) or after)
 end
 
 ---Whether the `;` at `pos` ends an entity code (`#59;`), not a statement. Three or six hex digits after a
@@ -188,20 +255,138 @@ local function accessibility(line, pos)
   end
 end
 
+---The first comment or directive in `line` of a note, or of the members of a class.
+---@param line string
+---@return mermaid_text.source.Skipped|nil what
+---@return integer|nil first
+---@return integer|nil after for a directive: the position after its opening part
+local function find_skipped_in_note(line)
+  local start = skip_spaces(line, 1)
+  if line:find("^%%%%[^{]", start) or line:sub(start) == "%%" then
+    return "line", start
+  end
+  local pos, last = line:find("%%{", start, true)
+  if pos and last then
+    return "directive", pos, last + 1
+  end
+end
+
+---Whether a line of a state diagram, without its comment, starts a note that goes on over the lines below: one
+---without a text after a `:` on the line.
+---@param line string
+---@return boolean
+local function opens_note(line)
+  local text = line:gsub(Text.NBSP, " "):lower()
+  local from = 1
+  while from do
+    local after = text:match('^%s*note%s+left%s+of%s+[^%s:%-{};"]+()', from)
+      or text:match('^%s*note%s+right%s+of%s+[^%s:%-{};"]+()', from)
+    if after then
+      return not text:find("^%s*:%s*%S", after)
+    end
+    from = text:match("[;{}]()", from)
+  end
+  return false
+end
+
+-- The name of a class or a namespace, and what may be between it and the `{`, in this order: a type parameter, a class
+-- of styles, a label, a class of styles again and an annotation. What lua/mermaid_text/class.lua reads.
+local CLASS_NAME = "^[%w_\128-\255][%w_%.%-\128-\255]*()"
+local CLASS_PARTS = {
+  "^%s*~[^~]*~()",
+  "^%s*:::%s*[%w_\128-\255][%w_%.%-\128-\255]*()",
+  '^%s*%[%s*"[^"]*"%s*%]()',
+  "^%s*:::%s*[%w_\128-\255][%w_%.%-\128-\255]*()",
+  "^%s*<<[^<>]*>>()",
+}
+
+---The position after the `{` of the statement `keyword` at `pos`, or nil when there is no such statement.
+---@param text string
+---@param pos integer
+---@param keyword "class"|"namespace"
+---@return integer|nil
+local function after_brace(text, pos, keyword)
+  local name = text:match("^%s*" .. keyword .. "%f[^%w_\128-\255]%s*()", pos)
+  local after = name and (text:match("^`[^`]+`()", name) or text:match(CLASS_NAME, name))
+  if not after then
+    return nil
+  end
+  for _, part in ipairs(CLASS_PARTS) do
+    after = text:match(part, after) or after
+  end
+  return text:match("^%s*{()", after)
+end
+
+---The braces of classes on a line of a class diagram, also after the `{` of a namespace.
+---@param line string
+---@return table<integer, integer> closed the position of the `}`, by the one of the `{`, of those closed on the line
+---@return boolean open whether the line ends in the braces of a class
+local function find_members(line)
+  -- As long as the line, so that the positions are the same.
+  local text = line
+  if line:find(Text.NBSP, 1, true) then
+    text = line:gsub(Text.NBSP, "  ")
+  end
+  local closed = {}
+  local pos = 1
+  while true do
+    local after = after_brace(text, pos, "class")
+    if after then
+      local brace = text:find("[{}]", after)
+      if not brace or text:sub(brace, brace) == "{" then
+        return closed, true
+      end
+      closed[after - 1] = brace
+      after = brace + 1
+    else
+      after = after_brace(text, pos, "namespace")
+      if not after then
+        return closed, false
+      end
+    end
+    pos = after
+  end
+end
+
+---Whether white space or a `;` is before `pos`, where a `%%` then starts a comment, or one of the characters that end a
+---statement in a C4 diagram.
+---@param line string
+---@param pos integer
+---@param place mermaid_text.source.Place
+---@return boolean
+local function after_statement(line, pos, place)
+  if place == "macros" and line:find("^[%){}]", pos - 1) then
+    return true
+  end
+  return line:find("^[%s;]", pos - 1) ~= nil or line:sub(pos - #Text.NBSP, pos - 1) == Text.NBSP
+end
+
 ---The first thing in `line` that draws nothing in any type.
 ---@param line string
----@param word? string the diagram's first word, when it is read: a text for screen readers comes after it
+---@param place mermaid_text.source.Place a text for screen readers comes after the first word
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first where it starts
 ---@return integer|nil after for a directive and a block: the position after its opening part
-local function find_skipped(line, word)
+local function find_skipped(line, place)
+  if place == "note" or place == "members" then
+    local what, first, after = find_skipped_in_note(line)
+    local close = place == "members" and what ~= "line" and line:find("}", 1, true)
+    if not close or (first and first < close) then
+      return what, first, after
+    end
+    -- Statements again after the brace.
+    what, first, after = find_skipped(line:sub(close + 1), "classes")
+    return what, first and first + close, after and after + close
+  end
   local start = skip_spaces(line, 1)
-  if word then
+  if place ~= "header" then
     local what, after = accessibility(line, start)
     if what then
       return what, start, after
     end
   end
+  place = place_on_line(line, start, place)
+  local icon = icon_place(line, start, place)
   -- The characters that nothing closes from here on: not looked for again, so that a long line of them
   -- does not take quadratic time.
   ---@type table<string, boolean>
@@ -209,25 +394,20 @@ local function find_skipped(line, word)
   -- Whether a `#` that starts no entity code and no color was seen: in sequence diagrams it starts a comment,
   -- in which no statement does.
   local hashed = false
-  local quotes_only = word ~= nil and M.is_keyword(word, QUOTES_ONLY)
-  -- The first statement may be on the line of the keyword.
-  local both_quotes = M.is_keyword(word or line:match("^[^%s;]*", start), BOTH_QUOTES)
-  -- Where the text in place of an icon starts.
-  ---@type integer|nil
-  local icon
-  if both_quotes then
-    icon = line:match("^%s*service%s+[%w_][%w_%-]*()", line:match("^architecture%S*()", start) or start)
-    icon = icon and skip_spaces(line, line:match("^%s*:::%s*[%w_%-,]+()", icon) or icon)
-  end
-  local stops = both_quotes and STOPS_BOTH_QUOTES or STOPS
-  local pos = line:find(stops, start)
+  -- Whether this is before the text of a statement in a state diagram, where any `%%` starts a comment.
+  local bare = place == "states"
+  -- The braces of classes, whose members are text: looked for at the first `{`, as a line of many directives is
+  -- searched once for each.
+  ---@type table<integer, integer>|nil
+  local members
+  local stops = PLACE_STOPS[place] or STOPS
+  local pos = line:find(bare and STATE_STOPS or stops, start)
   while pos do
     local char = line:sub(pos, pos)
     local next_pos = pos + 1
     if char == "%" then
       if line:sub(pos + 1, pos + 1) == "%" then
-        local spaced = line:find("^[%s;]", pos - 1) or line:sub(pos - #Text.NBSP, pos - 1) == Text.NBSP
-        if pos == start or spaced then
+        if pos == start or bare or after_statement(line, pos, place) then
           if line:sub(pos + 2, pos + 2) == "{" then
             return "directive", pos, pos + 3
           end
@@ -237,7 +417,15 @@ local function find_skipped(line, word)
       end
     elseif char == "#" then
       hashed = hashed or not (line:find("^#%w+;", pos) or line:find("^[:,]#%x", pos - 1))
+    elseif char == ":" then
+      -- `:::` gives a class, a `:` a text.
+      local class = line:sub(pos, pos + 2) == ":::"
+      bare, next_pos = class, class and pos + 3 or next_pos
+    elseif char == "{" and place == "classes" then
+      members = members or find_members(line)
+      next_pos = members[pos] or next_pos
     elseif char == ";" then
+      bare = place == "states" and (bare or not ends_entity(line, pos))
       local statement = skip_spaces(line, pos + 1)
       local what, after = accessibility(line, statement)
       if what and not hashed and not ends_entity(line, pos) then
@@ -253,24 +441,16 @@ local function find_skipped(line, word)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
-      -- The lines of an architecture diagram have their texts in brackets.
-      local is_line = char == "-" or char == "="
-      if (quotes_only and char ~= '"') or (char == "'" and pos ~= icon) or (both_quotes and is_line) then
+      if opens_nothing(char, pos, place, icon) then
         opener = nil
       end
       if opener and not unclosed[opener] then
-        local is_text = both_quotes and (char == "[" or char == '"' or char == "'")
-        local after
-        if is_text then
-          after = after_text(line, pos)
-        else
-          after = after_closed(line, pos, opener)
-        end
+        local after = after_text(line, pos, opener, place)
         unclosed[opener] = not after
         next_pos = after or next_pos
       end
     end
-    pos = line:find(stops, next_pos)
+    pos = line:find(bare and STATE_STOPS or stops, next_pos)
   end
 end
 
@@ -358,14 +538,14 @@ end
 ---@param raw string[]
 ---@param lines string[] gets a line for each line read
 ---@param lnum integer
----@param word? string the diagram's first word, when it is read
+---@param place mermaid_text.source.Place
 ---@return integer|nil last the last line read
 ---@return mermaid_text.Error|nil err
-local function read_line(raw, lines, lnum, word)
+local function read_line(raw, lines, lnum, place)
   -- What is kept of the line, and what of it is still to be read.
   local kept, rest = "", raw[lnum]
   while true do
-    local what, first, after = find_skipped(rest, word)
+    local what, first, after = find_skipped(rest, place)
     if not what then
       lines[lnum] = kept .. (rest == raw[lnum] and rest or trim_end(rest))
       return lnum
@@ -418,6 +598,8 @@ function M.read(text, measure)
   ---@type string|nil, string|nil
   local word, title
   local word_lnum, front_matter = 0, false
+  ---@type mermaid_text.source.Place
+  local place = "header"
   local lnum = 1
   while lnum <= #raw do
     ---@type integer|nil
@@ -433,9 +615,22 @@ function M.read(text, measure)
       end
     else
       local err
-      last, err = read_line(raw, lines, lnum, word)
+      if place == "note" and Text.trim(raw[lnum]):lower():find("^end%s+note%f[^%w_]") then
+        place = "states"
+      end
+      last, err = read_line(raw, lines, lnum, place)
       if not last then
         return nil, err
+      end
+      if place == "states" and opens_note(lines[last]) then
+        place = "note"
+      end
+      for index = lnum, last do
+        if place == "classes" and select(2, find_members(lines[index])) then
+          place = "members"
+        elseif place == "members" and lines[index]:find("}", 1, true) then
+          place = "classes"
+        end
       end
     end
     for index = lnum, last do
@@ -445,6 +640,12 @@ function M.read(text, measure)
         if not word then
           return nil, errors.cannot_parse(kept, measure, index)
         end
+      end
+    end
+    if word and place == "header" then
+      place = "body"
+      for name, words in pairs(PLACE_WORDS) do
+        place = M.is_keyword(word, words) and name or place
       end
     end
     lnum = last + 1
