@@ -48,6 +48,11 @@ local READS = {
   },
   { "line breaks and entity codes", '0: "a<br><br/>b #35;1 #amp; 2"', { "0-0 a b #1 & 2" } },
   { "a markdown string", '0: "`**a** _b_`"\n1: "**a**"', { "0-0 a b", "1-1 **a**" } },
+  {
+    "tags with percent signs and apostrophes in their attributes",
+    '0: "<b c="50 %% d">e</b>" %% f\n1: "<b c="it\'s">d</b>"\n%% e\n2: "f"',
+    { "0-0 <b c='50 %% d'>e</b>", "1-1 <b c='it's'>d</b>", "2-2 f" },
+  },
   { "a tag with an attribute in quotes", '0: "<b class="c">d</b>"', { "0-0 <b class='c'>d</b>" } },
   {
     "no-break and wide spaces",

@@ -578,6 +578,10 @@ end
 ---@return integer|nil first
 ---@return integer|nil after for a directive and a block: the position after its opening part
 local function find_skipped_after_quotes(line, kept, quotes, place)
+  if place == "fields" then
+    -- As the parser reads it.
+    line = Text.quote_attributes(line)
+  end
   if not quotes.open and after_header(kept, place) > #kept then
     local statement = after_header(line, place)
     local start = place == "fields" and statement or skip_spaces(line, 1)

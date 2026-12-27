@@ -168,10 +168,7 @@ end
 ---@return mermaid_text.Error|nil err
 function M.parse(lines, measure)
   -- In one text, as a label may be on several lines.
-  local text = table.concat(lines, "\n"):gsub("<%w[^<>]*>", function(tag)
-    -- As in Mermaid, the attributes of an HTML tag have single quotes: double ones would end the label the tag is in.
-    return (tag:gsub('="([^"]*)"', "='%1'"))
-  end)
+  local text = Text.quote_attributes(table.concat(lines, "\n"))
   local pos, err = read_header(text, measure)
   if not pos then
     return nil, err

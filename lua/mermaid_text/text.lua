@@ -157,6 +157,16 @@ function M.read_quoted(text, pos)
   end
 end
 
+---`text` with the attributes of its HTML tags in single quotes, as Mermaid reads it: double ones would end the label
+---the tag is in. It stays as long as it was.
+---@param text string
+---@return string
+function M.quote_attributes(text)
+  return (text:gsub("<%w[^<>]*>", function(tag)
+    return (tag:gsub('="([^"]*)"', "='%1'"))
+  end))
+end
+
 ---`text`, cut to the longest piece of source an error quotes.
 ---@param text string
 ---@param measure mermaid_text.Measure
