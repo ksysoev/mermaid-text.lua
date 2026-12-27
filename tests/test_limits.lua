@@ -55,6 +55,7 @@ local DEFAULTS = {
   xychart = { series = 50, values = 2000, height = 16, rows = 1000, columns = 700 },
   radar = { axes = 200, curves = 50, rows = 1000, columns = 700 },
   wardley = { components = 200, links = 300, notes = 100, rows = 1000, columns = 700 },
+  sankey = { flows = 500, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -278,6 +279,9 @@ local CASES = {
   { "wardley", "notes", 'wardley\nnote "a" [0, 0]\nannotation 1,[1, 1] "b"', 2, "2 notes" },
   { "wardley", "rows", "wardley\ntitle a", 36, "36 rows" },
   { "wardley", "columns", "wardley", 80, "80 columns" },
+  { "sankey", "flows", "sankey\na,b,1\na,b,2", 2, "2 flows" },
+  { "sankey", "rows", "sankey\na,b,1\na,c,1", 7, "7 rows" },
+  { "sankey", "columns", "sankey\na,b,1", 80, "80 columns" },
   { "timeline", "periods", "timeline\na\nsection b\nc", 2, "2 periods" },
   { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
   { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },
@@ -367,7 +371,7 @@ T["opts.limits"]["with an unknown name or a bad value is an error of the caller"
     { { flowchart = { nodez = 1 } }, "opts.limits.flowchart.nodez: no such limit" },
     { { flowchart = { rows = 1 } }, "opts.limits.flowchart.rows: no such limit" },
     { { flowchart = { 1 } }, "opts.limits.flowchart.1: no such limit" },
-    { { sankey = {} }, "opts.limits.sankey: no such diagram type" },
+    { { venn = {} }, "opts.limits.venn: no such diagram type" },
     -- A keyword is not the name of the type.
     { { graph = { nodes = 1 } }, "opts.limits.graph: no such diagram type" },
     { { { nodes = 1 } }, "opts.limits.1: no such diagram type" },

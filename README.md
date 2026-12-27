@@ -17,8 +17,8 @@ The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that
 Flowcharts, sequence, ZenUML, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
 architecture, block, treeView, Ishikawa (fishbone), packet and cynefin diagrams, mindmaps, kanban boards, git graphs,
 timelines, user journeys, JSON and YAML documents, event models, railroad diagrams of grammars, pie charts, gantt
-charts, quadrant charts, XY charts, radar charts and Wardley maps are drawn today. The [support matrix](docs/support.md)
-lists all 34 diagram types of Mermaid and what is planned for each.
+charts, quadrant charts, XY charts, radar charts, Wardley maps and sankey diagrams are drawn today. The
+[support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -144,6 +144,8 @@ are:
   width and wrap there.
 - `wardley`: the map takes the whole width, and has three rows for each eight cells of it, and more with pipelines. A name
   that does not fit beside its component is in a list below.
+- `sankey`: a quarter of what the arrows and the numbers leave is kept for the bars, which get what the names do not need too.
+  Longer names are cut.
 
 Every other type is as wide as its diagram needs and ignores the option.
 
@@ -154,7 +156,7 @@ more with `showData`, by its longest value, a gantt chart up to 19, and a quadra
 of the y-axis. An XY chart needs 3 cells for each category, or 2 for each value without categories, or one for each of
 its bars and one more, and those of the numbers on its left. A horizontal one needs 8 beside its labels, or more by
 the numbers below it. A radar chart needs up to 13, or more when a value has more than one digit. A wardley map needs
-40. Below that the error is of the kind `"too_large"`, and its message has the width that is needed.
+40, and a sankey diagram up to 19 and the cells of its longest value, or more when the totals are long. Below that the error is of the kind `"too_large"`, and its message has the width that is needed.
 
 ### The diagram
 
@@ -333,6 +335,9 @@ nil	too_large: too large to draw (more than 100 edges)
 | `wardley` | `notes` | 100 | notes and annotations |
 | `wardley` | `rows` | 1000 | rows of the drawing, with the list below the map |
 | `wardley` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
+| `sankey` | `flows` | 500 | flows, the rows of its source |
+| `sankey` | `rows` | 1000 | rows of the drawing: one for each flow and each node, and two more |
+| `sankey` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

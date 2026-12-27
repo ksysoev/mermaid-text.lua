@@ -46,7 +46,7 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
   packet and cynefin diagrams, timelines, user journeys, event models, pie charts, gantt charts, quadrant charts, XY
-  charts, radar charts and wardley maps are such types; the others ignore it.
+  charts, radar charts, wardley maps and sankey diagrams are such types; the others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
@@ -108,6 +108,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   annotations. A name that would overlap something is a number, with the name in a list below. The limits are
   `components`, `links`, `notes`, `rows` and `columns` in `opts.limits.wardley`. The
   [support matrix](docs/support.md#wardley) says what is not drawn.
+- Draws sankey diagrams (`sankey`) as a list of the flows by source, each with a bar, exact to an eighth of a cell, and its
+  value, and a table of the nodes with what flows in and out of them. The limits are `flows`, `rows` and `columns` in
+  `opts.limits.sankey`. The [support matrix](docs/support.md#sankey) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
