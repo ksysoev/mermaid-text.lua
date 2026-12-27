@@ -44,7 +44,7 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `nodes`, `rows` and `columns` in `opts.limits.mindmap`. The [support matrix](docs/support.md#mindmaps) says what is
   ignored.
 - Draws kanban boards (`kanban`): columns of equal width side by side, with a box for each task and its ticket, assignee
-  and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
+  and priority; texts may be markdown strings and go on over several lines. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
   packet and cynefin diagrams, timelines, user journeys, event models, pie charts, gantt charts, quadrant charts, XY

@@ -112,6 +112,133 @@ local READS = {
   },
 }
 
+-- Texts over several lines and markdown strings. { name, lines after the keyword, columns }
+local TEXTS = {
+  { "a markdown string", 'a["`**b** c`"]\n d["`_e_ \\*f\\* 2 * 3`"]', { { "b c", "e *f* 2 * 3" } } },
+  { "a markdown label", "a@{ label: \"`**b** c`\" }\n d@{ label: '`*e*`' }", { { "b c", "e" } } },
+  { "a markdown string over lines", 'a\n b["`**c\n d** <br> e`"]', { { "a", "c|d|e" } } },
+  { "a markdown label over lines", 'a\n b@{ label: "`**c\n d**`", ticket: 1 }', { { "a", "c|d|#1" } } },
+  { "backticks and stars in other texts", "a[`b`]\n c[**d**]\n e@{ label: '`f` g' }", { { "`b`", "**d**", "`f` g" } } },
+  { "a quoted text over lines", 'a["one\ntwo"]\n b["c\n\n  [d]\n"]', { { "one|two", "c||[d]" } } },
+  { "a text over lines", "a[one\ntwo]\n b(\n  c\n  d\n )\n e", { { "one|two", "c|d", "e" } } },
+  { "a text up to the next closing bracket", "s\n t[x\n b[y]\n c", { { "s", "x|b[y", "c" } } },
+  { "a quote on a line below the bracket", 'a[\n"b"]', { { '"b"' } } },
+  { "a title over lines for a column used again", "a\n b\na[c\nd]\n e", { { "c|d", "b", "e" } } },
+  {
+    "comments in texts",
+    'a[b\n%% ] x\n 5 %% c\n  %% y\nd] %% z\n e["f\n%% "]\ng"]\n h@{ label: "i\n%% " }\n  j" }\n k[l %% m\n n]',
+    { { "b|5 %% c|d", "f|g", "i|j", "l %% m|n" } },
+  },
+  { "comments in metadata", "a\n b@{\n %% x }\n  ticket: 1\n }", { { "a", "b|#1" } } },
+  {
+    "lines like those of a board in a text",
+    'a["b\naccTitle: c\naccDescr {\n:::d\n::icon(e)\nstyle a fill:#f00\n@{ f }"]\n g',
+    { { "b|accTitle: c|accDescr {|:::d|::icon(e)|style a fill:#f00|@{ f }", "g" } },
+  },
+  { "directives in a text", 'a["b %%{wrap}%% c\nd %%{ e"]', { { "b c|d %%{ e" } } },
+  {
+    "columns and tasks after texts over lines",
+    '  a["b\nc"]\n    d[e\nf]:::x\n    g[h\ni]@{ ticket: 1 }\n  j',
+    { { "b|c", "e|f", "h|i|#1" }, { "j" } },
+  },
+  {
+    "names that only a text has as no ids",
+    'a["x\nb\nclassDef c fill:#f00"]\n style b fill:#f00\n class a c\n click b "/c"',
+    { { "x|b|classDef c fill:#f00", "style b fill:#f00", "class a c", 'click b "/c"' } },
+  },
+  { "styling after texts over lines", 'a["x\ny"]\n b[c\nd]\nstyle b fill:#f00\nclick a "/c"', { { "x|y", "c|d" } } },
+  {
+    "tags on continued lines",
+    'a["b\n<span style="color:red">c</span>"]\n d["e: \'f\n g: \'h <i class="x">i</i>"]\n j[<b\n class="k">l]',
+    { { "b|<span style='color:red'>c</span>", "e: 'f|g: 'h <i class='x'>i</i>", '<b|class="k">l' } },
+  },
+  {
+    "tags in metadata after a text over lines",
+    'a[<i b="c">\nd]@{ label: \'<b c="d">e</b>\', ticket: 1 }\n f@{\n label: \'<b c="d">g</b>\'\n }',
+    { { "<b c='d'>e</b>", "<b c='d'>g</b>" } },
+  },
+  {
+    "tags over lines in metadata",
+    [[a
+ b@{
+  label: 'x <b
+   class="k">y</b>'
+ }
+ c@{ label: 'x <b c="d
+ e">y</b>' }]],
+    { { "a", 'x <b class="k">y</b>', 'x <b c="d|e">y</b>' } },
+  },
+  {
+    "tags over lines in quoted texts",
+    [[a["<b
+ class="k" id=""
+ title="l
+ m">n</b>"]
+ o["`<i
+ class="p">*q*</i>`"]
+ r["x <y
+ z="]
+ s]],
+    { { "<b|class='k' id=''|title='l|m'>n</b>", "<i|class='p'>q</i>", "x <y|z=", "s" } },
+  },
+  {
+    "signs like those of a tag in several items",
+    [[a[count <n]
+ %% if x <y
+ b@{ label: "k=" }
+ c@{ label: "d->e" }
+ f["y > z"] ]],
+    { { "count <n", "k=", "d->e", "y > z" } },
+  },
+  {
+    "styling after items over lines that read like styling",
+    'a\n click the "Save" button@{\n  ticket: 1\n }\n click the "Save" [b\n accDescr {\n x\n y]\n b\n'
+      .. "classDef c fill:#f00\nclass b c\nstyle b fill:#f00",
+    { { "a", 'click the "Save" button|#1', "b|accDescr {|x|y", "b" } },
+  },
+  {
+    "texts for screen readers between items",
+    "accTitle: x\na\naccDescr: y\n b\naccDescr {\n c\n %% d } %% e\n f",
+    { { "a", "b", "f" } },
+  },
+}
+
+for _, case in ipairs(TEXTS) do
+  T["reads"][case[1]] = function()
+    eq(columns("kanban\n" .. case[2]), case[3])
+  end
+end
+
+T["reads"]["many lines in linear time"] = function()
+  local lines = ("b[c <i>\n"):rep(20000)
+  local start = vim.uv.hrtime()
+  eq(kanban.parse(vim.split("kanban\n" .. lines, "\n"), neovim), nil)
+  eq(#kanban.parse(vim.split("kanban\na[" .. lines .. "]", "\n"), neovim).columns, 1)
+  for _, line in ipairs({ ' click x "s" @{', ' click x "s" [y', ' b["<i c="d"' }) do
+    eq(kanban.parse(vim.split("kanban\na\n" .. (line .. "\n"):rep(20000), "\n"), neovim), nil)
+  end
+  eq((vim.uv.hrtime() - start) / 1e9 < 10, true)
+end
+
+T["reads"]["a text over lines on the line of the keyword"] = function()
+  eq(columns("kanban a[50 %% b\n%% c\n d]\n  e"), { { "50 %% b|d", "e" } })
+  eq(columns("kanban %% a [\nb"), { { "b" } })
+end
+
+T["draws a text over lines, each wrapped to the column"] = function()
+  local source = 'kanban\na["To\ndo"]\n b["`**one** and a half\ntwo`"]'
+  eq(assert(mermaid.render(source, { width = 16 })).lines, {
+    "┌─ To ─────────┐",
+    "│  do          │",
+    "│┌────────────┐│",
+    "││ one and a  ││",
+    "││ half       ││",
+    "││ two        ││",
+    "│└────────────┘│",
+    "└──────────────┘",
+  })
+end
+
 for _, case in ipairs(READS) do
   T["reads"][case[1]] = function()
     eq(columns("kanban\n" .. case[2]), case[3])
@@ -132,19 +259,20 @@ T["refuses"] = MiniTest.new_set()
 
 -- { name, lines after the keyword, kind, message }
 local REFUSES = {
-  { "a markdown string", 'a\n b["`c`"]', "unsupported", "line 3: markdown strings are not supported yet" },
-  { "a markdown label", "a@{ label: '`b`' }", "unsupported", "line 2: markdown strings are not supported yet" },
-  {
-    "a quoted text of several lines",
-    'a["b\nc"]',
-    "unsupported",
-    "line 2: texts of several lines are not supported yet",
-  },
-  { "a text of several lines", "a[b\nc]", "unsupported", "line 2: texts of several lines are not supported yet" },
+  { "a markdown string that is not closed", 'a\n b["`c"]', "syntax", 'line 3: cannot parse ""`c"]"' },
+  { "a quote in a markdown string", 'a["`b "c"`"]', "syntax", 'line 2: cannot parse ""`b "c"`"]"' },
+  { "a markdown string without a text", 'a["``"]', "syntax", "line 2: an item has no text" },
+  { "a blank text of several lines", 'a\n b["\n\n"]', "unsupported", "line 3: an item has no text" },
+  { "a text of several lines with a bracket", "a[b\nc} d]", "syntax", 'line 2: cannot parse "b"' },
+  { "a text after one of several lines", "a[b\nc] d\ne", "syntax", 'line 3: cannot parse " d"' },
+  { "a bad item after one of several lines", 'a["b\n%% x\nc"]\n d[e]f', "syntax", 'line 5: cannot parse "f"' },
+  { "a bad shape after a text of several lines", "a[b\nc]@{\nshape: D }", "syntax", 'line 2: "D" is no node shape' },
+  { "a quoted text that is not closed on a line below", 'a\n b["c\nd]\ne', "syntax", 'line 3: cannot parse ""c"' },
+  { "a description that is not closed", "a\naccDescr {\nb", "syntax", "line 3: `accDescr` is not closed" },
   { "a blank text", "a\n b[ ]", "unsupported", "line 3: an item has no text" },
   { "a blank label", "a@{\n label: ' '\n}", "unsupported", "line 2: an item has no text" },
   { "brackets without a text", "a[]", "syntax", "line 2: an item has no text" },
-  { "a text that is not closed", "a[b\nc[d]", "syntax", 'line 2: cannot parse "b"' },
+  { "a text that is not closed", "a\n b[c\n d[e\n%% f]", "syntax", 'line 3: cannot parse "c"' },
   { "a quote that is not closed", 'a["b]', "syntax", 'line 2: cannot parse ""b]"' },
   { "a text after a quoted one", 'a["b" c]', "syntax", 'line 2: cannot parse ""b" c]"' },
   { "brackets in a text", "a[b [c]]", "syntax", 'line 2: cannot parse "]"' },

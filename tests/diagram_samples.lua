@@ -9698,6 +9698,40 @@ kanban
 ]],
   },
   {
+    name = "kanban with markdown strings and texts of several lines",
+    width = 50,
+    source = [[
+kanban
+  todo["To do
+  this week"]
+    docs["`Write **the docs**
+    of the _new_ option`"]
+    site[Update
+      %% not the old one
+      the site, 50 %% done]@{ ticket: 12 }
+  done[Done]
+    wrap@{ label: "`**Wrap** text
+      to a width`" }
+    tags["Keep
+      <b class="x">tags</b>"]
+]],
+    drawing = [[
+┌─ To do ──────────────┐ ┌─ Done ───────────────┐
+│  this week           │ │                      │
+│┌────────────────────┐│ │┌────────────────────┐│
+││ Write the docs     ││ ││ Wrap text          ││
+││ of the new option  ││ ││ to a width         ││
+│└────────────────────┘│ │└────────────────────┘│
+│┌────────────────────┐│ │┌────────────────────┐│
+││ Update             ││ ││ Keep               ││
+││ the site, 50 %%    ││ ││ <b                 ││
+││ done               ││ ││ class='x'>tags</b> ││
+││ #12                ││ │└────────────────────┘│
+│└────────────────────┘│ │                      │
+└──────────────────────┘ └──────────────────────┘
+]],
+  },
+  {
     name = "kanban at a width of 40",
     width = 40,
     source = [[

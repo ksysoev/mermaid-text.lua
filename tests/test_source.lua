@@ -284,6 +284,9 @@ T["read()"]["leaves comments after a statement of a use case diagram to its pars
   source =
     assert(read("usecase\n  %% a\nA %%{wrap}%% %% b\naccTitle: c\naccDescr {\nd }\n%%{ e\n%%{init: {\n}}%% %% f\nB"))
   eq(source.lines, { "usecase", "", "A  %% b", "", "", "", "", "", "", "B" })
+  -- In a kanban board only the directives go, on the line of the keyword too.
+  source = assert(read("kanban a[b %% c\n%% d\naccTitle: e]\n%%{wrap}%%f %%{ g"))
+  eq(source.lines, { "kanban a[b %% c", "%% d", "accTitle: e]", "f %%{ g" })
   -- In other diagrams a single quote is an apostrophe.
   eq(assert(read("graph TD\nA --> B 'x %% y'")).lines[2], "A --> B 'x")
 end

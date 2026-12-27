@@ -17,9 +17,9 @@
 --- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
 --- In a C4 diagram the brackets of a macro hold text too, but not the braces of a boundary.
 --- In an architecture diagram quotes, `'` too, and brackets hold text, but not its lines (`a:R -- L:b`).
---- In a use case and a sankey diagram and a kanban board only comments on a line of their own are taken out: their
---- parsers, which know where a statement ends and what is a label, a stereotype, metadata or a name, skip those after a
---- statement.
+--- In a use case and a sankey diagram only comments on a line of their own are taken out: their parsers, which know
+--- where a statement ends and what is a label, a stereotype or a name, skip those after a statement.
+--- In a kanban board only directives are taken out: its parser knows which lines are in the text of an item.
 --- In a git graph, a packet or a cynefin diagram and a pie chart only quotes hold text, `'` too, with escapes and over
 --- several lines.
 --- In a quadrant chart only double quotes hold text, over several lines, and none do in a title.
@@ -79,13 +79,13 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of an ER diagram, among those of a C4 diagram, among those of a use case or a sankey diagram or a kanban board, among those of an
----architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
+---of an ER diagram, among those of a C4 diagram, among those of a use case or a sankey diagram, among the
+---items of a kanban board, among the statements of an architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
 ---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
 ---graph, among those of a packet diagram, among those of a cynefin diagram, among those of a pie chart, among those
 ---of a quadrant chart, among those of a treemap, among the lines of an Ishikawa diagram, or among those of a JSON, a YAML,
 ---an event modeling, a railroad or a ZenUML diagram, an XY or a radar chart, a wardley map, a Venn or a `c4-beta` diagram.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"slices"|"points"|"tiles"|"causes"|"values"
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"cards"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"slices"|"points"|"tiles"|"causes"|"values"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
@@ -93,7 +93,8 @@ local PLACE_WORDS = {
   quotes = { "erDiagram" },
   macros = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment" },
   services = { "architecture" },
-  usecases = { "usecase", "kanban", "sankey" },
+  usecases = { "usecase", "sankey" },
+  cards = { "kanban" },
   names = { "treeView" },
   classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
@@ -150,6 +151,10 @@ local COMMIT_WORDS =
 ---first word.
 ---@type mermaid_text.source.Place[]
 local QUOTED_PLACES = { "commits", "fields", "domains", "slices" }
+
+---The places whose rules hold on the line of the first word too.
+---@type mermaid_text.source.Place[]
+local WHOLE_PLACES = { "commits", "fields", "domains", "slices", "cards", "points", "tiles" }
 
 ---Where the reading of a git graph, a packet or a cynefin diagram, a pie or a quadrant chart or a treemap is, whose quoted
 ---texts may be on several lines.
@@ -394,6 +399,8 @@ local function accessibility(line, pos)
     return "block", sign_pos + 1
   end
 end
+
+M.accessibility = accessibility
 
 ---The first comment or directive in `line` of a note, or of the members of a class.
 ---@param line string
@@ -739,8 +746,8 @@ local function find_skipped_or_text(line, place, texts, inside, root)
   return what, first, after
 end
 
----The first thing in `line` of a use case or a sankey diagram or a kanban board that draws nothing in any type. Only a directive may be anywhere: a
----comment and a text for screen readers are lines of their own.
+---The first thing in `line` of a use case or a sankey diagram that draws nothing in any type. Only a directive may be
+---anywhere: a comment and a text for screen readers are lines of their own.
 ---@param line string
 ---@param at_start boolean whether nothing is kept of what was before `line` on its line
 ---@return mermaid_text.source.Skipped|nil what
@@ -1283,11 +1290,9 @@ local function read_line(raw, lines, lnum, place, quotes)
         lines[lnum] = kept .. rest
         return lnum
       end
-      for _, name in ipairs(QUOTED_PLACES) do
+      for _, name in ipairs(WHOLE_PLACES) do
         place = M.is_keyword(word, PLACE_WORDS[name]) and name or place
       end
-      place = M.is_keyword(word, PLACE_WORDS.points) and "points" or place
-      place = M.is_keyword(word, PLACE_WORDS.tiles) and "tiles" or place
       for name, words in pairs(TEXT_WORDS) do
         if not quotes.texts and M.is_keyword(word, words) then
           quotes.texts, texts = name, name
@@ -1299,6 +1304,9 @@ local function read_line(raw, lines, lnum, place, quotes)
     end
     if place == "usecases" then
       what, first, after = find_skipped_in_use_cases(rest, kept == "")
+    elseif place == "cards" then
+      -- Only a directive.
+      what, first, after = find_skipped_in_use_cases(rest, false)
     elseif place == "points" then
       what, first, after = find_skipped_in_points(rest, kept, quotes)
     elseif place == "tiles" then
@@ -1351,7 +1359,8 @@ local function read_line(raw, lines, lnum, place, quotes)
     end
     if not closer then
       -- Also a directive that nothing closes: it is a comment, or text that the parser of the type knows.
-      lines[lnum] = (place == "usecases" and kept ~= "") and before .. rest or kept
+      local whole = place == "cards" or (place == "usecases" and kept ~= "")
+      lines[lnum] = whole and before .. rest or kept
       return lnum
     end
     if closer > lnum then
