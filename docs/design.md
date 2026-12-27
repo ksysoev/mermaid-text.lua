@@ -61,12 +61,13 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
                                      railroad_ebnf         railroad_layout
                                      railroad_abnf         railroad_layout
                                      railroad_peg          railroad_layout
+                                     zenuml                sequence_layout
 ```
 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/packet.lua`, `types/cynefin.lua`, `types/timeline.lua`, `types/journey.lua`, `types/json.lua`, `types/yaml.lua`, `types/eventmodeling.lua`, `types/railroad.lua`, `types/pie.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/packet.lua`, `types/cynefin.lua`, `types/timeline.lua`, `types/journey.lua`, `types/json.lua`, `types/yaml.lua`, `types/eventmodeling.lua`, `types/railroad.lua`, `types/pie.lua`, `types/zenuml.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `state.lua` | new | Parser of state diagrams, to the model of a flowchart |
@@ -98,8 +99,11 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `railroad_scanner.lua` | new | What the parsers of railroad diagrams share: white space, comments, the title, styling, and rules but for their expressions |
 | `railroad.lua` | new | Model of a railroad diagram, rules with a tree of expressions, and the parser of its intermediate form |
 | `railroad_ebnf.lua`, `railroad_abnf.lua`, `railroad_peg.lua` | new | Parsers of railroad diagrams in EBNF, ABNF and PEG, to the model of `railroad.lua` |
+| `zenuml.lua` | new | Parser of ZenUML diagrams, to the model of a sequence diagram |
+| `zenuml_scanner.lua` | new | The tokens of a ZenUML diagram, without what draws nothing |
 | `graph.lua` | same | Model of a flowchart, a state diagram, a class diagram, a requirement diagram, an ER diagram, an agentflow diagram, a C4 diagram and a use case diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
+| `sequence_limits.lua` | `init.lua`, in part | Size checks of the model of a sequence diagram, for sequence and ZenUML diagrams |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `architecture_grid.lua`, `architecture_routes.lua`, `architecture_layout.lua` | new | Layout of architecture diagrams: the cells of the nodes on a grid, the ways of the edges between them, and the canvas |
 | `block_layout.lua` | new | Layout of block diagrams: a grid in each block, with more room as the links need it |
@@ -252,7 +256,7 @@ After 0.1.0 the package learns the other diagram types of Mermaid, in this order
 
 1. State, class and ER diagrams (drawn).
 2. The rest of the graph family: requirement (drawn), C4 (drawn), use case (drawn), swimlanes (drawn), agentflow (drawn), architecture (drawn), block (drawn).
-3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), packet (drawn), cynefin (drawn), timelines (drawn), user journeys (drawn), JSON (drawn), YAML (drawn), event modeling (drawn), railroad (drawn), the others.
+3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), packet (drawn), cynefin (drawn), timelines (drawn), user journeys (drawn), JSON (drawn), YAML (drawn), event modeling (drawn), railroad (drawn), ZenUML (drawn), the others.
 4. Charts: pie (drawn), the others. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such
    as percent bars.
 
@@ -278,7 +282,7 @@ Made on 2026-12-26.
    nothing closes, only quotes count, and in a class diagram backticks and the braces of a class: on the lines between
    those, only one that starts with `%%` is a comment. In an architecture diagram `'` quotes a title or a text icon too.
    In an event modeling diagram, whose parser reads the comments, `%%` in the data is text, and so it is in the quotes of
-   a railroad diagram.
+   a railroad diagram and in the text of a message in a ZenUML diagram.
    In an Ishikawa diagram, whose lines are all text, only a line that starts with `%%` is a comment.
    In git graphs, packet and cynefin diagrams and pie charts only quotes hold text, `'` too, and any other `%%` starts a
    comment.

@@ -14,7 +14,7 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
+Flowcharts, sequence, ZenUML, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
 architecture, block, treeView, Ishikawa (fishbone), packet and cynefin diagrams, mindmaps, kanban boards, git graphs,
 timelines, user journeys, JSON and YAML documents, event models, railroad diagrams of grammars and pie charts are drawn
 today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
@@ -290,6 +290,12 @@ nil	too_large: too large to draw (more than 100 edges)
 | `railroad` | `depth` | 30 | expressions nested in each other, and brackets |
 | `railroad` | `rows` | 1000 | rows of the drawing |
 | `railroad` | `columns` | 700 | columns of the drawing |
+| `zenuml` | `participants` | 30 | participants |
+| `zenuml` | `items` | 200 | messages, replies and comments together |
+| `zenuml` | `blocks` | 50 | blocks (`if`, `while`, ...) |
+| `zenuml` | `block_depth` | 20 | `{ ... }` nested in each other, those of calls and of blocks |
+| `zenuml` | `rows` | 1000 | rows of the drawing |
+| `zenuml` | `columns` | 700 | columns of the drawing |
 | `pie` | `slices` | 500 | slices; one whose label is there again does not count |
 | `pie` | `rows` | 1000 | rows of the drawing |
 | `pie` | `columns` | 700 | columns of the drawing: as many as `opts.width` |

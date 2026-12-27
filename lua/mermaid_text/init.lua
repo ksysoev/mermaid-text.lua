@@ -65,6 +65,7 @@ M.TYPES = {
   (require("mermaid_text.types.yaml")),
   (require("mermaid_text.types.eventmodeling")),
   (require("mermaid_text.types.railroad")),
+  (require("mermaid_text.types.zenuml")),
   (require("mermaid_text.types.pie")),
 }
 

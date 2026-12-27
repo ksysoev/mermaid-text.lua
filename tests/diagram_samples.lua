@@ -16,9 +16,10 @@
 -- https://mermaid.js.org/syntax/ishikawa.html, https://mermaid.js.org/syntax/timeline.html,
 -- https://mermaid.js.org/syntax/userJourney.html, https://mermaid.js.org/syntax/packet.html,
 -- https://mermaid.js.org/syntax/cynefin.html, https://mermaid.js.org/syntax/json.html,
--- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html and
--- https://mermaid.js.org/syntax/pie.html, MIT) that use only syntax this package draws. They are copied as they are on the
--- page, numbered in the page's order, without the indentation of the page's code block. The other diagrams are our own.
+-- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html,
+-- https://mermaid.js.org/syntax/zenuml.html and https://mermaid.js.org/syntax/pie.html, MIT) that use only syntax this
+-- package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
+-- page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -12812,6 +12813,561 @@ pie showData
  名前の長いス…  █████      33.3%     100
  Tea            ▏           0.4%     1.2
  Rest           ▏          <0.1%   <0.01
+]],
+  },
+  {
+    name = "ZenUML example 1",
+    docs = { type = "zenuml", example = 1 },
+    source = [[
+zenuml
+    title Demo
+    Alice->John: Hello John, how are you?
+    John->Alice: Great!
+    Alice->John: See you later!
+]],
+    drawing = [[
+                Demo
+┌───────┐                   ┌──────┐
+│ Alice │                   │ John │
+└───┬───┘                   └──┬───┘
+    │                          │
+    │ Hello John, how are you? │
+    │─────────────────────────>│
+    │          Great!          │
+    │<─────────────────────────│
+    │      See you later!      │
+    │─────────────────────────>│
+    │                          │
+]],
+  },
+  {
+    name = "ZenUML example 2",
+    docs = { type = "zenuml", example = 2 },
+    source = [[
+zenuml
+    title Declare participant (optional)
+    Bob
+    Alice
+    Alice->Bob: Hi Bob
+    Bob->Alice: Hi Alice
+]],
+    drawing = [[
+Declare participant (optional)
+     ┌─────┐   ┌───────┐
+     │ Bob │   │ Alice │
+     └──┬──┘   └───┬───┘
+        │          │
+        │  Hi Bob  │
+        │<─────────│
+        │ Hi Alice │
+        │─────────>│
+        │          │
+]],
+  },
+  {
+    name = "ZenUML example 3",
+    docs = { type = "zenuml", example = 3 },
+    source = [[
+zenuml
+    title Annotators
+    @Actor Alice
+    @Database Bob
+    Alice->Bob: Hi Bob
+    Bob->Alice: Hi Alice
+]],
+    drawing = [[
+        Annotators
+╭─────────╮  ┌────────────┐
+│ «actor» │  │ «database» │
+│  Alice  │  │    Bob     │
+╰────┬────╯  └─────┬──────┘
+     │             │
+     │   Hi Bob    │
+     │────────────>│
+     │  Hi Alice   │
+     │<────────────│
+     │             │
+]],
+  },
+  {
+    name = "ZenUML example 4",
+    docs = { type = "zenuml", example = 4 },
+    source = [[
+zenuml
+    title Aliases
+    A as Alice
+    J as John
+    A->J: Hello John, how are you?
+    J->A: Great!
+]],
+    drawing = [[
+              Aliases
+┌───────┐                   ┌──────┐
+│ Alice │                   │ John │
+└───┬───┘                   └──┬───┘
+    │                          │
+    │ Hello John, how are you? │
+    │─────────────────────────>│
+    │          Great!          │
+    │<─────────────────────────│
+    │                          │
+]],
+  },
+  {
+    name = "ZenUML example 5",
+    docs = { type = "zenuml", example = 5 },
+    source = [[
+zenuml
+    title Sync message
+    A.SyncMessage
+    A.SyncMessage(with, parameters) {
+      B.nestedSyncMessage()
+    }
+]],
+    drawing = [[
+                      Sync message
+                              ┌───┐                 ┌───┐
+                              │ A │                 │ B │
+●                             └─┬─┘                 └─┬─┘
+│                               │                     │
+│          SyncMessage          │                     │
+│──────────────────────────────►│                     │
+│ SyncMessage(with, parameters) │                     │
+│──────────────────────────────►┃                     │
+│                               ┃ nestedSyncMessage() │
+│                               ┃────────────────────►│
+│                               ┃                     │
+│◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃                     │
+│                               │                     │
+]],
+  },
+  {
+    name = "ZenUML example 6",
+    docs = { type = "zenuml", example = 6 },
+    source = [[
+zenuml
+    title Async message
+    Alice->Bob: How are you?
+]],
+    drawing = [[
+     Async message
+┌───────┐       ┌─────┐
+│ Alice │       │ Bob │
+└───┬───┘       └──┬──┘
+    │              │
+    │ How are you? │
+    │─────────────>│
+    │              │
+]],
+  },
+  {
+    name = "ZenUML example 7",
+    docs = { type = "zenuml", example = 7 },
+    source = [[
+zenuml
+    new A1
+    new A2(with, parameters)
+]],
+    drawing = [[
+         ┌────┐             ┌────┐
+         │ A1 │             │ A2 │
+●        └─┬──┘             └─┬──┘
+│          │                  │
+│ «create» │                  │
+│─────────►│                  │
+│ «create» (with, parameters) │
+│────────────────────────────►│
+│          │                  │
+]],
+  },
+  {
+    name = "ZenUML example 8",
+    docs = { type = "zenuml", example = 8 },
+    source = [[
+zenuml
+    // 1. assign a variable from a sync message.
+    a = A.SyncMessage()
+
+    // 1.1. optionally give the variable a type
+    SomeType a = A.SyncMessage()
+
+    // 2. use return keyword
+    A.SyncMessage() {
+    return result
+    }
+
+    // 3. use @return or @reply annotator on an async message
+    @return
+    A->B: result
+]],
+    drawing = [[
+                                        ┌───┐                                                ┌───┐
+                                        │ A │                                                │ B │
+  ●                                     └─┬─┘                                                └─┬─┘
+  │                                       │                                                    │
+┌─┴───────────────────────────────────────┴─┐                                                  │
+│ 1. assign a variable from a sync message. │                                                  │
+└─┬───────────────────────────────────────┬─┘                                                  │
+  │             SyncMessage()             │                                                    │
+  │──────────────────────────────────────►┃                                                    │
+  │                   a                   ┃                                                    │
+  │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃                                                    │
+  │                                       │                                                    │
+┌─┴───────────────────────────────────────┴─┐                                                  │
+│ 1.1. optionally give the variable a type  │                                                  │
+└─┬───────────────────────────────────────┬─┘                                                  │
+  │             SyncMessage()             │                                                    │
+  │──────────────────────────────────────►┃                                                    │
+  │                   a                   ┃                                                    │
+  │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃                                                    │
+  │                                       │                                                    │
+┌─┴───────────────────────────────────────┴─┐                                                  │
+│           2. use return keyword           │                                                  │
+└─┬───────────────────────────────────────┬─┘                                                  │
+  │             SyncMessage()             │                                                    │
+  │──────────────────────────────────────►┃                                                    │
+  │                result                 ┃                                                    │
+  │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃                                                    │
+  │                                       │                                                    │
+  │                                     ┌─┴────────────────────────────────────────────────────┴─┐
+  │                                     │ 3. use @return or @reply annotator on an async message │
+  │                                     └─┬────────────────────────────────────────────────────┬─┘
+  │                                       │                       result                       │
+  │                                       │┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄►│
+  │                                       │                                                    │
+]],
+  },
+  {
+    name = "ZenUML example 9",
+    docs = { type = "zenuml", example = 9 },
+    source = [[
+zenuml
+    title Reply message
+    Client->A.method() {
+      B.method() {
+        if(condition) {
+          return x1
+          // return early
+          @return
+          A->Client: x11
+        }
+      }
+      return x2
+    }
+]],
+    drawing = [[
+        Reply message
+┌────────┐   ┌───┐      ┌───┐
+│ Client │   │ A │      │ B │
+└───┬────┘   └─┬─┘      └─┬─┘
+    │          │          │
+    │ method() │          │
+    │─────────►┃          │
+    │          ┃ method() │
+    │          ┃─────────►┃
+    │          ┃          ┃
+┌─ alt [condition] ─────────┐
+│   │          ┃    x1    ┃ │
+│   │          ┃◄┄┄┄┄┄┄┄┄┄┃ │
+│   │          ┃          ┃ │
+│ ┌─┴──────────┴─┐        ┃ │
+│ │ return early │        ┃ │
+│ └─┬──────────┬─┘        ┃ │
+│   │   x11    ┃          ┃ │
+│   │◄┄┄┄┄┄┄┄┄┄┃          ┃ │
+└───────────────────────────┘
+    │          ┃          ┃
+    │          ┃◄┄┄┄┄┄┄┄┄┄┃
+    │    x2    ┃          │
+    │◄┄┄┄┄┄┄┄┄┄┃          │
+    │          │          │
+]],
+  },
+  {
+    name = "ZenUML example 10",
+    docs = { type = "zenuml", example = 10 },
+    source = [[
+zenuml
+    A.method() {
+      B.nested_sync_method()
+      B->C: nested async message
+    }
+]],
+    drawing = [[
+         ┌───┐                  ┌───┐                  ┌───┐
+         │ A │                  │ B │                  │ C │
+●        └─┬─┘                  └─┬─┘                  └─┬─┘
+│          │                      │                      │
+│ method() │                      │                      │
+│─────────►┃                      │                      │
+│          ┃ nested_sync_method() │                      │
+│          ┃─────────────────────►│                      │
+│          ┃                      │ nested async message │
+│          ┃                      │─────────────────────>│
+│          ┃                      │                      │
+│◄┄┄┄┄┄┄┄┄┄┃                      │                      │
+│          │                      │                      │
+]],
+  },
+  {
+    name = "ZenUML example 11",
+    docs = { type = "zenuml", example = 11 },
+    source = [[
+zenuml
+    // a comment on a participant will not be rendered
+    BookService
+    // a comment on a message.
+    // **Markdown** is supported.
+    BookService.getBook()
+]],
+    drawing = [[
+                 ┌─────────────┐
+                 │ BookService │
+  ●              └──────┬──────┘
+  │                     │
+┌─┴─────────────────────┴─┐
+│ a comment on a message. │
+│ Markdown is supported.  │
+└─┬─────────────────────┬─┘
+  │      getBook()      │
+  │────────────────────►│
+  │                     │
+]],
+  },
+  {
+    name = "ZenUML example 12",
+    docs = { type = "zenuml", example = 12 },
+    source = [[
+zenuml
+    Alice->John: Hello John, how are you?
+    while(true) {
+      John->Alice: Great!
+    }
+]],
+    drawing = [[
+┌───────┐                   ┌──────┐
+│ Alice │                   │ John │
+└───┬───┘                   └──┬───┘
+    │                          │
+    │ Hello John, how are you? │
+    │─────────────────────────>│
+    │                          │
+  ┌─ loop [true] ────────────────┐
+  │ │          Great!          │ │
+  │ │<─────────────────────────│ │
+  └──────────────────────────────┘
+    │                          │
+]],
+  },
+  {
+    name = "ZenUML example 13",
+    docs = { type = "zenuml", example = 13 },
+    source = [[
+zenuml
+    Alice->Bob: Hello Bob, how are you?
+    if(is_sick) {
+      Bob->Alice: Not so good :(
+    } else {
+      Bob->Alice: Feeling fresh like a daisy
+    }
+]],
+    drawing = [[
+┌───────┐                     ┌─────┐
+│ Alice │                     │ Bob │
+└───┬───┘                     └──┬──┘
+    │                            │
+    │  Hello Bob, how are you?   │
+    │───────────────────────────>│
+    │                            │
+  ┌─ alt [is_sick] ────────────────┐
+  │ │       Not so good :(       │ │
+  │ │<───────────────────────────│ │
+  ├┄ else ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+  │ │ Feeling fresh like a daisy │ │
+  │ │<───────────────────────────│ │
+  └────────────────────────────────┘
+    │                            │
+]],
+  },
+  {
+    name = "ZenUML example 14",
+    docs = { type = "zenuml", example = 14 },
+    source = [[
+zenuml
+    Alice->Bob: Hello Bob, how are you?
+    Bob->Alice: Not so good :(
+    opt {
+      Bob->Alice: Thanks for asking
+    }
+]],
+    drawing = [[
+┌───────┐                  ┌─────┐
+│ Alice │                  │ Bob │
+└───┬───┘                  └──┬──┘
+    │                         │
+    │ Hello Bob, how are you? │
+    │────────────────────────>│
+    │     Not so good :(      │
+    │<────────────────────────│
+    │                         │
+  ┌─ opt ───────────────────────┐
+  │ │    Thanks for asking    │ │
+  │ │<────────────────────────│ │
+  └─────────────────────────────┘
+    │                         │
+]],
+  },
+  {
+    name = "ZenUML example 15",
+    docs = { type = "zenuml", example = 15 },
+    source = [[
+zenuml
+    par {
+        Alice->Bob: Hello guys!
+        Alice->John: Hello guys!
+    }
+]],
+    drawing = [[
+┌───────┐      ┌─────┐  ┌──────┐
+│ Alice │      │ Bob │  │ John │
+└───┬───┘      └──┬──┘  └──┬───┘
+    │             │        │
+  ┌─ par ────────────────────┐
+  │ │ Hello guys! │        │ │
+  │ │────────────>│        │ │
+  │ │ Hello guys! │        │ │
+  │ │─────────────────────>│ │
+  └──────────────────────────┘
+    │             │        │
+]],
+  },
+  {
+    name = "ZenUML example 16",
+    docs = { type = "zenuml", example = 16 },
+    source = [[
+zenuml
+    try {
+      Consumer->API: Book something
+      API->BookingService: Start booking process
+    } catch {
+      API->Consumer: show failure
+    } finally {
+      API->BookingService: rollback status
+    }
+]],
+    drawing = [[
+┌──────────┐       ┌─────┐            ┌────────────────┐
+│ Consumer │       │ API │            │ BookingService │
+└────┬─────┘       └──┬──┘            └───────┬────────┘
+     │                │                       │
+   ┌─ try ──────────────────────────────────────┐
+   │ │ Book something │                       │ │
+   │ │───────────────>│                       │ │
+   │ │                │ Start booking process │ │
+   │ │                │──────────────────────>│ │
+   ├┄ catch ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+   │ │  show failure  │                       │ │
+   │ │<───────────────│                       │ │
+   ├┄ finally ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+   │ │                │    rollback status    │ │
+   │ │                │──────────────────────>│ │
+   └────────────────────────────────────────────┘
+     │                │                       │
+]],
+  },
+  {
+    name = "ZenUML calls with activations, and blocks in a block",
+    source = [[
+zenuml
+  title Checkout
+  @Actor Client
+  @Database Orders as "Orders DB"
+  // Place an order
+  Client->Shop.checkout(cart) {
+    if (cart.isEmpty()) {
+      return "nothing to buy"
+    } else {
+      for (item in cart) {
+        Stock.reserve(item)
+      }
+      id = Orders.insert(cart)
+    }
+    receipt = new Receipt(id)
+    return receipt
+  }
+]],
+    drawing = [[
+                                  Checkout
+╭─────────╮  ┌────────────┐    ┌──────┐       ┌───────┐  ┌─────────────────┐
+│ «actor» │  │ «database» │    │ Shop │       │ Stock │  │ receipt:Receipt │
+│ Client  │  │ Orders DB  │    │      │       │       │  │                 │
+╰────┬────╯  └─────┬──────┘    └──┬───┘       └───┬───┘  └────────┬────────┘
+     │             │              │               │               │
+   ┌─┴─────────────┴──────────────┴─┐             │               │
+   │         Place an order         │             │               │
+   └─┬─────────────┬──────────────┬─┘             │               │
+     │ checkout(cart)             │               │               │
+     │───────────────────────────►┃               │               │
+     │             │              ┃               │               │
+   ┌─ alt [cart.isEmpty()] ───────────────────────────────┐       │
+   │ │             nothing to buy ┃               │       │       │
+   │ │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃               │       │       │
+   ├┄ else ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤       │
+   │ │             │              ┃               │       │       │
+   │ │             │            ┌─ loop [item in cart] ─┐ │       │
+   │ │             │            │ ┃ reserve(item) │     │ │       │
+   │ │             │            │ ┃──────────────►│     │ │       │
+   │ │             │            └───────────────────────┘ │       │
+   │ │             │ insert(cart) ┃               │       │       │
+   │ │             ┃◄─────────────┃               │       │       │
+   │ │             ┃      id      ┃               │       │       │
+   │ │             ┃┄┄┄┄┄┄┄┄┄┄┄┄┄►┃               │       │       │
+   └──────────────────────────────────────────────────────┘       │
+     │             │              ┃ «create» (id) │               │
+     │             │              ┃──────────────────────────────►┃
+     │             │              ┃               │       receipt ┃
+     │             │              ┃◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃
+     │             │      receipt ┃               │               │
+     │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃               │               │
+     │             │              │               │               │
+]],
+  },
+  {
+    name = "ZenUML in wide characters, with styling",
+    source = [[
+zenuml
+  classDef hot fill:#f96
+  顧客 as "お客様"
+  顧客:::hot->Café: 注文<br>#quot;two#quot;
+  Café.準備() {
+    try { 厨房.調理() } catch (Error) { Café->顧客: ごめん } finally { log() }
+  }
+]],
+    drawing = [[
+   ┌────────┐  ┌──────┐  ┌──────┐
+   │ お客様 │  │ Café │  │ 厨房 │
+●  └───┬────┘  └──┬───┘  └──┬───┘
+│      │          │         │
+│      │   注文   │         │
+│      │  "two"   │         │
+│      │─────────>│         │
+│ 準備()          │         │
+│────────────────►┃         │
+│      │          ┃         │
+│    ┌─ try ──────────────────┐
+│    │ │          ┃ 調理()  │ │
+│    │ │          ┃────────►│ │
+│    ├┄ catch [Error] ┄┄┄┄┄┄┄┄┤
+│    │ │  ごめん  ┃         │ │
+│    │ │<─────────┃         │ │
+│    ├┄ finally ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+│    │ │          ┃ log()   │ │
+│    │ │          ┃───┐     │ │
+│    │ │          ┃◄──┘     │ │
+│    └────────────────────────┘
+│      │          ┃         │
+│◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┃         │
+│      │          │         │
 ]],
   },
 }

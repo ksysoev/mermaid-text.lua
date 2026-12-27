@@ -81,6 +81,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   Mermaid's intermediate form (`railroad`): a track for each rule, with branches, lines past what is optional and lines
   back from what is repeated, with the count when that is limited (`2..5×`). The limits are `items`, `depth`, `rows` and
   `columns` in `opts.limits.railroad`. The [support matrix](docs/support.md#railroad) says how each expression is drawn.
+- Draws ZenUML diagrams (`zenuml`) as sequence diagrams: calls with their activations and replies, async messages,
+  creations, `if`, loops, `opt`, `par` and `try` as frames, annotators as marks (`«actor»`) and comments as notes. The
+  limits are `participants`, `items`, `blocks`, `block_depth`, `rows` and `columns` in `opts.limits.zenuml`. The
+  [support matrix](docs/support.md#zenuml) says what is not drawn.
 - Draws pie charts (`pie`) as a table: a row for each slice, with a bar in proportion to its value, exact to an eighth of a
   cell, its percentage and, with `showData`, its value. The limits are `slices`, `rows` and `columns` in
   `opts.limits.pie`. The [support matrix](docs/support.md#pie) says what is not drawn.
