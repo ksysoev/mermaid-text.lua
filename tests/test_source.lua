@@ -53,6 +53,27 @@ T["read()"]["knows the quotes of a packet diagram, and that a title has none"] =
   eq(assert(read("packet\n" .. body)).lines, { "packet", '0: "a %% b', "%% c", 'accTitle: d"' })
 end
 
+T["read()"]["knows the quotes of a tag over several lines in a packet diagram"] = function()
+  local tag = '0: "<b\ntitle="it\'s">x</b>"'
+  for _, skipped in ipairs({ "%% c", "accTitle: c" }) do
+    local source = assert(read("packet\n" .. tag .. "\n" .. skipped .. '\n1: "50 %% off" %% d'))
+    eq(source.lines, { "packet", '0: "<b', "title='it's'>x</b>\"", "", '1: "50 %% off"' })
+    eq(source.raw[3], 'title="it\'s">x</b>"')
+  end
+end
+
+T["read()"]["reads a tag that starts in a comment of a packet diagram, as Mermaid does"] = function()
+  local source = assert(read('packet\n%% a <b\n0: "c="\n1: "d>"'))
+  eq(source.lines, { "packet", "", "0: \"c='", "1: 'd>\"" })
+end
+
+T["read()"]["knows the quotes of an attribute that starts on the line of the keyword"] = function()
+  for _, header in ipairs({ "packet 0: ", "%%{init: {}}%% packet 0: ", "pie ", "cynefin: clear ", "treemap " }) do
+    local lines = assert(read(header .. '"<b title="it\'s\na">x</b>"\n%% c')).lines
+    eq({ lines[1]:match('".*'), lines[2], lines[3] }, { "\"<b title='it's", "a'>x</b>\"", "" })
+  end
+end
+
 T["read()"]["knows the quotes of a pie chart, and that a title has none"] = function()
   -- { line, what is left of it }
   for _, case in ipairs({

@@ -157,6 +157,11 @@ local QUOTED_PLACES = { "commits", "fields", "domains", "slices", "points", "til
 ---@type mermaid_text.source.Place[]
 local WHOLE_PLACES = { "commits", "fields", "domains", "slices", "cards", "points", "tiles" }
 
+---Those whose parsers read the quotes of attributes in the whole text, as a tag may be on several lines.
+---As in Mermaid, that is before the comments are taken out: a tag may start in one.
+---@type mermaid_text.source.Place[]
+local TAGGED_PLACES = { "fields", "domains", "slices", "points", "tiles" }
+
 ---Where the reading of a git graph, a packet or a cynefin diagram, a pie or a quadrant chart or a treemap is, whose quoted
 ---texts may be on several lines.
 ---@class mermaid_text.source.Quotes
@@ -1383,15 +1388,25 @@ local function read_front_matter(lines, opener)
   end
 end
 
----The one of WHOLE_PLACES that the diagrams that start with `word` have, if any.
+---How the line of the first word is read: the place on it, and in `quotes` the texts of the diagram.
 ---@param word string
----@return mermaid_text.source.Place|nil
-local function whole_place(word)
+---@param place mermaid_text.source.Place
+---@param quotes mermaid_text.source.Quotes changed in place
+---@param raw string[]
+---@return mermaid_text.source.Place
+---@return string[] raw the lines as the parser of the diagram reads them, as long as they were
+local function place_of_word(word, place, quotes, raw)
   for _, name in ipairs(WHOLE_PLACES) do
-    if M.is_keyword(word, PLACE_WORDS[name]) then
-      return name
+    place = M.is_keyword(word, PLACE_WORDS[name]) and name or place
+  end
+  local tagged = util.contains(TAGGED_PLACES, place)
+  for name, words in pairs(TEXT_WORDS) do
+    if not quotes.texts and M.is_keyword(word, words) then
+      quotes.texts = name
+      tagged = tagged or name == "shape"
     end
   end
+  return place, tagged and util.split(Text.quote_attributes(table.concat(raw, "\n")), "\n") or raw
 end
 
 ---A statement that a directive of several lines is in.
@@ -1515,15 +1530,10 @@ local function read_line(raw, lines, lnum, place, quotes)
       if M.is_keyword(word, WHOLE_LINE_WORDS) then
         return put_line(lines, lnum, kept .. rest, joined, quotes, place)
       end
-      place = whole_place(word) or place
-      for name, words in pairs(TEXT_WORDS) do
-        if not quotes.texts and M.is_keyword(word, words) then
-          quotes.texts, texts = name, name
-          -- As the parser reads them. It is as long as it was.
-          raw = name == "shape" and util.split(Text.quote_attributes(table.concat(raw, "\n")), "\n") or raw
-          rest = raw[lnum]:sub(#raw[lnum] - #rest + 1)
-        end
-      end
+      local known = quotes.texts
+      place, raw = place_of_word(word, place, quotes, raw)
+      texts = known and texts or quotes.texts
+      rest = raw[lnum]:sub(#raw[lnum] - #rest + 1)
     end
     -- A directive of several lines goes from any text: a quote in it closes none.
     local before_open = without_open(rest, open)
@@ -1673,7 +1683,7 @@ function M.read(text, measure)
       for name, words in pairs(PLACE_WORDS) do
         place = M.is_keyword(word, words) and name or place
       end
-      if util.contains({ "domains", "slices", "points", "tiles" }, place) or quotes.texts == "shape" then
+      if util.contains(TAGGED_PLACES, place) or quotes.texts == "shape" then
         -- As the parser reads them: a tag may be on several lines.
         raw = util.split(Text.quote_attributes(text), "\n")
       end
