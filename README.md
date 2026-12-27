@@ -14,7 +14,7 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence diagrams, requirement diagrams, swimlane diagrams and agentflow diagrams are drawn today. The
+Flowcharts, sequence, entity relationship (ER), requirement, swimlane and agentflow diagrams are drawn today. The
 [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
@@ -181,6 +181,9 @@ nil	too_large: too large to draw (more than 100 edges)
 | `swimlane` | `nodes` | 100 | as for `flowchart` |
 | `swimlane` | `edges` | 100 | as for `flowchart` |
 | `swimlane` | `subgraphs` | 50 | lanes that have nodes, and the subgraphs in them |
+| `er` | `nodes` | 100 | entities; also the relationships with a label between two different ones |
+| `er` | `edges` | 100 | relationships; one written twice alike is drawn once |
+| `er` | `node_rows` | 100 | rows of the attributes in one box |
 | `agentflow` | `nodes` | 100 | as for `flowchart`; a collapsed container is one, and the nodes in it do not count |
 | `agentflow` | `edges` | 100 | as for `flowchart`, with the links in collapsed containers |
 | `agentflow` | `subgraphs` | 50 | containers (`flow`), with the collapsed ones and those in them |
