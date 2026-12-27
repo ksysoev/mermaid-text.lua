@@ -137,6 +137,7 @@ local LISTED = {
         .. '·linkStyle·0·stroke:red\n·click·A·"https://a.b"·\n·%%·a comment·\n·accTitle·:·x\n·accDescr·{\nx\n·}·\nA·-->·A',
       "%%{init: {}}%%·flowchart·BT·%%·x\nA·-->·B·%%·y·\n·%%{init: {}}%%·C·-->·B",
       "flowchart·LR\n·subgraph·a·\n·direction·LR·;·\nA·-->·B\n·subgraph·b\n·direction·LR·\nC\n·end\n·end·\n·C·-->·D",
+      'flowchart\n·subgraph·"one two"·[T]·\n·a:b·--o·c#d·&·x-y·\n·end·',
       "flowchart·LR\n·subgraph·a·\n·direction·TB·;·\nA·-->·B\n·end·\n·C·-->·a·",
       "flowchart·LR·%%{init:\n·{}}%%·\nA·-->·%%{x\n·}%%·B·%%{y\n}%%·\n·B·%%{z\n}%%·%%·a comment\n·C·-->·A",
     },
