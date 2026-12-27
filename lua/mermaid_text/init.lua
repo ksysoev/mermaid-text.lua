@@ -64,6 +64,7 @@ M.TYPES = {
   (require("mermaid_text.types.json")),
   (require("mermaid_text.types.yaml")),
   (require("mermaid_text.types.eventmodeling")),
+  (require("mermaid_text.types.railroad")),
 }
 
 ---The type of a diagram that starts with `word`.

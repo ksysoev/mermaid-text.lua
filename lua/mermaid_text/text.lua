@@ -134,12 +134,13 @@ function M.strip(text)
 end
 
 ---The text in double or single quotes at `pos`, which may be on several lines, in the types where `\` escapes a
----character in it: git graphs, packet and cynefin diagrams.
+---character in it: git graphs, packet, cynefin and railroad diagrams.
 ---@param text string
 ---@param pos integer
+---@param escapes? table<string, string> what escaped characters stand for, when not for themselves; default ESCAPES
 ---@return string|nil quoted nil when no text starts there, or nothing closes it
 ---@return integer after the position after the closing quote; `pos` without one
-function M.read_quoted(text, pos)
+function M.read_quoted(text, pos, escapes)
   local quote = text:match("^[\"']", pos)
   if not quote then
     return nil, pos
@@ -158,7 +159,7 @@ function M.read_quoted(text, pos)
       return table.concat(parts), found + 1
     end
     local escaped = text:sub(found + 1, found + 1)
-    parts[#parts + 1] = ESCAPES[escaped] or escaped
+    parts[#parts + 1] = (escapes or ESCAPES)[escaped] or escaped
     from = found + 2
   end
 end

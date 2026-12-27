@@ -9,8 +9,8 @@ package reads a keyword of every type it draws with `-beta` too.
 
 What is the same in every type is read for all of them. The `title` of the front matter is drawn above the diagram. The
 rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments, `accTitle` and `accDescr` are skipped.
-Only an [Ishikawa diagram](#ishikawa) takes some of these for text, and so do the strings of a [JSON diagram](#json) and the
-document of a [YAML diagram](#yaml).
+Only an [Ishikawa diagram](#ishikawa) takes some of these for text, and so do the strings of a [JSON diagram](#json) and of a
+[railroad diagram](#railroad), and the document of a [YAML diagram](#yaml).
 
 ## Flowcharts and sequence diagrams
 
@@ -324,7 +324,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | yes | The same tree as for JSON. [Not drawn](#yaml): tags, complex keys, several documents, the links of aliases, and what is not drawn for JSON |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | yes | A grid with a column for each frame, from left to right, and a lane for each kind and namespace, joined by arrows; it goes on in another band below when it is wider than [`opts.width`](../README.md#width). [Not drawn](#event-modeling): frames that come from themselves, notes, specifications, colors, the `swimlane` layout |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta`, `cynefin:`, `cynefin-beta:` | yes | Four frames in a 2x2 grid, with confusion between them, items as lists and transitions as arrows, as wide as [`opts.width`](../README.md#width). [Not drawn](#cynefin): the subtitles of the domains, wavy boundaries; diagonal transitions are in a list |
-| [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
+| [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | yes | A track from left to right for each rule, with branches, lines past what is optional and lines back from what is repeated. [Not drawn](#railroad): grammars in ABNF and PEG |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
 
 ### Mindmaps
@@ -773,6 +773,63 @@ Mermaid has no styling in event models. Here classes (`:::name`), icons (`::icon
 
 Not drawn, as in Mermaid: `note`, `gwt` and `entity`. The `config` is ignored, so `layout: swimlane` gives the same drawing.
 A frame that comes from itself (`tf 01 ui Cart ->> 01`) is an error of the kind `unsupported`.
+
+### Railroad
+
+```text
+                                  ┌─────────────────────┐
+                                  │       ┌───────────┐ │
+          ┌───────┐   ┌───────┐   │       │ ┌───────┐ │ │
+number ├──┴─ "-" ─┴─┬─┤ digit ├─┬─┴─ "." ─┼─┤ digit ├─┼─┴──┤
+                    │ └───────┘ │         │ └───────┘ │
+                    └─────◄─────┘         └─────◄─────┘
+
+digit  ├──┬─ "0" ────────┬──┤
+          └─ ? 1 to 9 ? ─┘
+```
+
+The drawing of this grammar:
+
+```text
+number = "-"? digit+ ("." digit*)? ;
+digit = "0" | ? 1 to 9 ? ;
+```
+
+A rule is a track from left to right between two bars, with its name before it. A text of the grammar is in quotes, the
+name of a rule in a box, and a special sequence, which describes something in words, between question marks. Every way
+along the lines from the left bar to the right one is a text that the rule allows. A line goes to the right, but one with
+a `◄` goes back:
+
+| Grammar | EBNF | Intermediate form | Drawn |
+| --- | --- | --- | --- |
+| Text, rule, description | `"a"`, `b`, `? c ?` | `terminal("a")`, `nonterminal("b")`, `special("c")` | A leaf of the drawing |
+| Sequence | `a b`, `a , b` | `sequence(a, b)` | One after another on the track |
+| Choice | `a \| b` | `choice(a, b)` | Branches below each other, the first one on the track |
+| Optional | `a?`, `[ a ]` | `optional(a)` | A line above it that passes it by |
+| Once or more | `a+` | `oneOrMore(a)` | A line below it that goes back |
+| Any number of times | `a*`, `{ a }` | `zeroOrMore(a)` | Both lines |
+| Exception | `a - b` | | A `-` between the two, as in Mermaid: `a` but not `b`. It is in brackets without quotes in a sequence, as is a sequence in it |
+
+`railroad-ebnf` reads both notations of EBNF, also mixed, and the comments `/* */` and `(* *)`; `railroad`, the
+intermediate form, reads `/* */`. The same grammar gives the same drawing in both. In quotes, `\n`, `\r` and `\t` are
+control characters, which are drawn as they are written, and so is `\\`, a backslash; before any other character a `\` goes. A long rule stays on one
+track: the drawing is as wide as it needs, whatever `opts.width` is.
+
+The `title` of the diagram is drawn above it, rather than the one of the front matter. It is a line above the first rule.
+A rule without its `;` is an error of the kind `syntax`, with the line where it should be.
+
+In some places Mermaid 13 reads EBNF in another way. In `a? b?` it takes `? b?` for a special sequence; here a `?` right
+after an element always makes that one optional. So does one after a space, unless there are only words up to the next `?`; a `,` before a
+special sequence makes it clear. In `a-"b"` and `a- b` the `-` is the sign of an exception, not the end of the name `a-`. A rule may have a name that starts with `title`, or be called `title`.
+
+Two readings are Mermaid's, but not those of the W3C: `a - b*` is `(a - b)*`, for which `a - (b*)` is the way to write the
+other, and `[a-z]` is no class of characters but the rule `a-z`, optional.
+
+Ignored: the `railroad` part of the `config`. Mermaid has no styling in railroad diagrams. Here classes (`:::name`), icons
+(`::icon(...)`) and the statements `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, each
+statement with the rest of its line.
+
+Not drawn, each an error of the kind `unsupported`: grammars in ABNF (`railroad-abnf`) and PEG (`railroad-peg`).
 
 ## Charts
 
