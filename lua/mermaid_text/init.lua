@@ -250,7 +250,7 @@ local function safe_build(text)
   local ok, result = xpcall(function()
     return build(text)
   end, function(thrown)
-    return debug.traceback(tostring(thrown), 2)
+    return debug.traceback(tostring(thrown))
   end)
   if ok then
     return result --[[@as mermaid_text.Entry]]

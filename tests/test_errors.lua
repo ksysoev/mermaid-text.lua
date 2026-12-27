@@ -117,6 +117,15 @@ for _, case in ipairs(THROWS) do
   end
 end
 
+T["internal"]["has the function that failed in its traceback"] = function()
+  -- Not through error(), which is a function of its own in the traceback.
+  replace(layout, "draw", assert(loadstring("local graph\nreturn graph.nodes", "@broken.lua")))
+  local _, err = mermaid.render("graph TD\nA --> B")
+  assert(err, "no error")
+  eq(err.detail:match("^broken%.lua:2: attempt to index") ~= nil, true)
+  eq(err.detail:match("stack traceback:.*broken%.lua:2") ~= nil, true)
+end
+
 T["internal"]["has an error thrown after the layout, or one that is no string"] = function()
   replace(layout, "draw", function()
     return {
