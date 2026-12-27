@@ -49,13 +49,6 @@ M.KEYWORDS = { "flowchart", "graph" }
 ---@type mermaid_text.flowchart.Dialect
 local FLOWCHART = { keywords = M.KEYWORDS }
 
----Statements that are not nodes and links and that this package does not read, and what to call them in
----an error.
----@type table<string, string>
-local STATEMENTS = {
-  direction = "direction statements are",
-}
-
 ---The words that no id of a node may start with when a sign follows, as Mermaid reads them as keywords: `end-1`.
 ---@type table<string, boolean>
 local RESERVED = {
@@ -435,7 +428,7 @@ local function read_statement(scanner, state)
   local graph = state.graph
   local word, after = scanner.text:match("^([%w_]+)()", scanner.pos)
   -- A keyword starts a statement, unless a link follows it: then it is the id of a node.
-  if word and (STATEMENTS[word] or IGNORED[word]) and is_keyword(scanner.text, after) then
+  if word and (word == "direction" or IGNORED[word]) and is_keyword(scanner.text, after) then
     if IGNORED[word] then
       if word == "style" then
         -- Mermaid adds the node a style is for, which may be named nowhere else.
@@ -449,7 +442,12 @@ local function read_statement(scanner, state)
       scanner.pos = statement_end(scanner.text, after)
       return true
     end
-    return unsupported(scanner, STATEMENTS[word])
+    local direction = state.subgraphs:is_open() and Scan.read_direction(scanner)
+    if not direction then
+      return unsupported(scanner, "direction statements are")
+    end
+    state.subgraphs:direct(direction, scanner.lnum)
+    return true
   end
   if
     word == "subgraph"
@@ -506,6 +504,10 @@ end
 ---@return mermaid_text.Error|nil err
 local function resolve_subgraphs(state)
   local ok, err = state.subgraphs:assign_members()
+  if ok then
+    -- Mermaid documents a direction only for the whole of a diagram with lanes.
+    ok, err = state.subgraphs:check_directions(not state.graph.lanes)
+  end
   if ok and state.graph.lanes then
     ok, err = resolve_lanes(state)
   end

@@ -1947,10 +1947,10 @@ test_entity - satisfies -> test_req
   ├──────────────────┤
   │ Type: simulation │
   └────────┬─────────┘
-           │
-           │
+           ┆
+           ┆
        satisfies
-           │
+           ┆
            ▼
 ┌──────────────────────┐
 │    «requirement»     │
@@ -2061,84 +2061,84 @@ test_entity3 - verifies -> test_req5
 test_req <- copies - test_entity2
 ]],
     drawing = [[
-     ┌───────────────────────────┐
-     │         «element»         │
-     │       test_entity2        │
-     ├───────────────────────────┤
-     │ Type: word doc            │
-     │ Doc Ref: reqs/test_entity │
-     └─────────────┬─────────────┘
-                   │
-                   │
-                 copies
-                   │
-                   ▼
-        ┌──────────────────────┐
-        │    «requirement»     │        ┌──────────────────┐
-        │       test_req       │        │    «element»     │
-        ├──────────────────────┤        │   test_entity    │
-        │ ID: 1                │        ├──────────────────┤
-        │ Text: the test text. │        │ Type: simulation │
-        │ Risk: High           │        └────────┬─────────┘
-        │ Verification: Test   │                 │
-        └──────────┬───────────┘                 │
-   ┌───────────────┴────────────────┐            │
-   │                                │            │
- traces                          contains    satisfies
-   └──────────────┬─────────────────│────────────┘
-                  │                 └───────────────┐
-                  ▼                                 ▼
-   ┌─────────────────────────────┐   ┌─────────────────────────────┐
-   │   «functionalRequirement»   │   │  «performanceRequirement»   │
-   │          test_req2          │   │          test_req3          │
-   ├─────────────────────────────┤   ├─────────────────────────────┤
-   │ ID: 1.1                     │   │ ID: 1.2                     │
-   │ Text: the second test text. │   │ Text: the third test text.  │
-   │ Risk: Low                   │   │ Risk: Medium                │
-   │ Verification: Inspection    │   │ Verification: Demonstration │
-   └─────────────────────────────┘   └──────────────┬──────────────┘
-                                                    │
-                                                    │
-                                                 contains
-                                                    │
-                                                    ▼
-                                     ┌─────────────────────────────┐
-                                     │   «interfaceRequirement»    │   ┌───────────────────────────────────┐
-                                     │          test_req4          │   │             «element»             │
-                                     ├─────────────────────────────┤   │           test_entity3            │
-                                     │ ID: 1.2.1                   │   ├───────────────────────────────────┤
-                                     │ Text: the fourth test text. │   │ Type: test suite                  │
-                                     │ Risk: Medium                │   │ Doc Ref: github.com/all_the_tests │
-                                     │ Verification: Analysis      │   └─────────────────┬─────────────────┘
-                                     └──────────────┬──────────────┘                     │
-                                                    │                                    │
-                                                    │                                    │
-                                                 derives                              verifies
-                                                    └─────────────────┬──────────────────┘
-                                                                      ▼
-                                                        ┌────────────────────────────┐
-                                                        │   «physicalRequirement»    │
-                                                        │         test_req5          │
-                                                        ├────────────────────────────┤
-                                                        │ ID: 1.2.2                  │
-                                                        │ Text: the fifth test text. │
-                                                        │ Risk: Medium               │
-                                                        │ Verification: Analysis     │
-                                                        └─────────────┬──────────────┘
-                                                                      │
-                                                                      │
-                                                                   refines
-                                                                      │
-                                                                      ▼
-                                                        ┌────────────────────────────┐
-                                                        │     «designConstraint»     │
-                                                        │         test_req6          │
-                                                        ├────────────────────────────┤
-                                                        │ ID: 1.2.3                  │
-                                                        │ Text: the sixth test text. │
-                                                        │ Risk: Medium               │
-                                                        │ Verification: Analysis     │
-                                                        └────────────────────────────┘
+┌───────────────────────────┐
+│         «element»         │
+│       test_entity2        │
+├───────────────────────────┤
+│ Type: word doc            │
+│ Doc Ref: reqs/test_entity │
+└─────────────┬─────────────┘
+              ┆
+              ┆
+            copies
+              ┆
+              ▼
+   ┌──────────────────────┐
+   │    «requirement»     │                       ┌──────────────────┐
+   │       test_req       │                       │    «element»     │
+   ├──────────────────────┤                       │   test_entity    │
+   │ ID: 1                │                       ├──────────────────┤
+   │ Text: the test text. │                       │ Type: simulation │
+   │ Risk: High           │                       └────────┬─────────┘
+   │ Verification: Test   │                                ┆
+   └──────────┬─┬─────────┘                                ┆
+              ┆ └─────────────────────────────┐            ┆
+              ┆                               │            ┆
+            traces                         contains    satisfies
+              └┄┄┄┄┄┄┄┄┄┄┄┄┄┬┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┘
+                            ┆                 └───────────────┐
+                            ▼                                 ▼
+             ┌─────────────────────────────┐   ┌─────────────────────────────┐
+             │   «functionalRequirement»   │   │  «performanceRequirement»   │
+             │          test_req2          │   │          test_req3          │
+             ├─────────────────────────────┤   ├─────────────────────────────┤
+             │ ID: 1.1                     │   │ ID: 1.2                     │
+             │ Text: the second test text. │   │ Text: the third test text.  │
+             │ Risk: Low                   │   │ Risk: Medium                │
+             │ Verification: Inspection    │   │ Verification: Demonstration │
+             └─────────────────────────────┘   └──────────────┬──────────────┘
+                                                              │
+                                                              │
+                                                           contains
+                                                              │
+                                                              ▼
+                                               ┌─────────────────────────────┐
+                                               │   «interfaceRequirement»    │   ┌───────────────────────────────────┐
+                                               │          test_req4          │   │             «element»             │
+                                               ├─────────────────────────────┤   │           test_entity3            │
+                                               │ ID: 1.2.1                   │   ├───────────────────────────────────┤
+                                               │ Text: the fourth test text. │   │ Type: test suite                  │
+                                               │ Risk: Medium                │   │ Doc Ref: github.com/all_the_tests │
+                                               │ Verification: Analysis      │   └─────────────────┬─────────────────┘
+                                               └──────────────┬──────────────┘                     ┆
+                                                              ┆                                    ┆
+                                                              ┆                                    ┆
+                                                           derives                              verifies
+                                                              └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┬┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘
+                                                                                ▼
+                                                                  ┌────────────────────────────┐
+                                                                  │   «physicalRequirement»    │
+                                                                  │         test_req5          │
+                                                                  ├────────────────────────────┤
+                                                                  │ ID: 1.2.2                  │
+                                                                  │ Text: the fifth test text. │
+                                                                  │ Risk: Medium               │
+                                                                  │ Verification: Analysis     │
+                                                                  └─────────────┬──────────────┘
+                                                                                ┆
+                                                                                ┆
+                                                                             refines
+                                                                                ┆
+                                                                                ▼
+                                                                  ┌────────────────────────────┐
+                                                                  │     «designConstraint»     │
+                                                                  │         test_req6          │
+                                                                  ├────────────────────────────┤
+                                                                  │ ID: 1.2.3                  │
+                                                                  │ Text: the sixth test text. │
+                                                                  │ Risk: Medium               │
+                                                                  │ Verification: Analysis     │
+                                                                  └────────────────────────────┘
 ]],
   },
   {
@@ -2167,7 +2167,7 @@ test_entity - satisfies -> test_req
                                      │    «requirement»     │
 ┌──────────────────┐                 │       test_req       │
 │    «element»     │                 ├──────────────────────┤
-│   test_entity    ├─── satisfies ──►│ ID: 1                │
+│   test_entity    ├┄┄┄ satisfies ┄┄►│ ID: 1                │
 ├──────────────────┤                 │ Text: the test text. │
 │ Type: simulation │                 │ Risk: High           │
 └──────────────────┘                 │ Verification: Test   │
@@ -2294,7 +2294,7 @@ requirementDiagram
                                            ┌───────────────────────────┐
 ┌────────────────────────┐                 │       «requirement»       │
 │       «element»        │                 │       ログイン, 2FA       │
-│       login.lua        ├─── satisfies ──►├───────────────────────────┤
+│       login.lua        ├┄┄┄ satisfies ┄┄►├───────────────────────────┤
 ├────────────────────────┤                 │ ID: R-1                   │
 │ Doc Ref: src/login.lua │                 │ Text: パスワード: 8+ 文字 │
 └────────────────────────┘                 │ 👋 & "OK"                 │
@@ -2317,15 +2317,15 @@ requirementDiagram
     drawing = [[
 ┌────────────────────┐
 │                    │
-│ «designConstraint» │◄──┐
+│ «designConstraint» │◄┄┄┐
 │         b          │ traces
-│                    ├───┘
+│                    ├┄┄┄┘
 └────────────────────┘
           ▲
-          │
+          ┆
        refines
-          │
-          │
+          ┆
+          ┆
   ┌───────┴───────┐
   │ «requirement» │
   │       a       │
@@ -6284,6 +6284,50 @@ classDiagram-v2
 ]],
   },
   {
+    name = "flowchart with rows of unconnected nodes, in a frame and beside linked nodes",
+    source = [[
+graph TD
+Load --> Parse --> Draw
+subgraph Services
+  Billing[(Billing records)] & Mail[Outgoing mail service] & Search[Search index of documents]
+  Users[User accounts and roles] & Queue([Queue of jobs to run]) & Cache[Cache]
+end
+Draw --> Services
+One[A first box without a link] & Two[A second box without a link] & Three[A third box without a link]
+Four[A fourth box without a link] & Five[A fifth box without a link] & Six[The last one]
+]],
+    drawing = [[
+ ┌──────┐   ┌────────────────────────────┐   ┌─────────────────────────────┐   ┌────────────────────────────┐
+ │ Load │   │ A first box without a link │   │ A second box without a link │   │ A third box without a link │
+ └──┬───┘   └────────────────────────────┘   └─────────────────────────────┘   └────────────────────────────┘
+    │
+    ▼
+┌───────┐   ┌─────────────────────────────┐   ┌────────────────────────────┐   ┌──────────────┐
+│ Parse │   │ A fourth box without a link │   │ A fifth box without a link │   │ The last one │
+└───┬───┘   └─────────────────────────────┘   └────────────────────────────┘   └──────────────┘
+    │
+    ▼
+ ┌──────┐
+ │ Draw │
+ └──┬───┘
+    │
+    ▼
+  ┌─── Services ─────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │                                                                                                                  │
+  │    ╭─────────────────╮   ┌───────────────────────┐   ┌───────────────────────────┐   ┌─────────────────────────┐ │
+  │    ├─────────────────┤   │ Outgoing mail service │   │ Search index of documents │   │ User accounts and roles │ │
+  │    │ Billing records │   └───────────────────────┘   └───────────────────────────┘   └─────────────────────────┘ │
+  │    ╰─────────────────╯                                                                                           │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │    ╭──────────────────────╮   ┌───────┐                                                                          │
+  │    ( Queue of jobs to run )   │ Cache │                                                                          │
+  │    ╰──────────────────────╯   └───────┘                                                                          │
+  │                                                                                                                  │
+  └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
     name = "c4 example 1",
     docs = { type = "c4", example = 1 },
     source = [[
@@ -9695,6 +9739,40 @@ kanban
 ││ #12  Low             ││ │                        │ │└──────────────────────┘│
 │└──────────────────────┘│ │                        │ │                        │
 └────────────────────────┘ └────────────────────────┘ └────────────────────────┘
+]],
+  },
+  {
+    name = "kanban with markdown strings and texts of several lines",
+    width = 50,
+    source = [[
+kanban
+  todo["To do
+  this week"]
+    docs["`Write **the docs**
+    of the _new_ option`"]
+    site[Update
+      %% not the old one
+      the site, 50 %% done]@{ ticket: 12 }
+  done[Done]
+    wrap@{ label: "`**Wrap** text
+      to a width`" }
+    tags["Keep
+      <b class="x">tags</b>"]
+]],
+    drawing = [[
+┌─ To do ──────────────┐ ┌─ Done ───────────────┐
+│  this week           │ │                      │
+│┌────────────────────┐│ │┌────────────────────┐│
+││ Write the docs     ││ ││ Wrap text          ││
+││ of the new option  ││ ││ to a width         ││
+│└────────────────────┘│ │└────────────────────┘│
+│┌────────────────────┐│ │┌────────────────────┐│
+││ Update             ││ ││ Keep               ││
+││ the site, 50 %%    ││ ││ <b                 ││
+││ done               ││ ││ class='x'>tags</b> ││
+││ #12                ││ │└────────────────────┘│
+│└────────────────────┘│ │                      │
+└──────────────────────┘ └──────────────────────┘
 ]],
   },
   {

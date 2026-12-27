@@ -17,7 +17,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `aligned` and `node_rows`. The [support matrix](docs/support.md#architecture) says what is not drawn.
 - Draws entity relationship diagrams (`erDiagram`): entities with their attributes, relationships with crow's feet, and
   subgraphs as frames. The limits are `nodes`, `edges`, `subgraphs` and `node_rows` in `opts.limits.er`.
-- Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in
+- Draws requirement diagrams (`requirementDiagram`): requirements and elements with their fields, `contains` as a solid
+  arrow and every other relation as a dashed one. The limits are `nodes`, `edges` and `node_rows` in
   `opts.limits.requirement`.
 - Draws swimlane diagrams (`swimlane`): flowcharts whose subgraphs at the top are lanes, bands across the whole drawing,
   as columns or rows. The [support matrix](docs/support.md#swimlanes) says what is not drawn.
@@ -44,11 +45,13 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `nodes`, `rows` and `columns` in `opts.limits.mindmap`. The [support matrix](docs/support.md#mindmaps) says what is
   ignored.
 - Draws kanban boards (`kanban`): columns of equal width side by side, with a box for each task and its ticket, assignee
-  and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
+  and priority; texts may be markdown strings and go on over several lines. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
   packet and cynefin diagrams, timelines, user journeys, event models, pie charts, gantt charts, quadrant charts, XY
   charts, radar charts, wardley maps, treemaps, Venn and sankey diagrams are such types; the others ignore it.
+- Wrapped Chinese and Japanese text does not start a line with closing punctuation or end one with an opening bracket,
+  unless the line has no other place to break.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
@@ -125,6 +128,12 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
   message or a subgraph's title, now ends at ` %%`; text in quotes, brackets, bars or a link does not. In an Ishikawa
   diagram, as in Mermaid, only comments on a line of their own are skipped, and `accTitle` and `accDescr` are text.
+- A `%%{...}%%` directive may be anywhere between two parts of the document of a JSON or a YAML diagram, such as a key and
+  its value. It was a `syntax` error there. In quoted texts it is text.
+- As in Mermaid, a `%%{...}%%` directive over several lines no longer splits the statement it is in: `A --> B` is a link
+  also with one before the `B`. An error in such a statement has the number of the directive's last line. XY and
+  radar charts, wardley maps, and Venn, `c4-beta`, event modeling, railroad, ZenUML, JSON and YAML diagrams read
+  directives in ways of their own.
 - As in Mermaid, nothing in the metadata of an agentflow (`@{ ... }`) is a comment, so one after a value is part of the
   value. In the brackets of a mindmap's node only a line that starts with `%%` is a comment. Both hold over several lines,
   where text after `%%` was lost.
@@ -132,6 +141,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 - Some graphs, such as flowcharts with solid and dotted links between the same boxes or with a cycle, are drawn much
   narrower: their boxes no longer move apart for nothing. This goes for every type made of nodes and edges.
+- Boxes without any relation no longer stand in one long row: from top to bottom and bottom to top, those of a frame, and
+  those outside all frames, are put in rows of at most 120 columns. This goes for every type made of nodes and edges but
+  swimlanes. Boxes that fit in one such row are drawn as before.
 - The ids of a flowchart may have dashes, dots and some other signs in them, such as `my-node` and `a.b`, and a subgraph
   with a title may have an id of several words: `subgraph one two[Title]`.
 - Quoted texts of several lines in flowcharts and half arrows (`A-|\B: text`) in sequence diagrams are `unsupported`
@@ -141,11 +153,19 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   some notes of one line, next to something taller.
 - The dashed line of a note in a state or use case diagram is also drawn when the state, use case or actor has an edge to
   itself: it runs past that edge, and the box is a row or a column larger where it needs one.
+- A comment or an `accTitle` below a label of a packet diagram is skipped also when the label has an HTML tag over several
+  lines with an apostrophe in an attribute. In packet, cynefin and quadrant diagrams, pie charts and treemaps, such a
+  label may start on the line of the keyword.
+- A `direction` in a subgraph that changes nothing is accepted in flowcharts, swimlane and agentflow diagrams: one that is
+  the same as the direction around the subgraph. In flowcharts, agentflow and state diagrams so is one in a subgraph with a
+  link from something in it to something outside, where it is ignored, as in Mermaid. Any other one is still
+  `unsupported`.
 - As in Mermaid, no-break spaces, the spaces of typography such as an em space, the wide space of Chinese and Japanese and
   a byte order mark are white space between words, around statements and after the keyword. This goes for flowcharts,
   swimlane, sequence, state, class, requirement, block, C4 (but not `c4-beta`), agentflow, Ishikawa and event modeling
   diagrams, mindmaps, kanban boards, timelines, user journeys, and XY, gantt and quadrant charts. In a label they stay as
-  they are. Before the keyword they are skipped in every type, so a file that starts with a byte order mark is drawn.
+  they are, and in metadata (`@{ ... }`), which is YAML, only ASCII white space counts, as before.
+  Before the keyword they are skipped in every type, so a file that starts with a byte order mark is drawn.
 
 ## 0.1.0
 

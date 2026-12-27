@@ -53,6 +53,16 @@ local READS = {
     '0: "<b c="50 %% d">e</b>" %% f\n1: "<b c="it\'s">d</b>"\n%% e\n2: "f"',
     { "0-0 <b c='50 %% d'>e</b>", "1-1 <b c='it's'>d</b>", "2-2 f" },
   },
+  {
+    "a comment below a tag over several lines",
+    '0-15: "<b\ntitle="it\'s">x</b>"\n%% note\n16-31: "50 %% off"',
+    { "0-15 <b title='it's'>x</b>", "16-31 50 %% off" },
+  },
+  {
+    "a text for screen readers below a tag over several lines",
+    '0-15: "<b\ntitle="it\'s">x</b>"\naccTitle: z\n16-31: "y"',
+    { "0-15 <b title='it's'>x</b>", "16-31 y" },
+  },
   { "a tag with an attribute in quotes", '0: "<b class="c">d</b>"', { "0-0 <b class='c'>d</b>" } },
   {
     "no-break and wide spaces",
@@ -90,6 +100,12 @@ T["reads"]["a statement on the line of the keyword"] = function()
   eq(select(2, outline('packet title a\n0: "b"')), "a")
 end
 
+T["reads"]["an attribute over lines from the line of the keyword"] = function()
+  local label = '0: "<b title="it\'s\na">x</b>"\n'
+  eq(outline("packet " .. label .. '1: "y"'), { "0-0 <b title='it's a'>x</b>", "1-1 y" })
+  eq(outline("packet " .. label .. '%% note\n1: "y"'), { "0-0 <b title='it's a'>x</b>", "1-1 y" })
+end
+
 T["refuses"] = MiniTest.new_set()
 
 -- { name, lines after the keyword, message }
@@ -121,6 +137,11 @@ local REFUSES = {
     "a mistake after a label of several lines",
     '0: "a\nb"\n0: "c"',
     "line 4: the field at bit 0 overlaps the one before it: it must start at bit 1",
+  },
+  {
+    "a mistake below a tag over several lines and a comment",
+    '0: "<b\ntitle="it\'s">x</b>"\n%% note\n0: "c"',
+    "line 5: the field at bit 0 overlaps the one before it: it must start at bit 1",
   },
   { "a label without quotes", "0-15: a", 'line 2: cannot parse "0-15: a"' },
   { "a label that is not closed", '0: "a\n1: b', 'line 2: cannot parse "0: "a"' },
@@ -278,6 +299,18 @@ T["draws"]["the title above, wrapped to the width"] = function()
   eq(#lines, 6)
   eq(vim.trim(assert(draw("---\ntitle: b\n---\npacket" .. body))[1]), "b")
   eq(vim.trim(assert(draw("---\ntitle: b\n---\npacket\ntitle" .. body))[1]), "b")
+end
+
+T["draws"]["a long title without a long pause"] = function()
+  -- Moving the drawing once for each line would take far longer than the 3 seconds.
+  local source = "---\ntitle: " .. ("word "):rep(80000) .. '\n---\npacket\n0: "a"'
+  local start = vim.uv.hrtime()
+  local diagram = assert(mermaid.render(source, { width = 80, limits = { packet = { rows = 6000 } } }))
+  local elapsed = (vim.uv.hrtime() - start) / 1e6
+  eq(diagram.height, 5000 + 4)
+  if elapsed > 3000 then
+    error(("rendering took %.0f ms"):format(elapsed), 0)
+  end
 end
 
 T["width"] = MiniTest.new_set()

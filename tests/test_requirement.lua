@@ -138,6 +138,15 @@ for _, kind in ipairs({ "contains", "copies", "derives", "satisfies", "verifies"
     eq(table.concat(forward, "\n"):find(kind, 1, true) ~= nil, true)
     eq(edges(parse(AB .. "a - " .. kind .. " -> b")), { "requirement:a " .. kind .. " element:b" })
   end
+
+  T["relation"][kind .. " has the line it has in Mermaid, in every direction"] = function()
+    for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
+      local lines = lines_of("direction " .. direction .. "\n" .. AB .. "a - " .. kind .. " -> b")
+      local dashed =
+        table.concat(lines, "\n"):find((direction == "TB" or direction == "BT") and "┆" or "┄", 1, true)
+      eq({ direction, dashed ~= nil }, { direction, kind ~= "contains" })
+    end
+  end
 end
 
 T["relation"]["may come before what it joins, and several may join two boxes"] = function()
@@ -164,6 +173,69 @@ T["relation"]["may follow another on its line"] = function()
     "requirement:a traces element:b",
     "element:b copies requirement:a",
   })
+end
+
+-- `a` contains `b` and has another relation to `c`: a solid and a dashed line from one box, by direction.
+local MIXED = {
+  TB = {
+    "┌───────────────┐",
+    "│ «requirement» │",
+    "│       a       │",
+    "└───────┬─┬─────┘",
+    "        │ └┄┄┄┄┄┄┄┄┄┄┄┄┄┐",
+    "        │               ┆",
+    "     contains         traces",
+    "        │               ┆",
+    "        ▼               ▼",
+    "  ┌───────────┐   ┌───────────┐",
+    "  │ «element» │   │ «element» │",
+    "  │     b     │   │     c     │",
+    "  └───────────┘   └───────────┘",
+  },
+  BT = {
+    "  ┌───────────┐   ┌───────────┐",
+    "  │ «element» │   │ «element» │",
+    "  │     b     │   │     c     │",
+    "  └───────────┘   └───────────┘",
+    "        ▲               ▲",
+    "        │               ┆",
+    "     contains         traces",
+    "        │               ┆",
+    "        │ ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┘",
+    "┌───────┴─┴─────┐",
+    "│ «requirement» │",
+    "│       a       │",
+    "└───────────────┘",
+  },
+  LR = {
+    "┌───────────────┐                ┌───────────┐",
+    "│ «requirement» ├─── contains ──►│ «element» │",
+    "│       a       ├┄┐              │     b     │",
+    "└───────────────┘ ┆              └───────────┘",
+    "                  ┆",
+    "                  ┆              ┌───────────┐",
+    "                  └┄┄ traces ┄┄┄►│ «element» │",
+    "                                 │     c     │",
+    "                                 └───────────┘",
+  },
+  RL = {
+    "┌───────────┐                ┌───────────────┐",
+    "│ «element» │◄── contains ───┤ «requirement» │",
+    "│     b     │              ┌┄┤       a       │",
+    "└───────────┘              ┆ └───────────────┘",
+    "                           ┆",
+    "┌───────────┐              ┆",
+    "│ «element» │◄┄┄┄ traces ┄┄┘",
+    "│     c     │",
+    "└───────────┘",
+  },
+}
+
+for direction, expected in pairs(MIXED) do
+  T["relation"]["is solid for contains and dashed for another type, " .. direction] = function()
+    local body = "direction " .. direction .. "\n" .. AB .. "element c {\n}\na - contains -> b\na - traces -> c"
+    eq(lines_of(body), expected)
+  end
 end
 
 T["direction"] = MiniTest.new_set()

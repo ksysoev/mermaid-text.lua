@@ -64,17 +64,16 @@ local REQUIREMENT_FIELDS = {
 ---@type mermaid_text.requirement.Field[]
 local ELEMENT_FIELDS = { { key = "type", name = "Type" }, { key = "docref", name = "Doc Ref" } }
 
----The types of a relation. Mermaid draws all but `contains` dashed. Here they look alike, as the text of
----the edge names the type.
----@type table<string, boolean>
+---The types of a relation, and the line of each: solid for `contains`, dashed for the others, as in Mermaid.
+---@type table<string, mermaid_text.Line>
 local RELATIONS = {
-  contains = true,
-  copies = true,
-  derives = true,
-  satisfies = true,
-  verifies = true,
-  refines = true,
-  traces = true,
+  contains = "normal",
+  copies = "dotted",
+  derives = "dotted",
+  satisfies = "dotted",
+  verifies = "dotted",
+  refines = "dotted",
+  traces = "dotted",
 }
 
 ---Statements that only style the diagram or make it clickable, skipped to the end of the line. Mermaid has
@@ -448,7 +447,7 @@ local function add_relations(state)
   for _, relation in ipairs(state.relations) do
     local from, to = id_of(Blanks.spaced(relation.from)), id_of(Blanks.spaced(relation.to))
     if from and to then
-      graph:add_edge(from, to, { head = "arrow", label = { relation.kind } })
+      graph:add_edge(from, to, { line = RELATIONS[relation.kind], head = "arrow", label = { relation.kind } })
     end
   end
 end

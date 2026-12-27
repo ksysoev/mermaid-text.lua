@@ -110,11 +110,26 @@ local function read_document(state, blank)
   for _ = 1, blank do
     raw[#raw + 1] = ""
   end
+  local reader = require("mermaid_text.yaml_reader")
+  local cuts
+  raw, cuts = reader.without_directives(raw)
   local index = 1
+  ---The line of the diagram that `raw[at]` starts on, after the directives before its text.
+  ---@param at integer
+  ---@return integer
+  local function lnum_of(at)
+    local number = lnum + at - 1
+    for _, cut in ipairs(cuts) do
+      if cut.index < at or cut.index == at and is_blank(raw[at]:sub(1, cut.column - 1)) then
+        number = number + cut.breaks
+      end
+    end
+    return number
+  end
   ---@param err mermaid_text.Error
   ---@return mermaid_text.Error
   local function at_index(err)
-    return errors.at_line(err, lnum + index - 1)
+    return errors.at_line(err, lnum_of(index))
   end
   local function skip_blank()
     while raw[index] and is_blank(raw[index]) do
@@ -170,7 +185,20 @@ local function read_document(state, blank)
     state.pos = #state.text + 1
     return nil, json.expected(state, "a YAML value")
   end
-  return require("mermaid_text.yaml_reader").read(lines, lnum + first - 1, state.measure)
+  -- As `lines` has them: from `first` on, and without the indentation.
+  ---@type mermaid_text.yaml_reader.Cut[]
+  local cuts_below = {}
+  local lnum_first = lnum + first - 1
+  for _, cut in ipairs(cuts) do
+    local line = lines[cut.index - first + 1]
+    if cut.index < first then
+      lnum_first = lnum_first + cut.breaks
+    elseif line then
+      local column = cut.column - (#raw[cut.index] - #line)
+      cuts_below[#cuts_below + 1] = { index = cut.index - first + 1, column = column, breaks = cut.breaks }
+    end
+  end
+  return reader.read(lines, lnum_first, cuts_below, state.measure)
 end
 
 ---Read a YAML diagram.

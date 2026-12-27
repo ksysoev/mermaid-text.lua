@@ -18,7 +18,7 @@ local clip, label_lines = Text.clip, Text.label_lines
 
 local M = {}
 
----The directions of the header, and what the graph calls them (`TD` is another name of `TB`).
+---The directions of the header and of `direction` statements, and what the graph calls them (`TD` is another name of `TB`).
 ---@type table<string, mermaid_text.Direction>
 local DIRECTIONS = { TD = "TB", TB = "TB", BT = "BT", LR = "LR", RL = "RL" }
 
@@ -290,6 +290,18 @@ function M.read_header(scanner, keywords)
     return M.cannot_parse(scanner)
   end
   return DIRECTIONS[direction]
+end
+
+---Read the `direction` statement at the scanner's position. It must be alone on its line: Mermaid leaves out all
+---else on it, also what is before it.
+---@param scanner mermaid_text.flowchart.Scanner
+---@return mermaid_text.Direction|nil direction nil when it is no such statement: the position is then the same
+function M.read_direction(scanner)
+  local direction = DIRECTIONS[scanner.text:match("^direction%s+(%u%u)[%s;]*$")]
+  if direction then
+    scanner.pos = #scanner.text + 1
+  end
+  return direction
 end
 
 ---Whether the word of `text` that ends before `after` is the keyword of a statement, not the

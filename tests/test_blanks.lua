@@ -4,6 +4,7 @@
 local MiniTest = require("mini.test")
 
 local Blanks = require("mermaid_text.blanks")
+local Source = require("mermaid_text.source")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
 local util = require("mermaid_text.util")
@@ -49,6 +50,11 @@ end
 local function draw(source)
   local diagram, err = render(source)
   return assert(diagram, err and err.message .. "\n" .. source).lines
+end
+
+-- What `drawn()` gives, an error without what it quotes.
+local function without_source(lines)
+  return type(lines) == "string" and lines:gsub('cannot parse ".*', "cannot parse") or lines
 end
 
 -- `source` with `blank` for each `·`.
@@ -130,6 +136,8 @@ local LISTED = {
       "flowchart\nA·-->·B\n·classDef·x·fill:#f00\n·class·A·x\n·style·B·fill:#f00,·stroke:#333\n·style·C·fill:#f00\n"
         .. '·linkStyle·0·stroke:red\n·click·A·"https://a.b"·\n·%%·a comment·\n·accTitle·:·x\n·accDescr·{\nx\n·}·\nA·-->·A',
       "%%{init: {}}%%·flowchart·BT·%%·x\nA·-->·B·%%·y·\n·%%{init: {}}%%·C·-->·B",
+      "flowchart·LR\n·subgraph·a·\n·direction·LR·;·\nA·-->·B\n·subgraph·b\n·direction·LR·\nC\n·end\n·end·\n·C·-->·D",
+      "flowchart·LR·%%{init:\n·{}}%%·\nA·-->·%%{x\n·}%%·B·%%{y\n}%%·\n·B·%%{z\n}%%·%%·a comment\n·C·-->·A",
     },
     label = 'flowchart\nA["a·b"] -->|c·d| B(e·f)\nB -- g·h --> C\nsubgraph s [i·j]\nD\nend\nsubgraph k·l\nE\nend',
   },
@@ -137,6 +145,7 @@ local LISTED = {
     sources = {
       "·swimlane·LR·\n·subgraph·one·[One]·\n·A[a]·-->·B·\n·end·\n·subgraph·two·;·C·;·end·\n·B·-->|x|·C·",
       "swimlane-beta·TD\nsubgraph·a\nA·--·yes·-->·B\nend\n·style·A·fill:#f00\n",
+      "swimlane·LR\n·subgraph·a\n·direction·LR·\n·A·-->·%%{x\n·}%%·B·\n·end·",
     },
     label = "swimlane\nsubgraph a·b\nA[c·d] -->|e·f| B\nend",
   },
@@ -145,9 +154,14 @@ local LISTED = {
       "·agentflow·LR·;·A·-->·B·;·A·--x·C·\n·A·-.-·D[/d/]·&·E{{e}}·",
       "agentflow\n·flow·one·[One]·\n·A·-->|x|·B·--·no·-->·C\n·end·\n·flow·two\nD\nend\n·one·-->·two\n·global·\n·G·\n·end\n"
         .. "·connector·c·[C]·\n·style·A·fill:#f00\n·A·e@·-->·B·%%·x",
-      'agentflow\n·A·@{·shape·:·tool,·label·:·"The a"·}·-->·B·@{·"shape":·decision·}·\n'
-        .. "·C@{\n··shape:·action·\n··label:·'c'·#·x\n·}·-->·A\n·flow·f·@{·view:·collapsed·}·\n·D·\n·end·",
-      "agentflow·BT\n·C@{\n··label:·|·\n···one·\n···two·\n··shape:·tool\n}",
+      -- In metadata only the blanks of ASCII count.
+      'agentflow\n·A·@{ shape : tool, label : "The a" }·-->·B·@{ "shape": decision }·\n'
+        .. "·C@{\n  shape: action \n  label: 'c' # x\n }·-->·A\n·flow·f·@{ view: collapsed }·\n·D·\n·end·",
+      "agentflow·BT\n·C@{\n  label: | \n   one \n   two \n  shape: tool\n}",
+      -- Directions that change nothing.
+      "agentflow·LR\n·flow·f·\n·direction·LR·;·\n·A·-->·B\n·end·\n·flow·g·\n·direction·TB·\n·C\n·end\n·C·-->·A",
+      -- Directives of several lines in a statement.
+      "agentflow·LR\n·A·%%{init:\n·{}}%%·-->·%%{x\n}%%·B·\n·C",
     },
     label = 'agentflow\nA[a·b] -->|c·d| B[/e·f/]\nB -- g·h --> C@{ label: "i·j" }\nflow k [m·n]\nD\nend\nconnector o·p',
   },
@@ -169,6 +183,8 @@ local LISTED = {
         .. "·D·-->·E·\n·state·F\n·{·\nG\n·}",
       "stateDiagram-v2\n·A·-->·B·;·A·-->·C·\n·note·left·of·A·:·one·\n·note·right·of·B·\n·two·\n·end·note·\n"
         .. "·classDef·x·fill:#f00\n·class·A·x\n·A:::x·-->·D\n·hide·empty·description·\n·scale·350·width·\n·B·%%·a comment",
+      "stateDiagram\n·direction·LR·\n·state·A·{·\n·direction·LR·\n·B·-->·%%{x\n·}%%·C·\n·}·\n·state·D·{·\n·direction·TB·\n·E·\n·}·\n"
+        .. "·E·-->·A·:·%%{y\n}%%·x·",
     },
     label = 'stateDiagram\nA --> B : a·b\nstate "c·d" as C\nA : e·f\nnote left of A : g·h\nnote right of B\ni·j\nend note',
   },
@@ -218,9 +234,12 @@ local LISTED = {
   },
   kanban = {
     sources = {
-      "·kanban·\n·todo[To do]·\n··a[A]·\n··b·\n··c[C]@{·assigned·:·'x'·,·priority:·'High'·,·ticket:·T-1·}·\n·done·\n··d·:::x·",
-      "kanban·one·\n··a[A]·:::x·\n··b[B]@{\n····priority:·'Low'·\n····ticket:·\"T\"·#·x\n··}·\n·two·\n··c·%%·a comment\n"
+      "·kanban·\n·todo[To do]·\n··a[A]·\n··b·\n··c[C]@{ assigned : 'x' , priority: 'High' , ticket: T-1 }·\n·done·\n··d·:::x·",
+      "kanban·one·\n··a[A]·:::x·\n··b[B]@{\n    priority: 'Low' \n    ticket: \"T\" # x\n  }·:::x·\n·two·\n··c·%%·a comment\n"
         .. "·two·\n··d·::icon(x)·\n·classDef·x·fill:#f00\n·style·a·fill:#f00\n·%%·a comment",
+      -- Texts of several lines and markdown strings, and what is between items.
+      'kanban\n·a[one·\n··two·\n·%%·a comment\n·three]·:::x·\n··b["`**c**·\n·d`"]·%%·a comment\n·accTitle·:·x\n·accDescr·{·\n·x\n·}·\n'
+        .. '··e·%%{init:\n·{}}%%·\n·:::x·\n·::icon(y)·\n·a@{\n label: "`f`"\n }·\n··g',
     },
     label = "kanban\na·b\n c[d·e]\n f·g\n h[i]@{ label: 'j·k', assigned: l·m }",
   },
@@ -249,8 +268,8 @@ local LISTED = {
   },
   eventmodeling = {
     sources = {
-      "·eventmodeling·\n·tf·01·ui·N.Cart·\n·timeframe·02·command·Add·->>·01·\n·tf·03·event·Added·`json`·{x: 1}·\n"
-        .. "·rf·04·readmodel·V·[[·D·]]·:::x·\n·data·D·{·\nx: 1\n·}·",
+      "eventmodeling·\n·tf·01·ui·N.Cart·\n·timeframe·02·command·Add·->>·01·\n·tf·03·event·Added·`json`·{x: 1}·\n"
+        .. "·rf·04·readmodel·V·[[·D·]]·:::x·\ndata·D·{·\nx: 1\n}·",
       "eventmodeling·title·T·\n·tf·01·ui·A·//·x\n·/*·x·*/·tf·02·cmd·B\n·---·\n·config: 1\n·---·\n·entity·E·\n·note·01·{·\nx\n}·\n"
         .. "·gwt·01·given·evt·A·when·cmd·B·then·evt·C·\n·accTitle·:·x\n·accDescr·{·x·}·\n·style·A·fill:#f00\n·%%·x",
     },
@@ -363,8 +382,12 @@ T["a type with all blanks"]["has them after a directive that ends on a line belo
     }) do
       local plain = draw(keyword .. "\n" .. fill(body, " "))
       eq({ char[1], drawn(keyword .. directive .. fill(body, char[2])) }, { char[1], plain })
-      -- On the line where the directive ends too, and with nothing before it but the word.
-      eq({ char[1], drawn(keyword .. " %%{init: {\n}}%%" .. fill(body, char[2])) }, { char[1], plain })
+      -- On the line where the directive ends too, which is still the line of the word.
+      local joined = keyword .. " %%{init: {\n}}%%·%%{x}%%;" .. body
+      eq(
+        { char[1], without_source(drawn(fill(joined, char[2]))) },
+        { char[1], without_source(drawn(fill(joined, " "))) }
+      )
     end
   end
 end
@@ -400,11 +423,6 @@ local BLANK_TEXTS_BUT_NBSP = {
   'block\na\nb\na -- "·" --> b',
   'C4Context\nPerson(a, "A", "·")',
 }
-
--- What `drawn()` gives, an error without what it quotes.
-local function without_source(lines)
-  return type(lines) == "string" and lines:gsub('cannot parse ".*', "cannot parse") or lines
-end
 
 T["a type with all blanks"]["breaks a line at a tag with each in it"] = function()
   for keyword, body in pairs({
@@ -474,6 +492,47 @@ T["a type with all blanks"]["has no brackets around a blank text of a C4 diagram
   eq(draw('C4Context\nPerson(a, "A", "' .. NBSP .. '")'), draw('C4Context\nPerson(a, "A", " ")'))
   local lines = table.concat(draw('C4Context\nPerson(a, "' .. IDEOGRAPHIC .. "A" .. NBSP .. '")'), "\n")
   eq(lines:find(IDEOGRAPHIC .. "A" .. NBSP, 1, true) ~= nil, true)
+end
+
+-- Metadata with a `·` for a blank that is not of ASCII, which is a part of what it is beside, and what is drawn the same:
+-- a source without it, or an error.
+---@type { [1]: string, [2]: string, [3]?: string }[]
+local METADATA = {
+  -- No value follows the colon: such a key says nothing.
+  { "kanban\na[x]@{ shape:·Rect }", "kanban\na[x]" },
+  { "kanban\na[x]@{ label:·y }", "kanban\na[x]" },
+  {
+    "kanban\na\n b[x]@{\n  ticket: T-1\n  label:·y }",
+    "",
+    "line 3: `@{` is not closed, or has a line that is no `key: value`",
+  },
+  { "agentflow\na@{ shape:·nosuch }", "agentflow\na" },
+  { "agentflow\na@{ shape:·tool }", "agentflow\na" },
+  { "agentflow\na@{\n·shape: tool\n}", "agentflow\na" },
+  { "agentflow\na@{ label: b, ·shape: tool }", "agentflow\na@{ label: b }" },
+  { "agentflow\nconnector c [d]@{ label:·e }", "agentflow\nconnector c [d]" },
+  { "agentflow\na@{ shape: tool·}", "", 'line 2: the node shape "tool·" is not supported yet' },
+  { "agentflow\na@{ shape: tool·\n}", "", 'line 2: the node shape "tool·" is not supported yet' },
+  -- Around it they are blanks.
+  { "kanban\na[x]·@{ label: y }", "", 'line 2: cannot parse "·@{ label: y }"' },
+  { "kanban\na[x]@{ label: y }·:::z·", "kanban\na[y]" },
+  { "kanban\na[x]@{\n label: y\n }·:::z·", "kanban\na[y]" },
+  { "agentflow\na·@{ shape: tool }·-->·b", "agentflow\na@{ shape: tool } --> b" },
+  { "agentflow\na·@{\nshape: tool\n}·-->·b", "agentflow\na@{ shape: tool } --> b" },
+}
+
+T["a type with all blanks"]["has only those of ASCII in metadata"] = function()
+  for _, case in ipairs(METADATA) do
+    local expected = case[3] or draw(case[2])
+    for _, char in ipairs(WIDE) do
+      local lines = type(expected) == "string" and fill(expected, char[2]) or expected
+      eq({ case[1], char[1], drawn(fill(case[1], char[2])) }, { case[1], char[1], lines })
+    end
+  end
+  -- A kanban board has read U+00A0 and U+3000 as indentation there before.
+  for _, blank in ipairs({ NBSP, IDEOGRAPHIC }) do
+    eq(draw("kanban\na[x]@{\n" .. blank .. "label: y" .. blank .. "\n}"), draw("kanban\na[y]"))
+  end
 end
 
 T["a type with all blanks"]["draws a text of nothing else that is closed"] = function()
@@ -765,17 +824,33 @@ T["every type"]["skips all blanks before its keyword"] = function()
       "·---\nconfig: 1\n---\n·",
       "---·\nconfig: 1\n---·\n",
     }) do
-      local plain = draw(fill(before, " ") .. source)
+      local plain = fill(before, " ") .. source
       for _, char in ipairs(WIDE) do
         local lines = drawn(fill(before, char[2]) .. source)
-        eq({ name, before, char[1], lines }, { name, before, char[1], plain })
+        -- A byte order mark that starts the source is no blank.
+        local same = char[2] == BOM and plain:gsub("^ ", "") or plain
+        eq({ name, before, char[1], lines }, { name, before, char[1], draw(same) })
       end
     end
   end
 end
 
-T["every type"]["reads the title of front matter after a byte order mark"] = function()
-  eq(draw(BOM .. '---\ntitle: T\n---\npie\n"a" : 1'), draw('---\ntitle: T\n---\npie\n"a" : 1'))
+T["every type"]["drops a byte order mark that starts the source"] = function()
+  for _, source in ipairs({
+    -- The indentation of the first line counts, or that of the front matter.
+    "eventmodeling\ntf 01 cmd A [[X]]\ndata X {\nq: {\n a: 1\n }\n}",
+    "---\ntitle: T\n---\neventmodeling\ntf 01 cmd A [[X]]\ndata X {\nq: {\n a: 1\n }\n}",
+    '---\ntitle: T\n---\npie\n"a" : 1',
+    "%%{init: {\n}}%%\ntreeView-beta\na\n  b",
+    'gitGraph\ncommit id: "a"',
+  }) do
+    eq(draw(BOM .. source), draw(source))
+    local read = assert(Source.read(BOM .. source, neovim))
+    eq(read, Source.read(source, neovim))
+    eq(table.concat(read.raw, "\n"), source)
+  end
+  -- Only the first one, and nowhere else.
+  eq(assert(Source.read(BOM .. BOM .. "pie\n" .. BOM, neovim)).raw, { BOM .. "pie", BOM })
 end
 
 T["every type"]["has only its own blanks after a directive below the keyword"] = function()

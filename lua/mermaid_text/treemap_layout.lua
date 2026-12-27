@@ -516,7 +516,7 @@ local function name_lines(name, room, most, measure)
   end
   local lines = Text.wrap({ name }, room, measure)
   if #lines > most then
-    local last = fit_name(table.concat(lines, " ", most), room, measure)
+    local last = fit_name(Text.unwrapped(name, lines, most), room, measure)
     if not last then
       return nil
     end

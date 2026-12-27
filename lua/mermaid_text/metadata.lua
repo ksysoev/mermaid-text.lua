@@ -1,6 +1,9 @@
 ---@brief The metadata of nodes, `@{ key: value }`, on one line or several: the YAML that Mermaid's documentation uses
 --- there, read without a YAML parser. The parsers of agentflow diagrams (lua/mermaid_text/agentflow.lua) and kanban
 --- boards (lua/mermaid_text/kanban.lua) share it; what a key means is each one's own.
+---
+--- Inside the braces only ASCII white space is a blank, as in Mermaid, which has a reader of its own for this YAML: any
+--- other is a part of the value. Around them the blanks are those of lua/mermaid_text/blanks.lua.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -22,7 +25,8 @@ local M = {}
 local NO_VALUE = { [""] = true, ["~"] = true, null = true }
 
 ---The line being read. Metadata may go on over several: the scanner is then on the last of them.
----@alias mermaid_text.metadata.Scanner mermaid_text.flowchart.Scanner
+---@class mermaid_text.metadata.Scanner: mermaid_text.flowchart.Scanner
+---@field comments? table<integer, boolean> the lines that are left out, by their number
 
 ---The keys of metadata by name, each with its text; false for one without a value.
 ---@alias mermaid_text.metadata.Data table<string, string|false>
@@ -33,7 +37,6 @@ local NO_VALUE = { [""] = true, ["~"] = true, null = true }
 ---@return string[]
 local function split_row(row)
   local entries = {}
-  local masked = Blanks.mask(row)
   local start, depth, pos = 1, 0, 1
   while true do
     local found = row:find("[\"',%[%]{}]", pos)
@@ -51,7 +54,7 @@ local function split_row(row)
       depth = depth + 1
     elseif char == "]" or char == "}" then
       depth = math.max(depth - 1, 0)
-    elseif found == 1 or masked:find("^[%s:,%[{]", found - 1) then
+    elseif found == 1 or row:find("^[%s:,%[{]", found - 1) then
       -- A quote in a word (`don't`) opens nothing.
       local close = row:find(char, pos, true)
       -- A `''` in single quotes is a quote.
@@ -65,37 +68,27 @@ local function split_row(row)
   return entries
 end
 
----The blanks that `row` starts with, in characters.
----@param row string
----@return integer indent
----@return boolean blank whether it has nothing else
-local function indent_of(row)
-  local after, indent = Blanks.skip(row, 1)
-  return indent, after > #row
-end
-
 ---The entries of metadata on several lines: those that are indented the least, each with the deeper lines
 ---below it after line breaks.
 ---@param rows string[]
 ---@return string[]
 local function top_rows(rows)
-  local first = Blanks.mask(rows[1])
   -- The lines of each entry.
   ---@type string[][]
   local entries = { { rows[1] } }
   local from = 2
   -- The first row starts after the `@{`: its indentation says nothing, unless its value is below it.
-  if first:find(":%s*$") or first:find(":%s+[|>][%d%+%-]*%s*$") then
-    local above = indent_of(rows[1])
+  if rows[1]:find(":%s*$") or rows[1]:find(":%s+[|>][%d%+%-]*%s*$") then
+    local above = #rows[1]:match("^%s*")
     local base = math.huge
     while rows[from] do
-      local indent, blank = indent_of(rows[from])
-      if not blank then
+      local indent = #rows[from]:match("^%s*")
+      if rows[from]:find("%S") then
         if indent <= above or (base < math.huge and indent < base) then
           break
         end
         base = math.min(base, indent)
-        table.insert(entries[1], (Blanks.strip(rows[from])))
+        table.insert(entries[1], util.trim(rows[from]))
       end
       from = from + 1
     end
@@ -104,18 +97,17 @@ local function top_rows(rows)
   local no_key = "^%s*[#%]}]"
   local least = math.huge
   for index = from, #rows do
-    local indent, blank = indent_of(rows[index])
-    if not blank and not Blanks.mask(rows[index]):find(no_key) then
-      least = math.min(least, indent)
+    if rows[index]:find("%S") and not rows[index]:find(no_key) then
+      least = math.min(least, #rows[index]:match("^%s*"))
     end
   end
   for index = from, #rows do
     local row = rows[index]
-    local indent, blank = indent_of(row)
-    if not blank and indent > least then
+    local indent = #row:match("^%s*")
+    if row:find("%S") and indent > least then
       local entry = entries[#entries]
-      entry[#entry + 1] = Blanks.strip(row)
-    elseif indent == least and not Blanks.mask(row):find(no_key) then
+      entry[#entry + 1] = util.trim(row)
+    elseif indent == least and not row:find(no_key) then
       entries[#entries + 1] = { row }
     end
   end
@@ -150,13 +142,12 @@ end
 ---@param value string
 ---@return string
 local function without_comment(value)
-  local masked = Blanks.mask(value)
   local from = 1
   while true do
     local pos = value:find("#", from, true)
     if not pos then
       return value
-    elseif (pos == 1 or masked:find("^%s", pos - 1)) and not value:find("^#%w+;", pos) then
+    elseif (pos == 1 or value:find("^%s", pos - 1)) and not value:find("^#%w+;", pos) then
       return value:sub(1, pos - 1)
     end
     from = pos + 1
@@ -167,7 +158,7 @@ end
 ---@param value string what follows the key, with "\1" for `\\` and "\2" for `\"`
 ---@return string|false
 local function read_scalar(value)
-  value = Blanks.strip(value)
+  value = util.trim(value)
   local quoted = value:match('^"([^"]*)"')
   if quoted then
     quoted = unescape(quoted)
@@ -188,9 +179,17 @@ local function read_scalar(value)
   end
   -- Without the comment after it, and the comma that Mermaid forgives at the end of a line.
   value = value:gsub("\n", " ")
-  value = Blanks.strip(without_comment(value))
-  value = value:gsub(",$", "")
+  value = util.trim(without_comment(value)):gsub(",$", "")
   return not NO_VALUE[value] and value
+end
+
+---What a scanner leaves out at the end of its line: a blank that is not of ASCII is a part of the metadata.
+---@param scanner mermaid_text.metadata.Scanner
+---@return string
+local function line_end(scanner)
+  local line = util.trim(scanner.lines[scanner.lnum])
+  local first = Blanks.skip(line, 1)
+  return line:sub(first + #Blanks.strip(line))
 end
 
 ---Read a block of metadata from after its `@{` at the scanner's position to its `}`. Quoted text may hold a
@@ -199,6 +198,7 @@ end
 ---@return string[]|nil rows its text, by line; a quoted text of several lines is on one, with `<br>` in it
 ---@return mermaid_text.Error|nil err
 local function read_rows(scanner)
+  -- As it is written: there are plain spaces for other blanks in the scanner's `text`.
   local text, pos, lnum = scanner.raw, scanner.pos + 2, scanner.lnum
   ---@type string[]
   local rows = {}
@@ -224,15 +224,18 @@ local function read_rows(scanner)
       pos = found + 1
       quoted = not quoted
     else
-      lnum = lnum + 1
+      if lnum == scanner.lnum then
+        pieces[#pieces + 1] = line_end(scanner)
+      end
+      repeat
+        lnum = lnum + 1
+      until not (scanner.comments and scanner.comments[lnum])
       if not scanner.lines[lnum] then
         return fail(scanner, "`@{` is not closed")
       end
       text, pos = scanner.lines[lnum], 1
       if quoted then
-        -- The indentation is no part of the text.
         pieces[#pieces + 1] = "<br>"
-        pos = Blanks.skip(text, 1)
       else
         rows[#rows + 1] = table.concat(pieces)
         pieces = {}
@@ -246,7 +249,6 @@ end
 ---@param entry string
 ---@return boolean
 local function may_be_yaml(entry)
-  entry = Blanks.mask(entry)
   return entry:find("^[^%[%]{}\n]-:%s") ~= nil
     or entry:find("^[^%[%]{}\n]-:$") ~= nil
     or entry:find("^%s*%-%s") ~= nil
@@ -272,13 +274,12 @@ function M.read(scanner, strict)
       rows[index] = row:gsub("\\\\", "\1"):gsub('\\"', "\2")
     end
     for _, entry in ipairs(#rows == 1 and split_row(rows[1]) or top_rows(rows)) do
-      local masked = Blanks.mask(entry)
-      local key, value = masked:match("^%s*[\"']([%w_%-]+)[\"']%s*:()")
+      local key, value = entry:match("^%s*[\"']([%w_%-]+)[\"']%s*:(.*)$")
       if not key then
-        key, value = masked:match("^%s*([%w_%-]+)%s*:()%s")
+        key, value = entry:match("^%s*([%w_%-]+)%s*:%s(.*)$")
       end
       if key then
-        data[key] = read_scalar(entry:sub(value))
+        data[key] = read_scalar(value)
       elseif strict and #rows > 1 and not may_be_yaml(entry) then
         local message = "`@{` is not closed, or has a line that is no `key: value`"
         return nil, errors.at_line(errors.syntax(message), lnum)

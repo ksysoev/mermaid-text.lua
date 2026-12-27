@@ -30,7 +30,10 @@ The id of a subgraph with a title may be several words: `subgraph one two[Title]
 Not drawn, each an error of the kind `unsupported`:
 
 - quoted texts of several lines and markdown strings (``"`**text**`"``), in a node, a link or a title;
-- `direction` in a subgraph;
+- a `direction` in a subgraph that changes something. One that is the same as the direction around it is accepted, and
+  so is one in a subgraph with a link from something in it to something outside: Mermaid ignores that one, and it is
+  ignored here too. A link to or from the subgraph itself does not count;
+- a `direction` outside of any subgraph, and one that is not alone on its line, of which Mermaid leaves out all else;
 - the shapes written `@{ ... }`, flags, parallelograms, trapezoids, ellipses and double circles;
 - invisible links (`~~~`), ids of links (`e1@-->`), and a link with a head only at its start (`A <--- B`);
 - a link from a subgraph to itself or to what is in it;
@@ -83,7 +86,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [State](https://mermaid.js.org/syntax/stateDiagram.html) | `stateDiagram-v2`, `stateDiagram` | yes | Rounded boxes; `●` and `◉` for start and end; composite states are frames, with a dashed rule between concurrent regions. [Not drawn](#state-diagrams): some transitions and notes of composite states, history states |
 | [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram`, `classDiagram-v2` | yes | Boxes with compartments for attributes and methods; UML [line ends](#line-ends); namespaces are frames. [Not drawn](#class-diagrams): markdown strings, quoted texts of several lines, lollipops with another end |
 | [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | yes | Boxes with a table of attributes; crow's-foot line ends; subgraphs are frames |
-| [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation |
+| [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation, dashed except for `contains` |
 | [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`, `c4-beta` | yes | Boxes with name, type, technology and wrapped description; databases are cylinders; boundaries are frames. [Not drawn](#c4-diagrams): the direction of a relation, styles (but for cylinders and dashed lines in `c4-beta`), markdown strings, quoted texts of several lines |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | yes | Stick figures for actors and boxes with round sides for use cases; systems are frames. [Not drawn](#use-case-diagrams): JSON tables, markdown strings |
 | [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
@@ -101,9 +104,9 @@ unquoted label is one word, a word of the syntax, such as `class`, `one` or `to`
 without quotes is two entities, `2` and `FA`.
 
 Not drawn in a requirement diagram: markdown strings (``"`**text**`"``) and quoted texts of several lines, which give
-an error of the kind `unsupported`. The marks of `**bold**` and `*italic*` in other texts are drawn as written. Every
-relation is a solid arrow, also those that Mermaid dashes. As in Mermaid, a relation to a name that is not defined is
-left out.
+an error of the kind `unsupported`. The marks of `**bold**` and `*italic*` in other texts are drawn as written. As
+in Mermaid, `contains` is a solid arrow and every other relation a dashed one, and a relation to a name that is not
+defined is left out.
 
 ### State diagrams
 
@@ -113,7 +116,9 @@ concurrent regions are one above the other. The text of a note wraps at 40 cells
 
 Not drawn, an error of the kind `unsupported`:
 
-- a `direction` in a composite state that is not the diagram's;
+- a `direction` in a composite state that is not the diagram's, unless a transition leads from a state in it to one
+  outside, or the other way: as in Mermaid, it is then ignored. The line to a note never does, as a note is where its
+  state is;
 - a transition from a composite state to itself, or between it and a state in it;
 - a note beside a composite state;
 - history states (`[H]`), and `state id <<...>>` with another word than `choice`, `fork` or `join`;
@@ -166,9 +171,10 @@ Not drawn, each an error of the kind `unsupported`:
 
 - links to or from a lane as a whole;
 - a diagram without nodes, and an empty subgraph in a lane that has nodes;
-- what is not drawn in a flowchart either: `direction` in a subgraph, the shapes written `@{ ... }`, flags,
-  parallelograms, trapezoids and double circles, markdown strings, quoted texts of several lines, invisible links (`~~~`)
-  and ids of links (`e1@-->`).
+- a `direction` in a lane or a subgraph that is not the diagram's, also when a link crosses its frame, and one outside of
+  any lane;
+- what is not drawn in a flowchart either: the shapes written `@{ ... }`, flags, parallelograms, trapezoids and double
+  circles, markdown strings, quoted texts of several lines, invisible links (`~~~`) and ids of links (`e1@-->`).
 
 ### Agentflow
 
@@ -194,7 +200,8 @@ own: `#` starts one there.
 
 Not drawn, each an error of the kind `unsupported`:
 
-- `direction` in a container;
+- a `direction` in a container that changes something, as in a subgraph of a [flowchart](#flowcharts), one outside of
+  any container, and one that is not alone on its line;
 - shapes of other names, double circles, ellipses, flags and trapezoids;
 - a `flow` without a name;
 - a link from a container to itself or to what is in it, unless the container is collapsed;
@@ -378,7 +385,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | --- | --- | --- | --- |
 | [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | yes | A tree that grows to the right from its root, not around it as in Mermaid; [colors and icons](#mindmaps) are not drawn |
 | [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | yes | A tree of lines downwards, like a listing of folders, with the descriptions in a column. [Not drawn](#treeview): icons, highlights, markdown strings, quoted texts of several lines |
-| [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | yes | Columns side by side, with a box for each task; they share [`opts.width`](../README.md#width). [Not drawn](#kanban): markdown strings, texts of several lines, links of tickets, icons |
+| [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | yes | Columns side by side, with a box for each task; they share [`opts.width`](../README.md#width). [Not drawn](#kanban): links of tickets, icons |
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | yes | A list down a vertical line, a point for each period, fitted to [`opts.width`](../README.md#width); always vertical, also with `LR`. [Not drawn](#timelines): colors, icons, markdown strings, texts on the line below their keyword |
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | yes | A table of the tasks by section, each with its score as a bar and its actors, in at most [`opts.width`](../README.md#width). [Not drawn](#user-journeys): markdown strings, faces and colors, scores that are not from 1 to 5 |
 | [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph`, `gitGraph:` | yes | Commits as points on a lane for each branch, from left to right, down (`TB:`) or up (`BT:`). [Not drawn](#git-graphs): another name of the main branch |
@@ -523,8 +530,13 @@ other diagrams are items to Mermaid here. This package ignores them when they ar
 [treeView](#treeview), and `style` and `click` only for an id that the board has. As in the other types, ` %%` ends an item
 that is only an id, where to Mermaid it is text; in brackets it is kept.
 
-Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), texts that go on over several
-lines (a `<br>` works) and blank texts. Mermaid also reads the markdown in other texts; here `**text**` keeps its stars.
+A text may go on over several lines, quoted or not, and each line of the source starts a new line in the drawing. As in
+Mermaid, a text without quotes ends at the next closing bracket, even on a line below: with a forgotten `]`, the next item
+is a part of it. A line that starts with `%%` is left out of a text. A `label` breaks at its lines only in double quotes;
+YAML joins the others. Markdown strings (``"`**text**`"``) are drawn without their marks. Mermaid also reads the markdown
+in other texts; here `**text**` keeps its stars.
+
+Not drawn, an error of the kind `unsupported`: blank texts.
 
 ### Git graphs
 
@@ -740,7 +752,8 @@ a host can change.
 
 The document is strict JSON (RFC 8259): a comment, a comma after the last entry or a key without quotes is an error of the
 kind `syntax` with its line and what was expected there. `%%` comments, `accTitle` and `accDescr` may be around the document,
-not in it. More than 256 levels are an error of the kind `too_large`, whatever the limits.
+not in it. `%%{...}%%` directives may be in it too, anywhere between two of its parts. More than 256 levels are an error of
+the kind `too_large`, whatever the limits.
 
 Ignored: `direction`, `classDef`, `class`, `style`, `click` and `path:::name`, and `json.collapseDepth` in the `config` of
 the front matter.
@@ -774,8 +787,8 @@ services:
 
 A document is drawn as the [JSON](#json) of the same data, with the same statements and limits. The statements are
 before the document only, as in Mermaid: from its first line on, or from a `---` on, all is YAML. Even a `# comment`
-starts it. In it `#` starts a comment, and `%%` is text. A document whose first key starts like a statement (`style
-guide url:`) needs the `---`.
+starts it. In it `#` starts a comment, and `%%` is text. Only `%%{...}%%` directives are taken out of it, but not of
+quoted and block scalars. A document whose first key starts like a statement (`style guide url:`) needs the `---`.
 
 The reader knows the subset of YAML that Mermaid draws: block and flow mappings and sequences, plain, single-quoted and
 double-quoted scalars, block scalars (`|`, `>`), comments, anchors and aliases.

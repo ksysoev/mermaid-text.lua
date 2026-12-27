@@ -55,8 +55,10 @@ returns a table (`mermaid_text.Type`):
 **The source** is read before `draw` gets it (`lua/mermaid_text/source.lua`). `source.lines` has every line of the
 diagram, the one with the keyword included, and an index in it is the line number of an error. Front matter,
 `%%{...}%%` directives, `%%` comments, `accTitle` and `accDescr` are blank there: a parser has no code for them.
+A statement around a directive of several lines is one line, the last of them.
 `source.title` is the title of the front matter, or nil. A type that shows it calls `canvas:title(source.title)` last,
-which puts it above the drawing. The title counts in a limit on rows or columns.
+which puts it above the drawing. A title of several lines, such as one that `Text.wrap()` gave, goes to it as a list in
+one call, never line by line: each call moves all that is drawn. The title counts in a limit on rows or columns.
 
 **The width**, `opts.width`, is for the scaled types only: those whose drawing has no size of its own, such as columns that
 share a width, a table or lists of long texts. Such a drawing is fitted to it and is never wider, its title included, and

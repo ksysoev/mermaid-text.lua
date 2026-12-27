@@ -311,6 +311,12 @@ T["draws"]["names that wrap, are cut, or are in the list"] = function()
   )
 end
 
+T["draws"]["a name that is cut without a space where it wrapped"] = function()
+  local name = ("abcdefghijk "):rep(3) .. "ab 日本語」。"
+  local lines = assert(draw('treemap\n"' .. name .. '": 7', 13))
+  eq(lines[5], "│ab 日本語… │")
+end
+
 T["draws"]["a leaf and a section without a name"] = function()
   local lines = assert(draw('treemap\n""\n  "": 7', 12))
   eq(lines, {

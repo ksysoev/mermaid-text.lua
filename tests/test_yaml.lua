@@ -496,4 +496,102 @@ T["size"]["does not make the reading slow"] = function()
   eq((vim.uv.hrtime() - start) / 1e9 < 5, true)
 end
 
+reads("directive", {
+  { "before a value is skipped", "a: %%{init: {}}%% 1", "{a: 1}" },
+  { "over several lines before a value is skipped", "a: %%{init: {\n}}%% 1\nb: 2", "{a: 1, b: 2}" },
+  { "after a value is skipped", "a: 1 %%{init: {}}%%\nb: %%{a}%%\n- 2", "{a: 1, b: [2]}" },
+  { "on lines of its own is skipped", "a: 1\n%%{init: {\n  b: 1\n}}%%\nc: 2", "{a: 1, c: 2}" },
+  { "around a key is skipped", "a: 1\n%%{a}%%b%%{a}%%: 2", "{a: 1, b: 2}" },
+  { "after a dash is skipped", "- %%{a}%% 1\n-%%{a}%% - 2", "[1, [2]]" },
+  { "around the marker of the document is skipped", "---\n%%{a}%%\na: 1\n... %%{a}%%", "{a: 1}" },
+  {
+    "in brackets is skipped",
+    "a: %%{a}%%[%%{a}%%1%%{a}%%,%%{a\n}%% {%%{a}%%b%%{a}%%: %%{a}%%2%%{a}%%}%%{a}%%]",
+    "{a: [1, {b: 2}]}",
+  },
+  { "just before a brace is skipped", "a: %%{a}%%{b: %%{a}%%{c: 1}}", "{a: {b: {c: 1}}}" },
+  { "in a plain scalar is taken out", "a: it's b%%{a}%%c, \"d %%{a}%%e", '{a: "it\'s bc, "d e"}' },
+  { "in a comment is taken out", "a: 1 # don't \"b %%{a\n}%% c\nd: 2", "{a: 1, d: 2}" },
+  { "in quotes is text", "a: \"%%{a}%%\"\n'%%{b}%%': 'it''s %%{c}%%'", '{a: "%%{a}%%", %%{b}%%: "it\'s %%{c}%%"}' },
+  { "in quotes over lines is text", 'a: "b\n  %%{a}%%" %%{a}%%\nc: 1', '{a: "b %%{a}%%", c: 1}' },
+  {
+    "in quotes in brackets is text",
+    [=[[{"a"%%{a}%%:"%%{b}%%", c: '%%{d}%%'}, "%%{e}%%"]]=],
+    '[{a: "%%{b}%%", c: "%%{d}%%"}, "%%{e}%%"]',
+  },
+  {
+    "in quotes after another one is text",
+    'a:%%{a}%% "%%{b}%%"\nc: &d %%{a}%% "%%{e}%%"',
+    '{a: "%%{b}%%", c: "%%{e}%%"}',
+  },
+  {
+    "in a block scalar is text",
+    '- a: |\n\n    "%%{a}%%\n   \n  b: >2-\n      %%{b}%%\n- |\n %%{c}%%\n- %%{d}%% 1',
+    '[{a: "\n"%%{a}%%\n", b: "  %%{b}%%"}, "%%{c}%%\n", 1]',
+  },
+  { "before a block scalar at the end keeps its line breaks", "%%{a}%%a: %%{a}%% |+\n  b\n\n", '{a: "b\n\n"}' },
+  { "before a block scalar at the end adds no line break", "a: %%{a}%% |+\n  b", '{a: "b\n"}' },
+  {
+    "after a block scalar on a line of its own is skipped",
+    "a:\n  |\nb: %%{a}%% 1\nc:\n  |1\n  %%{b}%%\nd: %%{a}%% 2",
+    '{a: "", b: 1, c: " %%{b}%%\n", d: 2}',
+  },
+  {
+    "after a plain scalar that goes on with a quote is skipped",
+    "a: rock\n  'n roll\nb: 1\nc: %%{a}%% 2\nd: '%%{b}%%'",
+    [[{a: "rock 'n roll", b: 1, c: 2, d: "%%{b}%%"}]],
+  },
+  {
+    "is text in what is below a plain scalar that goes on with a bracket or a `|`",
+    "a: b\n  [1\nc: |\n  %%{a}%%\nd: e\n  |\nf: %%{b}%% 1",
+    '{a: "b [1", c: "%%{a}%%\n", d: "e |", f: 1}',
+  },
+  { "in quotes after an anchor with a `%` is text", 'a: &b%c%%{d}%%e "%%{a}%%"', '{a: "%%{a}%%"}' },
+  {
+    "after a plain scalar of a dash and a quote is skipped",
+    "a: -'tis\nb: %%{a}%% 1\nc: '%%{b}%%'",
+    [[{a: "-'tis", b: 1, c: "%%{b}%%"}]],
+  },
+  { "in quotes below the marker is text", "%%{a}%%---\n'%%{b}%%'", '"%%{b}%%"' },
+  {
+    "is text below a marker with a blank, a comment or a directive after it",
+    "--- %%{a}%% # b\na: |\n  %%{a}%%\nb:\n- '%%{b}%%'",
+    '{a: "%%{a}%%\n", b: ["%%{b}%%"]}',
+  },
+  {
+    "is skipped on a line that is less indented than the block scalar around it",
+    "a: |\n  b\n%%{a\n}%%\n  'tis %%{b}%%\n%%{a}%%  c %%{c}%%\n%%{a}%%d: '%%{d}%%'",
+    '{a: "b\n\n\'tis %%{b}%%\nc %%{c}%%\n", d: "%%{d}%%"}',
+  },
+  { "in quotes after an anchor with a `*` is text", 'a: &b%*c "%%{a}%%"', '{a: "%%{a}%%"}' },
+  { "in quotes after an alias in braces is text", "- &a%b c\n- {*a%b :'%%{b}%%'}", '["c", {c: "%%{b}%%"}]' },
+  { "that nothing closes is text", "a: 1 %%{b\nc: 2", '{a: "1 %%{b", c: 2}' },
+})
+
+refuses("directive", {
+  { "keeps the lines of errors", "a: %%{init: {\n\n}}%% 1\nb: [", "line 5: the bracket `[` is not closed" },
+  {
+    "has its own line in an error after it",
+    "b: 1\na: %%{init: {\n}}%% [}",
+    "line 4: expected a value or `]`, got `}`",
+  },
+  {
+    "keeps the line of an error before it",
+    "b: 1\na: [} %%{init: {\n}}%% ]",
+    "line 3: expected a value or `]`, got `}`",
+  },
+  {
+    "keeps the line of a second document",
+    "  a: 1\n%%{a\n}%%\n%%{a\n}%%---\nb: 2",
+    "line 6: several documents are not supported yet",
+    "unsupported",
+  },
+  { "keeps the lines below the marker", "--- %%{a\n}%%\n  a: 1\n  b: @", "line 5: expected a value, got `@`" },
+})
+
+T["directive"]["that nothing closes may be there many times"] = function()
+  local value = assert(yaml.parse(vim.split("yaml\n" .. ("- 'a' # %%{\n"):rep(20000), "\n"), neovim))
+  eq(#value.entries, 20000)
+end
+
 return T

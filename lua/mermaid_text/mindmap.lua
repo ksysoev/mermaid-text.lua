@@ -15,7 +15,6 @@ local Blanks = require("mermaid_text.blanks")
 local Styling = require("mermaid_text.styling")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
-local util = require("mermaid_text.util")
 
 local M = {}
 
@@ -73,24 +72,11 @@ local function mark_at(text, pos, marks)
   end
 end
 
----The lines of a label, which breaks where its source does and at `<br>`.
+---The lines of a label; one blank line when it has no text.
 ---@param raw string
----@return string[] lines without the blank ones at its start and end; one blank line when all are
+---@return string[]
 local function read_lines(raw)
-  local lines = {}
-  local last = 0
-  for _, part in ipairs(util.split(raw, "\n")) do
-    for _, line in ipairs(Text.label_lines(part) or { "" }) do
-      if line ~= "" or last > 0 then
-        lines[#lines + 1] = line
-      end
-      last = line ~= "" and #lines or last
-    end
-  end
-  for index = #lines, last + 1, -1 do
-    lines[index] = nil
-  end
-  return last > 0 and lines or { "" }
+  return Text.text_lines(raw) or { "" }
 end
 
 ---What is left of the line from `pos` on.

@@ -88,6 +88,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `c4_graph.lua` | new | What these parsers share: from elements and relations to the model |
 | `usecase.lua` | new | Parser of use case diagrams, to the model of a flowchart |
 | `subgraphs.lua` | `flowchart.lua`, in part | What the parsers of flowcharts and ER diagrams share: which nodes and subgraphs are in a subgraph, and which of these are not drawn |
+| `directions.lua` | new | What the parsers of flowcharts, agentflow diagrams and state diagrams share: which `direction` in a subgraph changes nothing |
 | `flow_scanner.lua` | `flowchart.lua`, in part | What the parsers of flowcharts, agentflow diagrams and block diagrams share: header, texts in brackets, chains of links, styling |
 | `architecture.lua` | new | Parser of architecture diagrams, to a model of its own: groups, nodes, and edges between sides of nodes |
 | `block.lua` | new | Parser of block diagrams, to a model of its own: a tree of blocks, and links |
@@ -162,6 +163,20 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 A diagram type is keywords, limits, a parser and a layout, declared by its module in `types/`. Adding one adds modules
 and a line in the table of types; the rest of `init.lua`, the source's reader and the canvas know no type.
 [CONTRIBUTING](https://github.com/ksysoev/mermaid-text.lua/blob/main/CONTRIBUTING.md#adding-a-diagram-type) has the steps.
+
+**Unconnected boxes stand in rows.** Graph types ignore `opts.width`, but a rank of `layout.lua` may hold any number of
+boxes that no edge asks to be there. So in a drawing from top to bottom or bottom to top, the boxes without any relation are
+filled into rows of at most 120 columns, in the order of the source, along a row and then from row to row down the drawing.
+Each frame has rows of its own, and so have the boxes outside all frames. A wider box has a row of its own.
+
+- An edge from a box to itself is a relation. A note is not, and counts in the width of its box; nor is an edge to the
+  frame a box is in.
+- Boxes that fit in one row stay in the first rank, among the others. Several rows are a block without a frame: a rank for
+  each row, one column where they all start, and connected boxes and nested frames before it.
+- The limit is for the rows of one frame, not for the drawing: frames side by side, connected boxes and the blocks
+  beside them add up. A frame with several rows is taller, so two frames that would be one above the other may be side
+  by side. Only unconnected boxes are moved, as another row of connected ones would need lines that pass it.
+- Left to right and right to left, where such boxes are in one column, and in swimlanes, nothing is moved.
 
 **Architecture diagrams have a layout of their own.** `layout.lua` has one direction for all edges, and so two sides of a
 box that edges use. An edge of an architecture diagram names the sides it is at, any of four, so `a:R -- L:b` and
@@ -322,9 +337,10 @@ Made on 2026-12-26.
    both kinds do, on one line and with escapes, and any other `%%` starts a comment.
    In an agentflow nothing in metadata (`@{ ... }`) is a comment, quoted or not. In a mindmap `%%` in the brackets of a
    node is text, quoted or not, unless its line starts with it. Both hold over several lines, where `accTitle` and
-   `accDescr` are text too, but not in a text that nothing closes.
+   `accDescr` are text too, but not in a text that nothing closes. In a kanban board, whose parser reads the comments,
+   the same holds for the brackets and the metadata of an item, and a comment line leaves no blank line in the text.
    In a JSON diagram comments are around the document only, as JSON has none. In a YAML diagram they are before the document
-   only, as in it `%%` is text.
+   only, as in it `%%` is text. The parsers of both skip directives in the document too, but not in its quoted texts.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).
 10. **Width:** `opts.width` binds the scaled types only, those whose drawing has no size of its own: kanban boards, packet
