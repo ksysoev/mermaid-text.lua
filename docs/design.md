@@ -87,7 +87,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `c4_graph.lua` | new | What these parsers share: from elements and relations to the model |
 | `usecase.lua` | new | Parser of use case diagrams, to the model of a flowchart |
 | `subgraphs.lua` | `flowchart.lua`, in part | What the parsers of flowcharts and ER diagrams share: which nodes and subgraphs are in a subgraph, and which of these are not drawn |
-| `directions.lua` | new | What the parsers of flowcharts, agentflow diagrams and state diagrams share: which `direction` in a subgraph changes something, and which nothing |
+| `directions.lua` | new | What the parsers of flowcharts, ER diagrams, agentflow diagrams and state diagrams share: which `direction` in a subgraph changes something, and which nothing |
 | `flow_scanner.lua` | `flowchart.lua`, in part | What the parsers of flowcharts, agentflow diagrams and block diagrams share: header, texts in brackets, chains of links, styling |
 | `architecture.lua` | new | Parser of architecture diagrams, to a model of its own: groups, nodes, and edges between sides of nodes |
 | `block.lua` | new | Parser of block diagrams, to a model of its own: a tree of blocks, and links |
@@ -178,14 +178,16 @@ Each frame has rows of its own, and so have the boxes outside all frames. A wide
   by side. Only unconnected boxes are moved, as another row of connected ones would need lines that pass it.
 - Left to right and right to left, where such boxes are in one column, and in swimlanes, nothing is moved.
 
-**A subgraph may have a direction of its own**, in a flowchart. `layout.lua` lays out a graph in one direction. A subgraph
-with another one is taken out of the graph (`graph_parts.lua`) and drawn first, by itself and with all that is in it. The
-layout around it places that drawing as one box, with the frame and the title of the subgraph, and the places of the
-nodes in it are moved along.
+**A subgraph may have a direction of its own**, in flowcharts, ER, agentflow and state diagrams. `layout.lua` lays out a
+graph in one direction. A subgraph with another one is taken out of the graph (`graph_parts.lua`) and drawn first, by
+itself and with all that is in it. The layout around it places that drawing as one box, with the frame and the title of
+the subgraph, and the places of the nodes in it are moved along.
 
 - This is Mermaid's rule: only a subgraph that no link crosses has a direction of its own. So no line has to pass its
   frame and turn there: the links of the subgraph itself end at the frame, as at a box. One that a link crosses is laid
   out with the diagram around it, in that one's direction.
+- A concurrent region of a state diagram may have one too. Its drawing is placed without a frame or a title, as the only
+  box of the region, so the rules between the regions stay as they are.
 - Such subgraphs nest, each drawn before the one it is in. The size limits are checked before, on the whole graph.
 - Top-down and bottom-up, the lines at the top of the frame come after its title.
 

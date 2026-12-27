@@ -564,12 +564,11 @@ local function nest_containers(state)
   end
 end
 
----Check that no `direction` statement changes anything, once the containers are nested. The links are those of the
----source: one that ends in a collapsed container crosses its frame too.
+---The containers with a direction of their own, once they are nested. The links are those of the source: one that ends
+---in a collapsed container crosses its frame too.
 ---@param state mermaid_text.agentflow.State
----@return boolean|nil ok
----@return mermaid_text.Error|nil err
-local function check_directions(state)
+---@return table<mermaid_text.agentflow.Container, mermaid_text.Direction>
+local function own_directions(state)
   ---@type mermaid_text.directions.Statement[]
   local statements = {}
   for _, container in ipairs(state.containers) do
@@ -589,13 +588,9 @@ local function check_directions(state)
   for index, edge in ipairs(state.graph.edges) do
     links[index] = { from = around(edge.from), to = around(edge.to) }
   end
-  local lnum = Directions.first_change(statements, state.graph.direction, links, function(container)
+  return Directions.changes(statements, state.graph.direction, links, function(container)
     return container.parent
   end)
-  if lnum then
-    return nil, errors.not_supported("a direction of its own in a container is", lnum)
-  end
-  return true
 end
 
 ---The outermost collapsed container of `container` and those it is in.
@@ -618,10 +613,7 @@ end
 ---@return mermaid_text.Error|nil err
 local function build(state)
   nest_containers(state)
-  local ok, err = check_directions(state)
-  if not ok then
-    return nil, err
-  end
+  local directions = own_directions(state)
   local graph = Graph.new(state.graph.direction)
 
   ---Add the frame of `container`, after the ones it is in.
@@ -630,7 +622,9 @@ local function build(state)
   local function frame(container)
     local parent = container.parent and frame(container.parent)
     -- The ids of containers are unique, and no node of the graph has the one of a frame.
-    return graph:subgraph(container.id) or graph:add_subgraph(container.id, container.title, parent) --[[@as mermaid_text.Subgraph]]
+    local subgraph = graph:subgraph(container.id) or graph:add_subgraph(container.id, container.title, parent) --[[@as mermaid_text.Subgraph]]
+    subgraph.direction = directions[container]
+    return subgraph
   end
 
   ---Add what is drawn for the node or the container `id`, a node or a frame.

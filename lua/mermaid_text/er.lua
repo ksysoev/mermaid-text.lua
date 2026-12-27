@@ -11,7 +11,8 @@
 --- As in Mermaid, the first alias of an entity is kept, and the attributes of all its blocks are drawn.
 ---
 --- A group, `subgraph name [title]` … `end`, is a subgraph. What is in it is up to lua/mermaid_text/subgraphs.lua, as in
---- a flowchart. A name that is a group is no entity, wherever it is used.
+--- a flowchart, and so is which of them has a direction of its own. A name that is a group is no entity, wherever it is
+--- used.
 ---
 --- Styles, classes and click actions are read and left out. Errors are returned, not thrown.
 
@@ -138,7 +139,6 @@ local DIRECTIONS = { tb = "TB", bt = "BT", lr = "LR", rl = "RL" }
 ---@field subgraphs mermaid_text.Subgraphs
 ---@field entities table<string, mermaid_text.er.Entity> by name, also the groups that a statement names
 ---@field groups { name: string, lnum: integer }[]
----@field directions { direction: mermaid_text.Direction, lnum: integer }[] those in groups
 ---@field measure mermaid_text.Measure
 ---@field max_edges? integer
 ---@field max_subgraphs? integer
@@ -737,7 +737,7 @@ local function read_statement(scanner, state)
   if direction and DIRECTIONS[direction:lower()] then
     -- Mermaid reads no further on the line.
     if state.subgraphs:is_open() then
-      table.insert(state.directions, { direction = DIRECTIONS[direction:lower()], lnum = scanner.lnum })
+      state.subgraphs:direct(DIRECTIONS[direction:lower()], scanner.lnum)
     else
       state.graph.direction = DIRECTIONS[direction:lower()]
     end
@@ -845,11 +845,7 @@ local function finish_groups(state)
   if not ok then
     return nil, err
   end
-  for _, inner in ipairs(state.directions) do
-    if inner.direction ~= state.graph.direction then
-      return nil, errors.not_supported("a direction of its own in a subgraph is", inner.lnum)
-    end
-  end
+  state.subgraphs:apply_directions()
   for _, group in ipairs(state.groups) do
     local entity = state.entities[group.name]
     local described = entity and entity.described
@@ -892,7 +888,6 @@ function M.parse(lines, measure, max_edges, max_subgraphs)
         subgraphs = Subgraphs.new(graph),
         entities = {},
         groups = {},
-        directions = {},
         open_lnum = 0,
         measure = measure,
         max_edges = max_edges,
