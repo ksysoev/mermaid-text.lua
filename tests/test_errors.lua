@@ -21,15 +21,12 @@ end
 
 local T = MiniTest.new_set({
   hooks = {
-    pre_case = mermaid.reset,
     post_case = function()
       for _, each in ipairs(replaced) do
         each[1][each[2]] = each[3]
       end
       replaced = {}
       vim.o.ambiwidth = "single"
-      -- A made-up failure must not stay in the cache.
-      mermaid.reset()
     end,
   },
 })

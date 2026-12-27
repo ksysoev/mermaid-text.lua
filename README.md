@@ -54,6 +54,10 @@ fit to show to a user, and a `kind`:
 | `"glyph_width"` | The box characters are not one cell wide, as with Neovim's `'ambiwidth'` set to `double` |
 | `"internal"` | A bug in a parser or a layout; `detail` has the original error and its traceback, to log |
 
+`render` keeps nothing between calls: each call draws the diagram again, and its result is yours to change. A host that
+redraws often should keep the results on its side, by source, and drop them when the width of characters changes, as
+with Neovim's `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
+
 ## Development
 
 Install [mise](https://mise.jdx.dev), then run `mise trust && mise install` once.

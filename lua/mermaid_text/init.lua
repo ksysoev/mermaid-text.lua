@@ -1,6 +1,6 @@
 ---@brief Mermaid diagrams as text: the source of a diagram in, the lines of a Unicode drawing
 --- out. `render()` finds the diagram's type from its first word, parses it, lays it out and
---- draws it, all in Lua and at once, and remembers the result until the text changes. A diagram of
+--- draws it, all in Lua and at once, and keeps nothing between calls. A diagram of
 --- a type this package does not draw, or one it cannot parse, gives an error instead
 --- (lua/mermaid_text/errors.lua). A diagram type is a parser and a layout (see TYPES): of flowcharts
 --- (lua/mermaid_text/flowchart.lua, layout.lua, with the model in graph.lua) and of sequence
@@ -25,11 +25,6 @@ local M = {}
 ---@field chunks mermaid_text.canvas.Chunk[][] its rows as runs of one kind, for highlighting
 ---@field width integer screen columns of its widest row
 ---@field height integer the number of rows
-
----What is remembered of a diagram's text: the drawing, or why there is none.
----@class mermaid_text.Entry
----@field diagram? mermaid_text.Diagram
----@field err? mermaid_text.Error
 
 ---The largest graph that is laid out. The layout is done at once, while the editor waits, and
 ---its time grows faster than the graph: the worst graphs of this size (long edges that cross
@@ -175,25 +170,6 @@ M.TYPES = {
   { name = "sequence", keywords = { "sequenceDiagram" }, draw = draw_sequence },
 }
 
----Texts remembered before the cache is emptied. An edited diagram is a new text on every
----redraw, so the cache must not grow with them.
-M.CACHE_SIZE = 64
-
----@type table<string, mermaid_text.Entry>
-local cache = {}
-local cached = 0
----What the width of the text in the cached drawings depended on (`cell_env()`).
----@type string|nil
-local cached_env
-local stats = { hits = 0, misses = 0 }
-
----What the number of screen cells a character takes depends on, as one string: 'ambiwidth', 'emoji'
----and setcellwidths(). Neovim has no event for the last one.
----@return string
-local function cell_env()
-  return table.concat({ vim.o.ambiwidth, tostring(vim.o.emoji), vim.json.encode(vim.fn.getcellwidths()) }, "|")
-end
-
 ---The type of the diagram `lines`, by its first word: of the first line that is not blank and not a
 ---`%%` comment. No-break spaces around a line are white space, as they are to the parser of
 ---sequence diagrams.
@@ -223,39 +199,39 @@ local function type_of(lines)
   return nil, errors.syntax("the diagram is empty")
 end
 
----Draw the diagram `text`, without the cache.
+---Draw the diagram `text`. An error in a parser or a layout is thrown.
 ---@param text string
----@return mermaid_text.Entry
+---@return mermaid_text.Diagram|nil
+---@return mermaid_text.Error|nil err
 local function build(text)
   local lines = util.split(text, "\n")
   local kind, type_err = type_of(lines)
   if not kind then
-    return { err = type_err }
+    return nil, type_err
   end
   local canvas, err = kind.draw(lines)
   if not canvas then
-    return { err = err or errors.internal("cannot draw the diagram", kind.name .. ": no drawing and no error") }
+    return nil, err or errors.internal("cannot draw the diagram", kind.name .. ": no drawing and no error")
   end
   local chunks = canvas:chunks()
-  return {
-    diagram = { lines = canvas:lines(chunks), chunks = chunks, width = canvas:width(), height = canvas:height() },
-  }
+  return { lines = canvas:lines(chunks), chunks = chunks, width = canvas:width(), height = canvas:height() }
 end
 
 ---`build()`, with an error thrown in it as an `internal` one: a bug in a parser or a layout must not take
 ---the rest of the host's rendering with it.
 ---@param text string
----@return mermaid_text.Entry
+---@return mermaid_text.Diagram|nil
+---@return mermaid_text.Error|nil err
 local function safe_build(text)
-  local ok, result = xpcall(function()
+  local ok, result, err = xpcall(function()
     return build(text)
   end, function(thrown)
     return debug.traceback(tostring(thrown))
   end)
-  if ok then
-    return result --[[@as mermaid_text.Entry]]
+  if not ok then
+    return nil, errors.internal("cannot draw the diagram", tostring(result))
   end
-  return { err = errors.internal("cannot draw the diagram", tostring(result)) }
+  return result, err
 end
 
 ---Why no diagram can be drawn at all now, or nil when one can: the glyphs of a drawing must take
@@ -268,47 +244,18 @@ local function unfit()
   return errors.glyph_width("needs single-width box characters")
 end
 
----Draw a Mermaid diagram as text. A bad diagram gives an error, returned and never thrown. The result,
----an error included, is cached by `text`. The cache is dropped when the widths of characters change
----('emoji', setcellwidths()): a drawing is laid out by them. No diagram is drawn while the box-drawing
----characters are not one screen cell wide.
+---Draw a Mermaid diagram as text. A bad diagram gives an error, returned and never thrown. Nothing is kept
+---between calls: each one draws the diagram again, and its result is the caller's own to change or to cache.
+---No diagram is drawn while the box-drawing characters are not one screen cell wide.
 ---@param text string the diagram's source, its lines joined by "\n"
----@return mermaid_text.Diagram|nil diagram the same table for the same text, while it is cached
+---@return mermaid_text.Diagram|nil diagram
 ---@return mermaid_text.Error|nil err why there is no diagram
 function M.render(text)
   local width_err = unfit()
   if width_err then
     return nil, width_err
   end
-  local env = cell_env()
-  if env ~= cached_env then
-    cache, cached, cached_env = {}, 0, env
-  end
-  local entry = cache[text]
-  if entry then
-    stats.hits = stats.hits + 1
-  else
-    stats.misses = stats.misses + 1
-    if cached >= M.CACHE_SIZE then
-      cache, cached = {}, 0
-    end
-    entry = safe_build(text)
-    cache[text] = entry
-    cached = cached + 1
-  end
-  return entry.diagram, entry.err
-end
-
----How often `render()` found its text in the cache, and how often it did not, since `reset()`.
----@return { hits: integer, misses: integer }
-function M.stats()
-  return { hits = stats.hits, misses = stats.misses }
-end
-
----Forget every cached diagram and the counts of `stats()`.
-function M.reset()
-  cache, cached = {}, 0
-  stats = { hits = 0, misses = 0 }
+  return safe_build(text)
 end
 
 return M

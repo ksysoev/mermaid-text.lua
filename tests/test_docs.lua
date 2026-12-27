@@ -12,7 +12,7 @@ local mermaid = require("mermaid_text")
 
 local eq = MiniTest.expect.equality
 
-local T = MiniTest.new_set({ hooks = { pre_case = mermaid.reset } })
+local T = MiniTest.new_set()
 
 -- { number on the page, lines }
 local EXAMPLES = {

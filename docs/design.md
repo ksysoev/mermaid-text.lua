@@ -75,8 +75,8 @@ local diagram, err = mermaid.render(source, opts)
   the host can log its `detail` as an error. Today rubric's logger is called from inside the renderer.
 - `diagram` has the shape rubric uses today, so its display code barely changes.
 - `render()` is synchronous. The size limits exist because an editor waits for it; the defaults are today's.
-- No state is kept between calls. The cache moves to rubric, which knows when it goes stale: widths change with
-  `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
+- No state is kept between calls. **Done.** The cache moves to rubric, which knows when it goes stale: widths change
+  with `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
 
 ## Text measuring
 

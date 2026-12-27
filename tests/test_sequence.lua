@@ -1746,9 +1746,9 @@ T["layout"]["does not draw a diagram without participants"] = function()
   )
 end
 
-T["render()"] = MiniTest.new_set({ hooks = { pre_case = mermaid.reset } })
+T["render()"] = MiniTest.new_set()
 
-T["render()"]["draws a sequence diagram, and keeps it until its text changes"] = function()
+T["render()"]["draws a sequence diagram"] = function()
   local source = "sequenceDiagram\n  Alice->>Bob: Hi"
   local diagram = assert(mermaid.render(source))
   eq(diagram.lines, {
@@ -1761,10 +1761,6 @@ T["render()"]["draws a sequence diagram, and keeps it until its text changes"] =
     "    │         │",
   })
   eq({ diagram.width, diagram.height }, { 18, 7 })
-  eq(rawequal(mermaid.render(source), diagram), true)
-  eq(mermaid.stats(), { hits = 1, misses = 1 })
-  mermaid.render(source .. "!")
-  eq(mermaid.stats(), { hits = 1, misses = 2 })
 end
 
 T["render()"]["gives the reason a sequence diagram is not drawn"] = function()
