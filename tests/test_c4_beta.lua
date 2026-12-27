@@ -258,7 +258,7 @@ a %%{ x
 end
 
 T["comments"]["may be directives of several lines after a text"] = function()
-  for _, statement in ipairs({ "title x", "accTitle: x", "accDescr: x" }) do
+  for _, statement in ipairs({ "title x", "accTitle: x", "accDescr: x", "accTitle:::x" }) do
     eq(#parse(statement .. ' %%{\n}%%\nperson p "P"').nodes, 1)
   end
 end

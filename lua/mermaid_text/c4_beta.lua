@@ -507,9 +507,9 @@ local function read_reserved(reader, word)
     advance(reader)
     return true
   end
-  local colon = token_at(reader.text, reader.token.after)
-  if colon.kind == "sign" and colon.value == ":" then
-    skip_line(reader, colon.after)
+  local colon = Text.skip_comments(reader.text, reader.token.after, false)
+  if reader.text:sub(colon, colon) == ":" then
+    skip_line(reader, colon + 1)
     return true
   end
   local after, unclosed = Text.after_accessibility(reader.text, reader.first)

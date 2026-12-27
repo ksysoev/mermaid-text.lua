@@ -4,8 +4,8 @@ The 34 diagram types of Mermaid v13.0.0 and what this package does with each. A 
 documentation; JSON and YAML diagrams share one and have a row each. All of them are drawn. The last column says
 how, and what of each is not drawn.
 
-In Mermaid the bare keyword is the official one, and the form with `-beta`, where there is one, is an alias of it. This
-package reads a keyword of every type it draws with `-beta` too.
+In Mermaid the bare keyword is the official one, and the form with `-beta`, where there is one, is an alias of it, but for
+[`c4-beta`](#c4-beta). This package reads a keyword of every type it draws with `-beta` too.
 
 What is the same in every type is read for all of them. The `title` of the front matter is drawn above the diagram. The
 rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments, `accTitle` and `accDescr` are skipped.
@@ -238,7 +238,8 @@ of a deployment node that is a frame.
 
 #### `c4-beta`
 
-The second C4 syntax of Mermaid 13, which its documentation does not mention yet, is drawn in the same way:
+The second C4 syntax of Mermaid 13, which its documentation does not mention yet, is drawn in the same way. Its keyword
+has no form without `-beta`:
 
 ```
 c4-beta container
