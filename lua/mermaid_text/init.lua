@@ -18,7 +18,7 @@ local M = {}
 ---@field name string also its key in `opts.limits`
 ---@field keywords string[] the words a diagram of the type starts with; each is read with `-beta` after it too
 ---@field limits table<string, integer> its size limits by name, with their defaults; a host overrides them per call
----@field draw fun(source: mermaid_text.Source, measure: mermaid_text.Measure, limits: table<string, integer>): mermaid_text.Canvas|nil, mermaid_text.Error|nil the canvas, or nil and why there is none
+---@field draw fun(source: mermaid_text.Source, measure: mermaid_text.Measure, limits: table<string, integer>, width: integer): mermaid_text.Canvas|nil, mermaid_text.Error|nil the canvas, or nil and why there is none. Only a scaled type reads `width`, the cells its drawing fills and never exceeds
 
 ---A drawn diagram.
 ---@class mermaid_text.Diagram
@@ -30,7 +30,11 @@ local M = {}
 ---What a host may choose for a call of `render()`.
 ---@class mermaid_text.Options
 ---@field measure? mermaid_text.Measure how to measure text; default `mermaid_text.measure`
+---@field width? integer the cells the drawing of a scaled type fills; the other types ignore it; default 80
 ---@field limits? table<string, table<string, integer>> size limits by the name of a type and of a limit; default the type's own
+
+---The width of the drawings of scaled types, unless the host asks for another.
+local DEFAULT_WIDTH = 80
 
 ---The diagram types this package draws.
 ---@type mermaid_text.Type[]
@@ -50,6 +54,7 @@ M.TYPES = {
   (require("mermaid_text.types.block")),
   (require("mermaid_text.types.treeview")),
   (require("mermaid_text.types.mindmap")),
+  (require("mermaid_text.types.kanban")),
   (require("mermaid_text.types.ishikawa")),
 }
 
@@ -95,9 +100,10 @@ end
 ---@param text string
 ---@param measure mermaid_text.Measure
 ---@param limits table<string, table<string, integer>> of every type
+---@param width integer of a scaled type's drawing
 ---@return mermaid_text.Diagram|nil
 ---@return mermaid_text.Error|nil err
-local function build(text, measure, limits)
+local function build(text, measure, limits, width)
   local source, source_err = Source.read(text, measure)
   if not source then
     return nil, source_err
@@ -106,7 +112,7 @@ local function build(text, measure, limits)
   if not kind then
     return nil, errors.unknown_type(source.word, measure)
   end
-  local canvas, err = kind.draw(source, measure, limits[kind.name])
+  local canvas, err = kind.draw(source, measure, limits[kind.name], width)
   if not canvas then
     return nil, err or errors.internal("cannot draw the diagram", kind.name .. ": no drawing and no error")
   end
@@ -122,11 +128,12 @@ end
 ---@param text string
 ---@param measure mermaid_text.Measure
 ---@param limits table<string, table<string, integer>> of every type
+---@param width integer of a scaled type's drawing
 ---@return mermaid_text.Diagram|nil
 ---@return mermaid_text.Error|nil err
-local function safe_build(text, measure, limits)
+local function safe_build(text, measure, limits, width)
   local ok, result, err = xpcall(function()
-    return build(text, remembering(measure), limits)
+    return build(text, remembering(measure), limits, width)
   end, function(thrown)
     return debug.traceback(tostring(thrown))
   end)
@@ -167,6 +174,34 @@ local function measure_of(opts)
   return measure
 end
 
+---Whether `value` is an integer from 1 on. NaN and infinity are none.
+---@param value any
+---@return boolean
+local function is_positive_integer(value)
+  return type(value) == "number" and value >= 1 and value % 1 == 0
+end
+
+---`value`, a bad one of an option, as a message shows it.
+---@param value any
+---@return string
+local function shown(value)
+  return type(value) == "string" and ('"%s"'):format(value) or tostring(value)
+end
+
+---The width `opts` asks for. One that is no positive integer is thrown as `measure_of()` does.
+---@param opts mermaid_text.Options|nil
+---@return integer
+local function width_of(opts)
+  local width = opts and opts.width
+  if width == nil then
+    return DEFAULT_WIDTH
+  end
+  if not is_positive_integer(width) then
+    error(("mermaid_text: opts.width must be a positive integer, not %s"):format(shown(width)), 3)
+  end
+  return width
+end
+
 ---The limits in force for a call: those of every type, by its name, with the ones `opts` overrides.
 ---A name no type declares and a value that is no limit are mistakes in the host's code, thrown as
 ---`measure_of()` does.
@@ -200,10 +235,9 @@ local function limits_of(opts)
       if not known[name] then
         error(("mermaid_text: opts.limits.%s.%s: no such limit"):format(type_name, tostring(name)), 3)
       end
-      -- NaN and infinity are no integers either.
-      if type(value) ~= "number" or value < 1 or value % 1 ~= 0 then
-        local shown = type(value) == "string" and ('"%s"'):format(value) or tostring(value)
-        error(("mermaid_text: opts.limits.%s.%s must be a positive integer, not %s"):format(type_name, name, shown), 3)
+      if not is_positive_integer(value) then
+        local message = "mermaid_text: opts.limits.%s.%s must be a positive integer, not %s"
+        error(message:format(type_name, name, shown(value)), 3)
       end
       known[name] = value
     end
@@ -212,23 +246,24 @@ local function limits_of(opts)
 end
 
 ---Draw a Mermaid diagram as text. A bad diagram gives an error, returned and never thrown; an
----`opts.measure` without both of its functions, and an unknown name or a bad value in `opts.limits`,
----throw one. Nothing is kept between calls: each one draws the diagram again, and its result is the
----caller's own to change or to cache. No diagram is drawn while the measure gives a box-drawing
----character another width than one cell. The default measure never does: it does not know Neovim's
----'ambiwidth' and setcellwidths().
+---`opts.measure` without both of its functions, an `opts.width` that is no positive integer, and an
+---unknown name or a bad value in `opts.limits`, throw one. Nothing is kept between calls: each one draws
+---the diagram again, and its result is the caller's own to change or to cache. No diagram is drawn while
+---the measure gives a box-drawing character another width than one cell. The default measure never does:
+---it does not know Neovim's 'ambiwidth' and setcellwidths().
 ---@param text string the diagram's source, its lines joined by "\n"
 ---@param opts? mermaid_text.Options
 ---@return mermaid_text.Diagram|nil diagram
 ---@return mermaid_text.Error|nil err why there is no diagram
 function M.render(text, opts)
   local measure = measure_of(opts)
+  local width = width_of(opts)
   local limits = limits_of(opts)
   local width_err = unfit(measure)
   if width_err then
     return nil, width_err
   end
-  return safe_build(text, measure, limits)
+  return safe_build(text, measure, limits, width)
 end
 
 return M

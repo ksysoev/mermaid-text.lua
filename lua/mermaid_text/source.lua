@@ -17,8 +17,8 @@
 --- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
 --- In a C4 diagram the brackets of a macro hold text too, but not the braces of a boundary.
 --- In an architecture diagram quotes, `'` too, and brackets hold text, but not its lines (`a:R -- L:b`).
---- In a use case diagram only comments on a line of their own are taken out: its parser, which knows where a
---- statement ends and what is a label, a stereotype or metadata, skips those after a statement.
+--- In a use case diagram and a kanban board only comments on a line of their own are taken out: their parsers, which
+--- know where a statement ends and what is a label, a stereotype or metadata, skip those after a statement.
 --- In an Ishikawa diagram, whose lines are all text, only comments on a line of their own are taken out, or right after
 --- the first word, and `accTitle` and `accDescr` are text too.
 --- In a treeView diagram single quotes hold text too, where a word may start.
@@ -63,9 +63,10 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of an ER diagram, among those of a C4 diagram, among those of a use case diagram, among those of an architecture
----diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in the braces of
----a class, among those of a state diagram, in a note of several lines of one, or among the lines of an Ishikawa diagram.
+---of an ER diagram, among those of a C4 diagram, among those of a use case diagram or a kanban board, among those of an
+---architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
+---the braces of a class, among those of a state diagram, in a note of several lines of one, or among the lines of an
+---Ishikawa diagram.
 ---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"causes"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
@@ -74,7 +75,7 @@ local PLACE_WORDS = {
   quotes = { "erDiagram" },
   macros = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment" },
   services = { "architecture" },
-  usecases = { "usecase" },
+  usecases = { "usecase", "kanban" },
   names = { "treeView" },
   classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
@@ -498,7 +499,7 @@ local function find_skipped(line, place)
   end
 end
 
----The first thing in `line` of a use case diagram that draws nothing in any type. Only a directive may be anywhere: a
+---The first thing in `line` of a use case diagram or a kanban board that draws nothing in any type. Only a directive may be anywhere: a
 ---comment and a text for screen readers are lines of their own.
 ---@param line string
 ---@param at_start boolean whether nothing is kept of what was before `line` on its line
@@ -704,7 +705,7 @@ local function read_line(raw, lines, lnum, place)
       end
     end
     if not closer then
-      -- Also a directive that nothing closes: it is a comment, or text that the parser of use case diagrams knows.
+      -- Also a directive that nothing closes: it is a comment, or text that the parser of the type knows.
       lines[lnum] = (place == "usecases" and kept ~= "") and before .. rest or kept
       return lnum
     end

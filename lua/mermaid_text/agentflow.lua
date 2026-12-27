@@ -1,6 +1,6 @@
 ---@brief The parser of Mermaid agentflow diagrams: the lines of an `agentflow` in, a mermaid_text.Graph out.
---- The syntax is close to the flowchart's, whose scanner it shares (lua/mermaid_text/flow_scanner.lua). Its
---- own are the metadata (`@{ … }`, on one line or several), three links (`-->`, `--x` and `-.-`), and the
+--- The syntax is close to the flowchart's, whose scanner it shares (lua/mermaid_text/flow_scanner.lua). Not in it are
+--- the metadata (`@{ … }`, lua/mermaid_text/metadata.lua), three links (`-->`, `--x` and `-.-`), and the
 --- statements `flow … end`, `global … end` and `connector`. Of the metadata, `shape` and `label` of a node and
 --- `view` of a container are applied, and the rest is left out. As in Mermaid, `view` before the `end` of its
 --- container has no effect, unless it is on the line of the `flow`.
@@ -25,6 +25,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
 end
 
 local Graph = require("mermaid_text.graph")
+local Metadata = require("mermaid_text.metadata")
 local Scan = require("mermaid_text.flow_scanner")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
@@ -116,17 +117,6 @@ local RESERVED = {
 ---@type table<string, mermaid_text.Head>
 local HEADS = { [">"] = "arrow", x = "cross" }
 
----YAML's ways to write no value.
----@type table<string, boolean>
-local NO_VALUE = { [""] = true, ["~"] = true, null = true }
-
----The line being read. Metadata may go on over several: the scanner is then on the last of them.
----@class mermaid_text.agentflow.Scanner: mermaid_text.flowchart.Scanner
----@field lines string[] every line of the diagram
-
----The keys of metadata by name, each with its text; false for one without a value.
----@alias mermaid_text.agentflow.Data table<string, string|false>
-
 ---A `flow … end`.
 ---@class mermaid_text.agentflow.Container
 ---@field id string
@@ -162,221 +152,12 @@ local NO_VALUE = { [""] = true, ["~"] = true, null = true }
 ---@field connectors table<string, boolean>
 ---@field link_ids table<string, boolean>
 
----The entries of `row`, metadata on one line: they end at the commas that are not in
----quotes or brackets.
----@param row string
----@return string[]
-local function split_row(row)
-  local entries = {}
-  local start, depth, pos = 1, 0, 1
-  while true do
-    local found = row:find("[\"',%[%]{}]", pos)
-    if not found then
-      break
-    end
-    local char = row:sub(found, found)
-    pos = found + 1
-    if char == "," then
-      if depth == 0 then
-        entries[#entries + 1] = row:sub(start, found - 1)
-        start = pos
-      end
-    elseif char == "[" or char == "{" then
-      depth = depth + 1
-    elseif char == "]" or char == "}" then
-      depth = math.max(depth - 1, 0)
-    elseif found == 1 or row:find("^[%s:,%[{]", found - 1) then
-      -- A quote in a word (`don't`) opens nothing.
-      local close = row:find(char, pos, true)
-      -- A `''` in single quotes is a quote.
-      while close and char == "'" and row:sub(close + 1, close + 1) == "'" do
-        close = row:find(char, close + 2, true)
-      end
-      pos = close and close + 1 or pos
-    end
-  end
-  entries[#entries + 1] = row:sub(start)
-  return entries
-end
-
----The entries of metadata on several lines: those that are indented the least, each with the deeper lines
----below it after line breaks.
----@param rows string[]
----@return string[]
-local function top_rows(rows)
-  -- The lines of each entry.
-  ---@type string[][]
-  local entries = { { rows[1] } }
-  local from = 2
-  -- The first row starts after the `@{`: its indentation says nothing, unless its value is below it.
-  if rows[1]:find(":%s*$") or rows[1]:find(":%s+[|>][%d%+%-]*%s*$") then
-    local above = #rows[1]:match("^%s*")
-    local base = math.huge
-    while rows[from] do
-      local indent = #rows[from]:match("^%s*")
-      if rows[from]:find("%S") then
-        if indent <= above or (base < math.huge and indent < base) then
-          break
-        end
-        base = math.min(base, indent)
-        table.insert(entries[1], util.trim(rows[from]))
-      end
-      from = from + 1
-    end
-  end
-  -- A comment, or the end of a list or a mapping, may be indented less than the keys.
-  local no_key = "^%s*[#%]}]"
-  local least = math.huge
-  for index = from, #rows do
-    if rows[index]:find("%S") and not rows[index]:find(no_key) then
-      least = math.min(least, #rows[index]:match("^%s*"))
-    end
-  end
-  for index = from, #rows do
-    local row = rows[index]
-    local indent = #row:match("^%s*")
-    if row:find("%S") and indent > least then
-      local entry = entries[#entries]
-      entry[#entry + 1] = util.trim(row)
-    elseif indent == least and not row:find(no_key) then
-      entries[#entries + 1] = { row }
-    end
-  end
-  local texts = {}
-  for index, entry in ipairs(entries) do
-    texts[index] = table.concat(entry, "\n")
-  end
-  return texts
-end
-
----The character of an escape, by the hex digits of its code; nil for a control character.
----@param digits string
----@return string|nil
-local function escaped(digits)
-  return Text.entity(tostring(tonumber(digits, 16)))
-end
-
----A text in double quotes with the characters its escapes stand for. An unknown escape stays.
----@param text string with "\1" for `\\` and "\2" for `\"`
----@return string
-local function unescape(text)
-  -- A character over U+FFFF may be written as two halves, as in JSON.
-  text = text:gsub("\\u([dD][89abAB]%x%x)\\u([dD][c-fC-F]%x%x)", function(high, low)
-    return util.utf8_char(0x10000 + (tonumber(high, 16) - 0xD800) * 0x400 + tonumber(low, 16) - 0xDC00)
-  end)
-  text = text:gsub("\\u(%x%x%x%x)", escaped):gsub("\\x(%x%x)", escaped)
-  text = text:gsub("\\n", "<br>"):gsub("\\t", " "):gsub("\\/", "/"):gsub("\1", "\\"):gsub("\2", '"')
-  return text
-end
-
----The text of the YAML scalar `value`, or false for none.
----@param value string what follows the key, with "\1" for `\\` and "\2" for `\"`
----@return string|false
-local function read_scalar(value)
-  value = util.trim(value)
-  local quoted = value:match('^"([^"]*)"')
-  if quoted then
-    quoted = unescape(quoted)
-    return quoted ~= "" and quoted
-  end
-  value = value:gsub("\1", "\\\\"):gsub("\2", '\\"')
-  if value:sub(1, 1) == "'" then
-    quoted = value:sub(2):gsub("''", "\1"):match("^([^']*)'")
-    if quoted then
-      quoted = quoted:gsub("\1", "'")
-      return quoted ~= "" and quoted
-    end
-  end
-  -- A text on the lines below the key: `|` keeps its lines, `>` joins them.
-  local style, block = value:match("^([|>])[%d%+%-]*[^\n]*\n(.*)$")
-  if style then
-    return (block:gsub("\n", style == "|" and "<br>" or " "))
-  end
-  -- Without the comment after it, and the comma that Mermaid forgives at the end of a line.
-  value = value:gsub("\n", " ")
-  value = util.trim((" " .. value):match("^(.-)%s#") or value):gsub(",$", "")
-  return not NO_VALUE[value] and value
-end
-
----Read a block of metadata from after its `@{` at the scanner's position to its `}`. Quoted text may hold a
----`}`, and may go on over lines.
----@param scanner mermaid_text.agentflow.Scanner
----@return string[]|nil rows its text, by line; a quoted text of several lines is on one, with `<br>` in it
----@return mermaid_text.Error|nil err
-local function read_rows(scanner)
-  local text, pos, lnum = scanner.text, scanner.pos + 2, scanner.lnum
-  ---@type string[]
-  local rows = {}
-  -- The row being read, in pieces.
-  ---@type string[]
-  local pieces = {}
-  local quoted = false
-  while true do
-    local found = text:find(quoted and '"' or '["}]', pos)
-    if found and text:sub(found, found) == "}" then
-      pieces[#pieces + 1] = text:sub(pos, found - 1)
-      rows[#rows + 1] = table.concat(pieces)
-      if lnum > scanner.lnum then
-        scanner.text, scanner.pos, scanner.lnum = util.trim(text:sub(found + 1)), 1, lnum
-      else
-        scanner.pos = found + 1
-      end
-      return rows
-    end
-    pieces[#pieces + 1] = text:sub(pos, found)
-    if found then
-      pos = found + 1
-      quoted = not quoted
-    else
-      lnum = lnum + 1
-      if not scanner.lines[lnum] then
-        return fail(scanner, "`@{` is not closed")
-      end
-      text, pos = scanner.lines[lnum], 1
-      if quoted then
-        pieces[#pieces + 1] = "<br>"
-      else
-        rows[#rows + 1] = table.concat(pieces)
-        pieces = {}
-      end
-    end
-  end
-end
-
----Read the metadata at the scanner's position, `@{ … }`, also several blocks one after the other.
----@param scanner mermaid_text.agentflow.Scanner
----@return mermaid_text.agentflow.Data|nil data empty when there is none; nil on an error
----@return mermaid_text.Error|nil err
-local function read_data(scanner)
-  ---@type mermaid_text.agentflow.Data
-  local data = {}
-  while scanner.text:sub(scanner.pos, scanner.pos + 1) == "@{" do
-    local rows, err = read_rows(scanner)
-    if not rows then
-      return nil, err
-    end
-    for index, row in ipairs(rows) do
-      rows[index] = row:gsub("\\\\", "\1"):gsub('\\"', "\2")
-    end
-    for _, entry in ipairs(#rows == 1 and split_row(rows[1]) or top_rows(rows)) do
-      local key, value = entry:match("^%s*[\"']([%w_%-]+)[\"']%s*:(.*)$")
-      if not key then
-        key, value = entry:match("^%s*([%w_%-]+)%s*:%s(.*)$")
-      end
-      if key then
-        data[key] = read_scalar(value)
-      end
-    end
-  end
-  return data
-end
-
 ---Give the node `id` the shape and the label of its metadata.
----@param scanner mermaid_text.agentflow.Scanner
+---@param scanner mermaid_text.metadata.Scanner
 ---@param lnum integer the line of the node, where its metadata starts
 ---@param graph mermaid_text.Graph
 ---@param id string
----@param data mermaid_text.agentflow.Data
+---@param data mermaid_text.metadata.Data
 ---@return boolean|nil ok
 ---@return mermaid_text.Error|nil err
 local function apply_data(scanner, lnum, graph, id, data)
@@ -432,7 +213,7 @@ local function mention(state, id)
 end
 
 ---Read the shape and the text of a node in brackets, if it has them.
----@param scanner mermaid_text.agentflow.Scanner
+---@param scanner mermaid_text.metadata.Scanner
 ---@return mermaid_text.flowchart.Outline|false|nil outline false when the node has no brackets, nil on an error
 ---@return mermaid_text.Error|nil err
 local function read_brackets(scanner)
@@ -454,7 +235,7 @@ end
 
 ---Read a node at the scanner's position, with its text, class and metadata. The id of a container, a
 ---connector or a link takes metadata of its own.
----@param scanner mermaid_text.agentflow.Scanner
+---@param scanner mermaid_text.metadata.Scanner
 ---@param state mermaid_text.agentflow.State
 ---@return string|nil id
 ---@return mermaid_text.Error|nil err
@@ -479,7 +260,7 @@ local function read_node(scanner, state)
   Scan.skip_class(scanner)
   skip_spaces(scanner)
   local data
-  data, err = read_data(scanner)
+  data, err = Metadata.read(scanner)
   if not data then
     return nil, err
   end
@@ -511,7 +292,7 @@ local function read_node(scanner, state)
 end
 
 ---Read what follows a group of nodes: a link, or the end of the statement.
----@param scanner mermaid_text.agentflow.Scanner
+---@param scanner mermaid_text.metadata.Scanner
 ---@param state mermaid_text.agentflow.State
 ---@return mermaid_text.flowchart.Link|false|nil link false at the end of the statement, nil on an error
 ---@return mermaid_text.Error|nil err
@@ -582,7 +363,7 @@ local function read_link(scanner, state)
 end
 
 ---Whether the statement ends at the scanner's position.
----@param scanner mermaid_text.agentflow.Scanner
+---@param scanner mermaid_text.metadata.Scanner
 ---@return boolean
 local function at_end(scanner)
   skip_spaces(scanner)
@@ -591,7 +372,7 @@ end
 
 ---Read what follows `flow` or `connector`, to the end of the statement: an id, which may have spaces or be
 ---in quotes, a title in brackets, and metadata.
----@param scanner mermaid_text.agentflow.Scanner
+---@param scanner mermaid_text.metadata.Scanner
 ---@return mermaid_text.agentflow.Declaration|nil
 ---@return mermaid_text.Error|nil err
 local function read_declaration(scanner)
@@ -629,7 +410,7 @@ local function read_declaration(scanner)
     skip_spaces(scanner)
   end
   local data
-  data, err = read_data(scanner)
+  data, err = Metadata.read(scanner)
   if not data then
     return nil, err
   end
@@ -642,7 +423,7 @@ end
 
 ---Read a `connector` statement: a node. It takes the place of a node of the same id, but keeps its own
 ---title when it is declared again without one.
----@param scanner mermaid_text.agentflow.Scanner
+---@param scanner mermaid_text.metadata.Scanner
 ---@param state mermaid_text.agentflow.State
 ---@return boolean|nil ok
 ---@return mermaid_text.Error|nil err
@@ -662,7 +443,7 @@ local function read_connector(scanner, state)
 end
 
 ---Close the innermost open block: a container takes the ids it names that no container took before.
----@param scanner mermaid_text.agentflow.Scanner
+---@param scanner mermaid_text.metadata.Scanner
 ---@param state mermaid_text.agentflow.State
 ---@return boolean|nil ok
 ---@return mermaid_text.Error|nil err
@@ -703,7 +484,7 @@ local function close_block(scanner, state)
 end
 
 ---Read one statement.
----@param scanner mermaid_text.agentflow.Scanner
+---@param scanner mermaid_text.metadata.Scanner
 ---@param state mermaid_text.agentflow.State
 ---@return boolean|nil ok
 ---@return mermaid_text.Error|nil err
@@ -881,7 +662,7 @@ end
 function M.parse(lines, measure, max_edges, max_containers)
   ---@type mermaid_text.agentflow.State|nil
   local state
-  ---@type mermaid_text.agentflow.Scanner
+  ---@type mermaid_text.metadata.Scanner
   local scanner = { text = "", pos = 1, lnum = 0, measure = measure, lines = lines }
   while scanner.lnum < #lines do
     scanner.lnum = scanner.lnum + 1

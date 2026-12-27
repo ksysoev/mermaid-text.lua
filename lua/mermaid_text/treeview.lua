@@ -240,7 +240,7 @@ end
 ---@return string[] kept as many as `lines`
 ---@return boolean connected whether the levels are given by connectors
 local function read_lines(lines)
-  local classes = Styling.defined_classes(lines)
+  local classes = Styling.classes(lines)
   local kept = {}
   local connected = false
   for lnum, raw in ipairs(lines) do

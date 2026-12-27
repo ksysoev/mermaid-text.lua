@@ -68,6 +68,20 @@ local function strip_decorations(text)
   return text
 end
 
+---Whether `text`, a line, is a styling statement. Any line may be a cause, so a `style` needs a known property and a
+---`click` a link or a call: `style of work: calm` and `click Save "twice"` are causes.
+---@param text string without white space around it
+---@param classes table<string, boolean> the classes that are defined
+---@return boolean
+local function is_styling(text, classes)
+  if not Styling.is_statement(text, classes) then
+    return false
+  end
+  local property = text:match("^style%s+%S+%s+([%a%-]+)")
+  local action = text:match("^click%s+%S+%s+()")
+  return (not property or Styling.is_property(property)) and (not action or Styling.is_action(text, action))
+end
+
 ---The lines of a label. Only a text that is a markdown string as a whole (``"`**text**`"``) is read as one.
 ---@param text string
 ---@param measure mermaid_text.Measure
@@ -114,7 +128,7 @@ function M.parse(lines, measure)
   if not header then
     return nil, err
   end
-  local classes = Styling.defined_classes(lines)
+  local classes = Styling.classes(lines)
   ---@type string[]|nil
   local effect
   ---@type mermaid_text.ishikawa.Cause[]
@@ -130,7 +144,7 @@ function M.parse(lines, measure)
       -- As in Mermaid, where the keyword is one in any case.
       return nil, errors.at_line(errors.syntax("a text starts with the keyword `ishikawa`"), lnum)
     end
-    text = Styling.is_statement(text, classes) and "" or strip_decorations(text)
+    text = is_styling(text, classes) and "" or strip_decorations(text)
     if text ~= "" and not effect then
       effect = read_label(text, measure)
     elseif text ~= "" then

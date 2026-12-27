@@ -11,14 +11,15 @@
 -- https://mermaid.js.org/syntax/swimlanes.html, https://mermaid.js.org/syntax/c4.html,
 -- https://mermaid.js.org/syntax/usecase.html, https://mermaid.js.org/syntax/agentflow.html,
 -- https://mermaid.js.org/syntax/architecture.html, https://mermaid.js.org/syntax/block.html,
--- https://mermaid.js.org/syntax/treeView.html, https://mermaid.js.org/syntax/mindmap.html and
--- https://mermaid.js.org/syntax/ishikawa.html, MIT) that use only syntax this package draws. They are copied as they are
--- on the page, numbered in the page's order, without the indentation of the page's code block. The other diagrams are
--- our own.
+-- https://mermaid.js.org/syntax/treeView.html, https://mermaid.js.org/syntax/mindmap.html,
+-- https://mermaid.js.org/syntax/kanban.html, https://mermaid.js.org/syntax/ishikawa.html, MIT) that use only syntax this
+-- package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
+-- page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
 ---@field docs? { type: string, example: integer } the example of a documentation page it is, for tests/test_docs.lua
+---@field width? integer the `opts.width` it is drawn with
 ---@field source string
 ---@field drawing string the rows expected, joined by "\n"
 
@@ -8952,6 +8953,240 @@ mindmap
       ┌─┤ 調査 と 設計 ├─── 実装
 計画 ─┤ └──────────────┘
       └─ 試験
+]],
+  },
+  {
+    name = "kanban example 1",
+    docs = { type = "kanban", example = 1 },
+    source = [[
+kanban
+  column1[Column Title]
+    task1[Task Description]
+]],
+    drawing = [[
+┌─ Column Title ───────────────────────────────────────────────────────────────┐
+│┌────────────────────────────────────────────────────────────────────────────┐│
+││ Task Description                                                           ││
+│└────────────────────────────────────────────────────────────────────────────┘│
+└──────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "kanban example 2",
+    docs = { type = "kanban", example = 2 },
+    source = [[
+kanban
+todo[Todo]
+  id3[Update Database Function]@{ ticket: MC-2037, assigned: 'knsv', priority: 'High' }
+]],
+    drawing = [[
+┌─ Todo ───────────────────────────────────────────────────────────────────────┐
+│┌────────────────────────────────────────────────────────────────────────────┐│
+││ Update Database Function                                                   ││
+││ #MC-2037  @knsv  High                                                      ││
+│└────────────────────────────────────────────────────────────────────────────┘│
+└──────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "kanban example 3",
+    docs = { type = "kanban", example = 3 },
+    source = [[
+---
+config:
+  kanban:
+    ticketBaseUrl: 'https://mermaidchart.atlassian.net/browse/#TICKET#'
+---
+kanban
+  Todo
+    [Create Documentation]
+    docs[Create Blog about the new diagram]
+  [In progress]
+    id6[Create renderer so that it works in all cases. We also add some extra text here for testing purposes. And some more just for the extra flare.]
+  id9[Ready for deploy]
+    id8[Design grammar]@{ assigned: 'knsv' }
+  id10[Ready for test]
+    id4[Create parsing tests]@{ ticket: MC-2038, assigned: 'K.Sveidqvist', priority: 'High' }
+    id66[last item]@{ priority: 'Very Low', assigned: 'knsv' }
+  id11[Done]
+    id5[define getData]
+    id2[Title of diagram is more than 100 chars when user duplicates diagram with 100 char]@{ ticket: MC-2036, priority: 'Very High'}
+    id3[Update DB function]@{ ticket: MC-2037, assigned: knsv, priority: 'High' }
+
+  id12[Can't reproduce]
+    id3[Weird flickering in Firefox]
+]],
+    drawing = [[
+┌─ Todo ───┐ ┌─ In ─────┐ ┌─ Ready ──┐ ┌─ Ready ──┐ ┌─ Done ───┐ ┌─ Can't ──┐
+│          │ │  progre  │ │  for     │ │  for     │ │          │ │  reprod  │
+│          │ │  ss      │ │  deploy  │ │  test    │ │          │ │  uce     │
+│┌────────┐│ │┌────────┐│ │┌────────┐│ │┌────────┐│ │┌────────┐│ │┌────────┐│
+││ Create ││ ││ Create ││ ││ Design ││ ││ Create ││ ││ define ││ ││ Weird  ││
+││ Docume ││ ││ render ││ ││ gramma ││ ││ parsin ││ ││ getDat ││ ││ flicke ││
+││ ntatio ││ ││ er so  ││ ││ r      ││ ││ g      ││ ││ a      ││ ││ ring   ││
+││ n      ││ ││ that   ││ ││ @knsv  ││ ││ tests  ││ │└────────┘│ ││ in     ││
+│└────────┘│ ││ it     ││ │└────────┘│ ││ #MC-20 ││ │┌────────┐│ ││ Firefo ││
+│┌────────┐│ ││ works  ││ │          │ ││ 38     ││ ││ Title  ││ ││ x      ││
+││ Create ││ ││ in all ││ │          │ ││ @K.Sve ││ ││ of     ││ │└────────┘│
+││ Blog   ││ ││ cases. ││ │          │ ││ idqvis ││ ││ diagra ││ │          │
+││ about  ││ ││ We     ││ │          │ ││ t      ││ ││ m is   ││ │          │
+││ the    ││ ││ also   ││ │          │ ││ High   ││ ││ more   ││ │          │
+││ new    ││ ││ add    ││ │          │ │└────────┘│ ││ than   ││ │          │
+││ diagra ││ ││ some   ││ │          │ │┌────────┐│ ││ 100    ││ │          │
+││ m      ││ ││ extra  ││ │          │ ││ last   ││ ││ chars  ││ │          │
+│└────────┘│ ││ text   ││ │          │ ││ item   ││ ││ when   ││ │          │
+│          │ ││ here   ││ │          │ ││ @knsv  ││ ││ user   ││ │          │
+│          │ ││ for    ││ │          │ ││ Very   ││ ││ duplic ││ │          │
+│          │ ││ testin ││ │          │ ││ Low    ││ ││ ates   ││ │          │
+│          │ ││ g      ││ │          │ │└────────┘│ ││ diagra ││ │          │
+│          │ ││ purpos ││ │          │ │          │ ││ m with ││ │          │
+│          │ ││ es.    ││ │          │ │          │ ││ 100    ││ │          │
+│          │ ││ And    ││ │          │ │          │ ││ char   ││ │          │
+│          │ ││ some   ││ │          │ │          │ ││ #MC-20 ││ │          │
+│          │ ││ more   ││ │          │ │          │ ││ 36     ││ │          │
+│          │ ││ just   ││ │          │ │          │ ││ Very   ││ │          │
+│          │ ││ for    ││ │          │ │          │ ││ High   ││ │          │
+│          │ ││ the    ││ │          │ │          │ │└────────┘│ │          │
+│          │ ││ extra  ││ │          │ │          │ │┌────────┐│ │          │
+│          │ ││ flare. ││ │          │ │          │ ││ Update ││ │          │
+│          │ │└────────┘│ │          │ │          │ ││ DB     ││ │          │
+│          │ │          │ │          │ │          │ ││ functi ││ │          │
+│          │ │          │ │          │ │          │ ││ on     ││ │          │
+│          │ │          │ │          │ │          │ ││ #MC-20 ││ │          │
+│          │ │          │ │          │ │          │ ││ 37     ││ │          │
+│          │ │          │ │          │ │          │ ││ @knsv  ││ │          │
+│          │ │          │ │          │ │          │ ││ High   ││ │          │
+│          │ │          │ │          │ │          │ │└────────┘│ │          │
+└──────────┘ └──────────┘ └──────────┘ └──────────┘ └──────────┘ └──────────┘
+]],
+  },
+  {
+    name = "kanban at the default width",
+    source = [[
+kanban
+  todo[To do]
+    docs[Write the documentation of the new option]
+    site[Update the site]@{ ticket: 12, priority: Low }
+  doing[In progress]
+    draw["Draw kanban boards [again]"]@{ ticket: MC-31, assigned: 'knsv', priority: 'Very High' }
+  done[Done]
+    wrap[Wrap text to a width]@{ assigned: knsv }
+    日本語のテキストを折り返す
+]],
+    drawing = [[
+┌─ To do ────────────────┐ ┌─ In progress ──────────┐ ┌─ Done ─────────────────┐
+│┌──────────────────────┐│ │┌──────────────────────┐│ │┌──────────────────────┐│
+││ Write the            ││ ││ Draw kanban boards   ││ ││ Wrap text to a width ││
+││ documentation of the ││ ││ [again]              ││ ││ @knsv                ││
+││ new option           ││ ││ #MC-31  @knsv  Very  ││ │└──────────────────────┘│
+│└──────────────────────┘│ ││ High                 ││ │┌──────────────────────┐│
+│┌──────────────────────┐│ │└──────────────────────┘│ ││ 日本語のテキストを折 ││
+││ Update the site      ││ │                        │ ││ り返す               ││
+││ #12  Low             ││ │                        │ │└──────────────────────┘│
+│└──────────────────────┘│ │                        │ │                        │
+└────────────────────────┘ └────────────────────────┘ └────────────────────────┘
+]],
+  },
+  {
+    name = "kanban at a width of 40",
+    width = 40,
+    source = [[
+kanban
+  todo[To do]
+    docs[Write the documentation of the new option]
+    site[Update the site]@{ ticket: 12, priority: Low }
+  doing[In progress]
+    draw["Draw kanban boards [again]"]@{ ticket: MC-31, assigned: 'knsv', priority: 'Very High' }
+  done[Done]
+    wrap[Wrap text to a width]@{ assigned: knsv }
+    日本語のテキストを折り返す
+]],
+    drawing = [[
+┌─ To do ──┐ ┌─ In ─────┐ ┌─ Done ───┐
+│          │ │  progre  │ │          │
+│          │ │  ss      │ │          │
+│┌────────┐│ │┌────────┐│ │┌────────┐│
+││ Write  ││ ││ Draw   ││ ││ Wrap   ││
+││ the    ││ ││ kanban ││ ││ text   ││
+││ docume ││ ││ boards ││ ││ to a   ││
+││ ntatio ││ ││ [again ││ ││ width  ││
+││ n of   ││ ││ ]      ││ ││ @knsv  ││
+││ the    ││ ││ #MC-31 ││ │└────────┘│
+││ new    ││ ││ @knsv  ││ │┌────────┐│
+││ option ││ ││ Very   ││ ││ 日本語 ││
+│└────────┘│ ││ High   ││ ││ のテキ ││
+│┌────────┐│ │└────────┘│ ││ ストを ││
+││ Update ││ │          │ ││ 折り返 ││
+││ the    ││ │          │ ││ す     ││
+││ site   ││ │          │ │└────────┘│
+││ #12    ││ │          │ │          │
+││ Low    ││ │          │ │          │
+│└────────┘│ │          │ │          │
+└──────────┘ └──────────┘ └──────────┘
+]],
+  },
+  {
+    name = "kanban at a width of 120",
+    width = 120,
+    source = [[
+kanban
+  todo[To do]
+    docs[Write the documentation of the new option]
+    site[Update the site]@{ ticket: 12, priority: Low }
+  doing[In progress]
+    draw["Draw kanban boards [again]"]@{ ticket: MC-31, assigned: 'knsv', priority: 'Very High' }
+  done[Done]
+    wrap[Wrap text to a width]@{ assigned: knsv }
+    日本語のテキストを折り返す
+]],
+    drawing = [[
+┌─ To do ─────────────────────────────┐ ┌─ In progress ───────────────────────┐ ┌─ Done ──────────────────────────────┐
+│┌───────────────────────────────────┐│ │┌───────────────────────────────────┐│ │┌───────────────────────────────────┐│
+││ Write the documentation of the    ││ ││ Draw kanban boards [again]        ││ ││ Wrap text to a width              ││
+││ new option                        ││ ││ #MC-31  @knsv  Very High          ││ ││ @knsv                             ││
+│└───────────────────────────────────┘│ │└───────────────────────────────────┘│ │└───────────────────────────────────┘│
+│┌───────────────────────────────────┐│ │                                     │ │┌───────────────────────────────────┐│
+││ Update the site                   ││ │                                     │ ││ 日本語のテキストを折り返す        ││
+││ #12  Low                          ││ │                                     │ │└───────────────────────────────────┘│
+│└───────────────────────────────────┘│ │                                     │ │                                     │
+└─────────────────────────────────────┘ └─────────────────────────────────────┘ └─────────────────────────────────────┘
+]],
+  },
+  {
+    name = "kanban with long titles and front matter",
+    width = 30,
+    source = [[
+---
+title: The board of the release that comes after this one
+---
+kanban
+a[Waiting for a review]
+b["Done<br>#quot;really#quot;"]
+	t(A task) %% no comment
+	:::urgent
+	::icon(mdi:check)
+	u@{
+	  label: "Another } task"
+	  assigned: Jane Doe
+	}
+a
+]],
+    drawing = [[
+The board of the release that
+    comes after this one
+┌─ Waiting ──┐ ┌─ Done ─────┐
+│  for a     │ │  "really"  │
+│  review    │ │            │
+│            │ │┌──────────┐│
+│            │ ││ A task   ││
+│            │ │└──────────┘│
+│            │ │┌──────────┐│
+│            │ ││ Another  ││
+│            │ ││ } task   ││
+│            │ ││ @Jane    ││
+│            │ ││ Doe      ││
+│            │ │└──────────┘│
+└────────────┘ └────────────┘
 ]],
   },
   {

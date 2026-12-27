@@ -41,6 +41,11 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws mindmaps (`mindmap`): a tree that grows to the right from its root, with every shape of node. The limits are
   `nodes`, `rows` and `columns` in `opts.limits.mindmap`. The [support matrix](docs/support.md#mindmaps) says what is
   ignored.
+- Draws kanban boards (`kanban`): columns of equal width side by side, with a box for each task and its ticket, assignee
+  and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
+  `columns` in `opts.limits.kanban`.
+- `opts.width` sets the width in cells that the drawing of a scaled type fills, 80 by default. Kanban boards are the first
+  such type; the others ignore it.
 - Draws Ishikawa (fishbone) diagrams (`ishikawa`): a horizontal spine that ends in the effect, with the causes above and
   below it and their sub-causes listed along them. The limits are `nodes`, `rows` and `columns` in
   `opts.limits.ishikawa`. The [support matrix](docs/support.md#ishikawa) says what is ignored.
