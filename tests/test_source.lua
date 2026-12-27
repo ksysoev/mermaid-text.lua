@@ -70,6 +70,13 @@ T["read()"]["cuts comments off, but no text"] = function()
     { "A{a %% b}", "A{a %% b}" },
     { "A -->|a %% b| B", "A -->|a %% b| B" },
     { "A -- a %% b --> B", "A -- a %% b --> B" },
+    { "A --a %% b--> B", "A --a %% b--> B" },
+    { "A ==a %% b==> B", "A ==a %% b==> B" },
+    { "A -.a %% b.-> B", "A -.a %% b.-> B" },
+    { "A -- a ---- B %% c -- d", "A -- a ---- B" },
+    { "A --x B %% c -- d", "A --x B" },
+    { "A--)B: a %% c -- d", "A--)B: a" },
+    { 'A -->|"a|b %% c"| B %% d', 'A -->|"a|b %% c"| B' },
     { "A -. a %% b .-> B", "A -. a %% b .-> B" },
     { "A == a %% b ==> B", "A == a %% b ==> B" },
     { 'A -- "a -- %% b" --> B', 'A -- "a -- %% b" --> B' },
@@ -91,7 +98,7 @@ end
 
 T["read()"]["leaves out the texts for screen readers"] = function()
   eq(lines_of("accTitle: a; b\naccDescr : c\nA"), { "", "", "A" })
-  eq(lines_of("  ACCTITLE: a"), { "" })
+  eq(lines_of("  ACCTITLE: a\naccTitle\194\160: a"), { "", "" })
   eq(lines_of("A; accTitle: a"), { "A;" })
   eq(lines_of("style A fill:#bbf; accTitle: a"), { "style A fill:#bbf;" })
   eq(lines_of("style A fill:#bbf,color:#fff; accTitle: a"), { "style A fill:#bbf,color:#fff;" })
@@ -103,6 +110,8 @@ T["read()"]["leaves out the texts for screen readers"] = function()
     "accTitle --> B",
     "A: x#59; accTitle: a",
     "A: x # b; accDescr {",
+    "A: x #abc d; accDescr {",
+    "A:#9829;accTitle: a",
     'A["; accTitle: a"]',
   }) do
     eq(lines_of(line), { line })

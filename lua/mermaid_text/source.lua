@@ -35,7 +35,7 @@ local M = {}
 ---line, or the start of an `accDescr` block.
 ---@alias mermaid_text.source.Skipped "directive"|"line"|"block"
 
----What closes the text that a character, or the first part of a link and a space, opens.
+---What closes the text that a character, or the first part of a link, opens.
 ---@type table<string, string>
 local CLOSERS = {
   ['"'] = '"',
@@ -92,7 +92,7 @@ local function trim_end(text)
 end
 
 ---The position after the text that `opener` at `pos` opens, or nil when nothing closes it. In
----brackets and links, what is quoted closes nothing.
+---brackets and links, and in bars around a quoted text, what is quoted closes nothing.
 ---@param line string
 ---@param pos integer
 ---@param opener string a key of CLOSERS
@@ -101,14 +101,15 @@ local function after_closed(line, pos, opener)
   local closer = CLOSERS[opener]
   local from = pos + #opener
   local found = line:find(closer, from, true)
-  if opener == '"' or opener == "|" then
+  if opener == '"' or (opener == "|" and line:sub(from, from) ~= '"') then
     return found and found + 1
   end
   while found do
     local quote = line:find('"', from, true)
     local close = quote and quote < found and line:find('"', quote + 1, true)
     if not close then
-      return found + #closer
+      -- The last part of a link may be longer: `-- text ---->`.
+      return #opener > 1 and line:match("^[%-=]*()", found + #closer) or found + #closer
     end
     from = close + 1
     if found < from then
@@ -117,8 +118,8 @@ local function after_closed(line, pos, opener)
   end
 end
 
----Whether the `;` at `pos` ends an entity code (`#59;`), not a statement. After a `:` it is a color
----(`fill:#bbf;`).
+---Whether the `;` at `pos` ends an entity code (`#59;`), not a statement. Three or six hex digits after a
+---`:` are a color (`fill:#bbf;`).
 ---@param line string
 ---@param pos integer
 ---@return boolean
@@ -127,7 +128,12 @@ local function ends_entity(line, pos)
   while line:find("^%w", start) and start > 0 do
     start = start - 1
   end
-  return start > 0 and start < pos - 1 and line:sub(start, start) == "#" and line:sub(start - 1, start - 1) ~= ":"
+  if start < 1 or start == pos - 1 or line:sub(start, start) ~= "#" then
+    return false
+  end
+  local digits = pos - start - 1
+  local color = line:find("^:#%x+;", start - 1) and (digits == 3 or digits == 6)
+  return not color
 end
 
 ---The text for screen readers that starts at `pos`, if there is one. Its word is read in any case, as in
@@ -137,12 +143,17 @@ end
 ---@return "line"|"block"|nil what
 ---@return integer|nil after the position after the `{` of a block
 local function accessibility(line, pos)
-  local word, sign, after = line:match("^(%a+)%s*([:{])()", pos)
+  local word, sign_pos = line:match("^(%a+)()", pos)
   word = word and word:lower()
-  if sign == ":" and (word == "acctitle" or word == "accdescr") then
+  if word ~= "acctitle" and word ~= "accdescr" then
+    return nil
+  end
+  sign_pos = skip_spaces(line, sign_pos)
+  local sign = line:sub(sign_pos, sign_pos)
+  if sign == ":" then
     return "line"
   elseif sign == "{" and word == "accdescr" then
-    return "block", after
+    return "block", sign_pos + 1
   end
 end
 
@@ -183,7 +194,7 @@ local function find_skipped(line, in_body)
         next_pos = pos + 2
       end
     elseif char == "#" then
-      hashed = hashed or not (line:find("^#%w+;", pos) or line:find("^#%x+[,%s]", pos) or line:find("^#%x+$", pos))
+      hashed = hashed or not (line:find("^#%w+;", pos) or line:find("^[:,]#%x", pos - 1))
     elseif char == ";" then
       local statement = skip_spaces(line, pos + 1)
       local what, after = accessibility(line, statement)
@@ -194,10 +205,11 @@ local function find_skipped(line, in_body)
       ---@type string|nil
       local opener = char
       if char == "-" or char == "=" then
-        -- The dashes or equals signs of a line are read together: `---` opens nothing.
+        -- The dashes or equals signs of a line are read together: `---` opens nothing. Nor does a line with
+        -- a head after it (`-->`, `--x`, `--)`).
         local run = line:match("^%" .. char .. "+%.?", pos)
         next_pos = pos + #run
-        opener = CLOSERS[run] and line:find("^%s", next_pos) and run or nil
+        opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
       if opener and not unclosed[opener] then
         local after = after_closed(line, pos, opener)
