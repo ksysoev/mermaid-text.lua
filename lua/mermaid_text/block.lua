@@ -238,7 +238,11 @@ local function read_directions(scanner)
       break
     end
     -- The comma between two may be left out, as in Mermaid.
-    local at = scanner.text:match("^,?%s*()", scanner.pos)
+    if scanner.text:sub(scanner.pos, scanner.pos) == "," then
+      scanner.pos = scanner.pos + 1
+      skip_blank(scanner)
+    end
+    local at = scanner.pos
     local found = false
     for _, direction in ipairs(DIRECTIONS) do
       local word = direction[1]
@@ -665,6 +669,10 @@ local function read_statement(scanner, state)
   end
   state.open[#state.open].used = true
   if at_styling(scanner) then
+    -- A link after the word: as in Mermaid, the word is no id even then.
+    if scanner.text:find("^%a+%s+<?[%-=]", scanner.pos) and not at_word(scanner, "click") then
+      return cannot_parse(scanner)
+    end
     scanner.pos = #scanner.text + 1
     return true
   elseif at_word(scanner, "block") then

@@ -146,7 +146,9 @@ and right, `y` is up and down, and several may be given, as in `(x, down)`. No l
 
 A link takes a free way from block to block. It never runs through a block that is not its own; it may cross other links
 and the frames of blocks that have blocks in them. The grid gets more room when the links need it. A link that still has
-no free way, or none with a place for its label, is an error of the kind `unsupported`, with its line.
+no free way, or none with a place for its label, is an error of the kind `unsupported`, with its line. The search for
+the ways gives up after a while, which many links with long labels, or between the same two blocks, can lead to: that is
+an error of the kind `too_large`.
 
 Styles, classes and links (`classDef`, `class`, `style`, `:::`, `click`) are ignored, and an icon such as `fa:fa-car` is
 drawn as written. As in Mermaid, a block with a link after it loses its span.

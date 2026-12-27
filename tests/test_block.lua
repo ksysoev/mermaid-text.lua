@@ -188,6 +188,12 @@ T["parser"]["reads a chain of links"] = function()
   })
 end
 
+T["parser"]["reads the directions of a block arrow over several lines"] = function()
+  for _, directions in ipairs({ "(right,\nleft)", "\n(right, left)", "(\nright\n,\nleft\n)", "(right\nleft)" }) do
+    eq(blocks(parse('a<["x"]>' .. directions .. " b").root), { "a arrow x left,right", "b rect b" })
+  end
+end
+
 T["parser"]["ignores styling"] = function()
   local plain = "a --> b"
   local styled = table.concat({
@@ -216,6 +222,10 @@ local ERRORS = {
   { "a\nb -> c", "syntax", 'line 3: cannot parse "-> c"' },
   { "a -->", "syntax", "line 2: a link has no block after it" },
   { "a -->\n\nend", "syntax", "line 2: a link has no block after it" },
+  { "a class --> b", "syntax", 'line 2: cannot parse "class --> b"' },
+  { "a style <--> b", "syntax", 'line 2: cannot parse "style <--> b"' },
+  { 'a classDef == "x" ==> b', "syntax", 'line 2: cannot parse "classDef == "x" ==> …"' },
+  { "linkStyle -.-> b", "syntax", 'line 2: cannot parse "linkStyle -.-> b"' },
   { "a --> space", "syntax", "line 2: a link has no block after it" },
   { "a --> b:2", "syntax", 'line 2: cannot parse ":2"' },
   { "a -- x --> b", "syntax", "line 2: the text of a link needs double quotes" },
@@ -495,17 +505,81 @@ T["links"]["leaves the arrowheads of a block arrow alone"] = function()
   )
 end
 
-T["links"]["is unsupported when there is no free path"] = function()
-  local lines = { "columns 3", "a b c d e f g h i" }
-  for _ = 1, 99 do
-    lines[#lines + 1] = "a --> e"
+T["links"]["gives a block arrow to both sides a row for a link to itself"] = function()
+  eq(
+    draw('a<["x"]>(x)\na --> a'),
+    drawing([[
+  ┌──┐
+  ▼  │
+┌───┐│
+│   ├┘
+◄ x ►
+│   │
+└───┘
+]])
+  )
+  eq(
+    draw('a<["x"]>(x, y)\na -- "lab" --> a'),
+    drawing([[
+ ┌─ lab ─┐
+ ▼       │
+┌─▲─┐    │
+│   ├────┘
+◄ x ►
+│   │
+└─▼─┘
+]])
+  )
+end
+
+T["links"]["leaves the title of a frame alone, with or without heads"] = function()
+  local head = 'block:g["A long title of the frame"]\na\nend'
+  for _, link in ipairs({ '<-- "%s" ---', '-- "%s" -->', '-- "%s" ---', '<-- "%s" -->' }) do
+    for _, label in ipairs({ "longer label", " " }) do
+      local line = "\ng " .. link:format(label) .. " g"
+      local diagram = assert(parse(head .. line:rep(3)))
+      local canvas, err = block_layout.draw(diagram, neovim, { rows = 1000, columns = 700 }, 0)
+      assert(canvas, link .. label .. (err and err.message or ""))
+      local text = table.concat(canvas:lines(), "\n")
+      eq({ link, text:find("┌─ A long title of the frame ", 1, true) ~= nil }, { link, true })
+      -- Each end is at the border: a head beside it, or a joint in it.
+      local ends = 0
+      for _, glyph in ipairs({ "▲", "▼", "◄", "►", "├", "┤", "┬", "┴" }) do
+        ends = ends + select(2, text:gsub(glyph, ""))
+      end
+      eq({ link, ends }, { link, 6 })
+    end
   end
-  lines[#lines + 1] = "e --> i"
-  local message = 'line %d: no free path for the link from "a" to "e"'
-  local diagram, err = render(table.concat(lines, "\n"))
-  eq(diagram, nil)
+end
+
+T["links"]["from a block to itself leave the short way to its neighbours"] = function()
+  eq(
+    draw("a b\na --> b\nb --> a\na --> a"),
+    drawing([[
+   ┌────────┐
+   ▼        │
+ ┌───┐    ┌─┴─┐
+┌┤ a ├───►│ b │
+│└───┘    └───┘
+│  ▲
+└──┘
+]])
+  )
+end
+
+T["links"]["is unsupported when there is no free path"] = function()
+  -- A round side has one place for a line.
+  local body = 'a(("x"))' .. ("\na --> a"):rep(5)
+  local message = 'line %d: no free path for the link from "a" to "a"'
+  local _, err = render(body)
   assert(err, "no error")
   eq({ err.kind, (err.message:gsub("^line %d+", "line %%d")) }, { "unsupported", message })
+end
+
+T["links"]["are too large to draw when the search for their paths gives up"] = function()
+  local body = "columns 3\na b c d e f g h i" .. ("\na --> e"):rep(99) .. "\ne --> i"
+  local message = "too large to draw (gave up on the paths of 100 links)"
+  eq({ render(body) }, { nil, { kind = "too_large", message = message } })
 end
 
 -- What a reader sees in a drawing: a walk along each line, from both of its ends, with no knowledge of the layout.
@@ -679,22 +753,49 @@ local function random_diagram(random)
   return table.concat(lines, "\n"), ids, links
 end
 
-T["links"]["can be followed from box to box in many drawings"] = function()
-  -- A generator of our own: math.random() differs between the Luas and the platforms.
+-- Numbers from `first` to `last`, always the same ones: math.random() differs between the Luas and the platforms.
+local function generator()
   local seed = 1
-  local function random(first, last)
+  return function(first, last)
     seed = (seed * 16807) % 2147483647
     return first + seed % (last - first + 1)
   end
+end
+
+-- Draw a diagram and compare the links a reader finds with `links`.
+local function check_links(source, ids, links)
+  local canvas, err = block_layout.draw(parse(source), neovim, { rows = 1000, columns = 700 }, 0)
+  assert(canvas, source .. "\n" .. (err and err.message or ""))
+  local found = read_links(canvas, ids)
+  if not vim.deep_equal(found, links) then
+    eq({ source, table.concat(canvas:lines(), "\n"), found }, { source, "", links })
+  end
+end
+
+T["links"]["can be followed from box to box in many drawings"] = function()
+  local random = generator()
   for _ = 1, 150 do
-    local source, ids, links = random_diagram(random)
-    local size = { rows = 1000, columns = 700 }
-    local canvas, err = block_layout.draw(parse(source), neovim, size, 0)
-    assert(canvas, source .. "\n" .. (err and err.message or ""))
-    local found = read_links(canvas, ids)
-    if not vim.deep_equal(found, links) then
-      eq({ source, table.concat(canvas:lines(), "\n"), found }, { source, "", links })
+    check_links(random_diagram(random))
+  end
+end
+
+T["links"]["have paths in a diagram as large as the limits allow"] = function()
+  local random = generator()
+  for _, count in ipairs({ 100, 30 }) do
+    local ids, lines, links = {}, { "columns 10" }, {}
+    for index = 1, count do
+      lines[#lines + 1] = "n" .. index
+      ids["n" .. index] = true
     end
+    for _ = 1, 100 do
+      local from = random(1, count)
+      local to = (from + random(1, count - 1) - 1) % count + 1
+      lines[#lines + 1] = ("n%d --> n%d"):format(from, to)
+      links[#links + 1] = ("n%d -> n%d "):format(from, to)
+      links[#links + 1] = ("n%d <- n%d "):format(to, from)
+    end
+    table.sort(links)
+    check_links(table.concat(lines, "\n"), ids, links)
   end
 end
 

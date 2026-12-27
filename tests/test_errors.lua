@@ -119,8 +119,13 @@ local KINDS = {
   { "a block diagram with a shape that is not drawn", 'block\na>"x"]', "unsupported" },
   {
     "a block diagram without a path for a link",
-    "block\ncolumns 3\na b c d e f g h i" .. ("\na --> e"):rep(100),
+    'block\na(("x"))' .. ("\na --> a"):rep(5),
     "unsupported",
+  },
+  {
+    "a block diagram with too many links between two blocks",
+    "block\ncolumns 3\na b c d e f g h i" .. ("\na --> e"):rep(100),
+    "too_large",
   },
   { "a block diagram that does not parse", "block\na - b", "syntax" },
   { "a block that is not closed", "block\nblock:a\nb", "syntax" },

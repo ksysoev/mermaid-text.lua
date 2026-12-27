@@ -193,7 +193,7 @@ nil	too_large: too large to draw (more than 100 edges)
 | `agentflow` | `edges` | 100 | as for `flowchart`, with the links in collapsed containers |
 | `agentflow` | `subgraphs` | 50 | containers (`flow`), with the collapsed ones and those in them |
 | `block` | `blocks` | 100 | blocks, with those that have blocks in them; a `space` is none |
-| `block` | `edges` | 100 | links |
+| `block` | `edges` | 100 | links; also, whatever the limit, `render` gives up when it takes too long to find paths for them |
 | `block` | `block_depth` | 8 | blocks nested in each other |
 | `block` | `rows` | 1000 | rows of the drawing |
 | `block` | `columns` | 700 | columns of the drawing |

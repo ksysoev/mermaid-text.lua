@@ -31,6 +31,9 @@ local CROSS = 32
 local BESIDE_BOX = 2
 local BESIDE_PATH = 6
 
+-- How far the search looks around the goals for a way out before it starts.
+local NEAR = 300
+
 ---The axis a cell can be crossed along: a path that runs along it, or a side of a frame across it, is there.
 ---@alias mermaid_text.router.Axis "vertical"|"horizontal"
 
@@ -50,7 +53,9 @@ local BESIDE_PATH = 6
 ---@field tail boolean the same for its first cell
 ---@field free table<any, boolean> the frames whose sides it has to cross
 ---@field closed table<any, boolean> the frames whose sides it may not cross
----@field rough boolean whether a path that is nearly the cheapest will do: it is found in fewer steps
+---@field rough integer how much more than it does a cell on the way to the end is taken to cost: 0 finds the
+--- cheapest path, more finds one that may cost more, in fewer steps
+---@field most? integer what the path may cost at most; default no limit
 
 ---A path: its cells in order, the first and the last beside the boxes.
 ---@class mermaid_text.router.Path
@@ -333,7 +338,7 @@ end
 ---@param straight boolean whether the path does not turn in its cell
 function Router:expand(search, state, straight)
   local width, target = self.width, search.request.target
-  local costs, done = search.costs, search.done
+  local costs, done, most = search.costs, search.done, search.request.most or math.huge
   local cell, way = math.floor(state / 4), state % 4 + 1
   for next_way = 1, 4 do
     local turned = next_way ~= way
@@ -343,7 +348,7 @@ function Router:expand(search, state, straight)
       local step = not done[next_state] and self:step_cost(next_cell, next_way % 2, search.request)
       if step then
         local total = costs[state] + step + (turned and TURN or 0)
-        if total < (costs[next_state] or math.huge) then
+        if total < (costs[next_state] or math.huge) and total <= most then
           costs[next_state], search.parents[next_state] = total, state
           local x, y = next_cell % width, math.floor(next_cell / width)
           put(search.queue, total + least_cost(target, x, y, next_way, search.step), next_state)
@@ -415,7 +420,55 @@ local function without(request, path, cell)
     free = request.free,
     closed = request.closed,
     rough = request.rough,
+    most = request.most,
   }
+end
+
+---Whether the goals are closed in by what is on the board: the cells a path can come from, seen from the goals, are
+---few and none is a start. The search from the starts would look at the rest of the board first.
+---@private
+---@param request mermaid_text.router.Request
+---@param goals table<integer, mermaid_text.router.Port> the free ones, by cell
+---@param starts table<integer, mermaid_text.router.Port> the free ones, by state
+---@return boolean
+function Router:is_closed(request, goals, starts)
+  local width = self.width
+  ---@type table<integer, boolean>
+  local is_start, seen = {}, {}
+  for state in pairs(starts) do
+    is_start[math.floor(state / 4)] = true
+  end
+  -- States as in a search, but for a path walked from its end.
+  ---@type integer[]
+  local states = {}
+  for _, port in ipairs(request.goals) do
+    local cell = self:cell(port.x, port.y)
+    if goals[cell] == port then
+      states[#states + 1] = cell * 4 + port.way - 1
+      seen[states[#states]] = true
+    end
+  end
+  local index = 1
+  while states[index] do
+    local cell, way = math.floor(states[index] / 4), states[index] % 4 + 1
+    if is_start[cell] or index > NEAR + #request.goals then
+      return false
+    end
+    local straight = self.paths[cell] or self.sides[cell]
+    for next_way = 1, 4 do
+      if next_way == way or not straight and (next_way - way) % 4 ~= 2 then
+        local next_cell = cell + (next_way == 1 and -width or next_way == 2 and 1 or next_way == 3 and width or -1)
+        local state = next_cell * 4 + next_way - 1
+        if not seen[state] and self:step_cost(next_cell, next_way % 2, request) then
+          seen[state] = true
+          states[#states + 1] = state
+        end
+      end
+    end
+    index = index + 1
+    self.steps = self.steps - 1
+  end
+  return true
 end
 
 ---Find the cheapest path. It takes no cells of the board yet: see `take()`.
@@ -425,7 +478,7 @@ function Router:find(request)
   ---@type mermaid_text.router.Search
   local search = {
     request = request,
-    step = STEP + (request.rough and 1 or 0),
+    step = STEP + request.rough,
     queue = { buckets = {}, least = math.huge, most = 0 },
     costs = {},
     parents = {},
@@ -444,6 +497,9 @@ function Router:find(request)
       search.starts[state], search.costs[state] = port, port.cost
       put(search.queue, port.cost + least_cost(request.target, port.x, port.y, port.way, search.step), state)
     end
+  end
+  if self:is_closed(request, search.goals, search.starts) then
+    return nil
   end
   while self.steps > 0 do
     local state = take(search.queue)

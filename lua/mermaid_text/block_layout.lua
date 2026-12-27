@@ -4,8 +4,10 @@
 --- in it is a frame with a grid of its own.
 ---
 --- The links are routed between the blocks (lua/mermaid_text/block_router.lua). First with little room
---- between them; when a link finds no path, or its label no place, everything is laid out again with more
---- room, up to the last of LEVELS. What is still left then is not drawn: an error, never a wrong drawing.
+--- between them, or, when there are many, with as much as they will take. When a link finds no path, or its label
+--- no place, it goes first and the links in its way are routed again; when that does not help, everything is laid
+--- out again with more room, up to the last of LEVELS. What is still left then is not drawn: an error, never a
+--- wrong drawing.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -58,6 +60,8 @@ local TIGHT = { across = 2, down = 1, pad_across = 1, pad_down = 0 }
 ---@field high? boolean whether rows are
 ---@field detours? boolean whether a link whose shortest path has no place for its label may take a longer one
 ---@field grow integer how much larger blocks with many links are
+---@field lanes? number how much room there is for the links between two rows or columns, as a multiple of what they
+--- take when all are spread evenly
 
 -- The first levels are as close as a line and its head allow, with room for labels only where they need it.
 ---@type mermaid_text.block.Spacing
@@ -73,6 +77,7 @@ local LEVELS = {
   {
     spacing = { across = 6, down = 4, pad_across = 4, pad_down = 2 },
     grow = 1,
+    lanes = 2,
     wide = true,
     high = true,
     detours = true,
@@ -80,6 +85,7 @@ local LEVELS = {
   {
     spacing = { across = 10, down = 6, pad_across = 6, pad_down = 4 },
     grow = 2,
+    lanes = 3,
     wide = true,
     high = true,
     detours = true,
@@ -87,6 +93,7 @@ local LEVELS = {
   {
     spacing = { across = 16, down = 10, pad_across = 10, pad_down = 7 },
     grow = 3,
+    lanes = 4,
     wide = true,
     high = true,
     detours = true,
@@ -96,12 +103,16 @@ local LEVELS = {
 -- How many paths a link with a label tries at a level with detours.
 local PATHS = 6
 
--- How often a level is tried: a link without room goes first in the next try.
-local TRIES = 8
--- With more links than this left to route, or in all, trying a level in other ways takes too long.
+-- How often links are routed again at a level, because one had no room.
+local RETRIES = 15
+-- With more links than this, the levels that cannot have room for all of them are left out: those that do not grow,
+-- when more than BUSY links run side by side between two rows or columns.
 local MANY = 20
+local BUSY = 1.4
+-- With more links than this, the searches of the larger levels are rougher, for more links to have a path in time.
+local CROWD = 60
 -- The cells the searches of one drawing may look at, all together. It bounds the time of a drawing.
-local STEPS = 1000000
+local STEPS = 2000000
 -- The blank cells around the grid for links that go around it: these, and one more for each link up to LANES.
 local MARGIN = 3
 local LANES = 12
@@ -110,6 +121,11 @@ local LANES = 12
 -- FAR cells, and little more further on, as a straight line is better than one from the middle.
 local PORT_STEP = 7
 local FAR = 6
+
+-- What the path of a link from a block to itself may cost, for each cell of half the way around the block and
+-- LOOP_REACH more.
+local LOOP_COST = 10
+local LOOP_REACH = 30
 
 -- The names of the router's ways, by their number, as the canvas has them.
 ---@type mermaid_text.canvas.Direction[]
@@ -147,6 +163,7 @@ local NAMES = { "up", "right", "down", "left" }
 ---@field level mermaid_text.block.Level
 ---@field spacing mermaid_text.block.Spacing where links are
 ---@field linked table<mermaid_text.block.Block, boolean> the composites with an end of a link in them
+---@field looped table<mermaid_text.block.Block, boolean> the blocks with a link to themselves
 ---@field degrees table<mermaid_text.block.Block, integer> the ends of links at each block
 ---@field labels table<mermaid_text.block.Edge, { width: integer, height: integer }>
 ---@field items table<mermaid_text.block.Block, mermaid_text.block.Item>
@@ -192,6 +209,33 @@ function Layout:size_box(item)
   item.label_width = text_width(self.measure, block.label)
   item.width = math.max(item.label_width, 1) + 4 + shape.width
   item.height = #block.label + 2 + shape.height
+  if self.looped[block] and block.directions.left and block.directions.right then
+    -- The arrowheads are in the middle row: a link from the block to itself needs another one.
+    item.height = math.max(item.height, 5)
+  end
+end
+
+---How many links run side by side between two rows, and between two columns, when all are spread evenly.
+---@return number down 0 when nothing is placed yet, as the grid was too large
+---@return number across
+function Layout:tracks()
+  local root = self.order[1]
+  if not root then
+    return 0, 0
+  end
+  local rows, columns = 1, 1
+  for _, item in ipairs(self.order) do
+    if item.grid and self.linked[item.block] then
+      rows, columns = math.max(rows, item.grid.rows), math.max(columns, item.grid.columns)
+    end
+  end
+  local across, down = 0, 0
+  for _, edge in ipairs(self.diagram.edges) do
+    local a, b = self.items[edge.from], self.items[edge.to]
+    across = across + math.abs(2 * a.x + a.width - 2 * b.x - b.width) / 2
+    down = down + math.abs(2 * a.y + a.height - 2 * b.y - b.height) / 2
+  end
+  return across / root.width / (rows + 1), down / root.height / (columns + 1)
 end
 
 ---The spacing of a level where links are. The room for the labels is that of the links between blocks side by side,
@@ -216,6 +260,11 @@ function Layout:spacing_of(level)
     if label and level.high and not beside then
       down = math.max(down, label.height + 2)
     end
+  end
+  if level.lanes then
+    local tracks_down, tracks_across = self:tracks()
+    down = math.max(down, math.ceil(level.lanes * tracks_down))
+    across = math.max(across, math.ceil(level.lanes * tracks_across))
   end
   return { across = across, down = down, pad_across = spacing.pad_across, pad_down = spacing.pad_down }
 end
@@ -383,7 +432,7 @@ local function ports_of(item, taken, head)
     ports[#ports + 1] = { x = x + dx, y = y + dy, way = way, cost = cost }
   end
   for x = item.x + shape.across, right - shape.across do
-    if head or not item.title or x < item.x + 2 or x > item.x + item.label_width + 3 then
+    if head or not item.title or x > item.x + item.label_width + 3 then
       add(x, item.y, block_router.UP, math.abs(x - middle_x))
     end
     add(x, bottom, block_router.DOWN, math.abs(x - middle_x))
@@ -460,9 +509,10 @@ end
 ---the run above or below it. The router looks for the shortest path, which has no run as long as that.
 ---@param routing mermaid_text.block.Routing
 ---@param edge mermaid_text.block.Edge
----@param ports mermaid_text.router.Port[]
+---@param starts mermaid_text.router.Port[]
+---@param goals mermaid_text.router.Port[]
 ---@return mermaid_text.router.Path|nil
-function Layout:find_loop(routing, edge, ports)
+function Layout:find_loop(routing, edge, starts, goals)
   local item, label = self.items[edge.from], self.labels[edge]
   -- The rows of the label over and under its line.
   local over = math.floor((label.height - 1) / 2)
@@ -471,32 +521,52 @@ function Layout:find_loop(routing, edge, ports)
   local reach = (edge.head or edge.tail) and 2 or 1
   ---@type mermaid_text.router.Path|nil
   local best
-  for _, side in ipairs({ block_router.RIGHT, block_router.LEFT }) do
-    for _, level in ipairs({ block_router.DOWN, block_router.UP }) do
-      local outward = side == block_router.RIGHT and 1 or -1
-      local corner_x = (side == block_router.RIGHT and item.x + item.width - 1 or item.x) + outward * reach
-      -- Where the run of the label starts, when the block is wide enough for it.
-      local ideal = corner_x - outward * (label.width + 5)
-      ---@type mermaid_text.router.Port|nil, mermaid_text.router.Port|nil
-      local beside, along
-      for _, port in ipairs(ports) do
-        if port.way == side and (not beside or port.cost < beside.cost) then
-          beside = port
-        elseif port.way == level and (not along or math.abs(port.x - ideal) < math.abs(along.x - ideal)) then
-          along = port
-        end
+  ---@param side mermaid_text.router.Way the side of one end, to the left or right
+  ---@param level mermaid_text.router.Way the side of the other end, up or down
+  ---@param reversed boolean whether the link starts above or below the block
+  local function try(side, level, reversed)
+    local outward = side == block_router.RIGHT and 1 or -1
+    local corner_x = (side == block_router.RIGHT and item.x + item.width - 1 or item.x) + outward * reach
+    -- Where the run of the label starts, when the block is wide enough for it.
+    local ideal = corner_x - outward * (label.width + 5)
+    ---@type mermaid_text.router.Port|nil
+    local beside
+    for _, port in ipairs(reversed and goals or starts) do
+      if port.way == side and (not beside or port.cost < beside.cost) then
+        beside = port
       end
-      if beside and along then
-        local far_x = along.x + outward * (label.width + 5)
-        corner_x = outward > 0 and math.max(corner_x, far_x) or math.min(corner_x, far_x)
-        local down = level == block_router.DOWN and 1 or -1
-        local corner_y = along.y + down * math.max(reach - 1, down > 0 and over or under)
-        local far, near = { x = corner_x, y = corner_y }, { x = along.x, y = corner_y }
-        local path = block_router.path({ beside, { x = corner_x, y = beside.y }, far, near, along })
-        if routing.router:is_clear(path) and (not best or path.cost < best.cost) then
+    end
+    local ports = util.filter(reversed and starts or goals, function(port)
+      return port.way == level
+    end)
+    table.sort(ports, function(a, b)
+      local near, far = math.abs(a.x - ideal), math.abs(b.x - ideal)
+      return near < far or (near == far and a.x < b.x)
+    end)
+    for _, along in ipairs(beside and ports or {}) do
+      ---@cast beside mermaid_text.router.Port
+      local far_x = along.x + outward * (label.width + 5)
+      local turn_x = outward > 0 and math.max(corner_x, far_x) or math.min(corner_x, far_x)
+      local down = level == block_router.DOWN and 1 or -1
+      local turn_y = along.y + down * math.max(reach - 1, down > 0 and over or under)
+      local first, last = beside, along
+      local turns = { { x = turn_x, y = beside.y }, { x = turn_x, y = turn_y }, { x = along.x, y = turn_y } }
+      if reversed then
+        first, last, turns = along, beside, { turns[3], turns[2], turns[1] }
+      end
+      local path = block_router.path({ first, turns[1], turns[2], turns[3], last })
+      if routing.router:is_clear(path) then
+        if not best or path.cost < best.cost then
           best = path
         end
+        return
       end
+    end
+  end
+  for _, reversed in ipairs({ false, true }) do
+    for _, side in ipairs({ block_router.RIGHT, block_router.LEFT }) do
+      try(side, block_router.DOWN, reversed)
+      try(side, block_router.UP, reversed)
     end
   end
   return best
@@ -525,14 +595,16 @@ function Layout:find_path(routing, edge, is_open)
     tail = edge.tail ~= nil,
     free = free,
     closed = { [edge.from] = true, [edge.to] = true },
-    rough = self.level.grow > 0,
+    rough = self.level.grow == 0 and 0 or #self.diagram.edges > CROWD and 3 or 1,
   }
   if from ~= to then
     return routing.router:find(request)
   elseif self.labels[edge] then
-    return self:find_loop(routing, edge, starts)
+    return self:find_loop(routing, edge, starts, goals)
   end
-  -- A link from a block to itself goes around a corner of it.
+  -- A link from a block to itself goes around a corner of it. One that has to go further around is not worth the
+  -- search, which looks at the whole board when the block is closed in.
+  request.most = LOOP_COST * (from.width + from.height + LOOP_REACH)
   ---@type mermaid_text.router.Path|nil
   local best
   for _, way in ipairs({ block_router.RIGHT, block_router.DOWN, block_router.LEFT, block_router.UP }) do
@@ -560,6 +632,16 @@ local function take_port(routing, block, port)
   routing.taken[block][x .. "," .. y] = true
 end
 
+---Take a link that has a path.
+---@param routing mermaid_text.block.Routing
+---@param route mermaid_text.block.Route
+local function take_route(routing, route)
+  routing.router:take(route.path, route.place)
+  take_port(routing, route.edge.from, route.path.start)
+  take_port(routing, route.edge.to, route.path.goal)
+  routing.routes[#routing.routes + 1] = route
+end
+
 ---Route `edge`, and take the cells of its path.
 ---@param routing mermaid_text.block.Routing
 ---@param edge mermaid_text.block.Edge
@@ -585,10 +667,7 @@ function Layout:route(routing, edge)
     end
     local place = label and routing.router:place(path, label.width, label.height, edge.head ~= nil, edge.tail ~= nil)
     if place or not label then
-      routing.router:take(path, place)
-      take_port(routing, edge.from, path.start)
-      take_port(routing, edge.to, path.goal)
-      routing.routes[#routing.routes + 1] = { edge = edge, path = path, place = place }
+      take_route(routing, { edge = edge, path = path, place = place })
       return true
     end
     closed[#closed + 1] = { port = path.start, distance = 2 ^ (try - 1) }
@@ -597,13 +676,10 @@ function Layout:route(routing, edge)
   return false
 end
 
----Lay the diagram out with the room of its level, and route its links in the order of `edges`.
----@param edges mermaid_text.block.Edge[] the ones to route first; the others follow, the nearest blocks first
----@param steps integer how many cells the searches may look at
----@return mermaid_text.block.Attempt|nil
+---Give every block its size and place with the room of the level, and a margin around them for the links.
+---@return { width: integer, height: integer }|nil board with the margin
 ---@return mermaid_text.Error|nil err when the grid is too large
-function Layout:attempt(edges, steps)
-  self.items, self.order = {}, {}
+function Layout:arrange_all()
   ---@type mermaid_text.block.Item
   local root = {
     block = self.diagram.root,
@@ -625,16 +701,83 @@ function Layout:attempt(edges, steps)
   for _, label in pairs(self.labels) do
     margin_x, margin_y = math.max(margin_x, margin + label.width), math.max(margin_y, margin + label.height)
   end
+  self.items, self.order = {}, {}
   self:place(root, margin_x, margin_y, root.width, root.height)
-  if #self.diagram.edges == 0 then
-    return { routes = {}, steps = steps }
+  return { width = root.width + 2 * margin_x, height = root.height + 2 * margin_y }
+end
+
+---Whether a line of `route` ends at `item`, or comes within `reach` cells of it.
+---@param route mermaid_text.block.Route
+---@param item mermaid_text.block.Item
+---@param reach integer
+---@return boolean
+local function is_near(route, item, reach)
+  local left, right = item.x - reach, item.x + item.width - 1 + reach
+  local top, bottom = item.y - reach, item.y + item.height - 1 + reach
+  for _, cell in ipairs(route.path.cells) do
+    if cell.x >= left and cell.x <= right and cell.y >= top and cell.y <= bottom then
+      return true
+    end
   end
+  return false
+end
+
+---Lay the diagram out with the room of its level, and route its links, the ones between near blocks first. A link
+---that has no room goes before those that are in its way, which are routed again: first only the ones close to its
+---blocks, then, each time it is stuck again, more of them.
+---@param steps integer how many cells the searches may look at
+---@return mermaid_text.block.Attempt|nil
+---@return mermaid_text.Error|nil err when the grid is too large
+function Layout:attempt(steps)
+  local board, err = self:arrange_all()
+  if not board then
+    return nil, err
+  end
+  ---@type table<mermaid_text.block.Edge, integer>
+  local failures = {}
+  ---@type table<mermaid_text.block.Edge, boolean>
+  local was_first = {}
+  local left = RETRIES
+  local waiting = self:sorted()
   ---@type mermaid_text.block.Routing
-  local routing =
-    { router = self:board(root.width + 2 * margin_x, root.height + 2 * margin_y, steps), taken = {}, routes = {} }
-  for _, edge in ipairs(self:sorted(edges)) do
-    if not self:route(routing, edge) then
-      return { routes = routing.routes, steps = routing.router:steps_left(), stuck = edge }
+  local routing = { router = self:board(board.width, board.height, steps), taken = {}, routes = {} }
+  local index = 1
+  while waiting[index] do
+    local edge = waiting[index]
+    if self:route(routing, edge) then
+      index = index + 1
+    else
+      steps, left = routing.router:steps_left(), left - 1
+      failures[edge] = (failures[edge] or 0) + 1
+      if left < 0 or steps <= 0 or #routing.routes == 0 then
+        return { steps = steps, stuck = edge }
+      end
+      local reach = 2 ^ failures[edge]
+      local from, to = self.items[edge.from], self.items[edge.to]
+      local again, kept = { edge }, {}
+      for _, route in ipairs(routing.routes) do
+        if is_near(route, from, reach) or is_near(route, to, reach) then
+          again[#again + 1] = route.edge
+        else
+          kept[#kept + 1] = route
+        end
+      end
+      if #kept == 0 then
+        -- All of them are in the way. More room helps sooner than another order when they are many, or when this link
+        -- was the first of all before.
+        if was_first[edge] or #routing.routes > MANY then
+          return { steps = steps, stuck = edge }
+        end
+        was_first[edge] = true
+      end
+      for next_index = index + 1, #waiting do
+        again[#again + 1] = waiting[next_index]
+      end
+      waiting, index = again, 1
+      routing = { router = self:board(board.width, board.height, steps), taken = {}, routes = {} }
+      for _, route in ipairs(kept) do
+        take_route(routing, route)
+      end
     end
   end
   return { routes = routing.routes, steps = routing.router:steps_left() }
@@ -642,7 +785,7 @@ end
 
 ---What came of a try to lay the diagram out.
 ---@class mermaid_text.block.Attempt
----@field routes mermaid_text.block.Route[] of the links up to the first that has no room
+---@field routes? mermaid_text.block.Route[] nil when a link has no room
 ---@field steps integer what is left of the steps
 ---@field stuck? mermaid_text.block.Edge the link that has no path, or no place for its label
 
@@ -658,38 +801,36 @@ function Layout:solve()
   local stuck
   ---@type table<string, boolean>
   local tried = {}
+  local busy = false
+  if #edges > MANY and self:arrange_all() then
+    busy = math.max(self:tracks()) > BUSY
+  end
   for _, level in ipairs(LEVELS) do
     local spacing = self:spacing_of(level)
     self.level, self.spacing = level, spacing
     -- A level that only makes room for labels may have the same as one before it.
     local detours = level.detours and next(self.labels) ~= nil
     local key = ("%d,%d,%d,%s"):format(spacing.across, spacing.down, level.grow, tostring(detours or false))
-    -- With many links, paths soon run out for the others: more room comes first.
-    local crowded = level.detours and level.grow == 0 and #edges > MANY
+    local crowded = level.grow == 0 and (busy or (level.detours and #edges > MANY))
     local useful = not tried[key] and not crowded
     tried[key] = true
-    ---@type mermaid_text.block.Edge[]
-    local first = {}
-    for _ = 1, useful and TRIES or 0 do
-      local attempt, err = self:attempt(first, steps)
+    if useful then
+      local attempt, err = self:attempt(steps)
       if not attempt then
         size_err = err
-        break
-      elseif not attempt.stuck then
+      elseif attempt.routes then
         return attempt.routes
+      else
+        steps, stuck = attempt.steps, attempt.stuck
       end
-      steps, stuck = attempt.steps, attempt.stuck
-      -- Another order helps when only the last links have no room, and not a link that was the first already.
-      if #edges - #attempt.routes > MANY or util.contains(first, stuck) then
-        break
-      end
-      table.insert(first, 1, stuck)
     end
     if #edges == 0 or steps <= 0 then
       break
     end
   end
-  if size_err and (steps > 0 or not stuck) then
+  if steps <= 0 then
+    return nil, errors.too_large(("too large to draw (gave up on the paths of %d links)"):format(#edges))
+  elseif size_err then
     return nil, size_err
   end
   ---@cast stuck mermaid_text.block.Edge
@@ -707,20 +848,16 @@ function Layout:no_path(edge)
   return errors.at_line(errors.unsupported(message), edge.lnum)
 end
 
----The edges in the order they are routed: `first`, then the others, those between near blocks before those
----between far ones, which have more ways to go.
----@param first mermaid_text.block.Edge[]
+---The edges in the order they are routed: those between near blocks before those between far ones, which have more
+---ways to go, and at last those from a block to itself, which need no place in particular.
 ---@return mermaid_text.block.Edge[]
-function Layout:sorted(first)
+function Layout:sorted()
   local ranks, sorted = {}, util.copy(self.diagram.edges)
   for index, edge in ipairs(sorted) do
     local a, b = self.items[edge.from], self.items[edge.to]
     local across = math.max(a.x - b.x - b.width, b.x - a.x - a.width, 0)
     local down = math.max(a.y - b.y - b.height, b.y - a.y - a.height, 0)
-    ranks[edge] = { across + 2 * down, index }
-  end
-  for index, edge in ipairs(first) do
-    ranks[edge] = { -1, index }
+    ranks[edge] = { edge.from == edge.to and math.huge or across + 2 * down, index }
   end
   table.sort(sorted, function(a, b)
     if ranks[a][1] ~= ranks[b][1] then
@@ -904,6 +1041,7 @@ function M.draw(diagram, measure, limits, title_rows)
     level = LEVELS[1],
     spacing = LEVELS[1].spacing,
     linked = {},
+    looped = {},
     degrees = {},
     labels = {},
     items = {},
@@ -915,6 +1053,9 @@ function M.draw(diagram, measure, limits, title_rows)
       for frame in pairs(frames_around(block)) do
         layout.linked[frame] = true
       end
+    end
+    if edge.from == edge.to then
+      layout.looped[edge.from] = true
     end
     if edge.label then
       layout.labels[edge] = { width = text_width(measure, edge.label), height = #edge.label }
