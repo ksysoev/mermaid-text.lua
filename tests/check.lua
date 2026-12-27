@@ -603,6 +603,79 @@ local function edges_problem(canvas, boxes, frames, expected)
   return nil
 end
 
+-- What is wrong with the inside of `box`, drawn for `node`, which has a label only, or nil.
+local function label_problem(canvas, node, box, area)
+  local inside = {}
+  for y = area[2], area[4] do
+    local row = {}
+    for x = area[1], area[3] do
+      row[#row + 1] = canvas:get(x, y) or " "
+    end
+    inside[#inside + 1] = vim.trim(table.concat(row))
+  end
+  if vim.trim(table.concat(inside, "\n")) ~= table.concat(node.label, "\n") then
+    return ("the label of %s is not in its box"):format(box.id)
+  end
+  return nil
+end
+
+-- What is wrong with the inside of `box`, drawn for `node`, which has compartments, or nil: the title,
+-- the rules and the rows of its sections are not in their places, or not of their kind. The columns of a
+-- row are read as words with spaces between them, and a rule as "-".
+local function sections_problem(canvas, node, box, area)
+  local expected = {}
+  for _, line in ipairs(node.label) do
+    expected[#expected + 1] = "node " .. line
+  end
+  for _, section in ipairs(node.sections) do
+    if #section.rows > 0 or section.keep_empty then
+      expected[#expected + 1] = "-"
+      for _, row in ipairs(section.rows) do
+        expected[#expected + 1] = vim.trim((("text " .. table.concat(row, " ")):gsub("%s+", " ")))
+      end
+      if #section.rows == 0 then
+        expected[#expected + 1] = ""
+      end
+    end
+  end
+  local straight = not vim.tbl_contains({ "stadium", "circle", "rhombus", "hexagon" }, node.shape)
+  local drawn = {}
+  for y = area[2], area[4] do
+    local glyphs, kinds, ruled = {}, {}, true
+    for x = area[1], area[3] do
+      local glyph, kind = canvas:get(x, y)
+      glyphs[#glyphs + 1] = glyph or " "
+      kinds[kind or "blank"] = true
+      ruled = ruled and glyph == "─" and kind == "node"
+    end
+    if ruled then
+      if
+        straight
+        and not (connects(canvas:get(box.x, y), "right") and connects(canvas:get(box.x + box.width - 1, y), "left"))
+      then
+        return ("a rule of %s does not join its border"):format(box.id)
+      end
+      drawn[#drawn + 1] = "-"
+    else
+      kinds.blank = nil
+      local names = vim.tbl_keys(kinds)
+      local text = table.concat(names, "+") .. " " .. vim.trim((table.concat(glyphs):gsub("%s+", " ")))
+      drawn[#drawn + 1] = vim.trim(text)
+    end
+  end
+  -- The rows a box has to spare: after the last section, or around a title alone.
+  while #expected == #node.label and drawn[1] == "" do
+    table.remove(drawn, 1)
+  end
+  while #drawn > #expected and drawn[#drawn] == "" do
+    drawn[#drawn] = nil
+  end
+  if not vim.deep_equal(drawn, expected) then
+    return ("%s holds %s, not %s"):format(box.id, vim.inspect(drawn), vim.inspect(expected))
+  end
+  return nil
+end
+
 -- What is wrong with the drawing of `graph`, or nil: two boxes that overlap, a box whose border
 -- is broken, not of its shape, or that has a line through it, a label outside its box, a row
 -- wider than the width the canvas reports, text outside the boxes other than the labels of the
@@ -636,7 +709,7 @@ function M.problem(graph)
           return ("the border of %s is broken"):format(box.id)
         elseif part == "blank" and kind ~= nil then
           return ("the corner of %s is not blank"):format(box.id)
-        elseif part == "inside" and kind ~= nil and kind ~= "text" then
+        elseif part == "inside" and kind ~= nil and kind ~= "text" and not (node.sections and kind == "node") then
           return ("a line runs through %s"):format(box.id)
         end
       end
@@ -645,17 +718,10 @@ function M.problem(graph)
     if canvas:get(box.x + corner[2], box.y) ~= corner[1] then
       return ("%s is not drawn as a %s"):format(box.id, node.shape)
     end
-    local inside = {}
-    for y = area[2], area[4] do
-      local row = {}
-      for x = area[1], area[3] do
-        row[#row + 1] = canvas:get(x, y) or " "
-      end
-      inside[#inside + 1] = vim.trim(table.concat(row))
-    end
-    local label = table.concat(node.label, "\n")
-    if vim.trim(table.concat(inside, "\n")) ~= label then
-      return ("the label of %s is not in its box"):format(box.id)
+    local content_problem = node.sections and sections_problem or label_problem
+    local content_err = content_problem(canvas, node, box, area)
+    if content_err then
+      return content_err
     end
   end
   for _, line in ipairs(drawn:lines()) do

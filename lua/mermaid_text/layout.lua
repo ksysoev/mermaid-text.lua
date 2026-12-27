@@ -21,6 +21,9 @@
 --- keeps room around it as for a box, so a label is never on a box, another label or a line of
 --- another edge.
 ---
+--- A node may have compartments: rows of text under its label, each section of them below a rule that
+--- joins the border. They are what is in the box, and count for nothing else than its size.
+---
 --- An edge from a node to itself (a self-loop) takes no part in the ranks. It leaves its box and comes
 --- back on the side at the end of the cross axis (the right one top-down, the bottom one left to
 --- right), which no other edge uses. The box is long enough for the loop's two ends, and its place in
@@ -59,6 +62,7 @@ local M = {}
 ---@class mermaid_text.layout.Vertex
 ---@field id integer its index in the list of vertices
 ---@field node? mermaid_text.Node nil for a point of a long edge
+---@field sections? mermaid_text.layout.Section[] the compartments of a node that are drawn; nil for a node without any
 ---@field line? mermaid_text.Line the line of the edge a point is on
 ---@field label? string[] the lines of the label a point holds
 ---@field label_m? integer where the label's text starts on the main axis
@@ -77,6 +81,12 @@ local M = {}
 ---@field border? mermaid_text.layout.Cluster the cluster a border item is a side of
 ---@field side? "left"|"right" the side of its cluster's block a border item is on
 ---@field cut? boolean a point inside the frame a line is cut short at, which is not drawn (see split_edges())
+
+---A compartment of a node as it is drawn, below its rule.
+---@class mermaid_text.layout.Section
+---@field rows string[][] the cells of each row
+---@field columns integer[] where each column starts, from the start of the rows
+---@field height integer its rows on the canvas, without the rule
 
 ---An edge from a node to itself. Its ends are on the side of the box at the end of the cross axis.
 ---@class mermaid_text.layout.Loop
@@ -201,6 +211,8 @@ local ALIGN_ROUNDS_PER_FRAME = 4
 local FRAME_PAD = 1
 -- The blank cells between two self-loops of a box, along its side.
 local LOOP_GAP = 1
+-- The blank cells between two columns of a compartment.
+local COLUMN_GAP = 2
 
 ---What a shape adds to a box: cells across and down for its extra lines, and how far from the
 ---ends of a side a port must stay, on the top and bottom sides and on the left and right ones,
@@ -1212,8 +1224,48 @@ local function size_loops(vertex, metrics, measure)
   end
 end
 
----Give every vertex its size and its ports their place. A box is its label with a space on
----either side and a border, and the extra lines of its shape; it grows when its ports need more
+---The compartments of `node` that are drawn: those with rows, and the empty ones to be kept. A column
+---without any text takes no room.
+---@param node mermaid_text.Node
+---@param measure mermaid_text.Measure
+---@return mermaid_text.layout.Section[]|nil sections nil for a node without compartments
+---@return integer width the cells of the widest row
+---@return integer height the rows of all of them, their rules included
+local function size_sections(node, measure)
+  if not node.sections then
+    return nil, 0, 0
+  end
+  ---@type mermaid_text.layout.Section[]
+  local sections = {}
+  local width, height = 0, 0
+  for _, section in ipairs(node.sections) do
+    if #section.rows > 0 or section.keep_empty then
+      ---@type integer[]
+      local widths = {}
+      for _, row in ipairs(section.rows) do
+        for index, cell in ipairs(row) do
+          widths[index] = math.max(widths[index] or 0, measure.width(cell))
+        end
+      end
+      ---@type integer[]
+      local columns = {}
+      local used = 0
+      for index, column_width in ipairs(widths) do
+        local gap = (used > 0 and column_width > 0) and COLUMN_GAP or 0
+        columns[index] = used + gap
+        used = used + gap + column_width
+      end
+      local rows = math.max(#section.rows, 1)
+      sections[#sections + 1] = { rows = section.rows, columns = columns, height = rows }
+      width = math.max(width, used)
+      height = height + 1 + rows
+    end
+  end
+  return sections, width, height
+end
+
+---Give every vertex its size and its ports their place. A box is its label, and its compartments
+---under it, with a space on either side and a border, and the extra lines of its shape; it grows when its ports need more
 ---room than that, or its self-loops do, whose room comes after the box. The label of an edge is its
 ---text with a space on either side, the line passing through its middle.
 ---@param vertices mermaid_text.layout.Vertex[]
@@ -1224,12 +1276,13 @@ local function size_vertices(vertices, metrics, measure)
     local count = math.max(#vertex.up, #vertex.down)
     if vertex.node then
       local shape = SHAPES[vertex.node.shape] or SHAPES.rect
-      local width = 0
+      local sections, width, sections_height = size_sections(vertex.node, measure)
+      vertex.sections = sections
       for _, line in ipairs(vertex.node.label) do
         width = math.max(width, measure.width(line))
       end
       width = width + 4 + shape.width
-      local height = #vertex.node.label + 2 + shape.height
+      local height = #vertex.node.label + sections_height + 2 + shape.height
       vertex.csize = metrics.horizontal and height or width
       vertex.msize = metrics.horizontal and width or height
       -- No port on a corner, or on a part of the border that is no straight line.
@@ -2242,7 +2295,9 @@ function Pen:arrow(m, c, upward, head)
   self.canvas:arrow(x, y, ARROWS[self.direction][upward and 2 or 1], head)
 end
 
----Draw the box of `vertex` with its label, each line in the middle of the room its shape leaves.
+---Draw the box of `vertex` with its label, each line in the middle of the room its shape leaves, and
+---its compartments under the label. The rows a box with compartments has to spare are at its end, in the
+---last one.
 ---@param vertex mermaid_text.layout.Vertex
 ---@return mermaid_text.layout.Box
 function Pen:box(vertex)
@@ -2256,11 +2311,24 @@ function Pen:box(vertex)
   -- The extra lines of a shape are on its top and on its sides.
   local inner_x, inner_y = x + 1 + math.floor(extra.width / 2), y + 1 + extra.height
   local inner_width, inner_height = width - 2 - extra.width, height - 2 - extra.height
-  local label = vertex.node.label
-  local top = inner_y + math.floor((inner_height - #label) / 2)
+  local label, sections = vertex.node.label, vertex.sections or {}
+  local label_height = #sections > 0 and #label or inner_height
+  local top = inner_y + math.floor((label_height - #label) / 2)
   for index, line in ipairs(label) do
     local left = inner_x + math.floor((inner_width - self.measure.width(line)) / 2)
-    self.canvas:text(left, top + index - 1, line, "text")
+    -- The label of a node with compartments is their title, told apart from the rows.
+    self.canvas:text(left, top + index - 1, line, vertex.sections and "node" or "text")
+  end
+  local rule = inner_y + label_height
+  for _, section in ipairs(sections) do
+    -- From border to border, which it joins where they are straight lines.
+    self.canvas:line(x, rule, x + width - 1, rule, "node")
+    for index, row in ipairs(section.rows) do
+      for column_index, cell in ipairs(row) do
+        self.canvas:text(inner_x + 1 + section.columns[column_index], rule + index, cell, "text")
+      end
+    end
+    rule = rule + 1 + section.height
   end
   return { id = vertex.node.id, x = x, y = y, width = width, height = height }
 end
