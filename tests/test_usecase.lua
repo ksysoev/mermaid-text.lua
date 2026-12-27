@@ -86,6 +86,64 @@ T["parse()"]["keeps %% in single quotes"] = function()
   eq(graph.edges[1].label, { "x -- 5 %% y" })
 end
 
+T["parse()"]["reads the entity codes in a name as Mermaid does"] = function()
+  local graph =
+    parse('actor User\n"Refund #40;all#41;"\nUser --> Refund____40__all___41__\n"#quot;"\nUser --> __quot__')
+  eq(nodes(graph), {
+    { "User", "actor", "User" },
+    { "Refund____40__all___41__", "stadium", "Refund (all)" },
+    { "__quot__", "stadium", '"' },
+  })
+end
+
+T["parse()"]["skips a comment after a statement"] = function()
+  -- What would open or close a text is none in a comment.
+  for _, comment in ipairs({ "%% c", "%% a -- b", "%% x | y", "%% it's", '%% "(', "%% x } %% y", "\194\160%% c", "%%" }) do
+    local plain = {
+      "usecase",
+      "direction TB",
+      "actor A, B",
+      "systemBoundary S[Shop]",
+      "C(See) <<Role>>",
+      "end",
+      "A --> C",
+      "A --|> B",
+      "C -- go --> D",
+      "C ..> : include D",
+      "note for A Save now",
+      "note for C 'x'",
+      "class A hot",
+      "style A fill:#f96",
+      "classDef hot fill:#f96",
+      'click A "x"',
+      "D@{ business: true }",
+      "actor E@{",
+      "icon: 'x',",
+      "}",
+    }
+    local commented = {}
+    for index, line in ipairs(plain) do
+      commented[index] = line .. " " .. comment
+    end
+    local graph, err = usecase.parse(assert(read(table.concat(commented, "\n"), neovim)).lines, neovim)
+    eq(err, nil)
+    eq(graph, usecase.parse(plain, neovim))
+  end
+end
+
+T["parse()"]["keeps %% in labels, quotes and stereotypes"] = function()
+  local graph = parse(
+    "A(50 %% off) <<5 %% x>> %% c\nB <<Bob's>> %% it's\nactor C@{ icon: 'x } %% y' }\nA -- 5 %% y --> B\nnote for A 100%% now %% c"
+  )
+  eq(nodes(graph), {
+    { "A", "stadium", "«5 %% x»/50 %% off" },
+    { "B", "stadium", "«Bob's»/B" },
+    { "C", "actor", "C" },
+  })
+  eq(graph.edges[1].label, { "5 %% y" })
+  eq(graph:node("A").notes, { { side = "right", text = { "100%% now" } } })
+end
+
 T["parse()"]["compares stereotypes without the white space around them"] = function()
   eq(nodes(parse("A <<Core>>\nA << Core >>")), { { "A", "stadium", "«Core»/A" } })
 end
@@ -258,6 +316,9 @@ local SYNTAX = {
   { "A <<>>", 'line 2: cannot parse "A <<>>"' },
   { "A:::", 'line 2: cannot parse "A:::"' },
   { "A(b)@{\ntype: x", "line 2: metadata is not closed" },
+  { "A(b)@{ type: x %% }", "line 2: metadata is not closed" },
+  { "A@{ icon: it's }\nB --> C@{ business: true }", "line 2: a quote in metadata is not closed" },
+  { 'A(b)@{\nicon: "x\n}"', "line 3: a quote in metadata is not closed" },
   { "end", 'line 2: cannot parse "end"' },
   { "json A", 'line 2: cannot parse "json A"' },
   { "classDef", 'line 2: cannot parse "classDef"' },
@@ -460,6 +521,61 @@ Bob --> A]],
  ╭───╮
  ( A )
  ╰───╯
+]],
+  },
+  {
+    "draws no line between an actor and its self-loop for two notes",
+    [[
+direction TB
+actor Customer
+Customer --> Customer
+note for Customer one
+note for Customer two]],
+    [[
+           │
+     ○     ├──┐  ┌─────┐  ┌─────┐
+    ─┼─    │  │  │ one │┄┄│ two │
+    ╱ ╲    │◄─┘  └─────┘  └─────┘
+  Customer │
+           │
+]],
+  },
+  {
+    "ends no line at a blank line of a label",
+    [[
+actor A("Customer<br>")
+X --> A
+X --o A
+X --x A
+X -- A
+X -- hi --> A]],
+    [[
+      ┌────────┐
+╭───╮ │        │
+(   )─┘┌──────┐└►│    ○
+(   )──┘      └─○│   ─┼─
+( X )───────────×│   ╱ ╲
+(   )──┐      ┌──┤ Customer
+(   )─┐└──────┘┌►│
+╰───╯ │        │
+      └── hi ──┘
+]],
+  },
+  {
+    "joins a note to a label with a blank line",
+    [[
+actor A("Customer<br>")
+note for A hi]],
+    [[
+     ○
+    ─┼─
+    ╱ ╲
+  Customer
+     ┆
+     ┆
+   ┌────┐
+   │ hi │
+   └────┘
 ]],
   },
   {

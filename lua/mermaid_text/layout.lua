@@ -73,6 +73,7 @@ end
 
 local Canvas = require("mermaid_text.canvas")
 local Graph = require("mermaid_text.graph")
+local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
 
@@ -1611,6 +1612,13 @@ local function label_cells(box_width, width)
   return first, first + math.max(width, 1) - 1
 end
 
+---Whether nothing is to be seen of a label line.
+---@param line string
+---@return boolean
+local function is_blank(line)
+  return Text.trim(line) == ""
+end
+
 ---Find the sides of the actor `vertex` that have a border, once its box has its size along the cross axis, and give
 ---the box a row for each of those above and below it. The one below the self-loops, left to right, it has already.
 ---@param vertex mermaid_text.layout.Vertex
@@ -1620,27 +1628,28 @@ end
 local function size_actor(vertex, metrics, measure, direction)
   local label = vertex.node.label
   local beside = vertex.loops ~= nil
-  -- The places on a side where a line comes to the figure or the label.
+  -- Whether a line at `place` on a side comes to the figure or the label.
   ---@param side "up"|"down"
-  ---@return integer first
-  ---@return integer last
-  local function reached(side)
+  ---@param place integer
+  ---@return boolean
+  local function reaches(side, place)
     if metrics.horizontal then
-      local last = vertex.csize - 1 - (beside and 1 or 0)
-      return last - FIGURE_SIZE - #label + 1, last
+      local row = place - (vertex.csize - (beside and 1 or 0) - FIGURE_SIZE - #label)
+      local line = label[row - FIGURE_SIZE + 1]
+      return row >= 0 and (row < FIGURE_SIZE or line ~= nil and not is_blank(line))
     elseif (side == "up") == (direction == "TB") then
       -- The head.
-      local middle = math.floor((vertex.csize - 1) / 2)
-      return middle, middle
+      return place == math.floor((vertex.csize - 1) / 2)
     end
-    return label_cells(vertex.csize, measure.width(label[#label]))
+    local line = label[#label]
+    local first, last = label_cells(vertex.csize, measure.width(line))
+    return not is_blank(line) and place >= first and place <= last
   end
   ---@param side "up"|"down"
   ---@return boolean
   local function missed(side)
-    local first, last = reached(side)
     for index, place in ipairs(port_places(vertex.csize, vertex[side], side, metrics)) do
-      if not vertex[side][index].clip and (place < first or place > last) then
+      if not vertex[side][index].clip and not reaches(side, place) then
         return true
       end
     end
@@ -3033,12 +3042,29 @@ function Pen:actor_notes(vertex, rows)
   if self.direction == "BT" then
     middle = rows.y + math.ceil((rows.bottom - rows.y) / 2)
   end
+  local label, label_bottom = vertex.node.label, rows.bottom
+  for index = #label, 1, -1 do
+    if not is_blank(label[index]) then
+      break
+    end
+    label_bottom = label_bottom - 1
+  end
+  -- Only the first note of a side is beside the actor.
+  ---@type table<string, boolean>
+  local seen = {}
   for _, note in ipairs(vertex.notes or {}) do
-    if horizontal and note.side == "left" then
+    local joined = note.joined and not seen[note.side]
+    seen[note.side] = true
+    if joined and horizontal and note.side == "left" then
       self.canvas:line(rows.centre, rows.y, rows.centre, rows.top, "edge", nil, "dotted")
-    elseif not horizontal and note.side == "left" then
+    elseif joined and not horizontal and note.side == "left" then
       self.canvas:line(rows.x, middle, rows.first[middle] - 2, middle, "edge", nil, "dotted")
-    elseif not horizontal and note.joined then
+    elseif joined and horizontal and label_bottom < rows.bottom then
+      -- Up to the last line of the label that is not blank.
+      for row = label_bottom + 1, rows.bottom do
+        self.canvas:text(rows.centre, row, "┆", "edge")
+      end
+    elseif joined and not horizontal then
       self.canvas:line(rows.last[middle] + 2, middle, rows.right, middle, "edge", nil, "dotted")
     end
   end

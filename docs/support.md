@@ -248,6 +248,9 @@ What would change the drawing is an error of the kind `syntax`, as in Mermaid: a
 stereotypes, or of two kinds, an `include` or `extend` with an actor, a generalization between an actor and a use case, a
 relation in or to a boundary, or a boundary in another one.
 
+A `%%` in a label, in quotes or in a stereotype is text (`A <<50 %% off>>`). After a statement it starts a comment, which
+Mermaid takes only on a line of its own.
+
 An actor with more lines on a side than fit at its figure and label, or with a relation to itself, has a border on that
 side, which the lines join.
 

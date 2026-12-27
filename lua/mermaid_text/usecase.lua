@@ -7,6 +7,10 @@
 --- a use case, and two declarations of a name must agree. The direction is left to right unless a `direction` says
 --- otherwise.
 ---
+--- `%%` starts a comment where a statement ends, and in metadata and a note without quotes after white space. In any
+--- other label, in quotes and in a stereotype it is text. Those on a line of their own are not seen here: see
+--- lua/mermaid_text/source.lua.
+---
 --- Styles, classes, metadata and the ids of relations are read and left out. Errors are returned, not thrown.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
@@ -145,11 +149,26 @@ local function take(state, pattern)
   return capture or state.text:sub(first, last)
 end
 
+---Whether the line ends here, but for a comment.
 ---@param state mermaid_text.usecase.State
 ---@return boolean
 local function at_end(state)
   skip_spaces(state)
-  return state.pos > #state.text
+  return state.pos > #state.text or state.text:sub(state.pos, state.pos + 1) == "%%"
+end
+
+---The position of the comment in `text` from `pos` on: of a `%%` at `pos` or after white space.
+---@param text string
+---@param pos integer
+---@return integer|nil
+local function find_comment(text, pos)
+  local found = text:find("%%", pos, true)
+  while found do
+    if found == pos or text:find("^%s", found - 1) or text:sub(found - #Text.NBSP, found - 1) == Text.NBSP then
+      return found
+    end
+    found = text:find("%%", found + 1, true)
+  end
 end
 
 ---Keep the error of a reader, which returns nil after it.
@@ -210,13 +229,18 @@ end
 
 ---Read a label, in quotes or without them.
 ---@param state mermaid_text.usecase.State
+---@param to_end? boolean whether nothing closes the label but the end of the line, or a comment
 ---@return string|nil raw
-local function read_label(state)
+local function read_label(state, to_end)
   local raw = read_quoted(state)
   if raw or state.err then
     return raw
   end
   local after = label_end(state.text, state.pos)
+  local comment = to_end and find_comment(state.text, state.pos)
+  if comment then
+    after = math.min(after, comment)
+  end
   raw = Text.trim(state.text:sub(state.pos, after - 1))
   if raw == "" then
     return nil
@@ -246,8 +270,12 @@ end
 local function read_name(state, square)
   local raw = read_quoted(state)
   if raw then
+    -- Mermaid has replaced the entity codes by then: `#40;` by `ﬂ°°40¶ß`, `#quot;` by `ﬂ°quot¶ß`.
+    local id = raw:gsub("#([%w_]+);", function(code)
+      return (code:find("^%d+$") and "___" or "__") .. code .. "__"
+    end)
     -- As in JavaScript: `_` for each UTF-16 unit that is no word character, so two for a character of four bytes.
-    local id = raw:gsub("[\240-\247][\128-\191]*", "__"):gsub("[\194-\239][\128-\191]*", "_"):gsub("[^%w_]", "_")
+    id = id:gsub("[\240-\247][\128-\191]*", "__"):gsub("[\194-\239][\128-\191]*", "_"):gsub("[^%w_]", "_")
     return { id = id, raw = raw, explicit = false }
   end
   local id = not state.err and read_id(state)
@@ -274,14 +302,20 @@ local function skip_metadata(state)
   end
   local start = state.lnum
   while true do
-    -- What is in quotes closes nothing.
+    -- What is in quotes, or in a comment, closes nothing.
+    local comment = find_comment(state.text, state.pos)
     local found = state.text:match("^[^\"'}]*()", state.pos) --[[@as integer]]
-    local char = state.text:sub(found, found)
+    local char = (not comment or found < comment) and state.text:sub(found, found) or ""
     if char == "}" then
       state.pos = found + 1
       return true
     elseif char ~= "" then
-      state.pos = (state.text:find(char, found + 1, true) or #state.text) + 1
+      local close = state.text:find(char, found + 1, true)
+      if not close then
+        fail_syntax(state, "a quote in metadata is not closed")
+        return nil
+      end
+      state.pos = close + 1
     elseif state.lnum < #state.lines then
       go_to(state, state.lnum + 1)
     else
@@ -529,7 +563,7 @@ end
 ---@return boolean|nil ok
 local function read_note(state)
   local id = take(state, "^for%f[^%w_]") and read_id(state)
-  local raw = id and read_label(state)
+  local raw = id and read_label(state, true)
   if not id or not raw or not at_end(state) then
     return nil
   end
@@ -576,7 +610,8 @@ local function read_statement(state)
     fail(state, errors.not_supported("json tables are", state.lnum))
     return nil
   elseif word == "classDef" or word == "class" or word == "style" then
-    return state.text:find("^%s+[%w_]+.*%S", after) ~= nil or nil
+    local comment = find_comment(state.text, after)
+    return state.text:sub(1, (comment or 0) - 1):find("^%s+[%w_]+.*%S", after) ~= nil or nil
   elseif is_foreign_styling(state) then
     return true
   elseif PLANTUML[word:lower()] then

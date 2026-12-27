@@ -16,7 +16,8 @@
 --- all text, only at the start of a line. In ER and class diagrams only quotes hold text:
 --- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
 --- In a C4 diagram the brackets of a macro hold text too, but not the braces of a boundary.
---- In a use case diagram single quotes hold text as double ones do.
+--- In a use case diagram only comments on a line of their own are taken out: its parser, which knows where a
+--- statement ends and what is a label, a stereotype or metadata, skips those after a statement.
 --- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
 --- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
 
@@ -46,7 +47,6 @@ local M = {}
 ---@type table<string, string>
 local CLOSERS = {
   ['"'] = '"',
-  ["'"] = "'",
   ["`"] = "`",
   ["|"] = "|",
   ["["] = "]",
@@ -76,7 +76,7 @@ local PLACE_WORDS = {
 local STOPS = '["%%;#|%[%({%-=]'
 -- The ones of a place that has its own.
 ---@type table<mermaid_text.source.Place, string>
-local PLACE_STOPS = { classes = '["`%%;#{]', macros = '["%%;#%(]', usecases = "[\"'%%;#|%[%({%-=]" }
+local PLACE_STOPS = { classes = '["`%%;#{]', macros = '["%%;#%(]' }
 -- Those before the text of a statement in a state diagram.
 local STATE_STOPS = '["%%;#:]'
 
@@ -130,7 +130,7 @@ local function after_closed(line, pos, opener)
   local closer = CLOSERS[opener]
   local from = pos + #opener
   local found = line:find(closer, from, true)
-  if opener == '"' or opener == "'" or opener == "`" or (opener == "|" and line:sub(from, from) ~= '"') then
+  if opener == '"' or opener == "`" or (opener == "|" and line:sub(from, from) ~= '"') then
     return found and found + 1
   end
   while found do
@@ -373,10 +373,6 @@ local function find_skipped(line, place)
       if place == "quotes" and char ~= '"' then
         opener = nil
       end
-      if place == "usecases" and opener ~= "'" and line:find("^%s*'", next_pos) then
-        -- The quoted text in brackets or on a line, which may have what closes them in it, is read first.
-        opener = nil
-      end
       if opener and not unclosed[opener] then
         local after = after_closed(line, pos, opener)
         unclosed[opener] = not after
@@ -384,6 +380,27 @@ local function find_skipped(line, place)
       end
     end
     pos = line:find(bare and STATE_STOPS or stops, next_pos)
+  end
+end
+
+---The first thing in `line` of a use case diagram that draws nothing in any type. Only a directive may be anywhere: a
+---comment and a text for screen readers are lines of their own.
+---@param line string
+---@param at_start boolean whether nothing is kept of what was before `line` on its line
+---@return mermaid_text.source.Skipped|nil what
+---@return integer|nil first
+---@return integer|nil after for a directive and a block: the position after its opening part
+local function find_skipped_in_use_cases(line, at_start)
+  if at_start then
+    local start = skip_spaces(line, 1)
+    local what, after = accessibility(line, start)
+    if what then
+      return what, start, after
+    end
+  end
+  local what, first, after = find_skipped_in_note(line)
+  if what == "directive" or at_start then
+    return what, first, after
   end
 end
 
@@ -478,11 +495,18 @@ local function read_line(raw, lines, lnum, place)
   -- What is kept of the line, and what of it is still to be read.
   local kept, rest = "", raw[lnum]
   while true do
-    local what, first, after = find_skipped(rest, place)
+    ---@type mermaid_text.source.Skipped|nil, integer|nil, integer|nil
+    local what, first, after
+    if place == "usecases" then
+      what, first, after = find_skipped_in_use_cases(rest, kept == "")
+    else
+      what, first, after = find_skipped(rest, place)
+    end
     if not what then
       lines[lnum] = kept .. (rest == raw[lnum] and rest or trim_end(rest))
       return lnum
     end
+    local before = kept
     -- No-break spaces are part of a name to a parser that does not know them: none stay before a cut.
     kept = trim_end(kept .. rest:sub(1, first - 1))
     ---@type integer|nil, integer|nil
@@ -500,8 +524,8 @@ local function read_line(raw, lines, lnum, place)
       end
     end
     if not closer then
-      -- Also a directive that nothing closes: it is a comment.
-      lines[lnum] = kept
+      -- Also a directive that nothing closes: it is a comment, or text that the parser of use case diagrams knows.
+      lines[lnum] = (place == "usecases" and kept ~= "") and before .. rest or kept
       return lnum
     end
     if closer > lnum then
