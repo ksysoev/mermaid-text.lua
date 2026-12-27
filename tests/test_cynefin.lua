@@ -438,6 +438,20 @@ T["width"]["leaves a blank cell between a label and a line beside it"] = functio
   end
 end
 
+T["width"]["leaves the start of an arrow on a border, beside the title there"] = function()
+  local sources = {
+    "cynefin\nclear --> confusion\nchaotic --> confusion",
+    'cynefin\ncomplex --> complicated : "Pattern identified"\nclear --> confusion : "x"\nchaotic --> confusion',
+  }
+  for _, source in ipairs(sources) do
+    for width = 36, 130 do
+      local text = table.concat(draw(source, width), "\n")
+      local _, starts = text:gsub("┴", "")
+      eq({ width, starts, text:find(" Clear ", 1, true) ~= nil }, { width, 2, true })
+    end
+  end
+end
+
 T["width"]["is filled by corners of one width"] = function()
   for width = 36, 130 do
     for _, transition in ipairs({ "", "\nclear --> chaotic", '\nclear --> chaotic : "some longer label"' }) do

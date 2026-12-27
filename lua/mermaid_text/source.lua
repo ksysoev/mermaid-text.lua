@@ -588,43 +588,34 @@ local function after_header(text, place)
   return text:match("^[LTB][RBT]%s*:%s*()", start) or start
 end
 
----The first text without quotes in a part of a line of a cynefin diagram: a title, or a text for screen readers. It goes
----on to the end of the line, and may come after the items of a domain.
+---Where the first text in quotes or comment may be in a part of a line of a cynefin diagram that has no quotes before it, or
+---the title or a text for screen readers, which go on to the end of the line. The names of classes and icons are left out:
+---they may have an apostrophe or the word of a title in them.
 ---@param line string
----@param first integer
----@param last integer
----@return integer|nil pos
----@return boolean is_title
-local function find_bare_text(line, first, last)
-  local part = line:sub(first, last)
-  local title = part:match("()title%f[%z%s\194\227]")
-  local pos = part:match("()acc[TD]%l%l%l%l%f[%A]")
-  while pos and pos < (title or math.huge) do
-    if accessibility(line, first + pos - 1) then
-      return first + pos - 1, false
+---@param pos integer
+---@return integer|nil found
+---@return "title"|"accessibility"|nil what nil for a quote or a `%`
+local function find_in_domains(line, pos)
+  while true do
+    local found = line:find("[\"'%%:at]", pos)
+    if not found then
+      return nil
     end
-    pos = part:match("()acc[TD]%l%l%l%l%f[%A]", pos + 1)
-  end
-  return title and first + title - 1, title ~= nil
-end
-
----The first classes and icons in a part of a line of a cynefin diagram. Their names may have an apostrophe or the word of
----a title in them.
----@param line string
----@param first integer
----@param last integer
----@return integer|nil pos
----@return integer|nil after the position after them and the white space there
-local function find_decoration(line, first, last)
-  local part = line:sub(first, last)
-  local pos = part:find("::", 1, true)
-  while pos do
-    local start = first + pos - 1
-    local after = Text.skip_decorations(line, start)
-    if after > start then
-      return start, after
+    local char = line:sub(found, found)
+    pos = found + 1
+    if char == ":" then
+      pos = math.max(pos, (Text.skip_decorations(line, found)))
+    elseif char == "t" then
+      if line:find("^title%f[%z%s\194\227]", found) then
+        return found, "title"
+      end
+    elseif char == "a" then
+      if line:find("^acc[TD]%l%l%l%l%f[%A]", found) and accessibility(line, found) then
+        return found, "accessibility"
+      end
+    else
+      return found
     end
-    pos = part:find("::", pos + 1, true)
   end
 end
 
@@ -660,45 +651,39 @@ local function find_skipped_after_quotes(line, kept, quotes, place)
   end
   local pos = 1
   while true do
-    ---@type integer|nil, integer|nil, integer|nil
-    local found, decoration, after_decoration
+    ---@type integer|nil, string|nil
+    local found, text
     if quotes.open then
       found = line:find(quotes.open == '"' and '["\\]' or "['\\]", pos)
+    elseif place == "domains" and quotes.allowed then
+      found, text = find_in_domains(line, pos)
+      if found and text == "accessibility" then
+        local what, after = accessibility(line, found)
+        return what, found, after
+      elseif found and text == "title" then
+        -- An apostrophe in a title opens nothing.
+        quotes.allowed = false
+        found = line:find("%", found, true)
+      end
     else
       found = line:find(quotes.allowed and "[\"'%%]" or "%%", pos)
-      if place == "domains" and quotes.allowed then
-        local last = (found or #line + 1) - 1
-        decoration, after_decoration = find_decoration(line, pos, last)
-        local text, is_title = find_bare_text(line, pos, decoration and decoration - 1 or last)
-        if text and not is_title then
-          local what, after = accessibility(line, text)
-          return what, text, after
-        elseif text then
-          -- An apostrophe in a title opens nothing.
-          quotes.allowed = false
-          found, after_decoration = line:find("%", text, true), nil
-        end
-      end
     end
-    if after_decoration then
-      pos = after_decoration
-    elseif not found then
+    if not found then
       return nil
-    else
-      local char = line:sub(found, found)
-      pos = found + 1
-      if char == "\\" then
-        pos = found + 2
-      elseif quotes.open then
-        quotes.open = nil
-      elseif char ~= "%" then
-        quotes.open = char
-      elseif line:sub(found + 1, found + 1) == "%" then
-        if line:sub(found + 2, found + 2) == "{" then
-          return "directive", found, found + 3
-        end
-        return "line", found
+    end
+    local char = line:sub(found, found)
+    pos = found + 1
+    if char == "\\" then
+      pos = found + 2
+    elseif quotes.open then
+      quotes.open = nil
+    elseif char ~= "%" then
+      quotes.open = char
+    elseif line:sub(found + 1, found + 1) == "%" then
+      if line:sub(found + 2, found + 2) == "{" then
+        return "directive", found, found + 3
       end
+      return "line", found
     end
   end
 end
@@ -905,7 +890,8 @@ end
 ---@return mermaid_text.Source|nil
 ---@return mermaid_text.Error|nil err
 function M.read(text, measure)
-  local raw = util.split(text, "\n")
+  local given = util.split(text, "\n")
+  local raw = given
   ---@type string[]
   local lines = {}
   ---@type string|nil, string|nil
@@ -964,13 +950,17 @@ function M.read(text, measure)
       for name, words in pairs(PLACE_WORDS) do
         place = M.is_keyword(word, words) and name or place
       end
+      if place == "domains" then
+        -- As the parser reads them: a tag may be on several lines.
+        raw = util.split(Text.quote_attributes(text), "\n")
+      end
     end
     lnum = last + 1
   end
   if not word then
     return nil, errors.syntax("the diagram is empty")
   end
-  return { lines = lines, raw = raw, title = title, word = word, lnum = word_lnum }
+  return { lines = lines, raw = given, title = title, word = word, lnum = word_lnum }
 end
 
 return M

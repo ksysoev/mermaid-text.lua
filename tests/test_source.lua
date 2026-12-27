@@ -69,6 +69,10 @@ T["read()"]["knows the quotes of a cynefin diagram, and that a title has none"] 
     eq(assert(read("cynefin\n" .. case[1])).lines, { "cynefin", case[2] })
     eq(assert(read("cynefin: " .. case[1])).lines, { case[2] == "" and "cynefin:" or "cynefin: " .. case[2] })
   end
+  -- A tag in an item may be on several lines too.
+  local tag = 'clear "<b\ntitle="it\'s">x</b>"'
+  eq(assert(read("cynefin\n" .. tag .. "\n%% c")).lines[4], "")
+  eq(assert(read("cynefin\n" .. tag .. "\n%% c")).raw[3], 'title="it\'s">x</b>"')
   -- An item goes on over the lines below.
   local body = 'complex "a %% b\n%% c\ntitle d" %% e\naccDescr {\nf\n}'
   eq(assert(read("cynefin\n" .. body)).lines, { "cynefin", 'complex "a %% b', "%% c", 'title d"', "", "", "" })

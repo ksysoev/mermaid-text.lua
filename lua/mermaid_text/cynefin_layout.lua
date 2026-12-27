@@ -344,15 +344,39 @@ local function draw_across(canvas, arrows, y, grid, measure)
   end
 end
 
+---The column of an arrow between confusion and a corner.
+---@param grid mermaid_text.cynefin.Grid
+---@param on_right boolean the side of the corner
+---@return integer
+local function center_arrow_x(grid, on_right)
+  return on_right and grid.width - grid.side - 2 or grid.side + 1
+end
+
+---Where the title of a corner starts: after an arrow that starts on its top border at the usual place of the title.
+---@param domain mermaid_text.cynefin.Domain
+---@param x integer of the corner
+---@param arrows mermaid_text.cynefin.Arrows
+---@param grid mermaid_text.cynefin.Grid
+---@return integer|nil at nil for the usual place
+local function title_start(domain, x, arrows, grid)
+  local place, arrow = CORNERS[domain], arrows.center[domain]
+  if place.y == 0 or not arrow or arrow.transition.to ~= "confusion" then
+    return nil
+  end
+  local tail = center_arrow_x(grid, place.x == 1)
+  return (tail >= x + 2 and tail <= x + #TITLES[domain] + 3) and tail + 1 or nil
+end
+
 ---Draw the arrows in the row of confusion: those between two corners above each other, over its whole height, and those
 ---between confusion and a corner.
 ---@param canvas mermaid_text.Canvas
 ---@param arrows mermaid_text.cynefin.Arrows
 ---@param grid mermaid_text.cynefin.Grid
+---@param top integer its first row
 ---@param center_height integer of the frame of confusion
 ---@param measure mermaid_text.Measure
-local function draw_down(canvas, arrows, grid, center_height, measure)
-  local top, bottom = grid.height, grid.height + grid.middle - 1
+local function draw_down(canvas, arrows, grid, top, center_height, measure)
+  local bottom = top + grid.middle - 1
   for side, lanes in pairs(arrows.down) do
     local on_right = side == 1
     -- Counted from the side of the drawing.
@@ -364,12 +388,12 @@ local function draw_down(canvas, arrows, grid, center_height, measure)
       at = at + lanes_width({ arrow }) - 1
     end
   end
-  local center_top = grid.height + grid.above
+  local center_top = top + grid.above
   for domain, place in pairs(CORNERS) do
     local arrow = arrows.center[domain]
     if arrow then
       local on_right, below = place.x == 1, place.y == 1
-      local x = on_right and grid.width - grid.side - 2 or grid.side + 1
+      local x = center_arrow_x(grid, on_right)
       local first, last = top, center_top - 1
       if below then
         first, last = center_top + center_height, bottom
@@ -468,22 +492,27 @@ function M.draw(model, measure, width, limits, title)
   end
 
   local canvas = require("mermaid_text.canvas").new(measure)
+  for index, line in ipairs(above) do
+    canvas:text(math.floor((width - measure.width(line)) / 2), index - 1, line, "text")
+  end
+  -- The first rows of the corners above, of the row of confusion and of the corners below.
+  local top = #above
+  local middle = top + grid.height
+  local tops = { [0] = top, [1] = middle + grid.middle }
   for domain, place in pairs(CORNERS) do
-    local x, y = place.x * (grid.corner + grid.gap), place.y * (grid.height + grid.middle)
-    draw_domain(canvas, domain, x, y, grid.corner, grid.height, rows[domain])
+    local x = place.x * (grid.corner + grid.gap)
+    local at = title_start(domain, x, arrows, grid)
+    draw_domain(canvas, domain, x, tops[place.y], grid.corner, grid.height, rows[domain], at)
   end
   local center_height = 2 + math.max(1, #rows.confusion)
   local title_x = grid.side + math.floor((center_width - #TITLES.confusion - 2) / 2)
-  local center_y = grid.height + grid.above
+  local center_y = middle + grid.above
   draw_domain(canvas, "confusion", grid.side, center_y, center_width, center_height, rows.confusion, title_x)
   for row, group in pairs(arrows.across) do
-    draw_across(canvas, group, row * (grid.height + grid.middle), grid, measure)
+    draw_across(canvas, group, tops[row], grid, measure)
   end
-  draw_down(canvas, arrows, grid, center_height, measure)
-  draw_list(canvas, listed, grid_rows + 1)
-  for index = #above, 1, -1 do
-    canvas:title(above[index])
-  end
+  draw_down(canvas, arrows, grid, middle, center_height, measure)
+  draw_list(canvas, listed, top + grid_rows + 1)
   return canvas
 end
 
