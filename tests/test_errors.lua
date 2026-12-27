@@ -41,8 +41,7 @@ local T = MiniTest.new_set({
 -- the diagrams with nothing to draw.
 local KINDS = {
   { "a flowchart with an invisible link", "graph TD\nA ~~~ B", "unsupported" },
-  { "a flowchart with parallel edges", "graph TD\nA --> B\nA --- B", "unsupported" },
-  { "a self-loop", "graph TD\nA --> A", "unsupported" },
+  { "a subgraph linked to itself", "graph TD\nsubgraph one\na\nend\none --> one", "unsupported" },
   { "a blank label", "graph TD\nA[ ]", "unsupported" },
   { "no label", "graph TD\nA[]", "syntax" },
   { "an empty quoted label", 'graph TD\nA[""]', "syntax" },

@@ -1,6 +1,7 @@
 ---@brief The model of a diagram made of nodes and edges: what a parser builds and a layout draws.
---- Nodes keep the order they were first named in, an edge is kept once, and nothing here knows
---- the syntax the diagram was written in or how it will be drawn. Nodes may be grouped in
+--- Nodes keep the order they were first named in, edges that look different may join the same two
+--- nodes, an edge may lead from a node to itself, and nothing here knows the syntax the diagram was
+--- written in or how it will be drawn. Nodes may be grouped in
 --- subgraphs, which nest: a node is a member of one subgraph at most, and an end of an edge may be
 --- a subgraph instead of a node.
 
@@ -34,7 +35,7 @@ local M = {}
 
 ---@class mermaid_text.Edge
 ---@field from string id of the node the edge leaves, or of a subgraph
----@field to string id of the node the edge points at, or of a subgraph
+---@field to string id of the node the edge points at, or of a subgraph; the one of `from` for a self-loop
 ---@field line mermaid_text.Line
 ---@field head? mermaid_text.Head what the end at `to` has; nil for none
 ---@field tail? mermaid_text.Head what the end at `from` has; nil for none
@@ -65,7 +66,7 @@ local M = {}
 ---@field edges mermaid_text.Edge[] in the order they were first written
 ---@field subgraphs mermaid_text.Subgraph[] in the order they were added, but a subgraph after the one it is nested in
 ---@field private by_id table<string, mermaid_text.Node>
----@field private seen table<string, mermaid_text.Edge> the edges added, by "from\0to"
+---@field private seen table<string, mermaid_text.Edge[]> the edges added, by "from\0to"
 ---@field private subgraph_by_id table<string, mermaid_text.Subgraph>
 ---@field private member_of table<string, mermaid_text.Subgraph> the subgraph of each member node, by its id
 local Graph = {}
@@ -129,14 +130,13 @@ local function same_look(a, b)
 end
 
 ---Add an edge between two nodes, which are added when they are missing, or between a node and a
----subgraph or two subgraphs: an id that names a subgraph is that subgraph. An edge the graph has
----already is not added again; another edge from and to the same ends that looks different is an
----error, as a layout draws one line between them.
+---subgraph or two subgraphs: an id that names a subgraph is that subgraph. The two ends may be the
+---same node. An edge the graph has already is not added again; one from and to the same ends that
+---looks different is another edge.
 ---@param from string
 ---@param to string
 ---@param opts? mermaid_text.EdgeOptions what the edge looks like; nil for a `-->` link
----@return true|nil ok
----@return mermaid_text.Error|nil err
+---@return boolean added false when the graph has the same edge already
 function Graph:add_edge(from, to, opts)
   for _, id in ipairs({ from, to }) do
     if not self.subgraph_by_id[id] then
@@ -159,14 +159,14 @@ function Graph:add_edge(from, to, opts)
     edge = { from = from, to = to, line = "normal", head = "arrow", length = 1 }
   end
   local key = from .. "\0" .. to
-  local seen = self.seen[key]
-  if seen then
-    if not same_look(seen, edge) then
-      return nil, errors.unsupported("parallel edges are not supported yet")
+  local seen = self.seen[key] or {}
+  self.seen[key] = seen
+  for _, other in ipairs(seen) do
+    if same_look(other, edge) then
+      return false
     end
-    return true
   end
-  self.seen[key] = edge
+  seen[#seen + 1] = edge
   self.edges[#self.edges + 1] = edge
   return true
 end
