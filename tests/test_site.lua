@@ -164,7 +164,7 @@ T["build"]["fails on an unclosed fence"] = function()
 end
 
 T["build"]["fails on a diagram that cannot be drawn"] = function()
-  local files, errors = site({ ["README.md"] = "# H\n\n```mermaid\nvenn\nset A\n```\n" })
+  local files, errors = site({ ["README.md"] = "# H\n\n```mermaid\nchart\nset A\n```\n" })
   eq(files, {})
   eq(#errors, 1)
   eq((errors[1] or ""):find("^README.md:3: the diagram cannot be drawn") ~= nil, true)

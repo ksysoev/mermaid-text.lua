@@ -316,32 +316,6 @@ local function read_title(reader, pos)
   return pos
 end
 
----The position after the text for screen readers that starts at `pos` with `word`.
----@param reader mermaid_text.radar.Reader
----@param word string
----@param pos integer
----@return integer|nil after nil when there is none
----@return mermaid_text.Error|nil err
-local function after_accessibility(reader, word, pos)
-  local text = reader.text
-  word = word:lower()
-  if word ~= "acctitle" and word ~= "accdescr" then
-    return nil
-  end
-  local sign_pos = skip(text, pos + #word, false)
-  if text:sub(sign_pos, sign_pos) == ":" then
-    return line_end(text, sign_pos)
-  end
-  sign_pos = skip(text, sign_pos, true)
-  if word == "accdescr" and text:sub(sign_pos, sign_pos) == "{" then
-    local closer = text:find("}", sign_pos, true)
-    if not closer then
-      return nil, errors.at_line(errors.syntax("`accDescr` is not closed"), Text.line_of(text, pos))
-    end
-    return closer + 1
-  end
-end
-
 ---Read the statement at `reader.first`.
 ---@param reader mermaid_text.radar.Reader
 ---@return integer|nil after
@@ -362,25 +336,13 @@ local function read_statement(reader)
   elseif Text.opens_block(text, pos) then
     return nil, errors.not_supported("blocks between `---` in a diagram are", Text.line_of(text, pos))
   end
-  local after, err = after_accessibility(reader, word, pos)
-  if after or err then
-    return after, err
+  local after, unclosed = Text.after_accessibility(text, pos)
+  if unclosed then
+    return nil, errors.at_line(errors.syntax("`accDescr` is not closed"), Text.line_of(text, pos))
+  elseif after then
+    return after
   end
   return nil, cannot_parse(reader, pos)
-end
-
----The start of the next statement at `pos` or after it: past line breaks, and classes and icons on lines of their own.
----@param text string
----@param pos integer
----@return integer
-local function next_statement(text, pos)
-  while true do
-    local after = Text.skip_decorations(text, skip(text, pos, true))
-    if after == pos then
-      return pos
-    end
-    pos = after
-  end
 end
 
 ---Read the keyword at the start, and the `:` that may follow it.
@@ -402,7 +364,7 @@ local function read_header(reader)
   if text:find("^:%f[^:]", after) then
     after = after + 1
   end
-  return next_statement(text, after)
+  return Text.next_statement(text, after)
 end
 
 ---The values of a curve in the order of the axes.
@@ -461,7 +423,7 @@ function M.parse(lines, measure, limits)
   while pos and pos <= #reader.text do
     reader.first = pos
     pos, err = read_statement(reader)
-    pos = pos and next_statement(reader.text, pos)
+    pos = pos and Text.next_statement(reader.text, pos)
   end
   if err then
     return nil, err

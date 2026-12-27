@@ -46,6 +46,10 @@ local radar = require("mermaid_text.radar")
 local radar_layout = require("mermaid_text.radar_layout")
 local wardley = require("mermaid_text.wardley")
 local wardley_layout = require("mermaid_text.wardley_layout")
+local treemap = require("mermaid_text.treemap")
+local treemap_layout = require("mermaid_text.treemap_layout")
+local venn = require("mermaid_text.venn")
+local venn_layout = require("mermaid_text.venn_layout")
 local sankey = require("mermaid_text.sankey")
 local sankey_layout = require("mermaid_text.sankey_layout")
 local railroad = require("mermaid_text.railroad")
@@ -294,6 +298,10 @@ local KINDS = {
     "too_large",
   },
   { "a radar chart of too many axes", "radar" .. ("\naxis a"):rep(201) .. "\ncurve b{a: 1}", "too_large" },
+  { "a Venn diagram that does not parse", "venn\nset 1", "syntax" },
+  { "a Venn diagram with a union of an unknown set", "venn\nset A\nunion A,B", "syntax" },
+  { "a Venn diagram without sets", "venn\ntitle a", "syntax" },
+  { "a Venn diagram of too many texts", "venn\nset A" .. ("\n text a"):rep(2001), "too_large" },
   { "an XY chart with more categories than fit", "xychart\nx-axis [" .. ("a, "):rep(40) .. "a]\nbar [1]", "too_large" },
   { "a wardley map that does not parse", "wardley\na", "syntax" },
   { "a wardley map with a component outside", "wardley\ncomponent a [0.1, 200]", "syntax" },
@@ -305,6 +313,10 @@ local KINDS = {
     "too_large",
   },
   { "a wardley map of too many rows", "wardley\ntitle " .. ("a "):rep(40000), "too_large" },
+  { "a treemap that does not parse", "treemap\na", "syntax" },
+  { "a treemap with a negative value", 'treemap\n"a": -1', "syntax" },
+  { "a treemap of too many nodes", "treemap" .. ('\n"a": 1'):rep(501), "too_large" },
+  { "a treemap of too many rows", 'treemap\n"a": 1\ntitle ' .. ("a "):rep(40000), "too_large" },
   { "a sankey diagram that does not parse", "sankey\na,b", "syntax" },
   { "a sankey diagram with a value that is no number", "sankey\na,b,c", "syntax" },
   { "a sankey diagram without flows", "sankey", "syntax" },
@@ -409,6 +421,10 @@ local THROWS = {
   { "the radar layout", radar_layout, "draw", "radar\naxis a\ncurve b{1}" },
   { "the wardley parser", wardley, "parse", "wardley" },
   { "the wardley layout", wardley_layout, "draw", "wardley" },
+  { "the treemap parser", treemap, "parse", "treemap" },
+  { "the treemap layout", treemap_layout, "draw", 'treemap\n"a": 1' },
+  { "the Venn parser", venn, "parse", "venn\nset A" },
+  { "the Venn layout", venn_layout, "draw", "venn\nset A" },
   { "the sankey parser", sankey, "parse", "sankey\na,b,1" },
   { "the sankey layout", sankey_layout, "draw", "sankey\na,b,1" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
@@ -476,7 +492,7 @@ local UNTYPED = {
   { "a blank source", " \n\t\n\194\160", "syntax", "the diagram is empty" },
   { "a source of only comments", "%% one\n\n  %% two", "syntax", "the diagram is empty" },
   { "an unknown first word", "\nfoo bar", "unsupported", '"foo" is not supported' },
-  { "a type not drawn yet", "%% x\nvenn\nset A", "unsupported", '"venn" is not supported' },
+  { "a word of no type after a comment", "%% x\nchart\na,b,1", "unsupported", '"chart" is not supported' },
   { "a long first word", ("x"):rep(30), "unsupported", '"' .. ("x"):rep(20) .. '…" is not supported' },
   { "a word with an alias's end", "foo-beta TD", "unsupported", '"foo-beta" is not supported' },
   {
@@ -512,6 +528,8 @@ for _, case in ipairs(UNTYPED) do
       xychart,
       radar,
       wardley,
+      treemap,
+      venn,
       sankey,
       journey,
       eventmodeling,

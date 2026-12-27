@@ -3,7 +3,7 @@
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
 -- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua,
 -- tests/test_cynefin.lua, tests/test_railroad.lua, tests/test_pie.lua, tests/test_gantt.lua, tests/test_quadrant.lua,
--- tests/test_xychart.lua, tests/test_radar.lua and tests/test_wardley.lua.
+-- tests/test_xychart.lua, tests/test_radar.lua, tests/test_wardley.lua, tests/test_treemap.lua and tests/test_venn.lua.
 
 local MiniTest = require("mini.test")
 
@@ -55,6 +55,8 @@ local DEFAULTS = {
   xychart = { series = 50, values = 2000, height = 16, rows = 1000, columns = 700 },
   radar = { axes = 200, curves = 50, rows = 1000, columns = 700 },
   wardley = { components = 200, links = 300, notes = 100, rows = 1000, columns = 700 },
+  treemap = { nodes = 500, rows = 1000, columns = 700 },
+  venn = { regions = 500, texts = 2000, rows = 1000, columns = 700 },
   sankey = { flows = 500, rows = 1000, columns = 700 },
 }
 
@@ -279,6 +281,14 @@ local CASES = {
   { "wardley", "notes", 'wardley\nnote "a" [0, 0]\nannotation 1,[1, 1] "b"', 2, "2 notes" },
   { "wardley", "rows", "wardley\ntitle a", 36, "36 rows" },
   { "wardley", "columns", "wardley", 80, "80 columns" },
+  { "treemap", "nodes", 'treemap\n"A"\n  "a": 1\n  "b": 0', 3, "3 nodes" },
+  { "treemap", "rows", 'treemap\ntitle a\n"a": 1', 41, "41 rows" },
+  { "treemap", "columns", 'treemap\n"a": 1', 80, "80 columns" },
+  { "venn", "regions", "venn\nset A\nset B\nunion A,B", 3, "3 regions" },
+  { "venn", "texts", "venn\nset A\n text a\n text b", 2, "2 texts" },
+  { "venn", "rows", "venn\ntitle a\nset A\n text a\nset B", 5, "5 rows" },
+  { "venn", "columns", "venn\nset A", 7, "7 columns" },
+  { "venn", "columns", "venn\ntitle abcdefghij\nset A", 11, "11 columns" },
   { "sankey", "flows", "sankey\na,b,1\na,b,2", 2, "2 flows" },
   { "sankey", "rows", "sankey\na,b,1\na,c,1", 7, "7 rows" },
   { "sankey", "columns", "sankey\na,b,1", 80, "80 columns" },
@@ -371,7 +381,7 @@ T["opts.limits"]["with an unknown name or a bad value is an error of the caller"
     { { flowchart = { nodez = 1 } }, "opts.limits.flowchart.nodez: no such limit" },
     { { flowchart = { rows = 1 } }, "opts.limits.flowchart.rows: no such limit" },
     { { flowchart = { 1 } }, "opts.limits.flowchart.1: no such limit" },
-    { { venn = {} }, "opts.limits.venn: no such diagram type" },
+    { { chart = {} }, "opts.limits.chart: no such diagram type" },
     -- A keyword is not the name of the type.
     { { graph = { nodes = 1 } }, "opts.limits.graph: no such diagram type" },
     { { { nodes = 1 } }, "opts.limits.1: no such diagram type" },
