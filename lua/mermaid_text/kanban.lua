@@ -190,7 +190,7 @@ local function read_item(scanner)
   end
   scanner.pos = scanner.text:match(CLASSES, scanner.pos) or scanner.pos
   local data
-  data, err = Metadata.read(scanner)
+  data, err = Metadata.read(scanner, true)
   if not data then
     return nil, err
   end
@@ -241,10 +241,43 @@ local function details(data)
   return #parts > 0 and table.concat(parts, "  ") or nil
 end
 
----`line` with a plain space for each no-break or ideographic space it is indented with: they are white space to Mermaid.
+---`line` with single quotes around the attributes of its HTML tags, as in Mermaid: double ones would end the text the
+---tag is in. In a value of metadata in single quotes, each is written as two.
 ---@param line string
 ---@return string
-local function with_plain_indent(line)
+local function quote_attributes(line)
+  return (
+    line:gsub("()(<%w[^<>]*>)", function(pos, tag)
+      if not tag:find('="', 1, true) then
+        return tag
+      end
+      local quote = line:sub(1, pos - 1):find(":%s*'[^']*$") and "''" or "'"
+      return (tag:gsub('="([^"]*)"', "=" .. quote .. "%1" .. quote))
+    end)
+  )
+end
+
+---`line` with a plain space for each no-break or ideographic space it is indented with or has before a comment, and
+---without those at its end: they are white space to Mermaid.
+---@param line string
+---@return string
+local function with_plain_blanks(line)
+  for _, blank in ipairs({ Text.NBSP, IDEOGRAPHIC_SPACE }) do
+    line = line:gsub(blank .. "%%%%", " %%%%")
+  end
+  local last = #line
+  while last > 0 do
+    if line:find("^%s", last) then
+      last = last - 1
+    elseif line:sub(last - #Text.NBSP + 1, last) == Text.NBSP then
+      last = last - #Text.NBSP
+    elseif line:sub(last - #IDEOGRAPHIC_SPACE + 1, last) == IDEOGRAPHIC_SPACE then
+      last = last - #IDEOGRAPHIC_SPACE
+    else
+      break
+    end
+  end
+  line = line:sub(1, last)
   local indent, pos = 0, 1
   while true do
     local after = line:match("^%s()", pos) or line:match("^" .. Text.NBSP .. "()", pos)
@@ -276,8 +309,23 @@ end
 ---@return boolean
 local function is_styling(text, classes, ids)
   text = text:gsub(COMMENT, "")
-  local target = text:match("^style%s+([^%s,]+)") or text:match("^click%s+(%S+)")
-  return Styling.is_statement(text, classes) and (not target or ids[target] == true)
+  if not Styling.is_statement(text, classes) then
+    return false
+  end
+  local target, property = text:match("^style%s+([^%s,]+)%S*%s+(%a+)")
+  if target then
+    return ids[target] == true and util.contains(Styling.PROPERTIES, property)
+  end
+  local action
+  target, action = text:match("^click%s+(%S+)%s+(.*)$")
+  if not target then
+    return true
+  end
+  -- A link, with the tooltip and the target after it, or a call.
+  local after = action:match('^"[^"]*"()') or action:match('^href%s+"[^"]*"()')
+  after = after and (action:match('^%s*"[^"]*"()', after) or after)
+  return ids[target] == true
+    and (after ~= nil and action:find("^%s*_?%a*;?$", after) ~= nil or action:find("^call%s+[%w_.]+%s*%(") ~= nil)
 end
 
 ---Read a kanban board.
@@ -299,10 +347,7 @@ function M.parse(source, measure)
   -- The first column may be on the line of the keyword.
   lines[lnum] = header:sub(#word + 1)
   for index = lnum, #lines do
-    -- As in Mermaid, the attributes of an HTML tag have single quotes: double ones would end the text the tag is in.
-    lines[index] = with_plain_indent(lines[index]):gsub("<%w[^<>]*>", function(tag)
-      return (tag:gsub('="([^"]*)"', "='%1'"))
-    end)
+    lines[index] = quote_attributes(with_plain_blanks(lines[index]))
   end
 
   local classes, ids = Styling.classes(lines), find_ids(lines)

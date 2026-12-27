@@ -9,6 +9,7 @@ end
 
 local Scan = require("mermaid_text.flow_scanner")
 local Text = require("mermaid_text.text")
+local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
 
 local fail = Scan.fail
@@ -223,14 +224,28 @@ local function read_rows(scanner)
   end
 end
 
+---Whether `entry`, one of metadata on several lines, may be YAML though its key is not read here: a key of any other
+---characters, an item of a list, a comment or a blank line.
+---@param entry string
+---@return boolean
+local function may_be_yaml(entry)
+  return entry:find("^[^%[%]{}\n]-:%s") ~= nil
+    or entry:find("^[^%[%]{}\n]-:$") ~= nil
+    or entry:find("^%s*%-%s") ~= nil
+    or entry:find("^%s*#") ~= nil
+    or not entry:find("%S")
+end
+
 ---Read the metadata at the scanner's position, `@{ … }`, also several blocks one after the other.
 ---@param scanner mermaid_text.metadata.Scanner
+---@param strict? boolean whether lines that are no `key: value` are an error; without it they are left out
 ---@return mermaid_text.metadata.Data|nil data empty when there is none; nil on an error
 ---@return mermaid_text.Error|nil err
-function M.read(scanner)
+function M.read(scanner, strict)
   ---@type mermaid_text.metadata.Data
   local data = {}
   while scanner.text:sub(scanner.pos, scanner.pos + 1) == "@{" do
+    local lnum = scanner.lnum
     local rows, err = read_rows(scanner)
     if not rows then
       return nil, err
@@ -245,6 +260,9 @@ function M.read(scanner)
       end
       if key then
         data[key] = read_scalar(value)
+      elseif strict and #rows > 1 and not may_be_yaml(entry) then
+        local message = "`@{` is not closed, or has a line that is no `key: value`"
+        return nil, errors.at_line(errors.syntax(message), lnum)
       end
     end
   end

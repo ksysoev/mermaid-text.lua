@@ -1,5 +1,6 @@
 ---@brief The styling statements (`classDef`, `class`, `style`, `click`) in diagrams whose lines are names: treeView
---- diagrams (lua/mermaid_text/treeview.lua) and kanban boards (lua/mermaid_text/kanban.lua). Mermaid has no such
+--- diagrams (lua/mermaid_text/treeview.lua) and kanban boards (lua/mermaid_text/kanban.lua). Mindmaps
+--- (lua/mermaid_text/mindmap.lua) have rules of their own, and share the names of the properties. Mermaid has no such
 --- statements there; this package ignores them, as it does in the other types.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
@@ -8,6 +9,15 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
 end
 
 local M = {}
+
+---The first words of the properties a style sets (`stroke-width`).
+---@type string[]
+-- stylua: ignore
+M.PROPERTIES = {
+  "align", "animation", "background", "border", "box", "color", "cursor", "display", "fill", "filter", "font", "height",
+  "letter", "line", "margin", "max", "min", "opacity", "outline", "overflow", "padding", "rx", "ry", "shadow", "stroke",
+  "text", "transform", "transition", "visibility", "white", "width", "word",
+}
 
 ---The names of the classes that the `classDef` statements of `lines` define.
 ---@param lines string[]

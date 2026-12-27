@@ -413,8 +413,9 @@ Of the metadata (`@{ ... }`), the `ticket`, `assigned` and `priority` of a task 
 the text of an item. The rest is ignored, and so are the first three on a column, as in Mermaid.
 
 Ignored: `ticketBaseUrl`, as text has no links, classes (`:::name`) and icons (`::icon(name)`). The styling statements of
-other diagrams are names to Mermaid here. This package ignores them when they are complete, as in a
-[treeView](#treeview).
+other diagrams are items to Mermaid here. This package ignores them when they are complete, as in a
+[treeView](#treeview), and `style` and `click` only for an id that the board has. As in the other types, ` %%` ends an item
+that is only an id, where to Mermaid it is text; in brackets it is kept.
 
 Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), texts that go on over several
 lines (a `<br>` works) and blank texts. Mermaid also reads the markdown in other texts; here `**text**` keeps its stars.

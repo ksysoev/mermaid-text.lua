@@ -76,6 +76,9 @@ local READS = {
   },
   { "brackets that open nothing", "a\n b[c {d [e]\n f]g", { { "a", "c {d [e", "f]g" } } },
   { "a tag with an attribute in quotes", 'a["<b class="c">d</b>"]', { { "<b class='c'>d</b>" } } },
+  { "a tag in a label", "a@{ label: '<b c=\"d\">e</b>', ticket: 1 }", { { "<b c='d'>e</b>" } } },
+  { "wide spaces at the end", "a[b]\227\128\128\194\160\n c[d]\194\160%% e", { { "b", "d" } } },
+  { "YAML that is not read", "a\n b@{\n  due date: 1\n  tags:\n  - x\n  # y\n  ticket: 2\n }", { { "a", "b|#2" } } },
   { "ideographic spaces", "a\n\227\128\128b\n \227\128\128\194\160c", { { "a", "b", "c" } } },
   { "entity codes in metadata", "a@{ label: b #amp; c }\n d@{ ticket: T#35;1 #x }", { { "b & c", "d|#T#1" } } },
   {
@@ -90,8 +93,22 @@ local READS = {
   },
   {
     "tasks that read like styling",
-    'a\n click the "Save" button\n style the header: bold',
-    { { "a", 'click the "Save" button', "style the header: bold" } },
+    'a\n click the "Save" button\n click a "now" and wait\n click a "Save\n style the header: bold\n style a bar: blue',
+    {
+      {
+        "a",
+        'click the "Save" button',
+        'click a "now" and wait',
+        'click a "Save',
+        "style the header: bold",
+        "style a bar: blue",
+      },
+    },
+  },
+  {
+    "every form of a click",
+    'a\nclick a "x" "tip" _blank\nclick a href "x" "tip"\nclick a call f(1)\nclick a "x";',
+    { { "a" } },
   },
 }
 
@@ -135,6 +152,12 @@ local REFUSES = {
   { "brackets after a class", "a[b]:::x[c]", "syntax", 'line 2: cannot parse "[c]"' },
   { "metadata without an item", "@{ ticket: 1 }", "syntax", 'line 2: cannot parse "@{ ticket: 1 }"' },
   { "metadata that is not closed", "a@{ ticket: 1\nb", "syntax", "line 2: `@{` is not closed" },
+  {
+    "metadata that goes on over other items",
+    "a\n b@{ ticket: 1\n c[d]\n e@{ ticket: 2 }",
+    "syntax",
+    "line 3: `@{` is not closed, or has a line that is no `key: value`",
+  },
   { "a shape that is none", "a@{ shape: Rect }", "syntax", 'line 2: "Rect" is no node shape' },
   {
     "an item left of the first column",
