@@ -9,7 +9,7 @@ local neovim = require("tests.neovim_measure")
 
 local eq = MiniTest.expect.equality
 
-local T = MiniTest.new_set({ hooks = { pre_case = mermaid.reset } })
+local T = MiniTest.new_set()
 
 -- Draw `source` with no options: its rows.
 local function draw(source)
@@ -156,21 +156,12 @@ local DRAWINGS = {
 for _, case in ipairs(DRAWINGS) do
   local source, default, wide = case[1], case[2], case[3]
   T["opts.measure"]["is the one of its call only: " .. source:match("^%a+")] = function()
-    -- The same text each time: a remembered drawing of the other measure must not come back.
+    -- The same text each time: a call must not leave its measure to the next one.
     for _ = 1, 2 do
       eq(draw(source), default)
       eq(assert(mermaid.render(source, { measure = wide_letters })).lines, wide)
     end
-    eq(mermaid.stats(), { hits = 0, misses = 4 })
   end
-end
-
-T["opts.measure"]["keeps a diagram for the same functions, in another table too"] = function()
-  local source = "graph TD\nA[ab]"
-  local first = mermaid.render(source, { measure = wide_letters })
-  local again = mermaid.render(source, { measure = { chars = wide_letters.chars, width = wide_letters.width } })
-  eq(rawequal(again, first), true)
-  eq(mermaid.stats(), { hits = 1, misses = 1 })
 end
 
 T["opts.measure"]["draws nothing when box characters take two cells"] = function()
