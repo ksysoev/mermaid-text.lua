@@ -38,13 +38,6 @@ function M.split(text, separator)
   return pieces
 end
 
----@param text string
----@param prefix string plain text, not a pattern
----@return boolean
-function M.starts_with(text, prefix)
-  return text:sub(1, #prefix) == prefix
-end
-
 ---The character `code` in UTF-8.
 ---@param code integer a Unicode code point, at most 0x10FFFF
 ---@return string

@@ -36,6 +36,52 @@ An example that uses `vim` runs in Neovim only.
 `tests/test_support.lua` fails when the rows marked as drawn are not the types of `lua/mermaid_text/init.lua`. A change
 that a user of the package can notice adds a line to `CHANGELOG.md`.
 
+## Adding a diagram type
+
+A diagram type is a module `lua/mermaid_text/types/<name>.lua`, listed in `M.TYPES` of `lua/mermaid_text/init.lua`. It
+returns a table (`mermaid_text.Type`):
+
+| Field | What |
+| --- | --- |
+| `name` | The type's name, also its key in `opts.limits` |
+| `keywords` | The words its diagrams start with. Leave out the `-beta` form of a keyword: it is read for every type |
+| `limits` | Its size limits by name, with their defaults |
+| `draw(source, measure, limits)` | Returns a canvas (`lua/mermaid_text/canvas.lua`), or nil and an error |
+
+`types/flowchart.lua` is the example to copy. The parser and the layout are modules of their own, in
+`lua/mermaid_text/`. A type whose diagrams are nodes and edges fills the model of `graph.lua`, checks its size with
+`graph_limits.lua` and draws it with `layout.lua`.
+
+**The source** is read before `draw` gets it (`lua/mermaid_text/source.lua`). `source.lines` has every line of the
+diagram, the one with the keyword included, and an index in it is the line number of an error. Front matter,
+`%%{...}%%` directives, `%%` comments, `accTitle` and `accDescr` are blank there: a parser has no code for them.
+`source.title` is the title of the front matter, or nil. A type that shows it calls `canvas:title(source.title)` last,
+which puts it above the drawing. The title counts in a limit on rows or columns.
+
+**The parser** starts with the keyword's line, and compares the word with `Source.is_keyword()`, so that the `-beta`
+form passes. It returns errors, made by `lua/mermaid_text/errors.lua`, and never throws one:
+
+- `errors.not_supported(what, lnum)` for syntax that Mermaid draws and this package does not;
+- `errors.cannot_parse(text, measure, lnum)` for text it does not know, quoted in the message;
+- `errors.too_large(message)` for a diagram over one of the `limits`;
+- `errors.at_line(errors.syntax(message), lnum)` for any other mistake.
+
+Styling (`classDef`, `style`, `click`, ...) is read and ignored, without an error.
+
+**The specs:**
+
+- `tests/test_<name>.lua` has the specs of the parser and the layout, and `tests/test_errors.lua` gets a line for each
+  kind of error.
+- Every example of the type's page in Mermaid's documentation is drawn, or is expected to be `unsupported` for a reason.
+  `tests/test_docs.lua` checks both for each type in `M.TYPES`. Number the page's examples in their order, from 1.
+  - One that is drawn goes into `tests/diagram_samples.lua` with its drawing (see [Tests](#tests)) and
+    `docs = { type = "<name>", example = <number> }`. One that repeats another may be left out.
+  - Any other goes into the list that `tests/docs/<name>.lua` returns, as `{ "<number>", { <its lines> }, "<message>" }`,
+    where the message is the whole one of the error. The file must exist, also when the list is empty.
+
+**The documentation:** the type's row in `docs/support.md`, its limits in the README, its modules in `docs/design.md`,
+and a line in `CHANGELOG.md` (see [Documentation](#documentation)).
+
 ## Releasing
 
 A tag is a release, and the tag is the only version: no file but `CHANGELOG.md` holds one (the rockspec is generated).

@@ -1,23 +1,24 @@
 ---@brief Mermaid diagrams as text: the source of a diagram in, the lines of a Unicode drawing
---- out. `render()` finds the diagram's type from its first word, parses it, lays it out and
---- draws it, all in Lua and at once, and keeps nothing between calls. A diagram of
+--- out. `render()` reads the source (lua/mermaid_text/source.lua), finds the diagram's type from its first
+--- word, parses it, lays it out and draws it, all in Lua and at once, and keeps nothing between calls. A diagram of
 --- a type this package does not draw, or one it cannot parse, gives an error instead
 --- (lua/mermaid_text/errors.lua). A diagram type is a module that declares its keywords, its limits and
---- how it is drawn, with a parser and a layout (lua/mermaid_text/types/, listed in TYPES). The canvas
+--- how it is drawn, with a parser and a layout (lua/mermaid_text/types/, listed in TYPES): CONTRIBUTING.md
+--- says how to add one. The reading of the source, the canvas
 --- (lua/mermaid_text/canvas.lua) and the reading of labels (lua/mermaid_text/text.lua) are shared.
 --- Nothing here touches a buffer: the host shows the drawing.
 
+local Source = require("mermaid_text.source")
 local errors = require("mermaid_text.errors")
-local util = require("mermaid_text.util")
 
 local M = {}
 
 ---A diagram type this package draws.
 ---@class mermaid_text.Type
 ---@field name string also its key in `opts.limits`
----@field keywords string[] the words a diagram of the type starts with
+---@field keywords string[] the words a diagram of the type starts with; each is read with `-beta` after it too
 ---@field limits table<string, integer> its size limits by name, with their defaults; a host overrides them per call
----@field draw fun(lines: string[], measure: mermaid_text.Measure, limits: table<string, integer>): mermaid_text.Canvas|nil, mermaid_text.Error|nil the canvas, or nil and why there is none
+---@field draw fun(source: mermaid_text.Source, measure: mermaid_text.Measure, limits: table<string, integer>): mermaid_text.Canvas|nil, mermaid_text.Error|nil the canvas, or nil and why there is none
 
 ---A drawn diagram.
 ---@class mermaid_text.Diagram
@@ -39,34 +40,15 @@ M.TYPES = {
   (require("mermaid_text.types.sequence")),
 }
 
----The type of the diagram `lines`, by its first word: of the first line that is not blank and not a
----`%%` comment. No-break spaces around a line are white space, as they are to the parser of
----sequence diagrams.
----@param lines string[]
----@param measure mermaid_text.Measure
+---The type of a diagram that starts with `word`.
+---@param word string
 ---@return mermaid_text.Type|nil
----@return mermaid_text.Error|nil err
-local function type_of(lines, measure)
-  local Text = require("mermaid_text.text")
-  for lnum, line in ipairs(lines) do
-    local text = Text.trim(line)
-    if text ~= "" and not util.starts_with(text, "%%") then
-      local word = text:match("^[^%s;]+")
-      if not word then
-        return nil, errors.at_line(errors.syntax(('cannot parse "%s"'):format(Text.clip(text, measure))), lnum)
-      end
-      if word == "---" then
-        return nil, errors.at_line(errors.unsupported("front matter is not supported yet"), lnum)
-      end
-      for _, kind in ipairs(M.TYPES) do
-        if util.contains(kind.keywords, word) then
-          return kind
-        end
-      end
-      return nil, errors.unsupported(('"%s" is not supported'):format(Text.clip(word, measure)))
+local function type_of(word)
+  for _, kind in ipairs(M.TYPES) do
+    if Source.is_keyword(word, kind.keywords) then
+      return kind
     end
   end
-  return nil, errors.syntax("the diagram is empty")
 end
 
 ---`measure`, with each width it gives remembered. A drawing asks for the width of a line several times and
@@ -103,12 +85,15 @@ end
 ---@return mermaid_text.Diagram|nil
 ---@return mermaid_text.Error|nil err
 local function build(text, measure, limits)
-  local lines = util.split(text, "\n")
-  local kind, type_err = type_of(lines, measure)
-  if not kind then
-    return nil, type_err
+  local source, source_err = Source.read(text, measure)
+  if not source then
+    return nil, source_err
   end
-  local canvas, err = kind.draw(lines, measure, limits[kind.name])
+  local kind = type_of(source.word)
+  if not kind then
+    return nil, errors.unknown_type(source.word, measure)
+  end
+  local canvas, err = kind.draw(source, measure, limits[kind.name])
   if not canvas then
     return nil, err or errors.internal("cannot draw the diagram", kind.name .. ": no drawing and no error")
   end

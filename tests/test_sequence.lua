@@ -9,6 +9,7 @@ local MiniTest = require("mini.test")
 local layout = require("mermaid_text.sequence_layout")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
+local read = require("mermaid_text.source").read
 local sequence = require("mermaid_text.sequence")
 
 local eq = MiniTest.expect.equality
@@ -28,16 +29,25 @@ local function lines_of(source)
   return type(source) == "table" and source or vim.split(source, "\n", { plain = true })
 end
 
+-- Read and parse `lines`, a whole diagram: the model, or nil and the error.
+local function parse_lines(lines)
+  local source, err = read(table.concat(lines, "\n"), neovim)
+  if not source then
+    return nil, err
+  end
+  return sequence.parse(source.lines, neovim)
+end
+
 -- Parse the statements `body` of a sequence diagram, a string or a list of lines: the model.
 local function parse(body)
   local lines = { "sequenceDiagram" }
-  return assert(sequence.parse(vim.list_extend(lines, lines_of(body)), neovim))
+  return assert(parse_lines(vim.list_extend(lines, lines_of(body))))
 end
 
 -- The reason the statements `body` of a sequence diagram are not parsed. They start on line 2.
 local function err_of(body)
   local lines = { "sequenceDiagram" }
-  local parsed, err = sequence.parse(vim.list_extend(lines, lines_of(body)), neovim)
+  local parsed, err = parse_lines(vim.list_extend(lines, lines_of(body)))
   eq(parsed, nil)
   return err and err.message
 end
@@ -83,8 +93,8 @@ end
 
 T["header"]["skips blank lines and comment lines"] = function()
   local model =
-    assert(sequence.parse({ "", "%% a comment", "sequenceDiagram", "", "  %% another", "A->>B: Hi" }, neovim))
-  eq(#model.items, 1)
+    assert(parse_lines({ "", "%% a comment", "sequenceDiagram", "", "  %% another", "A->>B: Hi %% a third" }))
+  eq(model.items, { message("A", "B", { "Hi" }) })
 end
 
 T["header"]["separates statements at `;`, but not in an entity code"] = function()
@@ -100,15 +110,11 @@ T["header"]["names the line of an error"] = function()
   )
 end
 
-T["header"]["does not read another diagram, front matter or text after the keyword"] = function()
+T["header"]["does not read another diagram or text after the keyword"] = function()
   eq(
     { sequence.parse({ "classDiagram", "A <|-- B" }, neovim) },
     { nil, { kind = "unsupported", message = '"classDiagram" is not supported' } }
   )
-  eq({ sequence.parse({ "---", "title: T", "---", "sequenceDiagram" }, neovim) }, {
-    nil,
-    { kind = "unsupported", message = "line 1: front matter is not supported yet" },
-  })
   eq(
     { sequence.parse({ "sequenceDiagram LR" }, neovim) },
     { nil, { kind = "syntax", message = 'line 1: cannot parse "sequenceDiagram LR"' } }
@@ -482,7 +488,6 @@ T["other statements"]["gives the reason for each statement that is not drawn"] =
     ["title Checkout"] = "titles are",
     ["title: Checkout"] = "titles are",
     ["par_over Both"] = "`par_over` blocks are",
-    ["accDescr {"] = "descriptions of several lines are",
   }
   for statement, reason in pairs(reasons) do
     eq({ statement, err_of({ "A->>B: Hi", statement }) }, { statement, "line 3: " .. reason .. " not supported yet" })
@@ -498,6 +503,7 @@ T["other statements"]["leaves out the statements that draw nothing"] = function(
     "details A: more",
     "accTitle: A title",
     "accDescr: A description",
+    "accdescr {\n  A description:\n  A->>B: x\n}",
   }
   for _, statement in ipairs(ignored) do
     eq({ statement, parse({ "participant A", statement, "A->>B: Hi" }) }, { statement, plain })

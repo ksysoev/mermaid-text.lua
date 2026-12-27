@@ -405,6 +405,26 @@ function Canvas:text(x, y, text, kind)
   end
 end
 
+---Write `text`, the title of the diagram, on a new row above all that is drawn, centered over it. A
+---title wider than the drawing moves the drawing to the right, to its middle. Call it last: the
+---coordinates of what is drawn change.
+---@param text string one line
+function Canvas:title(text)
+  local spare = self:width() - self.measure.width(text)
+  local shift = math.max(math.floor(-spare / 2), 0)
+  ---@type table<integer, table<integer, mermaid_text.canvas.Cell>>, table<integer, integer>
+  local rows, ends = {}, {}
+  for y, row in pairs(self.rows) do
+    local moved = {}
+    for x, cell in pairs(row) do
+      moved[x + shift] = cell
+    end
+    rows[y + 1], ends[y + 1] = moved, self.ends[y] + shift
+  end
+  self.rows, self.ends, self.last_row = rows, ends, self.last_row + 1
+  self:text(math.max(math.floor(spare / 2), 0), 0, text, "text")
+end
+
 ---Put `glyph` at `x`, `y`: a part of a head, over the line there.
 ---@private
 ---@param x integer

@@ -11,7 +11,7 @@
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
----@field docs_flowchart? integer the number of a flowchart example, for tests/test_docs.lua
+---@field docs? { type: string, example: integer } the example of a documentation page it is, for tests/test_docs.lua
 ---@field source string
 ---@field drawing string the rows expected, joined by "\n"
 
@@ -19,7 +19,7 @@
 local samples = {
   {
     name = "flowchart example 1",
-    docs_flowchart = 1,
+    docs = { type = "flowchart", example = 1 },
     source = [[
 flowchart LR
     draft[Write a draft] --> review{Approved?}
@@ -38,7 +38,7 @@ flowchart LR
   },
   {
     name = "flowchart example 2",
-    docs_flowchart = 2,
+    docs = { type = "flowchart", example = 2 },
     source = [[
 flowchart LR
     id
@@ -51,7 +51,7 @@ flowchart LR
   },
   {
     name = "flowchart example 3",
-    docs_flowchart = 3,
+    docs = { type = "flowchart", example = 3 },
     source = [[
 flowchart LR
     A[Draft] --> B[Publish]
@@ -64,7 +64,7 @@ flowchart LR
   },
   {
     name = "flowchart example 4",
-    docs_flowchart = 4,
+    docs = { type = "flowchart", example = 4 },
     source = [[
 flowchart LR
     id["This ❤ Unicode"]
@@ -77,7 +77,7 @@ flowchart LR
   },
   {
     name = "flowchart example 6",
-    docs_flowchart = 6,
+    docs = { type = "flowchart", example = 6 },
     source = [[
 flowchart TD
     Start --> Stop
@@ -95,7 +95,7 @@ flowchart TD
   },
   {
     name = "flowchart example 7",
-    docs_flowchart = 7,
+    docs = { type = "flowchart", example = 7 },
     source = [[
 flowchart LR
     Start --> Stop
@@ -108,7 +108,7 @@ flowchart LR
   },
   {
     name = "flowchart example 8",
-    docs_flowchart = 8,
+    docs = { type = "flowchart", example = 8 },
     source = [[
 flowchart LR
     A[Hard edge] -->|Link text| B(Round edge)
@@ -128,7 +128,7 @@ flowchart LR
   },
   {
     name = "flowchart example 9",
-    docs_flowchart = 9,
+    docs = { type = "flowchart", example = 9 },
     source = [[
 flowchart LR
     id1(This is the text in the box)
@@ -141,7 +141,7 @@ flowchart LR
   },
   {
     name = "flowchart example 10",
-    docs_flowchart = 10,
+    docs = { type = "flowchart", example = 10 },
     source = [[
 flowchart LR
     id1([This is the text in the box])
@@ -154,7 +154,7 @@ flowchart LR
   },
   {
     name = "flowchart example 11",
-    docs_flowchart = 11,
+    docs = { type = "flowchart", example = 11 },
     source = [=[
 flowchart LR
     id1[[This is the text in the box]]
@@ -167,7 +167,7 @@ flowchart LR
   },
   {
     name = "flowchart example 12",
-    docs_flowchart = 12,
+    docs = { type = "flowchart", example = 12 },
     source = [[
 flowchart LR
     id1[(Database)]
@@ -181,7 +181,7 @@ flowchart LR
   },
   {
     name = "flowchart example 13",
-    docs_flowchart = 13,
+    docs = { type = "flowchart", example = 13 },
     source = [[
 flowchart LR
     id1((This is the text in the circle))
@@ -194,7 +194,7 @@ flowchart LR
   },
   {
     name = "flowchart example 15",
-    docs_flowchart = 15,
+    docs = { type = "flowchart", example = 15 },
     source = [[
 flowchart LR
     id1{This is the text in the box}
@@ -207,7 +207,7 @@ flowchart LR
   },
   {
     name = "flowchart example 16",
-    docs_flowchart = 16,
+    docs = { type = "flowchart", example = 16 },
     source = [[
 flowchart LR
     id1{{This is the text in the box}}
@@ -220,7 +220,7 @@ flowchart LR
   },
   {
     name = "flowchart example 72",
-    docs_flowchart = 72,
+    docs = { type = "flowchart", example = 72 },
     source = [[
 flowchart LR
     A-->B
@@ -233,7 +233,7 @@ flowchart LR
   },
   {
     name = "flowchart example 73",
-    docs_flowchart = 73,
+    docs = { type = "flowchart", example = 73 },
     source = [[
 flowchart LR
     A --- B
@@ -246,7 +246,7 @@ flowchart LR
   },
   {
     name = "flowchart example 74",
-    docs_flowchart = 74,
+    docs = { type = "flowchart", example = 74 },
     source = [[
 flowchart LR
     A-- This is the text! ---B
@@ -259,7 +259,7 @@ flowchart LR
   },
   {
     name = "flowchart example 75",
-    docs_flowchart = 75,
+    docs = { type = "flowchart", example = 75 },
     source = [[
 flowchart LR
     A---|This is the text|B
@@ -272,7 +272,7 @@ flowchart LR
   },
   {
     name = "flowchart example 76",
-    docs_flowchart = 76,
+    docs = { type = "flowchart", example = 76 },
     source = [[
 flowchart LR
     A-->|text|B
@@ -285,7 +285,7 @@ flowchart LR
   },
   {
     name = "flowchart example 77",
-    docs_flowchart = 77,
+    docs = { type = "flowchart", example = 77 },
     source = [[
 flowchart LR
     A-- text -->B
@@ -298,7 +298,7 @@ flowchart LR
   },
   {
     name = "flowchart example 78",
-    docs_flowchart = 78,
+    docs = { type = "flowchart", example = 78 },
     source = [[
 flowchart LR
    A-.->B;
@@ -311,7 +311,7 @@ flowchart LR
   },
   {
     name = "flowchart example 79",
-    docs_flowchart = 79,
+    docs = { type = "flowchart", example = 79 },
     source = [[
 flowchart LR
    A-. text .-> B
@@ -324,7 +324,7 @@ flowchart LR
   },
   {
     name = "flowchart example 80",
-    docs_flowchart = 80,
+    docs = { type = "flowchart", example = 80 },
     source = [[
 flowchart LR
    A ==> B
@@ -337,7 +337,7 @@ flowchart LR
   },
   {
     name = "flowchart example 81",
-    docs_flowchart = 81,
+    docs = { type = "flowchart", example = 81 },
     source = [[
 flowchart LR
    A == text ==> B
@@ -350,7 +350,7 @@ flowchart LR
   },
   {
     name = "flowchart example 83",
-    docs_flowchart = 83,
+    docs = { type = "flowchart", example = 83 },
     source = [[
 flowchart LR
    A -- text --> B -- text2 --> C
@@ -363,7 +363,7 @@ flowchart LR
   },
   {
     name = "flowchart example 84",
-    docs_flowchart = 84,
+    docs = { type = "flowchart", example = 84 },
     source = [[
 flowchart LR
    a --> b & c--> d
@@ -380,7 +380,7 @@ flowchart LR
   },
   {
     name = "flowchart example 85",
-    docs_flowchart = 85,
+    docs = { type = "flowchart", example = 85 },
     source = [[
 flowchart TB
     A & B--> C & D
@@ -398,7 +398,7 @@ flowchart TB
   },
   {
     name = "flowchart example 88",
-    docs_flowchart = 88,
+    docs = { type = "flowchart", example = 88 },
     source = [[
 flowchart LR
     A --o B
@@ -411,7 +411,7 @@ flowchart LR
   },
   {
     name = "flowchart example 89",
-    docs_flowchart = 89,
+    docs = { type = "flowchart", example = 89 },
     source = [[
 flowchart LR
     A --x B
@@ -424,7 +424,7 @@ flowchart LR
   },
   {
     name = "flowchart example 90",
-    docs_flowchart = 90,
+    docs = { type = "flowchart", example = 90 },
     source = [[
 flowchart LR
     A o--o B
@@ -439,7 +439,7 @@ flowchart LR
   },
   {
     name = "flowchart example 91",
-    docs_flowchart = 91,
+    docs = { type = "flowchart", example = 91 },
     source = [[
 flowchart TD
     A[Start] --> B{Is it?}
@@ -477,7 +477,7 @@ flowchart TD
   },
   {
     name = "flowchart example 92",
-    docs_flowchart = 92,
+    docs = { type = "flowchart", example = 92 },
     source = [[
 flowchart TD
     A[Start] --> B{Is it?}
@@ -515,7 +515,7 @@ flowchart TD
   },
   {
     name = "flowchart example 93",
-    docs_flowchart = 93,
+    docs = { type = "flowchart", example = 93 },
     source = [[
 flowchart LR
     id1["This is the (text) in the box"]
@@ -528,7 +528,7 @@ flowchart LR
   },
   {
     name = "flowchart example 94",
-    docs_flowchart = 94,
+    docs = { type = "flowchart", example = 94 },
     source = [[
 flowchart LR
     A["A double quote:#quot;"] --> B["A dec char:#9829;"]
@@ -541,7 +541,7 @@ flowchart LR
   },
   {
     name = "flowchart example 96",
-    docs_flowchart = 96,
+    docs = { type = "flowchart", example = 96 },
     source = [[
 flowchart TB
     c1-->a2
@@ -572,7 +572,7 @@ flowchart TB
   },
   {
     name = "flowchart example 97",
-    docs_flowchart = 97,
+    docs = { type = "flowchart", example = 97 },
     source = [[
 flowchart TB
     c1-->a2
@@ -597,7 +597,7 @@ flowchart TB
   },
   {
     name = "flowchart example 98",
-    docs_flowchart = 98,
+    docs = { type = "flowchart", example = 98 },
     source = [[
 flowchart TB
     c1-->a2
@@ -646,7 +646,7 @@ flowchart TB
   },
   {
     name = "flowchart example 106",
-    docs_flowchart = 106,
+    docs = { type = "flowchart", example = 106 },
     source = [[
 flowchart LR
     A-->B
@@ -665,7 +665,7 @@ flowchart LR
   },
   {
     name = "flowchart example 107",
-    docs_flowchart = 107,
+    docs = { type = "flowchart", example = 107 },
     source = [[
 flowchart LR
     A-->B
@@ -685,7 +685,7 @@ flowchart LR
   },
   {
     name = "flowchart example 112",
-    docs_flowchart = 112,
+    docs = { type = "flowchart", example = 112 },
     source = [[
 flowchart LR
     id1(Start)-->id2(Stop)
@@ -700,7 +700,7 @@ flowchart LR
   },
   {
     name = "flowchart example 117",
-    docs_flowchart = 117,
+    docs = { type = "flowchart", example = 117 },
     source = [[
 flowchart LR
     A:::someclass --> B
@@ -714,7 +714,7 @@ flowchart LR
   },
   {
     name = "flowchart example 118",
-    docs_flowchart = 118,
+    docs = { type = "flowchart", example = 118 },
     source = [[
 flowchart LR
     A:::foo & B:::bar --> C:::foobar
@@ -734,7 +734,7 @@ flowchart LR
   },
   {
     name = "flowchart example 119",
-    docs_flowchart = 119,
+    docs = { type = "flowchart", example = 119 },
     source = [[
 flowchart LR
     A:::myStyle --> B
@@ -747,7 +747,44 @@ flowchart LR
 ]],
   },
   {
+    name = "flowchart example 87",
+    docs = { type = "flowchart", example = 87 },
+    source = [[
+---
+title: Node
+---
+flowchart LR
+    id
+]],
+    drawing = [[
+ Node
+┌────┐
+│ id │
+└────┘
+]],
+  },
+  {
+    name = "flowchart example 123",
+    docs = { type = "flowchart", example = 123 },
+    source = [[
+flowchart TD
+    B[fa:fa-twitter] %% standard icon
+    B-->E(fak:fa-custom-icon-name) %% custom icon
+]],
+    drawing = [[
+     ┌───────────────┐
+     │ fa:fa-twitter │
+     └───────┬───────┘
+             │
+             ▼
+╭─────────────────────────╮
+│ fak:fa-custom-icon-name │
+╰─────────────────────────╯
+]],
+  },
+  {
     name = "sequence example 1",
+    docs = { type = "sequence", example = 1 },
     source = [[
 sequenceDiagram
     Alice->>John: Hello John, how are you?
@@ -770,6 +807,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 2",
+    docs = { type = "sequence", example = 2 },
     source = [[
 sequenceDiagram
     participant Alice
@@ -791,6 +829,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 3",
+    docs = { type = "sequence", example = 3 },
     source = [[
 sequenceDiagram
     actor Alice
@@ -812,6 +851,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 10",
+    docs = { type = "sequence", example = 10 },
     source = [[
 sequenceDiagram
     participant A as Alice
@@ -833,6 +873,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 17",
+    docs = { type = "sequence", example = 17 },
     source = [[
 sequenceDiagram
     Alice->>John: Hello John, how are you?
@@ -854,6 +895,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 18",
+    docs = { type = "sequence", example = 18 },
     source = [[
 sequenceDiagram
     Alice->>+John: Hello John, how are you?
@@ -873,6 +915,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 19",
+    docs = { type = "sequence", example = 19 },
     source = [[
 sequenceDiagram
     Alice->>+John: Hello John, how are you?
@@ -898,6 +941,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 20",
+    docs = { type = "sequence", example = 20 },
     source = [[
 sequenceDiagram
     participant John
@@ -916,6 +960,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 21",
+    docs = { type = "sequence", example = 21 },
     source = [[
 sequenceDiagram
     Alice->John: Hello John, how are you?
@@ -937,6 +982,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 22",
+    docs = { type = "sequence", example = 22 },
     source = [[
 sequenceDiagram
     Alice->John: Hello John,<br/>how are you?
@@ -960,6 +1006,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 23",
+    docs = { type = "sequence", example = 23 },
     source = [[
 sequenceDiagram
     participant Alice as Alice<br/>Johnson
@@ -985,6 +1032,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 24",
+    docs = { type = "sequence", example = 24 },
     source = [[
 sequenceDiagram
     Alice->John: Hello John, how are you?
@@ -1009,6 +1057,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 25",
+    docs = { type = "sequence", example = 25 },
     source = [[
 sequenceDiagram
     Alice->>Bob: Hello Bob, how are you?
@@ -1046,6 +1095,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 26",
+    docs = { type = "sequence", example = 26 },
     source = [[
 sequenceDiagram
     par Alice to Bob
@@ -1077,6 +1127,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 27",
+    docs = { type = "sequence", example = 27 },
     source = [[
 sequenceDiagram
     par Alice to Bob
@@ -1115,6 +1166,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 28",
+    docs = { type = "sequence", example = 28 },
     source = [[
 sequenceDiagram
     critical Establish a connection to the DB
@@ -1147,6 +1199,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 29",
+    docs = { type = "sequence", example = 29 },
     source = [[
 sequenceDiagram
     critical Establish a connection to the DB
@@ -1167,6 +1220,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 30",
+    docs = { type = "sequence", example = 30 },
     source = [[
 sequenceDiagram
     Consumer-->API: Book something
@@ -1197,6 +1251,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 32",
+    docs = { type = "sequence", example = 32 },
     source = [[
 sequenceDiagram
     Alice->>John: Hello John, how are you?
@@ -1217,6 +1272,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 33",
+    docs = { type = "sequence", example = 33 },
     source = [[
 sequenceDiagram
     A->>B: I #9829; you!
@@ -1236,6 +1292,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 34",
+    docs = { type = "sequence", example = 34 },
     source = [[
 sequenceDiagram
     autonumber
@@ -1276,6 +1333,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 35",
+    docs = { type = "sequence", example = 35 },
     source = [[
 sequenceDiagram
     participant Alice
@@ -1304,6 +1362,7 @@ sequenceDiagram
   },
   {
     name = "sequence example 36",
+    docs = { type = "sequence", example = 36 },
     source = [[
 sequenceDiagram
     participant Alice
@@ -1696,6 +1755,61 @@ flowchart RL
 │ B │◄┄┄┄ two ┄┄┄┄┤ A │
 │   ├━┓         ┏►│   │
 └───┘ ┗━ three ━┛ └───┘
+]],
+  },
+  {
+    name = "flowchart with front matter, a directive, comments and accessibility texts",
+    source = [[
+%% before the front matter
+---
+config:
+  title: not this one
+  theme: dark
+title: "The way of a \"draft\"" # a comment
+---
+%%{init: {
+  "flowchart": { "curve": "linear" }
+}}%%
+flowchart-beta LR %% the header
+    accTitle: Publishing
+    accDescr {
+        A draft --> a page,
+        when it is approved
+    }
+    A[100%% done] --> B["a %% b"] %% to the page
+    %% B --> C
+]],
+    drawing = [[
+   The way of a "draft"
+┌────────────┐   ┌────────┐
+│ 100%% done ├──►│ a %% b │
+└────────────┘   └────────┘
+]],
+  },
+  {
+    name = "sequence diagram with front matter, a directive, comments and accessibility texts",
+    source = [[
+---
+title: A long title for so small a drawing 日本
+---
+%%{init: { "theme": "dark" }}%%
+sequenceDiagram-beta %% the header
+    accTitle: Greeting
+    accDescr {
+        Alice->>Bob: not a message
+    }
+    participant A %% the client
+    A->>B: Hi %% a greeting
+]],
+    drawing = [[
+A long title for so small a drawing 日本
+              ┌───┐  ┌───┐
+              │ A │  │ B │
+              └─┬─┘  └─┬─┘
+                │      │
+                │  Hi  │
+                │─────►│
+                │      │
 ]],
   },
   {

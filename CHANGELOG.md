@@ -3,13 +3,21 @@
 What changed for the users of mermaid-text.lua, by version. Versions follow [Semantic Versioning](https://semver.org);
 the [README](README.md#versions) says what that covers before 1.0.0.
 
+## Unreleased
+
+- Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
+- `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
+  `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's
+  message or a subgraph's title, now ends at ` %%`; text in quotes, brackets, bars or a link does not.
+- A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
+- A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
+
 ## 0.1.0
 
 The first release. The renderer comes from [rubric.nvim](https://github.com/ksysoev/rubric.nvim) and no longer needs
 Neovim.
 
 - Draws flowcharts (`flowchart`, `graph`) and sequence diagrams (`sequenceDiagram`) as lines of box-drawing characters.
-- Links of flowcharts may have an arrowhead, a circle or a cross at either end, alike or not.
 - Runs on Lua 5.1, LuaJIT and Lua 5.4, with no dependencies.
 - `render(source, opts)` returns the drawing as strings (`lines`) and as runs marked `node`, `text` or `edge` (`chunks`),
   with its `width` and `height`.
