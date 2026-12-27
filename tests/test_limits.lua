@@ -3,8 +3,7 @@
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
 -- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua,
 -- tests/test_cynefin.lua, tests/test_railroad.lua, tests/test_pie.lua, tests/test_gantt.lua, tests/test_quadrant.lua,
--- tests/test_xychart.lua, tests/test_radar.lua, tests/test_wardley.lua and
--- tests/test_treemap.lua.
+-- tests/test_xychart.lua, tests/test_radar.lua, tests/test_wardley.lua, tests/test_treemap.lua and tests/test_venn.lua.
 
 local MiniTest = require("mini.test")
 
@@ -57,6 +56,7 @@ local DEFAULTS = {
   radar = { axes = 200, curves = 50, rows = 1000, columns = 700 },
   wardley = { components = 200, links = 300, notes = 100, rows = 1000, columns = 700 },
   treemap = { nodes = 500, rows = 1000, columns = 700 },
+  venn = { regions = 500, texts = 2000, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -283,6 +283,11 @@ local CASES = {
   { "treemap", "nodes", 'treemap\n"A"\n  "a": 1\n  "b": 0', 3, "3 nodes" },
   { "treemap", "rows", 'treemap\ntitle a\n"a": 1', 41, "41 rows" },
   { "treemap", "columns", 'treemap\n"a": 1', 80, "80 columns" },
+  { "venn", "regions", "venn\nset A\nset B\nunion A,B", 3, "3 regions" },
+  { "venn", "texts", "venn\nset A\n text a\n text b", 2, "2 texts" },
+  { "venn", "rows", "venn\ntitle a\nset A\n text a\nset B", 5, "5 rows" },
+  { "venn", "columns", "venn\nset A", 7, "7 columns" },
+  { "venn", "columns", "venn\ntitle abcdefghij\nset A", 11, "11 columns" },
   { "timeline", "periods", "timeline\na\nsection b\nc", 2, "2 periods" },
   { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
   { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },

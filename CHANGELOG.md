@@ -46,7 +46,7 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
   packet and cynefin diagrams, timelines, user journeys, event models, pie charts, gantt charts, quadrant charts, XY
-  charts, radar charts, wardley maps and treemaps are such types; the others ignore it.
+  charts, radar charts, wardley maps, treemaps and Venn diagrams are such types; the others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
@@ -112,6 +112,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   section is a frame with its name on it, and a leaf a box with its name and its value. A text without room is cut, or is a
   number, with the text in a list below. The limits are `nodes`, `rows` and `columns` in `opts.limits.treemap`. The
   [support matrix](docs/support.md#treemap) says what is not drawn.
+- Draws Venn diagrams (`venn`) as a list of their regions in a frame: each set and each union, with its label, size and
+  texts. The limits are `regions`, `texts`, `rows` and `columns` in `opts.limits.venn`. The
+  [support matrix](docs/support.md#venn) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's

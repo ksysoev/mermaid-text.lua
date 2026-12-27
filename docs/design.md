@@ -54,6 +54,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
                                      radar                 radar_layout
                                      wardley               wardley_layout ─► block_router
                                      treemap               treemap_layout
+                                     venn                  venn_layout
                                      sequence              sequence_layout
                                      architecture          architecture_layout
                                      treeview              tree
@@ -73,7 +74,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/packet.lua`, `types/cynefin.lua`, `types/timeline.lua`, `types/journey.lua`, `types/json.lua`, `types/yaml.lua`, `types/eventmodeling.lua`, `types/railroad.lua`, `types/pie.lua`, `types/zenuml.lua`, `types/gantt.lua`, `types/quadrant.lua`, `types/xychart.lua`, `types/radar.lua`, `types/wardley.lua`, `types/treemap.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/packet.lua`, `types/cynefin.lua`, `types/timeline.lua`, `types/journey.lua`, `types/json.lua`, `types/yaml.lua`, `types/eventmodeling.lua`, `types/railroad.lua`, `types/pie.lua`, `types/zenuml.lua`, `types/gantt.lua`, `types/quadrant.lua`, `types/xychart.lua`, `types/radar.lua`, `types/wardley.lua`, `types/treemap.lua`, `types/venn.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `state.lua` | new | Parser of state diagrams, to the model of a flowchart |
@@ -100,6 +101,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `radar.lua` | new | Parser of radar charts, to a model of its own: axes, curves with a value for each, and the scale |
 | `wardley.lua` | new | Parser of wardley maps, to a model of its own: components with their places, links, pipelines, notes and stages |
 | `treemap.lua` | new | Parser of treemaps, to a model of its own: a tree of sections and leaves |
+| `venn.lua` | new | Parser of Venn diagrams, to a model of its own: the sets and their unions, each with its title and texts |
 | `metadata.lua` | new | Reads the metadata of a node (`@{ ... }`), for the parsers of agentflow diagrams and kanban boards |
 | `styling.lua` | new | Tells styling statements from names, for the parsers of treeView diagrams, kanban boards, Ishikawa diagrams, timelines, user journeys, railroad diagrams and gantt charts |
 | `gitgraph.lua` | new | Parser of git graphs, to a model of its own: branches, and commits with those they come from |
@@ -137,6 +139,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `radar_layout.lua` | new | Layout of a radar chart: for each axis a bar and a value for every curve, on one scale that fits in `opts.width` |
 | `wardley_layout.lua` | new | Layout of a wardley map: a frame that fits in `opts.width`, with the names beside their components or in a list below, and the links routed around them |
 | `treemap_layout.lua` | new | Layout of a treemap: boxes in `opts.width`, squarified in whole cells, with the cells of a leaf in proportion to its value and the texts without room in a list below |
+| `venn_layout.lua` | new | Layout of a Venn diagram: a list of its regions in one frame, with the titles on its lines and the texts wrapped to `opts.width` |
 | `chart.lua` | new | What the chart types share: numbers and percentages as text, the ticks of an axis, and the legend of the series. The bars and points are the canvas's |
 | `timeline_layout.lua` | new | Layout of a timeline: a list down a line, with the texts wrapped to `opts.width` |
 | `journey_layout.lua` | new | Layout of a user journey: a table that fits in `opts.width`, with the names and the actors wrapped to it |
@@ -278,7 +281,7 @@ After 0.1.0 the package learns the other diagram types of Mermaid, in this order
 1. State, class and ER diagrams (drawn).
 2. The rest of the graph family: requirement (drawn), C4 (drawn), use case (drawn), swimlanes (drawn), agentflow (drawn), architecture (drawn), block (drawn).
 3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), packet (drawn), cynefin (drawn), timelines (drawn), user journeys (drawn), JSON (drawn), YAML (drawn), event modeling (drawn), railroad (drawn), ZenUML (drawn), the others.
-4. Charts: pie (drawn), gantt (drawn), quadrant (drawn), XY charts (drawn), radar (drawn), Wardley maps (drawn), treemap (drawn), the others. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such
+4. Charts: pie (drawn), gantt (drawn), quadrant (drawn), XY charts (drawn), radar (drawn), Wardley maps (drawn), treemap (drawn), venn (drawn), the others. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such
    as percent bars.
 
 The [support matrix](support.md) has every type, whether it is drawn, and the planned shape of its drawing.
@@ -303,7 +306,7 @@ Made on 2026-12-26.
    nothing closes, only quotes count, and in a class diagram backticks and the braces of a class: on the lines between
    those, only one that starts with `%%` is a comment. In an architecture diagram `'` quotes a title or a text icon too.
    In an event modeling diagram, whose parser reads the comments, `%%` in the data is text, and so it is in the quotes of
-   a railroad diagram, an XY and a radar chart and a wardley map and in the text of a message in a ZenUML diagram.
+   a railroad diagram, an XY and a radar chart, a wardley map and a Venn diagram, and in the text of a message in a ZenUML diagram.
    In an Ishikawa diagram, whose lines are all text, only a line that starts with `%%` is a comment.
    In git graphs, packet and cynefin diagrams and pie charts only quotes hold text, `'` too, and any other `%%` starts a
    comment. In a quadrant chart double quotes hold text over several lines too, but not in a title. In a

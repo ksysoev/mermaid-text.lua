@@ -934,7 +934,7 @@ faithful shape in text, so a substitute shows their data, or will: pie, radar, v
 | [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | yes | Components at their places in a frame: visibility up, evolution to the right, as wide as [`opts.width`](../README.md#width). [Not drawn](#wardley): accelerators and deaccelerators, the size of the canvas, the offsets of labels, the colors |
 | [Pie](https://mermaid.js.org/syntax/pie.html) | `pie`, `pie-beta` | yes | Substitute: a bar for each slice, with its percentage, as wide as [`opts.width`](../README.md#width). [Not drawn](#pie): the circle and its hole, the colors, a highlighted slice |
 | [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | yes | Substitute: a group of bars for each axis, one bar with its value for each curve, as wide as [`opts.width`](../README.md#width). [Not drawn](#radar): the axes around a point, the graticule and its ticks, the colors |
-| [Venn](https://mermaid.js.org/syntax/venn.html) | `venn`, `venn-beta` | no | Substitute: a list of the regions, each with its sets and its text |
+| [Venn](https://mermaid.js.org/syntax/venn.html) | `venn`, `venn-beta` | yes | Substitute: a list of the regions in a frame, each with its sets, label, size and texts, at most as wide as [`opts.width`](../README.md#width). [Not drawn](#venn): the circles and how they overlap, the colors |
 | [Sankey](https://mermaid.js.org/syntax/sankey.html) | `sankey`, `sankey-beta` | no | Substitute: a list of the flows by source, with bars proportional to their values |
 
 ### Gantt
@@ -1344,3 +1344,40 @@ Not drawn: the axes around a point and the shapes of the curves, the rings (`gra
 and `links` are ignored, and so are a class (`:::name`) and an icon (`::icon(...)`) after an axis, a curve or an option.
 
 A block between two lines `---` below the keyword, which Mermaid skips, is an error of the kind `unsupported`.
+
+### Venn
+
+```text
+ Team overlap
+ ┌ Frontend ───────────────────┐
+ │ React, Design Systems       │
+ ├ Backend (12) ───────────────┤
+ │ API                         │
+ ├ Frontend ∩ Backend: Shared ─┤
+ │ OpenAPI                     │
+ └─────────────────────────────┘
+```
+
+A list of the regions in one frame: the sets, then the unions, each in the order of the source. The title of a set is its
+label, or its id when it has none. That of a union is the titles of its sets with `∩` between them, and its label after a `:`.
+A size (`:12`) follows in brackets, without a `+` and zeros before it; without one, nothing is shown. The texts of a region are below its title,
+with commas between them. Titles and texts wrap to [`opts.width`](../README.md#width), a title on the rows below the line it
+starts on. The frame is as wide as they need.
+
+As in Mermaid, a text on an indented line right below a set or a union belongs to that region (`text a1["React"]`), and any other
+one names its sets (`text A,B ab["Shared"]`). When these are no set or union of the diagram, the text has a region of its own
+at the end; Mermaid draws it only in an overlap that a union of more sets implies. A set or a union that is there several times, which Mermaid draws
+several times, is one region, with the last label and the last size.
+
+A union of sets that are not declared above it is an error of the kind `syntax`, and so are a union of one set and a diagram
+without sets. Ids are ASCII letters, digits, `_` and `-`, or any text in double quotes, and in upper and lower case they are
+different ones. A bare id may not start with a digit or a `-`, nor be a keyword, alone or with a `-`
+after it (`text-editor`). As in Mermaid, a title ends at a `;` or a `#`,
+and `title` alone on its line takes the next line. The last `title` of the diagram is drawn above it, rather than the one of
+the front matter.
+
+Not drawn: the circles, how large they are and how they overlap, the overlaps that the source does not name, and the colors.
+`style` is ignored, and so is the `config`. As another statement may follow a `style` on its line, a value with a keyword in it
+needs quotes, in Mermaid too (`font-family:"Open Text Sans"`). Mermaid has no other styling in Venn diagrams. Here `classDef`, `class`,
+`linkStyle`, `click`, `link` and `links` are ignored too, and so are a class (`:::name`) and an icon (`::icon(...)`) after an
+id, a label or a size.

@@ -19,8 +19,8 @@
 -- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html,
 -- https://mermaid.js.org/syntax/zenuml.html, https://mermaid.js.org/syntax/pie.html,
 -- https://mermaid.js.org/syntax/gantt.html, https://mermaid.js.org/syntax/xyChart.html,
--- https://mermaid.js.org/syntax/radar.html and https://mermaid.js.org/syntax/wardley.html, MIT) that use only syntax this
--- package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
+-- https://mermaid.js.org/syntax/radar.html, https://mermaid.js.org/syntax/wardley.html and
+-- https://mermaid.js.org/syntax/venn.html, MIT) that use only syntax this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
 -- page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
@@ -16100,6 +16100,152 @@ title 売上
 1  Overseas
 2  Postcards of all kinds: 30
 3  Stamps: 20
+]],
+  },
+  {
+    name = "venn example 1",
+    docs = { type = "venn", example = 1 },
+    source = [[
+venn
+  title "Team overlap"
+  set Frontend
+  set Backend
+  union Frontend,Backend["APIs"]
+]],
+    drawing = [[
+ Team overlap
+ ┌ Frontend ─────────────────┐
+ ├ Backend ──────────────────┤
+ ├ Frontend ∩ Backend: APIs ─┤
+ └───────────────────────────┘
+]],
+  },
+  {
+    name = "venn example 2",
+    docs = { type = "venn", example = 2 },
+    source = [[
+venn
+  set A["Alpha"]
+  set B["Beta"]
+  union A,B["AB"]
+]],
+    drawing = [[
+ ┌ Alpha ────────────┐
+ ├ Beta ─────────────┤
+ ├ Alpha ∩ Beta: AB ─┤
+ └───────────────────┘
+]],
+  },
+  {
+    name = "venn example 3",
+    docs = { type = "venn", example = 3 },
+    source = [[
+venn
+  set Desirable
+  set Feasible
+  set Viable
+  union Desirable,Feasible,Viable["Innovation"]
+]],
+    drawing = [[
+ ┌ Desirable ─────────────────────────────────┐
+ ├ Feasible ──────────────────────────────────┤
+ ├ Viable ────────────────────────────────────┤
+ ├ Desirable ∩ Feasible ∩ Viable: Innovation ─┤
+ └────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "venn example 4",
+    docs = { type = "venn", example = 4 },
+    source = [[
+venn
+  set A["Alpha"]:20
+  set B["Beta"]:12
+  union A,B["AB"]:3
+]],
+    drawing = [[
+ ┌ Alpha (20) ───────────┐
+ ├ Beta (12) ────────────┤
+ ├ Alpha ∩ Beta: AB (3) ─┤
+ └───────────────────────┘
+]],
+  },
+  {
+    name = "venn example 5",
+    docs = { type = "venn", example = 5 },
+    source = [[
+venn
+  set A["Frontend"]
+    text A1["React"]
+    text A2["Design Systems"]
+  set B["Backend"]
+    text B1["API"]
+  union A,B["Shared"]
+    text AB1["OpenAPI"]
+]],
+    drawing = [[
+ ┌ Frontend ───────────────────┐
+ │ React, Design Systems       │
+ ├ Backend ────────────────────┤
+ │ API                         │
+ ├ Frontend ∩ Backend: Shared ─┤
+ │ OpenAPI                     │
+ └─────────────────────────────┘
+]],
+  },
+  {
+    name = "venn example 6",
+    docs = { type = "venn", example = 6 },
+    source = [[
+venn
+  set A["Alpha"]:20
+    text A1["React"]
+    text A2["Design Systems"]
+  set B["Beta"]:12
+  union A,B["AB"]:3
+  style A fill:#ff6b6b
+  style A,B color:#333
+  style A1 color:red
+]],
+    drawing = [[
+ ┌ Alpha (20) ───────────┐
+ │ React, Design Systems │
+ ├ Beta (12) ────────────┤
+ ├ Alpha ∩ Beta: AB (3) ─┤
+ └───────────────────────┘
+]],
+  },
+  {
+    name = "venn at a width of 40",
+    width = 40,
+    source = [[
+venn
+  title Skills of a product team that has a long name
+  set F["Frontend"]
+    text F1["React"]
+    text F2["Design Systems"]
+    text F3["Accessibility"]
+  set B["Backend"]:12
+    text B1["API"]
+  set D["Data"]
+  union F,B["Shared"]:3
+    text FB1["OpenAPI"]
+  union F,B,D["Everything together"]
+]],
+    drawing = [[
+ Skills of a product team that has a
+ long name
+ ┌ Frontend ───────────────────────┐
+ │ React, Design Systems,          │
+ │ Accessibility                   │
+ ├ Backend (12) ───────────────────┤
+ │ API                             │
+ ├ Data ───────────────────────────┤
+ ├ Frontend ∩ Backend: Shared (3) ─┤
+ │ OpenAPI                         │
+ ├ Frontend ∩ Backend ∩ Data: ─────┤
+ │ Everything together             │
+ └─────────────────────────────────┘
 ]],
   },
 }
