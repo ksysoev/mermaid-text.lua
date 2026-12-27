@@ -321,7 +321,7 @@ drawn as written.
 
 Icons (`::icon(...)`) and classes (`:::name`) are ignored, and so are the colors and the layout that the `config` of the
 front matter chooses. Mermaid has no other styling in mindmaps and takes a line such as `classDef a fill:#f96` for a
-node. Here these are ignored: `classDef`, `style` and `linkStyle` with a property (`classDef a fill:#f96`), and `click`
+node. Here these are ignored: `classDef`, `style` and `linkStyle` with a common property (`classDef a fill:#f96`), and `click`
 with a link or a `call` (`click a "https://example.com"`). `class a b` and any other `click` may be text, and are ignored
 only when they are not indented more than the root. Any other line that starts with one of these words, such as
 `style guide`, is a node.
@@ -330,7 +330,8 @@ As in Mermaid, an icon or a class has a line of its own: `Status:::done` is text
 `done` with a rounded border. After a shape (`id[text]:::done`) they are ignored. Unlike in Mermaid, a `%%` after a space
 starts a comment also in a text without a shape: write `["50 %% more"]` for the text.
 
-No syntax of mindmaps is an error of the kind `unsupported`.
+All shapes and texts of nodes are drawn: none is an error of the kind `unsupported`. The keyword needs a space or a line
+break after it, so `mindmap((root))` is not read as a mindmap.
 
 ## Charts
 

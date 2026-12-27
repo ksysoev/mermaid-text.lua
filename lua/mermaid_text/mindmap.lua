@@ -205,8 +205,10 @@ function Parser:read_decorations()
   local text = self.text
   while true do
     local pos = text:match("^[^%S\n]*()", self.pos)
-    while text:sub(pos, pos + #Text.NBSP - 1) == Text.NBSP do
-      pos = text:match("^[^%S\n]*()", pos + #Text.NBSP)
+    local blank = mark_at(text, pos, WIDE_BLANKS)
+    while blank do
+      pos = text:match("^[^%S\n]*()", pos + #blank)
+      blank = mark_at(text, pos, WIDE_BLANKS)
     end
     self:move(pos)
     if text:find("^:::", pos) then
@@ -294,9 +296,10 @@ local function is_styling(line, outside)
     local property = line:match("^([%a%-]+)%s*:%s*%S", after)
     return property ~= nil and util.contains(PROPERTIES, property:match("^%a+"))
   elseif word == "click" then
-    -- A link has a `/`, a `#` or a `:` in it.
+    -- A link has a `/`, a `#` or a `:` in it, and only a tooltip (`"text"`) or a target (`_blank`) after it.
+    local after_link = line:match('^"[^"%s/#:]*[/#:][^"%s]*"%s*()', after)
     return line:find('^href%s+"', after) ~= nil
-      or line:find('^"[^"%s/#:]*[/#:][^"%s]*"', after) ~= nil
+      or after_link ~= nil and (after_link > #line or line:find('^[";_]', after_link) ~= nil)
       or line:find("^call%s+[%w_]+%(", after) ~= nil
       or outside
   end
@@ -355,7 +358,7 @@ end
 ---@return mermaid_text.Error|nil err
 function M.parse(lines, measure)
   -- As in Mermaid, the attributes of an HTML tag have single quotes: double ones would end the text the tag is in.
-  local text = table.concat(lines, "\n"):gsub("<%w[^<>\n]*>", function(tag)
+  local text = table.concat(lines, "\n"):gsub("<%w[^<>]*>", function(tag)
     return (tag:gsub('="([^"]*)"', "='%1'"))
   end)
   local parser = setmetatable({ text = text, pos = 1, lnum = 1, measure = measure, nodes = {}, open = {} }, Parser)
