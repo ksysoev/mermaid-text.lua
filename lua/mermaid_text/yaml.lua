@@ -24,12 +24,15 @@ local KEYWORDS = { direction = true, classDef = false, class = true, style = fal
 ---@return boolean
 local function is_statement(state)
   local line = state.text:match("^[^\n]*", state.pos):gsub(Text.NBSP, " ")
-  line = Text.trim((line:gsub("%%%%.*", "")))
   local after_path = json.path_end(line, 1)
-  if after_path > 1 and (line:find("^@{", after_path) or line:find("^:::[ \t]*[%w_%-]+$", after_path)) then
+  if after_path > 1 and line:find("^@{", after_path) then
     return true
-  elseif line:find("^[^ \t:]+@{[^}]*}$") then
-    -- A path that is none, such as `runs-on`.
+  end
+  line = Text.trim((line:gsub("%%%%.*", "")))
+  if after_path > 1 and line:find("^:::[ \t]*[%w_%-]+$", after_path) then
+    return true
+  elseif line:find("^[^:]+@{[^}]*:[^}]*}$") or line:find("^[^ \t:]+:::[ \t]*[%w_%-]+$") then
+    -- A path that is none, such as `runs-on` or `a key`.
     return true
   end
   local word, rest = line:match("^(%a+)(.*)$")
@@ -124,8 +127,8 @@ local function read_document(state, blank)
   while raw[index] do
     local line, spaces = raw[index], indent_of()
     if not is_blank(line) then
-      -- The document may be indented more than the `---` before it.
-      local marker = (spaces == indent or spaces == marker_indent) and marker_of(line:sub(spaces + 1))
+      -- The document may be indented more than its markers.
+      local marker = (spaces == indent or spaces == marker_indent or spaces == 0) and marker_of(line:sub(spaces + 1))
       if marker == "..." then
         if not is_blank(line:sub(spaces + 4)) then
           return nil, at_index(errors.syntax("expected the end of the line after `...`"))
@@ -170,7 +173,7 @@ function M.parse(lines, measure)
     if not err and is_statement(state) then
       read, err = json.read_statement(state, folds)
       if not read and not err then
-        local got = ("`%s`"):format(Text.clip(state.text:match("^[^\n@]*", state.pos), measure))
+        local got = ("`%s`"):format(Text.clip(state.text:match("^[^\n@:]*", state.pos), measure))
         err = json.expected(state, 'a path such as `key[0].other` or `["a key"]`', got)
       end
     end

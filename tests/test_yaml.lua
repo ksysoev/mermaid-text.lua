@@ -301,6 +301,7 @@ refuses("complex key", {
 
 reads("document", {
   { "may start with `---` and end with `...`", "\n--- # a\nb: 1\n... # c\n\n# d", "{b: 1}" },
+  { "may be further in than the marker of its end", "  a: 1\n...", "{a: 1}" },
   { "may be further in than its markers", "---\n  a: 1\n...", "{a: 1}" },
   { "may have dashes and points at the start of a line", "---a: 1\n...b: 2", "{---a: 1, ...b: 2}" },
 })
@@ -384,6 +385,12 @@ refuses("indentation", {
 })
 
 refuses("document", {
+  {
+    "after one that is further in",
+    "  a: 1\n---\n  b: 2",
+    "line 3: several documents are not supported yet",
+    "unsupported",
+  },
   { "with a directive", "%YAML 1.2\n---\na: 1", "line 2: directives of YAML are not supported yet", "unsupported" },
 })
 
@@ -397,6 +404,16 @@ refuses("statement", {
     "jobs.runs-on@{ view: collapsed }\na: 1",
     'line 2: expected a path such as `key[0].other` or `["a key"]`, got `jobs.runs-on`',
   },
+  {
+    "with a key of two words",
+    "my key@{ view: collapsed }\na: 1",
+    'line 2: expected a path such as `key[0].other` or `["a key"]`, got `my key`',
+  },
+  {
+    "of a class for a key that needs quotes",
+    "runs-on:::hot\na: 1",
+    'line 2: expected a path such as `key[0].other` or `["a key"]`, got `runs-on`',
+  },
 })
 
 T["collapsed"] = MiniTest.new_set()
@@ -407,6 +424,13 @@ T["collapsed"]["value has the number of its entries"] = function()
     '│   └── "b": {…} 2 keys',
     '└── "c d": […] 1 item',
   })
+end
+
+T["collapsed"]["value may have a comment sign in its key"] = function()
+  eq(
+    lines_of('a["50%% off"]@{ view: collapsed }\na:\n  50%% off: [1]'),
+    { '"a"', '└── "50%% off": […] 1 item' }
+  )
 end
 
 T["collapsed"]["value may be that of an alias, but no path leads on from one"] = function()

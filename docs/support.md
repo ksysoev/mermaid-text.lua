@@ -660,23 +660,26 @@ services:
 └── "cache": {…} 2 keys
 ```
 
-A document is drawn as the [JSON](#json) of the same data, with the same statements and limits. The statements are before the
-document only, as in Mermaid: from its first line on, or from a `---` on, all is YAML. There `#` starts a comment, and `%%`
-is text. A document whose first key starts like a statement (`style guide url:`) needs the `---`.
+A document is drawn as the [JSON](#json) of the same data, with the same statements and limits. The statements are
+before the document only, as in Mermaid: from its first line on, or from a `---` on, all is YAML. Even a `# comment`
+starts it. In it `#` starts a comment, and `%%` is text. A document whose first key starts like a statement (`style
+guide url:`) needs the `---`.
 
 The reader knows the subset of YAML that Mermaid draws: block and flow mappings and sequences, plain, single-quoted and
 double-quoted scalars, block scalars (`|`, `>`), comments, anchors and aliases.
 
-- Numbers are drawn as written (`1.0`, `0x1F`, `.inf`). `True` is drawn as `true`, and `~` or a value that is left out as
-  `null`. All other plain scalars are strings, `yes` and `on` too.
-- An alias is drawn as the value of its anchor, once more, where Mermaid has a link to it. One that is in the value it stands
-  for has no end, so it is drawn as `{…}` or `[…]`. A path does not lead on from an alias:
-  what is collapsed inside the anchored value is collapsed in both.
-- A key that is there twice is drawn twice, `<<` is an ordinary key, and `[a: 1]` has the string `a: 1`, all as in Mermaid.
+- Numbers are drawn as written (`1.0`, `0x1F`, `.inf`). `True` is drawn as `true`, and `~` or a value that is left out
+  as `null`. All other plain scalars are strings, `yes` and `on` too.
+- An alias is drawn as the value of its anchor, once more, where Mermaid has a link to it. One that is in the value it
+  stands for has no end, so it is drawn as `{…}` or `[…]`. A path does not lead on from an alias: what is collapsed
+  inside the anchored value is collapsed in both.
+- A key that is there twice is drawn twice, `<<` is an ordinary key, and `[a: 1]` has the string `a: 1`, all as in
+  Mermaid.
 
-Not drawn, each an error of the kind `unsupported`: tags (`!!str`, `!name`), complex keys (`? key`, or a collection as a key),
-an anchor or an alias of a key outside of brackets, `%YAML` directives, and more than one document. A mistake, such as a bad indentation or a quote that is not closed, is an error of the kind
-`syntax` with its line. More than 64 levels are an error of the kind `too_large`, whatever the limits.
+Not drawn, each an error of the kind `unsupported`: tags (`!!str`, `!name`), complex keys (`? key`, or a collection as a
+key), an anchor or an alias of a key outside of brackets, `%YAML` directives, and more than one document. A mistake,
+such as a bad indentation or a quote that is not closed, is an error of the kind `syntax` with its line. More than 64
+levels are an error of the kind `too_large`, whatever the limits.
 
 ## Charts
 
