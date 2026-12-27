@@ -31,11 +31,6 @@ local unsupported = {
   },
   { "82", { "flowchart LR", "    A ~~~ B" }, "line 2: invisible links are not supported yet" },
   { "87-92, 110", { "flowchart LR", "    A e1@--> B" }, "line 2: edge ids are not supported yet" },
-  {
-    "103, 104",
-    { "flowchart LR", "    subgraph TOP", "        direction TB", "        top1[top] --> top2[bottom]", "    end" },
-    "line 3: a direction of its own in a subgraph is not supported yet",
-  },
   { "105", { "flowchart LR", "    one@{ view: collapsed }" }, "line 2: node shapes are not supported yet" },
 }
 

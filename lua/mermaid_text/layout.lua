@@ -67,6 +67,11 @@
 --- nodes in no lane. The slots are placed one by one, only by the nets inside each, and then put side by side: an
 --- edge between two lanes does not pull the boxes of either. It crosses a lane it does not end in along a
 --- track of a gap, where no box is.
+---
+--- A subgraph with a direction of its own is laid out by itself, with all that is in it, and drawn on a canvas of its
+--- own. The layout around it places it as a box, with a frame and a title around that drawing (a picture). No edge
+--- crosses its frame, so the edges around it end at the frame as at any other box. The rest of this module knows one
+--- direction only: M.draw() takes the graph apart and puts the drawings together.
 
 -- On macOS arm64, run this module in LuaJIT's interpreter, not compiled. The layout branches so
 -- much that LuaJIT compiles, drops and recompiles its code without end, and there that code is now
@@ -80,6 +85,7 @@ end
 
 local Canvas = require("mermaid_text.canvas")
 local Graph = require("mermaid_text.graph")
+local Parts = require("mermaid_text.graph_parts")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
@@ -91,6 +97,7 @@ local M = {}
 ---@class mermaid_text.layout.Vertex
 ---@field id integer its index in the list of vertices
 ---@field node? mermaid_text.Node nil for a point of a long edge
+---@field picture? mermaid_text.layout.Picture what is in the box of a subgraph with a direction of its own; nil for any other node
 ---@field sections? mermaid_text.layout.Section[] the compartments of a node that are drawn; nil for a node without any
 ---@field line? mermaid_text.Line the line of the edge a point is on
 ---@field label? string[] the lines of the label a point holds
@@ -116,6 +123,19 @@ local M = {}
 ---@field side? "left"|"right" the side of its cluster's block a border item is on
 ---@field sides? mermaid_text.layout.Sides the sides of an actor that have a border; nil for any other node
 ---@field cut? boolean a point inside the frame a line is cut short at, which is not drawn (see split_edges())
+
+---A subgraph with a direction of its own, drawn by itself.
+---@class mermaid_text.layout.Picture
+---@field title string its title on one line
+---@field title_width integer
+---@field canvas mermaid_text.Canvas what is in its frame
+---@field width integer the cells across of that canvas, and of the boxes on it
+---@field height integer
+---@field boxes mermaid_text.layout.Box[] the boxes on that canvas
+---@field frames mermaid_text.layout.Frame[]
+---@field notes mermaid_text.layout.NoteBox[]
+---@field x integer where that canvas starts on the one around it, once it is drawn there
+---@field y integer
 
 ---Which sides of an actor are drawn as a line, as those of a box are. An actor has no border: a line ends at its figure
 ---or its label. A side where a line would miss both, as there are more of them than fit, has one, and so has the side
@@ -503,9 +523,10 @@ end
 ---node to itself are not among them: they go to the loops of its vertex.
 ---@param graph mermaid_text.Graph
 ---@param by_subgraph table<mermaid_text.Subgraph, mermaid_text.layout.Cluster>
+---@param pictures table<string, mermaid_text.layout.Picture> by node id
 ---@return mermaid_text.layout.Vertex[] vertices one per node, in source order
 ---@return mermaid_text.layout.Edge[]
-local function orient(graph, by_subgraph)
+local function orient(graph, by_subgraph, pictures)
   ---@type mermaid_text.layout.Vertex[]
   local vertices = {}
   ---@type table<string, integer>
@@ -514,6 +535,7 @@ local function orient(graph, by_subgraph)
     vertices[index] = new_vertex(node, index)
     local subgraph = graph:subgraph_of(node.id)
     vertices[index].cluster = subgraph and by_subgraph[subgraph]
+    vertices[index].picture = pictures[node.id]
     ids[node.id] = index
   end
   -- The pairs of vertices an edge joins already: an edge to a subgraph takes another pair when it
@@ -1808,6 +1830,40 @@ local function size_actor(vertex, metrics, measure, direction)
   end
 end
 
+---Give the box of `vertex` the size of the frame around its picture, if it has one.
+---@param vertex mermaid_text.layout.Vertex
+---@param metrics mermaid_text.layout.Metrics
+local function size_picture(vertex, metrics)
+  local picture = vertex.picture
+  if not picture then
+    return
+  end
+  -- The border, and the blank cells inside it.
+  local around = 2 * (1 + FRAME_PAD)
+  local width, height = math.max(picture.width + around, picture.title_width + 6), picture.height + around
+  vertex.csize = metrics.horizontal and height or width
+  vertex.msize = metrics.horizontal and width or height
+end
+
+---Where the ports on a side of the box of `vertex` are (see port_places()). On the side with the title of a picture,
+---the top one on the canvas, they are after the title: as near to the middle of the side as it lets them.
+---@param vertex mermaid_text.layout.Vertex
+---@param side "up"|"down"
+---@param metrics mermaid_text.layout.Metrics
+---@param direction mermaid_text.Direction
+---@return integer[]
+local function box_places(vertex, side, metrics, direction)
+  local places = port_places(vertex.csize, vertex[side], side, metrics)
+  if #places > 0 and vertex.picture and not metrics.horizontal and (side == "up") == (direction == "TB") then
+    -- The corner, a piece of the border on either side of the title, and the spaces around it.
+    local shift = math.max(vertex.picture.title_width + 5 - places[1], 0)
+    for index in ipairs(places) do
+      places[index] = places[index] + shift
+    end
+  end
+  return places
+end
+
 ---Give every vertex its size and its ports their place. A box is its label, and its compartments
 ---under it, with a space on either side and a border, and the extra lines of its shape; it grows when its ports need more
 ---room than that, or its self-loops do, whose room comes after the box; its notes have theirs before and
@@ -1835,6 +1891,7 @@ local function size_vertices(vertices, metrics, measure, direction)
       local height = #vertex.node.label + sections_height + 2 + shape.height
       vertex.csize = metrics.horizontal and height or width
       vertex.msize = metrics.horizontal and width or height
+      size_picture(vertex, metrics)
       if shape.bare then
         vertex.csize = metrics.horizontal and shape.bare.down or shape.bare.across
         vertex.msize = 1
@@ -1850,7 +1907,7 @@ local function size_vertices(vertices, metrics, measure, direction)
       ---@param side "up"|"down"
       ---@return boolean
       local function fits(side)
-        local places = port_places(vertex.csize, vertex[side], side, metrics)
+        local places = box_places(vertex, side, metrics, direction)
         return #places == 0 or (places[1] >= margin and places[#places] <= vertex.csize - 1 - margin)
       end
       while not (fits("up") and fits("down")) do
@@ -1879,7 +1936,7 @@ local function size_vertices(vertices, metrics, measure, direction)
       end
     end
     for _, side in ipairs({ "up", "down" }) do
-      local places = port_places(vertex.csize, vertex[side], side, metrics)
+      local places = box_places(vertex, side, metrics, direction)
       for index, port in ipairs(vertex[side]) do
         port.offset = places[index]
         local width = metrics.horizontal and 0 or text_width(port, side)
@@ -1907,6 +1964,7 @@ local function fill_rows(boxes, metrics, measure, direction)
   local sized = {}
   for index, vertex in ipairs(boxes) do
     sized[index] = new_vertex(vertex.node, vertex.id)
+    sized[index].picture = vertex.picture
   end
   size_vertices(sized, metrics, measure, direction)
   ---@type mermaid_text.layout.Vertex[][]
@@ -3465,6 +3523,19 @@ function Pen:actor(vertex, x, y, width, height)
   self:actor_notes(vertex, rows)
 end
 
+---Draw the picture of `vertex` in its frame, in the middle of it.
+---@param picture mermaid_text.layout.Picture
+---@param x integer
+---@param y integer
+---@param width integer
+---@param height integer
+function Pen:picture(picture, x, y, width, height)
+  self.canvas:frame(x, y, width, height, picture.title)
+  picture.x = x + math.floor((width - picture.width) / 2)
+  picture.y = y + math.floor((height - picture.height) / 2)
+  self.canvas:put(picture.x, picture.y, picture.canvas)
+end
+
 ---Draw the box of `vertex` with its label, each line in the middle of the room its shape leaves, and
 ---its compartments under the label. The rows a box with compartments has to spare are at its end, in the
 ---last one.
@@ -3479,6 +3550,9 @@ function Pen:box(vertex)
   local shape = vertex.node.shape
   if shape == "actor" then
     self:actor(vertex, x, y, width, height)
+    return { id = vertex.node.id, x = x, y = y, width = width, height = height }
+  elseif vertex.picture then
+    self:picture(vertex.picture, x, y, width, height)
     return { id = vertex.node.id, x = x, y = y, width = width, height = height }
   end
   self.canvas:box(x, y, width, height, shape)
@@ -3822,18 +3896,19 @@ local function find_crossers(ranks, clusters, direction)
   end
 end
 
----Draw `graph` as a text diagram.
+---Draw `graph`, all of it in its direction.
 ---@param graph mermaid_text.Graph with at least one node
+---@param pictures table<string, mermaid_text.layout.Picture> the nodes that are drawn as a frame around a picture, by id
 ---@param measure mermaid_text.Measure
----@param rounds? integer how many times the ranks are placed, for the specs; PLACE_ROUNDS by default
+---@param rounds? integer see M.draw()
 ---@return mermaid_text.Canvas|nil canvas nil when the graph cannot be laid out
 ---@return mermaid_text.layout.Box[]|mermaid_text.Error boxes the boxes drawn, in the order of the graph's nodes; the reason when there is no canvas
 ---@return mermaid_text.layout.Frame[]|nil frames the frames of the subgraphs, in the order of the graph's subgraphs, without the regions
 ---@return mermaid_text.layout.NoteBox[]|nil notes the notes drawn, in the order of the graph's nodes
-function M.draw(graph, measure, rounds)
+local function draw_part(graph, pictures, measure, rounds)
   local metrics = (graph.direction == "LR" or graph.direction == "RL") and HORIZONTAL or VERTICAL
   local clusters, by_subgraph = make_clusters(graph, measure)
-  local vertices, edges = orient(graph, by_subgraph)
+  local vertices, edges = orient(graph, by_subgraph, pictures)
   ---@type mermaid_text.layout.Cluster[]
   local blocks = {}
   if not metrics.horizontal and not graph.lanes then
@@ -3950,6 +4025,99 @@ function M.draw(graph, measure, rounds)
     end
   end
   return pen.canvas, boxes, frames, notes
+end
+
+---Add the boxes, frames or notes of a picture to `list`, moved to where they are on the canvas around it.
+---@generic T: { x: integer, y: integer }
+---@param list T[]
+---@param items T[] they are changed
+---@param picture mermaid_text.layout.Picture
+local function add_moved(list, items, picture)
+  for _, item in ipairs(items) do
+    item.x, item.y = item.x + picture.x, item.y + picture.y
+    list[#list + 1] = item
+  end
+end
+
+---Sort boxes, frames or notes by the place of their ids in `order`; those of one id keep their order.
+---@generic T: { id: string }
+---@param list T[]
+---@param order { id: string }[]
+---@return T[]
+local function sort_by_id(list, order)
+  ---@type table<string, table[]>
+  local by_id = {}
+  for _, item in ipairs(list) do
+    by_id[item.id] = by_id[item.id] or {}
+    table.insert(by_id[item.id], item)
+  end
+  local sorted = {}
+  for _, item in ipairs(order) do
+    util.extend(sorted, by_id[item.id] or {})
+  end
+  return sorted
+end
+
+---Draw `graph` as a text diagram. The subgraphs with a direction of their own are drawn first, each as a graph of its
+---own, and then placed in the drawing around them.
+---@param graph mermaid_text.Graph with at least one node
+---@param measure mermaid_text.Measure
+---@param rounds? integer how many times the ranks are placed, for the specs; PLACE_ROUNDS by default
+---@return mermaid_text.Canvas|nil canvas nil when the graph cannot be laid out
+---@return mermaid_text.layout.Box[]|mermaid_text.Error boxes the boxes drawn, in the order of the graph's nodes; the reason when there is no canvas
+---@return mermaid_text.layout.Frame[]|nil frames the frames of the subgraphs, in the order of the graph's subgraphs, without the regions
+---@return mermaid_text.layout.NoteBox[]|nil notes the notes drawn, in the order of the graph's nodes
+function M.draw(graph, measure, rounds)
+  local around, parts = Parts.split(graph)
+  ---@type table<string, mermaid_text.layout.Picture>
+  local pictures = {}
+  for _, part in ipairs(parts) do
+    local canvas, boxes, frames, notes = M.draw(part.graph, measure, rounds)
+    if not canvas then
+      return nil, boxes
+    end
+    ---@cast boxes mermaid_text.layout.Box[]
+    local width, height = canvas:width(), canvas:height()
+    for _, box in ipairs(boxes) do
+      -- The sides of an actor may be blank.
+      width, height = math.max(width, box.x + box.width), math.max(height, box.y + box.height)
+    end
+    local title = table.concat(part.subgraph.title, " ")
+    pictures[part.subgraph.id] = {
+      title = title,
+      title_width = measure.width(title),
+      canvas = canvas,
+      width = width,
+      height = height,
+      boxes = boxes,
+      frames = frames --[[@as mermaid_text.layout.Frame[] ]],
+      notes = notes --[[@as mermaid_text.layout.NoteBox[] ]],
+      x = 0,
+      y = 0,
+    }
+  end
+  local canvas, drawn, frames, notes = draw_part(around, pictures, measure, rounds)
+  if not canvas or #parts == 0 then
+    return canvas, drawn, frames, notes
+  end
+  ---@cast frames mermaid_text.layout.Frame[]
+  ---@cast notes mermaid_text.layout.NoteBox[]
+  ---@type mermaid_text.layout.Box[]
+  local boxes = {}
+  for _, box in
+    ipairs(drawn --[[@as mermaid_text.layout.Box[] ]])
+  do
+    local picture = pictures[box.id]
+    if picture then
+      frames[#frames + 1] = box --[[@as mermaid_text.layout.Frame]]
+      add_moved(boxes, picture.boxes, picture)
+      add_moved(frames, picture.frames, picture)
+      add_moved(notes, picture.notes, picture)
+    else
+      boxes[#boxes + 1] = box
+    end
+  end
+  return canvas, sort_by_id(boxes, graph.nodes), sort_by_id(frames, graph.subgraphs), sort_by_id(notes, graph.nodes)
 end
 
 return M

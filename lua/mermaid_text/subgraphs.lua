@@ -139,17 +139,28 @@ function Subgraphs:assign_members()
   return true
 end
 
----Check that no `direction` statement changes anything, once the subgraphs have their members.
----@param ignore_crossed boolean whether a subgraph that a link crosses ignores its direction
----@return boolean|nil ok
----@return mermaid_text.Error|nil err
-function Subgraphs:check_directions(ignore_crossed)
-  local graph = self.graph
+---@param subgraph mermaid_text.Subgraph
+---@return mermaid_text.Subgraph|nil
+local function parent_of(subgraph)
+  return subgraph.parent
+end
+
+---The `direction` statements of the subgraphs.
+---@private
+---@return mermaid_text.directions.Statement[]
+function Subgraphs:statements()
   ---@type mermaid_text.directions.Statement[]
   local statements = {}
   for _, body in ipairs(self.closed) do
     statements[#statements + 1] = body.direction
   end
+  return statements
+end
+
+---Give each subgraph the direction it asks for, once the subgraphs have their members: where that is another one than
+---around it, and no link crosses its frame.
+function Subgraphs:apply_directions()
+  local graph = self.graph
   ---@param id string an end of an edge
   ---@return mermaid_text.Subgraph|nil
   local function around(id)
@@ -161,12 +172,20 @@ function Subgraphs:check_directions(ignore_crossed)
   end
   ---@type mermaid_text.directions.Link[]
   local links = {}
-  for index, edge in ipairs(ignore_crossed and graph.edges or {}) do
+  for index, edge in ipairs(graph.edges) do
     links[index] = { from = around(edge.from), to = around(edge.to) }
   end
-  local lnum = Directions.first_change(statements, graph.direction, links, function(subgraph)
-    return subgraph.parent
-  end)
+  for subgraph, direction in pairs(Directions.changes(self:statements(), graph.direction, links, parent_of)) do
+    subgraph.direction = direction
+  end
+end
+
+---Check that no `direction` statement asks for another direction than the one around it, for a diagram that is drawn
+---in one direction, once the subgraphs have their members.
+---@return boolean|nil ok
+---@return mermaid_text.Error|nil err
+function Subgraphs:check_directions()
+  local lnum = Directions.first_change(self:statements(), self.graph.direction, {}, parent_of)
   if lnum then
     return nil, errors.not_supported("a direction of its own in a subgraph is", lnum)
   end
