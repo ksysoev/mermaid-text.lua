@@ -16,8 +16,8 @@ The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that
 
 Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
 architecture, block, treeView, Ishikawa (fishbone), packet and cynefin diagrams, mindmaps, kanban boards, git graphs,
-timelines, user journeys, JSON documents and event models are drawn today. The [support matrix](docs/support.md) lists
-all 34 diagram types of Mermaid and what is planned for each.
+timelines, user journeys, JSON and YAML documents and event models are drawn today. The [support matrix](docs/support.md)
+lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -276,6 +276,10 @@ nil	too_large: too large to draw (more than 100 edges)
 | `json` | `nodes` | 500 | keys and items that are drawn, each a row |
 | `json` | `text` | 80 | cells of a string or a key; a longer one is cut with `…`, not an error |
 | `json` | `columns` | 700 | columns of the drawing; each level of the tree takes four |
+| `yaml` | `depth` | 20 | levels of mappings and sequences whose entries are drawn; those below are drawn as `{…}` or `[…]`, not an error |
+| `yaml` | `nodes` | 500 | keys and items that are drawn, each a row, those of an alias included |
+| `yaml` | `text` | 80 | cells of a string or a key; a longer one is cut with `…`, not an error |
+| `yaml` | `columns` | 700 | columns of the drawing; each level of the tree takes four |
 | `eventmodeling` | `frames` | 200 | frames |
 | `eventmodeling` | `links` | 400 | arrows between frames, those of Mermaid's inference included |
 | `eventmodeling` | `rows` | 1000 | rows of the drawing |

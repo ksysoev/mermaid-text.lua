@@ -9,7 +9,8 @@ package reads a keyword of every type it draws with `-beta` too.
 
 What is the same in every type is read for all of them. The `title` of the front matter is drawn above the diagram. The
 rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments, `accTitle` and `accDescr` are skipped.
-Only an [Ishikawa diagram](#ishikawa) takes some of these for text, and so do the strings of a [JSON diagram](#json).
+Only an [Ishikawa diagram](#ishikawa) takes some of these for text, and so do the strings of a [JSON diagram](#json) and the
+document of a [YAML diagram](#yaml).
 
 ## Flowcharts and sequence diagrams
 
@@ -320,7 +321,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | yes | Rows of 32 bits, split into fields with the numbers of their bits above; they fit in [`opts.width`](../README.md#width). [Not drawn](#packet): other lengths of a row, a descending order of the bits, rows without numbers |
 | [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | yes | A horizontal spine that ends in the effect, with the causes above and below it and their sub-causes listed along them; [styling and the title](#ishikawa) are not drawn |
 | [JSON](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta` | yes | A tree of keys and values downwards, not linked cards as in Mermaid. [Not drawn](#json): colors, the direction, the end of long strings |
-| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | no | A tree of keys and values |
+| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | yes | The same tree as for JSON. [Not drawn](#yaml): tags, complex keys, several documents, the links of aliases, and what is not drawn for JSON |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | yes | A grid with a column for each frame, from left to right, and a lane for each kind and namespace, joined by arrows; it goes on in another band below when it is wider than [`opts.width`](../README.md#width). [Not drawn](#event-modeling): frames that come from themselves, notes, specifications, colors, the `swimlane` layout |
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta`, `cynefin:`, `cynefin-beta:` | yes | Four frames in a 2x2 grid, with confusion between them, items as lists and transitions as arrows, as wide as [`opts.width`](../README.md#width). [Not drawn](#cynefin): the subtitles of the domains, wavy boundaries; diagonal transitions are in a list |
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
@@ -678,6 +679,54 @@ not in it. More than 256 levels are an error of the kind `too_large`, whatever t
 
 Ignored: `direction`, `classDef`, `class`, `style`, `click` and `path:::name`, and `json.collapseDepth` in the `config` of
 the front matter.
+
+### YAML
+
+```yaml
+yaml
+services.cache@{ view: collapsed }
+
+services:
+  db: &db
+    image: postgres # the main one
+    ports: [5432]
+  replica: *db
+  cache: {size: 1.0, on: True}
+```
+
+```text
+"services"
+├── "db"
+│   ├── "image": "postgres"
+│   └── "ports"
+│       └── [0]: 5432
+├── "replica"
+│   ├── "image": "postgres"
+│   └── "ports"
+│       └── [0]: 5432
+└── "cache": {…} 2 keys
+```
+
+A document is drawn as the [JSON](#json) of the same data, with the same statements and limits. The statements are
+before the document only, as in Mermaid: from its first line on, or from a `---` on, all is YAML. Even a `# comment`
+starts it. In it `#` starts a comment, and `%%` is text. A document whose first key starts like a statement (`style
+guide url:`) needs the `---`.
+
+The reader knows the subset of YAML that Mermaid draws: block and flow mappings and sequences, plain, single-quoted and
+double-quoted scalars, block scalars (`|`, `>`), comments, anchors and aliases.
+
+- Numbers are drawn as written (`1.0`, `0x1F`, `.inf`). `True` is drawn as `true`, and `~` or a value that is left out
+  as `null`. All other plain scalars are strings, `yes` and `on` too.
+- An alias is drawn as the value of its anchor, once more, where Mermaid has a link to it. One that is in the value it
+  stands for has no end, so it is drawn as `{…}` or `[…]`. A path does not lead on from an alias: what is collapsed
+  inside the anchored value is collapsed in both.
+- A key that is there twice is drawn twice, `<<` is an ordinary key, and `[a: 1]` has the string `a: 1`, all as in
+  Mermaid.
+
+Not drawn, each an error of the kind `unsupported`: tags (`!!str`, `!name`), complex keys (`? key`, or a collection as a
+key), a quoted key in a sequence (`["a": 1]`), an anchor or an alias of a key outside of brackets, `%YAML` directives,
+and more than one document. A mistake, such as a bad indentation or a quote that is not closed, is an error of the kind
+`syntax` with its line. More than 64 levels are an error of the kind `too_large`, whatever the limits.
 
 ### Event modeling
 

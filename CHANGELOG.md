@@ -69,6 +69,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   mistake in it is a `syntax` error with its line. The limits are `depth`, `nodes`, `text` and `columns` in
   `opts.limits.json`; the first and the third shorten the drawing instead of giving an error. The
   [support matrix](docs/support.md#json) says what is ignored.
+- Draws YAML diagrams (`yaml`): the same tree as for JSON, of the subset of YAML that Mermaid reads, with anchors, aliases
+  and block scalars. Tags, complex keys and several documents are `unsupported`. The limits are `depth`, `nodes`, `text`
+  and `columns` in `opts.limits.yaml`. The [support matrix](docs/support.md#yaml) says how each is read.
 - Draws event modeling diagrams (`eventmodeling`): a grid with a column for each frame and a lane for each kind and
   namespace, the data of the frames, and arrows between them. What does not fit in `opts.width` goes on in another band
   below. The limits are `frames`, `links`, `rows` and `columns` in `opts.limits.eventmodeling`. The

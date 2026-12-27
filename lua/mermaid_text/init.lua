@@ -62,6 +62,7 @@ M.TYPES = {
   (require("mermaid_text.types.timeline")),
   (require("mermaid_text.types.journey")),
   (require("mermaid_text.types.json")),
+  (require("mermaid_text.types.yaml")),
   (require("mermaid_text.types.eventmodeling")),
 }
 
