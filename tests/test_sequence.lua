@@ -1874,12 +1874,12 @@ T["render()"]["does not draw a diagram of too many blocks, or of blocks nested t
   )
 end
 
--- Render `source` and give what render() returns, or fail when it took longer than a second.
+-- Render `source` and give what render() returns, or fail when it took longer than 3 seconds.
 local function render_in_time(source)
   local start = vim.uv.hrtime()
   local diagram, err = render(source)
   local elapsed = (vim.uv.hrtime() - start) / 1e6
-  if elapsed > 1000 then
+  if elapsed > 3000 then
     error(("rendering took %.0f ms"):format(elapsed), 0)
   end
   return diagram, err
@@ -1952,12 +1952,12 @@ T["render()"]["does not draw a diagram of too many columns"] = function()
   )
 end
 
--- Parse `lines`, or fail when it took longer than a second.
+-- Parse `lines`, or fail when it took longer than 3 seconds.
 local function parse_in_time(lines)
   local start = vim.uv.hrtime()
   local model, err = sequence.parse(lines, neovim)
   local elapsed = (vim.uv.hrtime() - start) / 1e6
-  if elapsed > 1000 then
+  if elapsed > 3000 then
     error(("parsing took %.0f ms"):format(elapsed), 0)
   end
   return model, err
@@ -2005,9 +2005,9 @@ end
 
 T["render()"]["draws the largest diagrams it accepts without a long pause"] = function()
   -- A message for every row over all the columns, in the deepest blocks, with notes over all
-  -- the lifelines: a few tens of milliseconds each on a developer's machine, and a third of a
-  -- second for the widest one, full of text. The bound leaves
-  -- room for a slow CI runner, and still fails for a layout that takes seconds.
+  -- the lifelines: a few tens of milliseconds each on a developer's machine, and about 280 ms
+  -- for the widest one, full of text. That one took up to 1563 ms on a macOS CI runner. The
+  -- bound of 3 seconds is about twice that, and still fails for a layout that takes several.
   local blocks = { "sequenceDiagram" }
   for index = 1, LIMITS.participants do
     blocks[#blocks + 1] = ("participant P%d as Participant %d"):format(index, index)
@@ -2063,7 +2063,7 @@ T["render()"]["draws the largest diagrams it accepts without a long pause"] = fu
     eq({ index, diagram.height }, { index, index == 1 and LIMITS.rows or diagram.height })
     eq({ index, diagram.width }, { index, index == 2 and columns or diagram.width })
     eq({ index, diagram.width <= columns, diagram.height <= LIMITS.rows }, { index, true, true })
-    if elapsed > 1000 then
+    if elapsed > 3000 then
       error(("drawing the large diagram %d took %.0f ms"):format(index, elapsed), 0)
     end
   end
