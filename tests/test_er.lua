@@ -288,6 +288,21 @@ T["ignored"]["is no entity with the name of an action"] = function()
   eq(#parse("LINK\nclick {\nint x\n}\nlinks[Links]").nodes, 3)
 end
 
+T["ignored"]["is no entity on the line of an action's name"] = function()
+  local graph = parse("A\nlink B ||--o{ C : has\nclick D {\nint x\n}\nlinks E[F]\nlinks G:::h")
+  eq(#graph.nodes, 9) -- `links` once
+  eq(#graph.edges, 1)
+end
+
+T["ignored"]["are comments after a statement, also with signs of a relationship"] = function()
+  for _, relationship in ipairs({ "A ||--o{ B : has", "A }o--|{ B : has", "A ||--|| B : has", "A ||-.|| B : has" }) do
+    for _, comment in ipairs({ "plain", "see {note}", "a | b", "was a -- b", "a .- b", 'a "b' }) do
+      eq(lines_of(relationship .. " %% " .. comment), lines_of(relationship))
+    end
+  end
+  eq(rows('\nint a "50 %% off" %% {b}\n'), { { "int", "a", "50 %% off" } })
+end
+
 T["error"] = MiniTest.new_set()
 
 local MARKDOWN = "line 2: markdown strings are not supported yet"

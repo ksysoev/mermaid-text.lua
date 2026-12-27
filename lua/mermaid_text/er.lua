@@ -633,6 +633,30 @@ local function is_styling(scanner, keyword)
   return rest:find('^%s+[%w_%-%*"\128-\255]') ~= nil
 end
 
+---Whether the statement that starts with `name` makes something clickable or styles a link: `click A "url"`. Two entities
+---on a line are none when the second one has a relationship, attributes, an alias or a class: `link B ||--o{ C : has`.
+---@param scanner mermaid_text.er.Scanner its position is after `name`, and stays there
+---@param name mermaid_text.er.Token
+---@return boolean
+local function is_action(scanner, name)
+  if not ACTIONS[name.text] or name.in_quotes then
+    return false
+  end
+  local target = peek(scanner)
+  if not target or target.kind ~= "name" then
+    return false
+  end
+  scanner.pos = target.after
+  local following = peek(scanner)
+  scanner.pos = name.after
+  if not following then
+    return true
+  end
+  local sign = following.kind == "sign" and following.text
+  local of_entity = sign == "{" or sign == "[" or sign == ":::"
+  return not of_entity and following.kind ~= "cardinality" and following.kind ~= "parent"
+end
+
 ---Read one statement outside the attributes of an entity.
 ---@param scanner mermaid_text.er.Scanner
 ---@param state mermaid_text.er.State
@@ -665,12 +689,9 @@ local function read_statement(scanner, state)
   if token.kind ~= "name" then
     return cannot_parse(scanner, token.first)
   end
-  if ACTIONS[token.text] and not token.in_quotes then
-    local target = peek(scanner)
-    if target and target.kind == "name" then
-      scanner.pos = #scanner.text + 1
-      return true
-    end
+  if is_action(scanner, token) then
+    scanner.pos = #scanner.text + 1
+    return true
   end
   return read_entity(scanner, state, token)
 end
@@ -742,6 +763,31 @@ local function finish_entities(state)
   end
 end
 
+---`text` without the comment at its end. lua/mermaid_text/source.lua leaves one that has a `}` or a `--` in it, as
+---it pairs them with the signs of a relationship (`o{ B : x %% {y}`). Here only a quoted text may hold ` %%`.
+---@param text string
+---@return string
+local function without_comment(text)
+  local pos = 1
+  while true do
+    local found = text:find('["%%]', pos)
+    if not found then
+      return text
+    end
+    if text:sub(found, found) == '"' then
+      local close = text:find('"', found + 1, true)
+      if not close then
+        return text
+      end
+      pos = close + 1
+    elseif text:find("^%%%%", found) and (found == 1 or text:find("^%s", found - 1)) then
+      return util.trim(text:sub(1, found - 1))
+    else
+      pos = found + 1
+    end
+  end
+end
+
 ---Parse an ER diagram.
 ---@param lines string[] the lines of the diagram, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure
@@ -754,7 +800,7 @@ function M.parse(lines, measure, max_edges)
   local state
   for lnum, line in ipairs(lines) do
     -- A no-break space is white space to an editor, and to Mermaid at the start of a line.
-    local text = util.trim((line:gsub(Text.NBSP, " ")))
+    local text = without_comment(util.trim((line:gsub(Text.NBSP, " "))))
     ---@type mermaid_text.er.Scanner
     local scanner = { text = text, pos = 1, lnum = lnum, measure = measure, lines = lines }
     if not state and text ~= "" then
