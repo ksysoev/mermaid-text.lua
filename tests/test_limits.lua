@@ -118,6 +118,7 @@ local CASES = {
   { "class", "subgraphs", "classDiagram\nnamespace A.B.C {\nclass X\n}", 3, "more than 2 namespaces" },
   { "class", "notes", 'classDiagram\nnote "x"\nnote for A "y"\nclass A', 2, "more than 1 notes" },
   { "class", "node_rows", "classDiagram\nA : x\nA : y()", 2, "2 rows in a node" },
+  { "class", "node_rows", "classDiagram\nclass A <<x>>\n<<y>> A\nA : z", 3, "3 rows in a node" },
   { "class", "node_rows", 'classDiagram\nclass A\nnote for A "x<br>y"', 2, "2 rows in a note" },
   { "class", "node_rows", 'classDiagram\nnote "x\\ny"', 2, "2 rows in a note" },
   { "requirement", "nodes", ELEMENTS, 3, "3 nodes, 0 edges" },

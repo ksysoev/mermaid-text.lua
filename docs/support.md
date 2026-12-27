@@ -112,7 +112,8 @@ From top to bottom, a parent is above its children however the relation is writt
 as in Mermaid. In a diagram with the direction `LR` or `RL`, a note is above its class.
 
 As in Mermaid, a name alone on a line declares nothing, a text after a `:` ends at another `:` or a `;`, and a namespace
-holds only classes, notes and namespaces. Styles and click actions (`classDef`, `style`, `cssClass`, `:::name`, `click`,
+holds only classes, notes and namespaces. On the lines between the braces of a class, `%%` starts a comment only at the
+start of a line; a text after a `:`, as everywhere in this package, ends at ` %%`. Styles and click actions (`classDef`, `style`, `cssClass`, `:::name`, `click`,
 `link`, `callback`) are ignored.
 
 Not drawn, each an error of the kind `unsupported`:

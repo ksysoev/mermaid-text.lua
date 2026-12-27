@@ -103,6 +103,38 @@ T["read()"]["cuts comments off after the relations of a class diagram"] = functi
   end
 end
 
+T["read()"]["keeps the lines in the braces of a class but comments"] = function()
+  -- { lines, what is left of them }
+  local cases = {
+    {
+      "class A {\naccTitle : x\naccDescr {\n50 %% off\n %% c }\nx; accTitle: y\n}\naccTitle: z",
+      "class A {\naccTitle : x\naccDescr {\n50 %% off\n\nx; accTitle: y\n}\n",
+    },
+    { "class A {\na %% b } %% c\nB -- C %% d", "class A {\na %% b }\nB -- C" },
+    { "class A {\n}%% c\naccTitle: x", "class A {\n}\n" },
+    { "class A { %% uses {b}\na %% b", "class A {\na %% b" },
+    { "class A {\na %%{init: {}}%% b\nc %% d\n}", "class A {\na  b\nc %% d\n}" },
+    { "class A { %%{init: {\n}}%%\nc %% d\n}", "class A {\n\nc %% d\n}" },
+    { 'class `a}{b`["{"]:::s <<x>> {\na %% b', 'class `a}{b`["{"]:::s <<x>> {\na %% b' },
+    { "namespace N { class A { x } class B {\na %% b", "namespace N { class A { x } class B {\na %% b" },
+    { "namespace N {\nclass\194\160A {\na %% b\n}}\naccTitle: x", "namespace N {\nclass\194\160A {\na %% b\n}}\n" },
+    -- No braces of a class are open after the first line.
+    { "class A { x }\na %% b", "class A { x }\na" },
+    { "class A {}\naccTitle: x", "class A {}\n" },
+    { 'class A["{"]\na %% b', 'class A["{"]\na' },
+    { "class `{`\na %% b", "class `{`\na" },
+    { "class : {\na %% b", "class : {\na" },
+    { "namespace N {\naccTitle: x\na %% b", "namespace N {\n\na" },
+    { "classy {\na %% b", "classy {\na" },
+  }
+  for _, case in ipairs(cases) do
+    local lines = assert(read("classDiagram\n" .. case[1])).lines
+    eq({ case[1], table.concat(lines, "\n", 2) }, case)
+  end
+  -- Not in an ER diagram.
+  eq(assert(read("erDiagram\nclass A {\na %% b")).lines[3], "a")
+end
+
 T["read()"]["leaves out directives"] = function()
   eq(lines_of("%%{init: {}}%%\nA"), { "", "A" })
   eq(lines_of(" %%{wrap}%%\194\160"), { "" })

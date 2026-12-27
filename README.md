@@ -184,7 +184,7 @@ nil	too_large: too large to draw (more than 100 edges)
 | `class` | `edges` | 100 | relations; one written twice alike is drawn once |
 | `class` | `subgraphs` | 50 | namespaces, with those that only a dotted name makes |
 | `class` | `notes` | 50 | notes |
-| `class` | `node_rows` | 100 | rows of the members in one box, and lines of a note |
+| `class` | `node_rows` | 100 | rows of the members and annotations in one box, and lines of a note |
 | `requirement` | `nodes` | 100 | requirements and elements; also the relations between two different ones |
 | `requirement` | `edges` | 100 | relations; one written twice is drawn once |
 | `requirement` | `node_rows` | 100 | rows of the fields in one box |

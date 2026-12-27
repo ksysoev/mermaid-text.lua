@@ -15,6 +15,8 @@
 --- it starts one anywhere but in quotes and in the text after a `:`; in a note of several lines, whose lines are
 --- all text, only at the start of a line. In ER and class diagrams only quotes hold text:
 --- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
+--- The lines below the `{` of a class are its members, all text: a comment is only at the start of a line there, and
+--- `accTitle` is a member.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -52,13 +54,15 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of an ER or a class diagram, among those of a state diagram, or in a note of several lines of one.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"states"|"note"
+---of an ER diagram, among those of a class diagram, on a line that starts in the braces of a class, among those of a state
+---diagram, or in a note of several lines of one.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"classes"|"members"|"states"|"note"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
 local PLACE_WORDS = {
-  quotes = { "erDiagram", "classDiagram", "classDiagram-v2" },
+  quotes = { "erDiagram" },
+  classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
 }
 
@@ -173,7 +177,7 @@ local function accessibility(line, pos)
   end
 end
 
----The first comment or directive in `line` of a note.
+---The first comment or directive in `line` of a note, or of the members of a class.
 ---@param line string
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
@@ -207,6 +211,63 @@ local function opens_note(line)
   return false
 end
 
+---The position after the first `{` from `pos` on that is not in quotes or backticks; nil when there is none, or when a
+---`:` before it starts a text.
+---@param line string
+---@param pos integer
+---@return integer|nil
+local function after_brace(line, pos)
+  while true do
+    local found = line:find('["`:{]', pos)
+    if not found then
+      return nil
+    end
+    local char = line:sub(found, found)
+    if char == "{" then
+      return found + 1
+    elseif char == ":" then
+      -- `:::` gives a class of styles.
+      if line:sub(found, found + 2) ~= ":::" then
+        return nil
+      end
+      pos = found + 3
+    else
+      local close = line:find(char, found + 1, true)
+      if not close then
+        return nil
+      end
+      pos = close + 1
+    end
+  end
+end
+
+---Whether a line of a class diagram, without its comment, ends in the braces of a class: `class A {`, also after the
+---`{` of a namespace.
+---@param line string
+---@return boolean
+local function opens_members(line)
+  local text = line:gsub(Text.NBSP, " ")
+  local pos = 1
+  while true do
+    local is_class = text:find("^%s*class%s+[%w_`\128-\255]", pos)
+    if not is_class and not text:find("^%s*namespace%s+[%w_`\128-\255]", pos) then
+      return false
+    end
+    local after = after_brace(text, pos)
+    if not after then
+      return false
+    end
+    if is_class then
+      local close = text:find("}", after, true)
+      if not close then
+        return true
+      end
+      after = close + 1
+    end
+    pos = after
+  end
+end
+
 ---The first thing in `line` that draws nothing in any type.
 ---@param line string
 ---@param place mermaid_text.source.Place a text for screen readers comes after the first word
@@ -214,8 +275,15 @@ end
 ---@return integer|nil first where it starts
 ---@return integer|nil after for a directive and a block: the position after its opening part
 local function find_skipped(line, place)
-  if place == "note" then
-    return find_skipped_in_note(line)
+  if place == "note" or place == "members" then
+    local what, first, after = find_skipped_in_note(line)
+    local close = place == "members" and what ~= "line" and line:find("}", 1, true)
+    if not close or (first and first < close) then
+      return what, first, after
+    end
+    -- Statements again after the brace.
+    what, first, after = find_skipped(line:sub(close + 1), "classes")
+    return what, first and first + close, after and after + close
   end
   local start = skip_spaces(line, 1)
   if place ~= "header" then
@@ -271,7 +339,7 @@ local function find_skipped(line, place)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
-      if place == "quotes" and char ~= '"' then
+      if (place == "quotes" or place == "classes") and char ~= '"' then
         opener = nil
       end
       if opener and not unclosed[opener] then
@@ -454,6 +522,13 @@ function M.read(text, measure)
       end
       if place == "states" and opens_note(lines[last]) then
         place = "note"
+      end
+      for index = lnum, last do
+        if place == "classes" and opens_members(lines[index]) then
+          place = "members"
+        elseif place == "members" and lines[index]:find("}", 1, true) then
+          place = "classes"
+        end
       end
     end
     for index = lnum, last do

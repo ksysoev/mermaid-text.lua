@@ -18,7 +18,7 @@ local LIMITS = {
   -- Namespaces, also those that only a dotted name makes.
   subgraphs = 50,
   notes = 50,
-  -- The members of a class, and the lines of a note.
+  -- The members and annotations of a class, and the lines of a note.
   node_rows = 100,
 }
 

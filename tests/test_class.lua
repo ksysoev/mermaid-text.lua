@@ -201,6 +201,15 @@ T["member"]["shows its generics"] = function()
     { "~Box~[u8]~ x", "~Box<[u8]> x" },
     { "f(List~int~items)", "f(List<int>items)" },
     { "a~b~c~", "a~b~c~" },
+    { "Map~K, Vec~&str~~ x", "Map<K, Vec<&str>> x" },
+    { "Map~Vec~&str~, List~? extends T~~ x", "Map<Vec<&str>, List<? extends T>> x" },
+    { "Map~K, Vec~[u8]~~ x", "Map<K, Vec<[u8]>> x" },
+    { "f(List~T~[] a, Vec~&str~ b)", "f(List<T>[] a, Vec<&str> b)" },
+    { "f(Map~K, V~? a, List~?~ b)", "f(Map<K, V>? a, List<?> b)" },
+    -- Not clear, or no pairs.
+    { "Map~K, Vec~&str~[x], T~ y", "Map~K, Vec~&str~[x], T~ y" },
+    { "a~~ b", "a~~ b" },
+    { "a~ b~", "a~ b~" },
     { "a~b", "a~b" },
     { "a~ b", "a~ b" },
   }) do
@@ -210,6 +219,13 @@ end
 
 T["member"]["is text to the end of its line in braces"] = function()
   eq(rows_of("class A {", "-id : int; %", 'x "y"', "a --> b", "}"), { { "-id : int; %", 'x "y"', "a --> b" } })
+end
+
+T["member"]["may be named as a text for screen readers, or have percent signs"] = function()
+  eq(rows_of("namespace N { class A {", "accTitle : String", "accDescr: String", "+rate(int x) %% y", "%% z", "} }"), {
+    { "accTitle : String", "accDescr: String" },
+    { "+rate(int x) %% y" },
+  })
 end
 
 T["member"]["after a name may have entity codes and line breaks"] = function()
@@ -645,6 +661,7 @@ T["Text.generics()"] = function()
   -- What ER diagrams rely on: a `?` after a parameter does not open one.
   eq(Text.generics("list~T~?"), "list<T>?")
   eq(Text.generics("map~string, list~T~?~"), "map<string, list<T>?>")
+  eq(Text.generics("map~string, list~T~[10]~"), "map<string, list<T>[10]>")
   eq(Text.generics("a~b~c~"), "a~b~c~")
 end
 

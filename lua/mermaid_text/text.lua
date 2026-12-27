@@ -107,28 +107,82 @@ function M.label_lines(raw)
   return not empty and lines or nil
 end
 
----`Type~T~` as `Type<T>`, also nested: `Map~string, List~int~~`. A tilde outside a pair opens one. In a pair, one
----before a letter, a digit or a wildcard (`List~?~`, `List~? extends T~`) opens another, and any other closes it. Two
----tildes that this leaves without a partner are a pair too (`List~int~items`); a text with more stays as it is.
+---Whether the text after a tilde in a pair may start a type, though it starts with no letter or digit: `&str`, `[u8]`,
+---`?` alone or `? extends T`. A `[]`, a `& ` and any other `?` belong to the type before the tilde.
+---@param text string
+---@param after integer the position after the tilde
+---@return boolean
+local function may_open(text, after)
+  if text:find("^%?", after) then
+    return text:find("^%?~", after) ~= nil
+      or text:find("^%?%s+extends%s", after) ~= nil
+      or text:find("^%?%s+super%s", after) ~= nil
+  end
+  return text:find("^[^%s~,%)%]>};:=]", after) ~= nil
+    and not text:find("^%[%]", after)
+    and not text:find("^[&*][%s,%)~]", after)
+end
+
+---Which of the tildes of `text` open a pair, or nil when that is not clear. A tilde before a letter or a digit opens
+---one, any other closes one.
+---@param text string
+---@param positions integer[] of the tildes
+---@param guess boolean whether to look for those that open one before another character too
+---@return boolean[]|nil opens by the index of the tilde
+local function match_tildes(text, positions, guess)
+  local depth = 0
+  local opens = {}
+  -- The tildes read as closing ones that may open a pair instead.
+  local doubtful = {}
+  for index, pos in ipairs(positions) do
+    opens[index] = text:find("^[%w_\128-\255]", pos + 1) ~= nil
+    if guess and not opens[index] then
+      if depth == 0 and #doubtful == 0 then
+        opens[index] = text:find("^[^%s~,%)%]>};:=]", pos + 1) ~= nil
+      elseif may_open(text, pos + 1) then
+        if depth == 0 then
+          return nil
+        end
+        doubtful[#doubtful + 1] = index
+      elseif depth == 0 then
+        -- Nothing is open for this one to close: the last doubtful one opened a pair.
+        opens[table.remove(doubtful)] = true
+        depth = 2
+      end
+    end
+    depth = depth + (opens[index] and 1 or -1)
+    if depth < 0 then
+      return nil
+    end
+  end
+  return depth == 0 and opens or nil
+end
+
+---`Type~T~` as `Type<T>`, also nested: `Map~string, List~int~~`. A tilde before a letter or a digit opens a pair, any
+---other closes one. When that leaves one without a partner, a tilde before another character may open one too
+---(`Vec~&str~`, `List~?~`), and two tildes are a pair whatever follows them (`List~int~items`). A text whose pairs are
+---still not clear stays as it is.
 ---@param text string one line
 ---@return string
 function M.generics(text)
-  local depth, count = 0, 0
-  local shown = text:gsub("~()", function(after)
-    local opens = depth == 0
-      or text:find("^[%w_\128-\255]", after)
-      -- Any other `?` is the mark of an optional value, after the end of an inner pair: `Map~K, List~T~?~`.
-      or (depth == 1 and text:find("^%?~", after))
-      or text:find("^%?%s+extends%s", after)
-      or text:find("^%?%s+super%s", after)
-    depth = depth + (opens and 1 or -1)
-    count = count + 1
-    return opens and "<" or ">"
-  end)
-  if depth == 0 then
-    return shown
+  ---@type integer[]
+  local positions = {}
+  for pos in text:gmatch("()~") do
+    positions[#positions + 1] = pos --[[@as integer]]
   end
-  return count == 2 and (text:gsub("~", "<", 1):gsub("~", ">")) or text
+  local opens = match_tildes(text, positions, false) or match_tildes(text, positions, true)
+  if not opens and #positions == 2 and text:find("^[^%s~]", positions[1] + 1) then
+    opens = { true, false }
+  end
+  if not opens then
+    return text
+  end
+  local index = 0
+  local shown = text:gsub("~", function()
+    index = index + 1
+    return opens[index] and "<" or ">"
+  end)
+  return shown
 end
 
 return M

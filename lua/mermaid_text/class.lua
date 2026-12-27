@@ -864,11 +864,31 @@ local function put_parents_first(state)
   end
 end
 
+---Why a class is too large to draw, if one is. Its annotations count as rows here, as they are lines of the node's label,
+---which the check of the graph does not look at.
+---@param state mermaid_text.class.State
+---@return mermaid_text.Error|nil
+local function too_many_rows(state)
+  for _, record in ipairs(state.records) do
+    local rows = #record.attributes + #record.methods
+    for _, lines in ipairs(record.annotations) do
+      rows = rows + #lines
+    end
+    if rows > (state.limits.node_rows or math.huge) then
+      return errors.too_large(("too large to draw (%d rows in a node)"):format(rows))
+    end
+  end
+end
+
 ---The graph of what was read.
 ---@param state mermaid_text.class.State
 ---@return mermaid_text.Graph|nil
 ---@return mermaid_text.Error|nil err
 local function build(state)
+  local rows_err = too_many_rows(state)
+  if rows_err then
+    return nil, rows_err
+  end
   local graph = Graph.new(state.direction)
   if state.direction == "TB" then
     put_parents_first(state)
@@ -932,8 +952,8 @@ end
 ---Parse a class diagram.
 ---@param lines string[] the lines of the diagram, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure
----@param limits? table<string, integer> `edges`, `subgraphs` (namespaces), `notes` and `node_rows` (the lines of a
----note): the parse stops at one more; nil for no limits
+---@param limits? table<string, integer> `edges`, `subgraphs` (namespaces), `notes` and `node_rows` (the lines
+---of a note, the members and annotations of a class): the parse stops at one more; nil for no limits
 ---@return mermaid_text.Graph|nil graph
 ---@return mermaid_text.Error|nil err a short reason, with the line it is about when there is one
 function M.parse(lines, measure, limits)
