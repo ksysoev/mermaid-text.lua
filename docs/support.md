@@ -927,15 +927,83 @@ faithful shape in text, so a substitute shows their data, or will: pie, radar, v
 
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
-| [Gantt](https://mermaid.js.org/syntax/gantt.html) | `gantt` | no | A row for each task, with a bar on an axis of dates |
+| [Gantt](https://mermaid.js.org/syntax/gantt.html) | `gantt` | yes | A row for each task, with a bar on an axis of dates, as wide as [`opts.width`](../README.md#width). [Not drawn](#gantt): `vert` markers, compact mode, the line of today, other tokens of `dateFormat` than those of numeric dates and times |
 | [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart`, `xychart-beta` | yes | Bars and lines between two axes, as wide as [`opts.width`](../README.md#width). [Not drawn](#xy-chart): labels of points, values on the bars, the colors |
 | [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | yes | A frame split in four, with the points at their places, as wide as [`opts.width`](../README.md#width). [Not drawn](#quadrant): the styles of points, the colors, the places of the axes |
 | [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap`, `treemap-beta` | no | Nested boxes with areas proportional to their values |
 | [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | yes | Components at their places in a frame: visibility up, evolution to the right, as wide as [`opts.width`](../README.md#width). [Not drawn](#wardley): accelerators and deaccelerators, the size of the canvas, the offsets of labels, the colors |
 | [Pie](https://mermaid.js.org/syntax/pie.html) | `pie`, `pie-beta` | yes | Substitute: a bar for each slice, with its percentage, as wide as [`opts.width`](../README.md#width). [Not drawn](#pie): the circle and its hole, the colors, a highlighted slice |
-| [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | no | Substitute: a group of bars for each axis, one bar for each curve |
+| [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | yes | Substitute: a group of bars for each axis, one bar with its value for each curve, as wide as [`opts.width`](../README.md#width). [Not drawn](#radar): the axes around a point, the graticule and its ticks, the colors |
 | [Venn](https://mermaid.js.org/syntax/venn.html) | `venn`, `venn-beta` | no | Substitute: a list of the regions, each with its sets and its text |
 | [Sankey](https://mermaid.js.org/syntax/sankey.html) | `sankey`, `sankey-beta` | no | Substitute: a list of the flows by source, with bars proportional to their values |
+
+### Gantt
+
+```text
+ A section
+   Completed task  ░░░░░░
+   Active task              ▓▓▓▓▓▓▓▓
+   Future task                      ███████████████
+ Critical tasks
+   Fix the parser        ▒▒▒▒▒▒▒▒▒
+   Released                                       ◆
+                   ┌──────────────────────────────┐
+                   2014-01-06            2014-01-17
+
+ █ task   ▓ active   ▒ critical   ░ done
+ ◆ milestone
+```
+
+A row for each task, in the order of the source, below the name of its section: its name and a bar from its start to its
+end, both within a cell. The drawing is as wide as [`opts.width`](../README.md#width). The names wrap to two fifths of it
+at most, and the axis, from the first start to the last end, takes the rest. A bar has one cell at least; a task that ends
+before it starts has none.
+
+The bars have a fill for each tag, and a milestone is a `◆` in the middle of its duration. The legend has those that are in
+the chart, and there is none when all tasks are plain. Of several tags one shows: `milestone`, then `crit`, `active` and
+`done`. So a critical task that is done looks like any critical one.
+
+Dates are computed as in Mermaid 13:
+
+- A task starts at its date, at the latest end of the tasks after `after`, or at the end of the task above it. It ends at
+  its date, at the earliest start of the tasks after `until`, or after its duration (`ms`, `s`, `m`, `h`, `d`, `w`, `M` or
+  `y`). The tasks that it names may be below it.
+- Each day that `excludes` names (dates, weekdays, `weekends`) and `includes` does not moves the end of a task by a day,
+  unless the end is a date like `2024-01-31`. A bar ends where the work does, and the next task starts after the excluded
+  days. `weekend friday` makes Friday and Saturday the weekend.
+- `inclusiveEndDates` makes an end that is a date the end of that day.
+
+There are no time zones, and nothing depends on the day of the drawing. What `dateFormat` leaves out is of 2000-01-01,
+00:00, where Mermaid takes it from today: `HH:mm` gives times of one day.
+
+`dateFormat` has the tokens `YYYY`, `YY`, `MM`, `DD`, `HH`, `mm` and `ss`, signs between them, `T`, and texts in square
+brackets. The other settings are for the axis:
+
+- `axisFormat` has the directives `%a`, `%A`, `%b`, `%B`, `%d`, `%e`, `%H`, `%I`, `%j`, `%L`, `%m`, `%M`, `%p`, `%S`, `%y`,
+  `%Y` and `%%`, with `-`, `_` or `0` after the `%` for how a number is filled up. With any other one the dates on the axis
+  are like `2024-01-31`, as they are without `axisFormat`. When `dateFormat` has only a time, they are like `13:30`.
+- `tickInterval` and `weekday` are read as in Mermaid. Without an interval, or with one that has more ticks than there are
+  cells, the ticks are at round times with room for their texts, or at the two ends of the axis. A text that would touch
+  the one before it is left out.
+
+An error of the kind `syntax`, with its line, is some of what Mermaid draws in another way: an id that no task has (today,
+in Mermaid), an end that is neither a date nor a duration (a duration of 0), a date in another format than `dateFormat`,
+a word in `excludes` that is no day, a year before 100, and tasks that wait for each other. So are more than 10,000
+excluded days in a task, as in Mermaid, and a chart without tasks, which is empty there.
+
+A `%` in the name of a task is a part of it (`5% buffer :3d`), unless the line starts with it. To Mermaid it may start a
+comment.
+
+The last `title` of the chart is drawn above it, rather than the one of the front matter.
+
+Not drawn, each an error of the kind `unsupported`: vertical markers (`vert`), the other tokens of `dateFormat`, such as
+`MMM`, `X` and `x`, weekdays in `excludes` when `dateFormat` has no year, dates there when it has no year, month or day,
+dates after the year 9999, and names in markdown.
+
+Ignored: the line of today and `todayMarker`, `topAxis`, and `click`. So is the front matter but for its title, `displayMode:
+compact` with it: each task has a row of its own. Mermaid has no other styling in gantt charts. Here classes (`:::name`),
+icons (`::icon(...)`) and the statements `classDef`, `class`, `style`, `linkStyle`, `link` and `links` are ignored, unless
+the line ends like a task: `style guide :3d` is one.
 
 ### Quadrant
 
@@ -1166,5 +1234,45 @@ Not drawn: the circle and the hole of a donut (`donutHole`), the colors, and a h
 rest of the `pie` part of the `config`, `textPosition` and `legendPosition`, is ignored too. Mermaid has no styling in pie
 charts. Here `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, and so are a class
 (`:::name`) and an icon (`::icon(...)`) at the end of a line.
+
+A block between two lines `---` below the keyword, which Mermaid skips, is an error of the kind `unsupported`.
+
+### Radar
+
+```text
+ Grades            █ Alice   ▓ Bob
+ Math     █████████████████▉    85
+          ▓▓▓▓▓▓▓▓▓▓▓▓▓▋        65
+ Science  ██████████████████▉   90
+          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▊      75
+```
+
+A group of bars for each axis, in the order of the source, with a bar and its value for every curve. The drawing is as wide
+as [`opts.width`](../README.md#width). The label of an axis wraps at a third of it, and may take more rows than there are
+curves.
+
+All bars are on one scale, exact to an eighth of a cell. It goes from `min`, or 0, to `max`, or the largest value of all
+curves, and a bar that ends there takes all the room that the texts leave. A value at `min` or below it has no bar, and one
+above `max` has the longest one; the numbers show the values themselves. When `max` is not more than `min`, there are no
+bars. Values have at most two decimals; one that would be rounded to 0 is shown as `<0.01`, and one from 10^15 on with an
+exponent.
+
+The bars of an axis are in the order of the curves, with the fills `█ ▓ ▒ ░`; the fifth curve starts again with the first
+one. The legend has the curves in the same order, so that those with the same fill can be told apart. It is beside the title
+when both fit in a row, and below it otherwise. A chart with one curve has none. `showLegend false` is ignored, as
+the drawing could not be read without it.
+
+As in Mermaid, the values of a curve are in the order of the axes (`{85, 90}`) or name them (`{science: 90, math: 85}`). Of
+several values for an axis the first one counts, and one for an axis that is not there is left out. A curve with another
+number of values than there are axes, which Mermaid leaves out of its chart, is an error of the kind `syntax`, as is one
+without a value for an axis. So is a chart without axes or curves. Names are ASCII letters, digits, `_` and `-`. They may not
+be a keyword, nor start with a digit or with `circle`, `polygon`, `true`, `false` or `title`. Values have no sign and no
+exponent. One too large for a number (from about 1.8 * 10^308 on) is an error of the kind `too_large`.
+
+The last `title` of the diagram is drawn above it, rather than the one of the front matter.
+
+Not drawn: the axes around a point and the shapes of the curves, the rings (`graticule`, `ticks`), and the colors. The
+`config` is ignored. Mermaid has no styling in radar charts. Here `classDef`, `class`, `style`, `linkStyle`, `click`, `link`
+and `links` are ignored, and so are a class (`:::name`) and an icon (`::icon(...)`) after an axis, a curve or an option.
 
 A block between two lines `---` below the keyword, which Mermaid skips, is an error of the kind `unsupported`.

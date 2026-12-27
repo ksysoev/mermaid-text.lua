@@ -34,7 +34,7 @@ local M = {}
 
 ---The outline of a box (see mermaid_text.Shape), or a mark: the start and the end of a state diagram, the bar of a
 ---fork, a commit that is reverted or highlighted.
----@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"reverse"|"highlight"|"bar"|"actor"
+---@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"reverse"|"highlight"|"milestone"|"bar"|"actor"
 
 ---A side of a cell, as the bit that stands for it in a cell's mask.
 ---@alias mermaid_text.canvas.Side 1|2|4|8
@@ -161,10 +161,10 @@ local SHAPE_GLYPHS = {
   shoulders = "┼",
 }
 
----The marks of one cell: the start and the end of a state diagram, and the commits of a git graph, where a normal one is
----a start.
+---The marks of one cell: the start and the end of a state diagram, the commits of a git graph, where a normal one is a
+---start, and the milestones of a gantt chart.
 ---@type table<string, string>
-local MARK_GLYPHS = { start = "●", ["end"] = "◉", reverse = "✖", highlight = "■" }
+local MARK_GLYPHS = { start = "●", ["end"] = "◉", reverse = "✖", highlight = "■", milestone = "◆" }
 
 ---The glyphs of a full cell of a meter, by the series it belongs to; the fifth series starts again with the first one.
 ---@type string[]

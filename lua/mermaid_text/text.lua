@@ -166,13 +166,12 @@ local function after_directive(text, pos)
   end
 end
 
----The position after the white space, the comments and the directives at `pos`, for the parsers that get their source whole:
----those of XY charts and wardley maps.
+---The position after the white space, the comments and the directives at `pos`.
 ---@param text string
 ---@param pos integer
 ---@param over_lines boolean whether line breaks are white space
 ---@return integer
-function M.skip_ignored(text, pos, over_lines)
+function M.skip_comments(text, pos, over_lines)
   local blank = over_lines and "^%s+()" or "^[ \t\r\v\f]+()"
   while true do
     local after = text:match(blank, pos)
@@ -189,6 +188,24 @@ function M.skip_ignored(text, pos, over_lines)
     end
     pos = after
   end
+end
+
+---The number of the line that `pos` is on.
+---@param text string
+---@param pos integer
+---@return integer
+function M.line_of(text, pos)
+  local _, breaks = text:sub(1, pos - 1):gsub("\n", "")
+  return breaks + 1
+end
+
+---Whether a block between two lines `---` starts at `pos` of `text`. Mermaid skips it.
+---@param text string
+---@param pos integer
+---@return boolean
+function M.opens_block(text, pos)
+  local after = text:match("^%-%-%-[ \t\r]*()\n", pos)
+  return after ~= nil and text:find("\n%-%-%-%f[%z%s]", after) ~= nil
 end
 
 ---The text in double or single quotes at `pos`, which may be on several lines, in the types where `\` escapes a

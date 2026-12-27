@@ -36,15 +36,6 @@ local function after_word(line, pos, word)
   end
 end
 
----Whether a block between two lines `---` starts at `pos` of `text`. Mermaid skips it.
----@param text string
----@param pos integer
----@return boolean
-local function opens_block(text, pos)
-  local after = text:match("^%-%-%-[ \t\r]*()\n", pos)
-  return after ~= nil and text:find("\n%-%-%-%f[%z%s]", after) ~= nil
-end
-
 ---Read a slice.
 ---@param text string
 ---@param pos integer
@@ -140,7 +131,7 @@ function M.parse(lines, measure)
       local label, digits, slice_end = read_slice(text, pos + from - 1)
       local rest = text:match("^[^\n]*", slice_end)
       local rest_from = Text.skip_decorations(rest, 1)
-      if opens_block(text, slice_end + rest_from - 1) then
+      if Text.opens_block(text, slice_end + rest_from - 1) then
         _, breaks = text:sub(pos, slice_end):gsub("\n", "")
         return nil, errors.not_supported("blocks between `---` in a diagram are", lnum + breaks)
       elseif not label or rest_from <= #rest then

@@ -18,7 +18,8 @@
 -- https://mermaid.js.org/syntax/cynefin.html, https://mermaid.js.org/syntax/json.html,
 -- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html,
 -- https://mermaid.js.org/syntax/zenuml.html, https://mermaid.js.org/syntax/pie.html,
--- https://mermaid.js.org/syntax/xyChart.html and https://mermaid.js.org/syntax/wardley.html, MIT) that use only syntax this
+-- https://mermaid.js.org/syntax/gantt.html, https://mermaid.js.org/syntax/xyChart.html,
+-- https://mermaid.js.org/syntax/radar.html and https://mermaid.js.org/syntax/wardley.html, MIT) that use only syntax this
 -- package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
 -- page's code block. The other diagrams are our own.
 
@@ -13372,6 +13373,318 @@ zenuml
 ]],
   },
   {
+    name = "gantt example 1",
+    docs = { type = "gantt", example = 1 },
+    source = [[
+gantt
+    title A Gantt Diagram
+    dateFormat YYYY-MM-DD
+    section Section
+        A task          :a1, 2014-01-01, 30d
+        Another task    :after a1, 20d
+    section Another
+        Task in Another :2014-01-12, 12d
+        another task    :24d
+]],
+    drawing = [[
+ A Gantt Diagram
+ Section
+   A task           ████████████████████████████████████
+   Another task                                         ████████████████████████
+ Another
+   Task in Another               ███████████████
+   another task                                 ████████████████████████████
+                    ┌────────────────────────────────────┬──────────────────────
+                    2014-01-01                           2014-02-01
+]],
+  },
+  {
+    name = "gantt example 2",
+    docs = { type = "gantt", example = 2 },
+    source = [[
+gantt
+    dateFormat  YYYY-MM-DD
+    title       Adding GANTT diagram functionality to mermaid
+    excludes    weekends
+    %% (`excludes` accepts specific dates in YYYY-MM-DD format, days of the week ("sunday") or "weekends", but not the word "weekdays".)
+
+    section A section
+    Completed task            :done,    des1, 2014-01-06,2014-01-08
+    Active task               :active,  des2, 2014-01-09, 3d
+    Future task               :         des3, after des2, 5d
+    Future task2              :         des4, after des3, 5d
+
+    section Critical tasks
+    Completed task in the critical line :crit, done, 2014-01-06,24h
+    Implement parser and jison          :crit, done, after des1, 2d
+    Create tests for parser             :crit, active, 3d
+    Future task in critical line        :crit, 5d
+    Create tests for renderer           :2d
+    Add to mermaid                      :until isadded
+    Functionality added                 :milestone, isadded, 2014-01-25, 0d
+
+    section Documentation
+    Describe gantt syntax               :active, a1, after des1, 3d
+    Add gantt diagram to demo page      :after a1  , 20h
+    Add another diagram to demo page    :doc1, after a1  , 48h
+
+    section Last section
+    Describe gantt syntax               :after doc1, 3d
+    Add gantt diagram to demo page      :20h
+    Add another diagram to demo page    :48h
+]],
+    drawing = [[
+ Adding GANTT diagram functionality to mermaid
+ A section
+   Completed task                ░░░░
+   Active task                         ▓▓▓▓▓▓▓▓▓▓▓
+   Future task                                    ███████████████
+   Future task2                                                  ███████████████
+ Critical tasks
+   Completed task in the         ▒▒
+   critical line
+   Implement parser and jison        ▒▒▒▒▒
+   Create tests for parser                ▒▒▒▒▒▒▒▒▒▒
+   Future task in critical line                     ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+   Create tests for renderer                                       ████
+   Add to mermaid                                                      ███
+   Functionality added                                                    ◆
+ Documentation
+   Describe gantt syntax             ▓▓▓▓▓▓▓
+   Add gantt diagram to demo                    ██
+   page
+   Add another diagram to demo                  ████
+   page
+ Last section
+   Describe gantt syntax                            ███████
+   Add gantt diagram to demo                                   ██
+   page
+   Add another diagram to demo                                   ████
+   page
+                                 ─────────────┬──────────────┬──────────────┬───
+                                              2014-01-12     2014-01-19
+
+ █ task   ▓ active   ▒ critical   ░ done   ◆ milestone
+]],
+  },
+  {
+    name = "gantt example 3",
+    docs = { type = "gantt", example = 3 },
+    source = [[
+gantt
+    apple :a, 2017-07-20, 1w
+    banana :crit, b, 2017-07-23, 1d
+    cherry :active, c, after b a, 1d
+    kiwi   :d, 2017-07-20, until b c
+]],
+    drawing = [[
+ apple   ██████████████████████████████████████████████████████████████
+ banana                             ▒▒▒▒▒▒▒▒▒
+ cherry                                                                ▓▓▓▓▓▓▓▓▓
+ kiwi    ███████████████████████████
+         ─────────┬─────────────────┬────────────────┬─────────────────┬────────
+                  2017-07-21        2017-07-23       2017-07-25       2017-07-27
+
+ █ task   ▓ active   ▒ critical
+]],
+  },
+  {
+    name = "gantt example 4",
+    docs = { type = "gantt", example = 4 },
+    source = [[
+gantt
+    title A Gantt Diagram Excluding Fri - Sat weekends
+    dateFormat YYYY-MM-DD
+    excludes weekends
+    weekend friday
+    section Section
+        A task          :a1, 2024-01-01, 30d
+        Another task    :after a1, 20d
+]],
+    drawing = [[
+ A Gantt Diagram Excluding Fri - Sat weekends
+ Section
+   A task        ██████████████████████████████████████
+   Another task                                        █████████████████████████
+                 ┌───────────────────────────┬─────────────────────────┬────────
+                 2024-01-01                  2024-02-01               2024-03-01
+]],
+  },
+  {
+    name = "gantt example 5",
+    docs = { type = "gantt", example = 5 },
+    source = [[
+gantt
+    dateFormat HH:mm
+    axisFormat %H:%M
+    Initial milestone : milestone, m1, 17:49, 2m
+    Task A : 10m
+    Task B : 5m
+    Final milestone : milestone, m2, 18:08, 4m
+]],
+    drawing = [[
+ Initial milestone     ◆
+ Task A                  ██████████████████████████
+ Task B                                            █████████████
+ Final milestone                                                           ◆
+                    ───┬────────────┬────────────┬────────────┬────────────┬────
+                       17:50        17:55        18:00        18:05        18:10
+
+ █ task   ◆ milestone
+]],
+  },
+  {
+    name = "gantt example 7",
+    docs = { type = "gantt", example = 7 },
+    source = [[
+gantt
+  title A Gantt Diagram
+  dateFormat   YYYY-MM-DD
+  axisFormat   %m-%d
+  tickInterval 1week
+  weekday      monday
+  excludes     weekends
+
+  section Section
+  A task           : a1, 2022-10-01, 30d
+  Another task     : after a1, 20d
+  section Another
+  Task in sec      : 2022-10-20, 12d
+  another task     : 24d
+]],
+    drawing = [[
+ A Gantt Diagram
+ Section
+   A task        █████████████████████████████████████
+   Another task                                       ██████████████████████████
+ Another
+   Task in sec                    ███████████████
+   another task                                    █████████████████████████████
+                 ──┬─────┬──────┬─────┬─────┬──────┬─────┬──────┬─────┬─────┬───
+                   10-03 10-10  10-17 10-24 10-31  11-07 11-14  11-21 11-28
+]],
+  },
+  {
+    name = "gantt example 8",
+    docs = { type = "gantt", example = 8 },
+    source = [[
+---
+displayMode: compact
+---
+gantt
+    title A Gantt Diagram
+    dateFormat  YYYY-MM-DD
+
+    section Section
+    A task           :a1, 2014-01-01, 30d
+    Another task     :a2, 2014-01-20, 25d
+    Another one      :a3, 2014-02-10, 20d
+]],
+    drawing = [[
+ A Gantt Diagram
+ Section
+   A task        ████████████████████████████████
+   Another task                      ██████████████████████████
+   Another one                                             █████████████████████
+                 ┌────────────────────────────────┬────────────────────────────┐
+                 2014-01-01                       2014-02-01          2014-03-01
+]],
+  },
+  {
+    name = "gantt example 9",
+    docs = { type = "gantt", example = 9 },
+    source = [[
+gantt
+    title A Gantt Diagram
+    %% This is a comment
+    dateFormat YYYY-MM-DD
+    section Section
+        A task          :a1, 2014-01-01, 30d
+        Another task    :after a1, 20d
+    section Another
+        Task in Another :2014-01-12, 12d
+        another task    :24d
+]],
+    drawing = [[
+ A Gantt Diagram
+ Section
+   A task           ████████████████████████████████████
+   Another task                                         ████████████████████████
+ Another
+   Task in Another               ███████████████
+   another task                                 ████████████████████████████
+                    ┌────────────────────────────────────┬──────────────────────
+                    2014-01-01                           2014-02-01
+]],
+  },
+  {
+    name = "a narrow gantt chart with every kind of task, excluded days and styling",
+    width = 40,
+    source = [[
+---
+title: Release plan
+---
+gantt
+    dateFormat DD.MM.YYYY
+    axisFormat %d %b
+    excludes weekends, 01.05.2025
+    todayMarker off
+    classDef late fill:#f00
+    Collect the wishes of everyone :done, wishes, 22.04.2025, 3d
+    section Build #amp; test
+    設計と実装 :active, build, after wishes, 5d %% five working days
+    Fix what is found:::late :crit, 2d
+    section Release
+    Announce it :news, after build, until out
+    Released :milestone, out, 12.05.2025, 0d
+    click news href "https://example.com"
+]],
+    drawing = [[
+ Release plan
+   Collect the  ░░░
+   wishes of
+   everyone
+ Build & test
+   設計と実装      ▓▓▓▓▓▓▓▓▓
+   Fix what is                ▒▒
+   found
+ Release
+   Announce it                ██████████
+   Released                           ◆
+                ┌──────────────────────┐
+                22 Apr            14 May
+
+ █ task   ▓ active   ▒ critical   ░ done
+ ◆ milestone
+]],
+  },
+  {
+    name = "a gantt chart of times, with a task after a later one and a tick interval",
+    width = 60,
+    source = [[
+gantt
+    title A morning
+    dateFormat HH:mm
+    axisFormat %-I:%M %p
+    tickInterval 30minute
+    Stand-up :09:15, 15m
+    Review :review, after standup, 1.5h
+    Mail :standup, 09:30, 30m
+    Lunch :active, 12:00, 45m
+]],
+    drawing = [[
+ A morning
+ Stand-up  ████
+ Review               █████████████████████
+ Mail          ███████
+ Lunch                                            ▓▓▓▓▓▓▓▓▓▓
+           ────┬──────┬──────┬──────┬──────┬──────┬──────┬──
+               9:30 AM       10:30 AM      11:30 AM 12:30 PM
+
+ █ task   ▓ active
+]],
+  },
+  {
     name = "quadrant example 1",
     docs = { type = "quadrant", example = 1 },
     source = [[
@@ -14027,6 +14340,146 @@ xychart
  -4 ┴───┬───────┬───────┬───────┬────
       spring  summer  autumn the wi…
  █ north   ▓ south
+]],
+  },
+  {
+    name = "radar example 1",
+    docs = { type = "radar", example = 1 },
+    source = [[
+---
+title: "Grades"
+---
+radar
+  axis m["Math"], s["Science"], e["English"]
+  axis h["History"], g["Geography"], a["Art"]
+  curve a["Alice"]{85, 90, 80, 70, 75, 90}
+  curve b["Bob"]{70, 75, 85, 80, 90, 85}
+
+  max 100
+  min 0
+]],
+    drawing = [[
+ Grades                                                          █ Alice   ▓ Bob
+ Math       ███████████████████████████████████████████████████████▎          85
+            ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▌                    70
+ Science    ██████████████████████████████████████████████████████████▌       90
+            ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▊                 75
+ English    ████████████████████████████████████████████████████              80
+            ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▎          85
+ History    █████████████████████████████████████████████▌                    70
+            ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓              80
+ Geography  ████████████████████████████████████████████████▊                 75
+            ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▌       90
+ Art        ██████████████████████████████████████████████████████████▌       90
+            ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▎          85
+]],
+  },
+  {
+    name = "radar example 2",
+    docs = { type = "radar", example = 2 },
+    source = [[
+radar
+  title Restaurant Comparison
+  axis food["Food Quality"], service["Service"], price["Price"]
+  axis ambiance["Ambiance"]
+
+  curve a["Restaurant A"]{4, 3, 2, 4}
+  curve b["Restaurant B"]{3, 4, 3, 3}
+  curve c["Restaurant C"]{2, 3, 4, 2}
+  curve d["Restaurant D"]{2, 2, 4, 3}
+
+  graticule polygon
+  max 5
+]],
+    drawing = [[
+ Restaurant Comparison
+ █ Restaurant A   ▓ Restaurant B   ▒ Restaurant C   ░ Restaurant D
+ Food Quality  ██████████████████████████████████████████████████▍             4
+               ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▊                          3
+               ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▎                                      2
+               ░░░░░░░░░░░░░░░░░░░░░░░░░▎                                      2
+ Service       █████████████████████████████████████▊                          3
+               ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▍             4
+               ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▊                          3
+               ░░░░░░░░░░░░░░░░░░░░░░░░░▎                                      2
+ Price         █████████████████████████▎                                      2
+               ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▊                          3
+               ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▍             4
+               ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░▍             4
+ Ambiance      ██████████████████████████████████████████████████▍             4
+               ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▊                          3
+               ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▎                                      2
+               ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░▊                          3
+]],
+  },
+  {
+    name = "radar example 3",
+    docs = { type = "radar", example = 3 },
+    source = [[
+---
+config:
+  radar:
+    axisScaleFactor: 0.25
+    curveTension: 0.1
+  themeVariables:
+    cScale0: "#FF0000"
+    cScale1: "#00FF00"
+    cScale2: "#0000FF"
+    radar:
+      curveOpacity: 0
+---
+radar
+  axis A, B, C, D, E
+  curve c1{1,2,3,4,5}
+  curve c2{5,4,3,2,1}
+  curve c3{3,3,3,3,3}
+]],
+    drawing = [[
+ █ c1   ▓ c2   ▒ c3
+ A  ██████████████▊                                                            1
+    ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ 5
+    ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▍                              3
+ B  █████████████████████████████▋                                             2
+    ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▎               4
+    ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▍                              3
+ C  ████████████████████████████████████████████▍                              3
+    ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▍                              3
+    ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▍                              3
+ D  ███████████████████████████████████████████████████████████▎               4
+    ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▋                                             2
+    ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▍                              3
+ E  ██████████████████████████████████████████████████████████████████████████ 5
+    ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▊                                                            1
+    ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▍                              3
+]],
+  },
+  {
+    name = "a radar chart in 40 cells, with five curves and labels that wrap",
+    width = 40,
+    source = [[
+radar-beta:
+  title Languages compared
+  axis speed["Speed of the programs"], tools["Tools"]
+  curve a["Lua"]{speed: 6.5, tools: 5}, b["Go"]{tools: 9, speed: 8}
+  curve c["Rust"]{9.75, 9}
+  curve d["Ruby"]{4, 7}
+  curve e["C"]{10, 6}
+  showLegend false
+  min 2
+]],
+    drawing = [[
+ Languages compared
+ █ Lua   ▓ Go   ▒ Rust   ░ Ruby   █ C
+ Speed of the  ███████████▎          6.5
+ programs      ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓         8
+               ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▍ 9.75
+               ░░░░░                   4
+               ████████████████████   10
+ Tools         ███████▌                5
+               ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▌      9
+               ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▌      9
+               ░░░░░░░░░░░░▌           7
+               ██████████              6
 ]],
   },
   {

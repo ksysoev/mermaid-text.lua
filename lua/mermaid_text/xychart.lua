@@ -15,9 +15,9 @@ end
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 
-local M = {}
+local line_end, skip = Text.line_end, Text.skip_comments
 
-local line_end, skip = Text.line_end, Text.skip_ignored
+local M = {}
 
 ---@class mermaid_text.xychart.Axis
 ---@field title string one line; may be empty
@@ -95,15 +95,6 @@ local function keyword_at(text, pos)
   return nil, pos
 end
 
----The line of the source that `pos` is on.
----@param reader mermaid_text.xychart.Reader
----@param pos integer
----@return integer
-local function line_of(reader, pos)
-  local _, breaks = reader.text:sub(1, pos - 1):gsub("\n", "")
-  return breaks + 1
-end
-
 ---The error for what is at `pos`, or for the statement being read when it is not complete.
 ---@param reader mermaid_text.xychart.Reader
 ---@param pos integer
@@ -115,7 +106,7 @@ local function cannot_parse(reader, pos)
     pos = reader.first
     rest = Text.strip(text:sub(pos, line_end(text, pos) - 1))
   end
-  return errors.cannot_parse(rest, reader.measure, line_of(reader, pos))
+  return errors.cannot_parse(rest, reader.measure, Text.line_of(reader.text, pos))
 end
 
 ---The number at `pos`, as it is written.
@@ -141,7 +132,7 @@ local function read_number(reader, pos)
   local value = tonumber((digits:gsub("^%+", ""))) + 0.0
   if math.abs(value) > MOST then
     local message = ("too large to draw (a value of %s)"):format(Text.clip(digits, reader.measure))
-    return nil, pos, errors.at_line(errors.too_large(message), line_of(reader, pos))
+    return nil, pos, errors.at_line(errors.too_large(message), Text.line_of(reader.text, pos))
   end
   return math.abs(value) < LEAST and 0 or value, pos + #digits
 end
@@ -271,7 +262,7 @@ local function read_series(reader, kind, pos)
     if not label then
       return nil, cannot_parse(reader, label_start)
     elseif kind == "line" and label ~= "" then
-      return nil, errors.not_supported("labels of points are", line_of(reader, label_start))
+      return nil, errors.not_supported("labels of points are", Text.line_of(reader.text, label_start))
     end
     -- Mermaid draws none on bars either.
     return label_end
@@ -308,7 +299,7 @@ local function read_statement(reader)
   elseif name == "description" then
     local closer = text:find("}", pos, true)
     if not closer then
-      return nil, errors.at_line(errors.syntax("`accDescr` is not closed"), line_of(reader, pos))
+      return nil, errors.at_line(errors.syntax("`accDescr` is not closed"), Text.line_of(reader.text, pos))
     end
     return closer + 1
   elseif Text.STYLING_WORDS[text:match("^(%a+)%f[%z%s\194\227]", reader.first)] then
@@ -373,7 +364,7 @@ local function check_lengths(reader)
   end
   if bars and other and not reader.chart.x.categories then
     local what = "bars beside a series of another length, without categories, are"
-    return errors.not_supported(what, line_of(reader, reader.starts[other]))
+    return errors.not_supported(what, Text.line_of(reader.text, reader.starts[other]))
   end
 end
 

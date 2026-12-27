@@ -45,8 +45,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
-  packet and cynefin diagrams, timelines, user journeys, event models, pie charts, quadrant charts, XY charts and
-  wardley maps are such types; the others ignore it.
+  packet and cynefin diagrams, timelines, user journeys, event models, pie charts, gantt charts, quadrant charts, XY
+  charts, radar charts and wardley maps are such types; the others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
@@ -88,6 +88,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws pie charts (`pie`) as a table: a row for each slice, with a bar in proportion to its value, exact to an eighth of a
   cell, its percentage and, with `showData`, its value. The limits are `slices`, `rows` and `columns` in
   `opts.limits.pie`. The [support matrix](docs/support.md#pie) says what is not drawn.
+- Draws gantt charts (`gantt`): a row for each task with a bar on an axis of dates, where done, active and critical tasks
+  have fills of their own and milestones are points. Dates are computed as in Mermaid, with `after`, `until` and
+  `excludes`, and depend on neither the clock nor the time zone. The limits are `tasks`, `days`, `rows` and `columns` in
+  `opts.limits.gantt`. The [support matrix](docs/support.md#gantt) says what is not drawn.
 - Draws quadrant charts (`quadrantChart`): a frame split in four, half as high as it is wide in cells, with the titles of the
   quadrants, the labels of the axes at their ends, and the points with their names. A name that would overlap something
   is a number, with the name in a list below. The limits are `points`, `rows` and `columns` in `opts.limits.quadrant`.
@@ -96,6 +100,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   their numbers and categories, and a legend. The limits are `series`, `values`, `rows` and `columns` in
   `opts.limits.xychart`, where `height` sets the rows of a vertical chart, 16 by default. The
   [support matrix](docs/support.md#xy-chart) says what is not drawn.
+- Draws radar charts (`radar`) as a group of bars for each axis: a bar for each curve, exact to an eighth of a cell, on one
+  scale from `min` to `max`, with its value, and a legend. The limits are `axes`, `curves`, `rows` and `columns` in
+  `opts.limits.radar`. The [support matrix](docs/support.md#radar) says what is not drawn.
 - Draws wardley maps (`wardley`): components and anchors at their places in a frame, visibility up and evolution to the right
   with its stages, links as lines that go around everything else, movements as arrows, pipelines as boxes, notes and
   annotations. A name that would overlap something is a number, with the name in a list below. The limits are

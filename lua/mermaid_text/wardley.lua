@@ -115,7 +115,7 @@ local ARROWS = { "^%-%.%->()", "^%-%->()", "^%->()", "^>()" }
 ---@param pos integer
 ---@return integer
 local function skip(text, pos)
-  return Text.skip_ignored(text, pos, false)
+  return Text.skip_comments(text, pos, false)
 end
 
 ---Whether an arrow without a flow is at `pos`.
@@ -147,15 +147,6 @@ local function skip_classes(text, pos)
   end
 end
 
----The line of the source that `pos` is on.
----@param reader mermaid_text.wardley.Reader
----@param pos integer
----@return integer
-local function line_of(reader, pos)
-  local _, breaks = reader.text:sub(1, pos - 1):gsub("\n", "")
-  return breaks + 1
-end
-
 ---The error for the line that `pos` is on, from its statement on when that starts there.
 ---@param reader mermaid_text.wardley.Reader
 ---@param pos integer
@@ -167,7 +158,7 @@ local function cannot_parse(reader, pos)
     start = start - 1
   end
   local line = Text.strip(text:sub(start, Text.line_end(text, start) - 1))
-  return errors.cannot_parse(line, reader.measure, line_of(reader, pos))
+  return errors.cannot_parse(line, reader.measure, Text.line_of(reader.text, pos))
 end
 
 ---Read a name, with the classes and icons after it.
@@ -235,7 +226,7 @@ local function read_coordinate(reader, pos)
   if value < 0 or value > 100 then
     local message = "a coordinate must be from 0 to 1, or a percentage up to 100, not %s"
     local err = errors.syntax(message:format(Text.clip(digits, reader.measure)))
-    return nil, pos, errors.at_line(err, line_of(reader, pos))
+    return nil, pos, errors.at_line(err, Text.line_of(reader.text, pos))
   end
   return value > 1 and value / 100 or value, after
 end
@@ -458,13 +449,13 @@ local function read_pipeline(reader, pos)
   end
   ---@type mermaid_text.wardley.RawPipeline
   local pipeline = { parent = parent, pos = pos, nodes = {} }
-  pos = Text.skip_ignored(text, open, true)
+  pos = Text.skip_comments(text, open, true)
   while text:sub(pos, pos) ~= "}" or #pipeline.nodes == 0 do
     local start = text:match("^component%f[^%w_%-]()", pos)
     if not start then
       if pos > #text then
         local err = errors.syntax("the pipeline is not closed")
-        return nil, errors.at_line(err, line_of(reader, pipeline.pos))
+        return nil, errors.at_line(err, Text.line_of(reader.text, pipeline.pos))
       end
       return nil, cannot_parse(reader, pos)
     end
@@ -481,7 +472,7 @@ local function read_pipeline(reader, pos)
     if not after then
       return nil, label_err
     end
-    pos = Text.skip_ignored(text, after, true)
+    pos = Text.skip_comments(text, after, true)
     if pos == after and pos <= #text and text:sub(pos, pos) ~= "}" then
       return nil, cannot_parse(reader, pos)
     end
@@ -573,10 +564,10 @@ local STATEMENTS = {
     return size and after or nil, err
   end,
   accelerator = function(reader)
-    return nil, errors.not_supported("accelerators are", line_of(reader, reader.first))
+    return nil, errors.not_supported("accelerators are", Text.line_of(reader.text, reader.first))
   end,
   deaccelerator = function(reader)
-    return nil, errors.not_supported("deaccelerators are", line_of(reader, reader.first))
+    return nil, errors.not_supported("deaccelerators are", Text.line_of(reader.text, reader.first))
   end,
   title = function(reader, pos)
     local line_end = Text.line_end(reader.text, pos)
@@ -605,7 +596,7 @@ local function read_accessibility(reader, pos)
   elseif sign == "{" and word == "accDescr" then
     local closer = text:find("}", after, true)
     if not closer then
-      return nil, errors.at_line(errors.syntax("`accDescr` is not closed"), line_of(reader, pos))
+      return nil, errors.at_line(errors.syntax("`accDescr` is not closed"), Text.line_of(reader.text, pos))
     end
     return closer + 1
   end
@@ -621,7 +612,7 @@ local function read_statement(reader)
   if after or err then
     return after, err
   elseif text:find("^%-%-%-[ \t\r]*\n", first) then
-    return nil, errors.not_supported("blocks of YAML in a diagram are", line_of(reader, first))
+    return nil, errors.not_supported("blocks of YAML in a diagram are", Text.line_of(reader.text, first))
   end
   local word, word_end = text:match("^([%a_][%w_%-]*)()", first)
   if STATEMENTS[word] then
@@ -674,7 +665,7 @@ local function add_pipelines(names, reader)
   for _, raw in ipairs(reader.pipelines) do
     local parent = names.by_id[raw.parent]
     if not parent then
-      return nil, errors.at_line(errors.syntax("the pipeline is of no component"), line_of(reader, raw.pos))
+      return nil, errors.at_line(errors.syntax("the pipeline is of no component"), Text.line_of(reader.text, raw.pos))
     end
     local place = places[raw.parent] or #pipelines + 1
     local pipeline = { parent = parent, nodes = {} }
@@ -820,7 +811,7 @@ function M.parse(lines, measure)
     reader.stages[index] = { name = name }
   end
   local text = reader.text
-  local start = Text.skip_ignored(text, 1, true)
+  local start = Text.skip_comments(text, 1, true)
   if start > #text then
     return nil, errors.syntax("the diagram is empty")
   end
@@ -830,7 +821,7 @@ function M.parse(lines, measure)
     return nil, cannot_parse(reader, start)
   end
   -- The first statement may be on the line of the keyword.
-  local pos = Text.skip_ignored(text, word_end, true)
+  local pos = Text.skip_comments(text, word_end, true)
   if pos == word_end and pos <= #text then
     return nil, cannot_parse(reader, start)
   end
@@ -844,7 +835,7 @@ function M.parse(lines, measure)
     if after <= #text and text:sub(after, after) ~= "\n" then
       return nil, cannot_parse(reader, after)
     end
-    pos = Text.skip_ignored(text, after, true)
+    pos = Text.skip_comments(text, after, true)
   end
   return build(reader)
 end

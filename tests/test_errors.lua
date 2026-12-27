@@ -20,6 +20,9 @@ local json = require("mermaid_text.json")
 local json_tree = require("mermaid_text.json_tree")
 local kanban = require("mermaid_text.kanban")
 local kanban_layout = require("mermaid_text.kanban_layout")
+local gantt = require("mermaid_text.gantt")
+local gantt_layout = require("mermaid_text.gantt_layout")
+local gantt_schedule = require("mermaid_text.gantt_schedule")
 local gitgraph = require("mermaid_text.gitgraph")
 local gitgraph_layout = require("mermaid_text.gitgraph_layout")
 local journey = require("mermaid_text.journey")
@@ -39,6 +42,8 @@ local quadrant = require("mermaid_text.quadrant")
 local quadrant_layout = require("mermaid_text.quadrant_layout")
 local xychart = require("mermaid_text.xychart")
 local xychart_layout = require("mermaid_text.xychart_layout")
+local radar = require("mermaid_text.radar")
+local radar_layout = require("mermaid_text.radar_layout")
 local wardley = require("mermaid_text.wardley")
 local wardley_layout = require("mermaid_text.wardley_layout")
 local railroad = require("mermaid_text.railroad")
@@ -258,6 +263,15 @@ local KINDS = {
   { "a pie chart with a block of YAML in it", 'pie\n---\na: b\n---\n"a": 1', "unsupported" },
   { "a pie chart with a value too large for a number", 'pie\n"a": ' .. ("9"):rep(400), "too_large" },
   { "a pie chart of too many rows", "pie\ntitle " .. ("a "):rep(40000) .. '\n"a": 1', "too_large" },
+  { "a gantt chart that does not parse", "gantt\na", "syntax" },
+  { "a gantt chart with a date that does not match its format", "gantt\na :1.1.2024, 1d", "syntax" },
+  { "a gantt chart with an unknown id", "gantt\na :after b, 1d", "syntax" },
+  { "a gantt chart without tasks", "gantt", "syntax" },
+  { "a gantt chart with a vertical marker", "gantt\na :vert, 2024-01-01, 1d", "unsupported" },
+  { "a gantt chart with timestamps", "gantt\ndateFormat X\na :0, 1d", "unsupported" },
+  { "a gantt chart of too many tasks", "gantt\na :2024-01-01, 1d" .. ("\nb :1d"):rep(500), "too_large" },
+  { "a gantt chart of too many days", "gantt\nexcludes sunday\na :2024-01-01, 150y\nb :150y", "too_large" },
+  { "a gantt chart of too many rows", "gantt\na :2024-01-01, 1d\ntitle " .. ("a "):rep(80000), "too_large" },
   { "a quadrant chart that does not parse", "quadrantChart\na", "syntax" },
   { "a quadrant chart with a point outside", "quadrantChart\na: [0, 2]", "syntax" },
   { "a quadrant chart of too many points", "quadrantChart" .. ("\na: [0, 0]"):rep(501), "too_large" },
@@ -268,6 +282,16 @@ local KINDS = {
   { "an XY chart with bars and a line of another length", "xychart\nbar [1]\nline [1, 2]", "unsupported" },
   { "an XY chart with a value too large for a number", "xychart\nbar [" .. ("9"):rep(400) .. "]", "too_large" },
   { "an XY chart of too many series", "xychart" .. ("\nbar [1]"):rep(51), "too_large" },
+  { "a radar chart that does not parse", "radar\naxis 1", "syntax" },
+  { "a radar chart with a curve of too few values", "radar\naxis a, b\ncurve c{1}", "syntax" },
+  { "a radar chart without curves", "radar\naxis a", "syntax" },
+  { "a radar chart with a block of YAML in it", "radar\n---\na: b\n---\naxis a\ncurve c{1}", "unsupported" },
+  {
+    "a radar chart with a value too large for a number",
+    "radar\naxis a\ncurve b{" .. ("9"):rep(400) .. "}",
+    "too_large",
+  },
+  { "a radar chart of too many axes", "radar" .. ("\naxis a"):rep(201) .. "\ncurve b{a: 1}", "too_large" },
   { "an XY chart with more categories than fit", "xychart\nx-axis [" .. ("a, "):rep(40) .. "a]\nbar [1]", "too_large" },
   { "a wardley map that does not parse", "wardley\na", "syntax" },
   { "a wardley map with a component outside", "wardley\ncomponent a [0.1, 200]", "syntax" },
@@ -366,10 +390,15 @@ local THROWS = {
   { "the cynefin layout", cynefin_layout, "draw", "cynefin" },
   { "the pie parser", pie, "parse", 'pie\n"a": 1' },
   { "the pie layout", pie_layout, "draw", 'pie\n"a": 1' },
+  { "the gantt parser", gantt, "parse", "gantt\na :2024-01-01, 1d" },
+  { "the gantt schedule", gantt_schedule, "spans", "gantt\na :2024-01-01, 1d" },
+  { "the gantt layout", gantt_layout, "draw", "gantt\na :2024-01-01, 1d" },
   { "the quadrant parser", quadrant, "parse", "quadrantChart" },
   { "the quadrant layout", quadrant_layout, "draw", "quadrantChart" },
   { "the XY chart parser", xychart, "parse", "xychart\nbar [1]" },
   { "the XY chart layout", xychart_layout, "draw", "xychart\nbar [1]" },
+  { "the radar parser", radar, "parse", "radar\naxis a\ncurve b{1}" },
+  { "the radar layout", radar_layout, "draw", "radar\naxis a\ncurve b{1}" },
   { "the wardley parser", wardley, "parse", "wardley" },
   { "the wardley layout", wardley_layout, "draw", "wardley" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
@@ -468,8 +497,10 @@ for _, case in ipairs(UNTYPED) do
       packet,
       cynefin,
       pie,
+      gantt,
       quadrant,
       xychart,
+      radar,
       wardley,
       journey,
       eventmodeling,
