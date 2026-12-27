@@ -61,7 +61,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | yes | Boxes [shaped by the kind of step](#agentflow); flows are frames; [some syntax](#agentflow) is not drawn |
 | [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | no | Services as boxes, placed by the sides their lines leave from; groups are frames |
-| [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | no | Boxes on the grid of columns the source gives, with a layout of its own |
+| [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | yes | Boxes on the grid of columns the source gives, with lines around them; [some syntax](#block-diagrams) is not drawn |
 
 Not drawn in an ER diagram, with an error of the kind `unsupported`: subgraphs, markdown strings (``"`**text**`"``),
 quoted texts and attributes of several lines, a blank name, and the parent end `u`. The marks of `**bold**` and
@@ -253,6 +253,34 @@ Mermaid takes only on a line of its own.
 
 An actor with more lines on a side than fit at its figure and label, or with a relation to itself, has a border on that
 side, which the lines join.
+
+### Block diagrams
+
+The columns of a grid all have the width that its widest block needs, and the blocks of a row have one height. A grid in
+a block has columns of its own. A block that is wider than the columns left in its row is cut to them. A block that has
+blocks in it is a frame with its text as the title, whatever its shape, as in Mermaid.
+
+A block arrow (`id<["Label"]>(right)`) is a box with an arrowhead in the border of each side it points to: `x` is left
+and right, `y` is up and down, and several may be given, as in `(x, down)`. No link meets the box at an arrowhead.
+
+A link takes a free way from block to block. It never runs through a block that is not its own; it may cross other links
+and the frames of blocks that have blocks in them. The grid gets more room when the links need it. A link that still has
+no free way, or none with a place for its label, is an error of the kind `unsupported`, with its line. The search for
+the ways gives up after a while, which many links with long labels, or between the same two blocks, can lead to: that is
+an error of the kind `too_large`.
+
+Styles, classes and links (`classDef`, `class`, `style`, `:::`, `click`) are ignored, and an icon such as `fa:fa-car` is
+drawn as written. As in Mermaid, a block with a link after it loses its span.
+
+Not drawn, each an error of the kind `unsupported`:
+
+- flags, parallelograms, trapezoids and double circles;
+- a shape or a text that a block with blocks in it is given after its `end`;
+- a link between a block and one in it;
+- invisible links (`~~~`), and texts of links between bars (`-->|text|`);
+- markdown strings, and quoted texts of several lines.
+
+A text without double quotes, in brackets or on a link, is an error of the kind `syntax`.
 
 ## Trees, lists and lanes
 

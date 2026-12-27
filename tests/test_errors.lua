@@ -4,6 +4,8 @@
 local MiniTest = require("mini.test")
 
 local agentflow = require("mermaid_text.agentflow")
+local block = require("mermaid_text.block")
+local block_layout = require("mermaid_text.block_layout")
 local c4 = require("mermaid_text.c4")
 local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
@@ -133,6 +135,21 @@ local KINDS = {
   { "an ER diagram that does not parse", "erDiagram\na ||-- b", "syntax" },
   { "an entity that is not closed", "erDiagram\na {", "syntax" },
   { "an ER diagram without entities", "erDiagram", "syntax" },
+  { "a block diagram with a shape that is not drawn", 'block\na>"x"]', "unsupported" },
+  {
+    "a block diagram without a path for a link",
+    'block\na(("x"))' .. ("\na --> a"):rep(5),
+    "unsupported",
+  },
+  {
+    "a block diagram with too many links between two blocks",
+    "block\ncolumns 3\na b c d e f g h i" .. ("\na --> e"):rep(100),
+    "too_large",
+  },
+  { "a block diagram that does not parse", "block\na - b", "syntax" },
+  { "a block that is not closed", "block\nblock:a\nb", "syntax" },
+  { "a block diagram without blocks", "block", "syntax" },
+  { "a block diagram of too many columns", "block\nspace:1000 a", "too_large" },
   { "an entity of too many attributes", "erDiagram\na {\n" .. ("int x\n"):rep(101) .. "}", "too_large" },
 }
 
@@ -170,6 +187,8 @@ local THROWS = {
   { "the C4 parser", c4, "parse", "C4Context\nPerson(a, b)" },
   { "the use case parser", usecase, "parse", "usecase\nactor A" },
   { "the ER parser", er, "parse", "erDiagram\na" },
+  { "the block parser", block, "parse", "block\na" },
+  { "the block layout", block_layout, "draw", "block\na" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -242,7 +261,7 @@ local UNTYPED = {
 
 for _, case in ipairs(UNTYPED) do
   T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
-    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow }) do
+    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow, block }) do
       replace(parser, "parse", function()
         error("called")
       end)
