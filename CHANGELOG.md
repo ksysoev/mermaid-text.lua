@@ -17,7 +17,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `aligned` and `node_rows`. The [support matrix](docs/support.md#architecture) says what is not drawn.
 - Draws entity relationship diagrams (`erDiagram`): entities with their attributes, relationships with crow's feet, and
   subgraphs as frames. The limits are `nodes`, `edges`, `subgraphs` and `node_rows` in `opts.limits.er`.
-- Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in
+- Draws requirement diagrams (`requirementDiagram`): requirements and elements with their fields, `contains` as a solid
+  arrow and every other relation as a dashed one. The limits are `nodes`, `edges` and `node_rows` in
   `opts.limits.requirement`.
 - Draws swimlane diagrams (`swimlane`): flowcharts whose subgraphs at the top are lanes, bands across the whole drawing,
   as columns or rows. The [support matrix](docs/support.md#swimlanes) says what is not drawn.
