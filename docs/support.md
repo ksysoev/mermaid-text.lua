@@ -931,7 +931,7 @@ faithful shape in text, so a substitute shows their data, or will: pie, radar, v
 | [XY chart](https://mermaid.js.org/syntax/xyChart.html) | `xychart`, `xychart-beta` | yes | Bars and lines between two axes, as wide as [`opts.width`](../README.md#width). [Not drawn](#xy-chart): labels of points, values on the bars, the colors |
 | [Quadrant](https://mermaid.js.org/syntax/quadrantChart.html) | `quadrantChart` | yes | A frame split in four, with the points at their places, as wide as [`opts.width`](../README.md#width). [Not drawn](#quadrant): the styles of points, the colors, the places of the axes |
 | [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap`, `treemap-beta` | no | Nested boxes with areas proportional to their values |
-| [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | no | Components at their places in a frame: visibility up, evolution to the right |
+| [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | yes | Components at their places in a frame: visibility up, evolution to the right, as wide as [`opts.width`](../README.md#width). [Not drawn](#wardley): accelerators and deaccelerators, the size of the canvas, the offsets of labels, the colors |
 | [Pie](https://mermaid.js.org/syntax/pie.html) | `pie`, `pie-beta` | yes | Substitute: a bar for each slice, with its percentage, as wide as [`opts.width`](../README.md#width). [Not drawn](#pie): the circle and its hole, the colors, a highlighted slice |
 | [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | yes | Substitute: a group of bars for each axis, one bar with its value for each curve, as wide as [`opts.width`](../README.md#width). [Not drawn](#radar): the axes around a point, the graticule and its ticks, the colors |
 | [Venn](https://mermaid.js.org/syntax/venn.html) | `venn`, `venn-beta` | no | Substitute: a list of the regions, each with its sets and its text |
@@ -1129,6 +1129,80 @@ Mermaid. The `config` is ignored: `chartOrientation`, the values on the bars (`s
 titles and the legend is shown, the sizes, and the colors. Mermaid has no styling in XY charts. Here `classDef`,
 `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, and so are a class (`:::name`) and an icon
 (`::icon(...)`) after a statement.
+
+### Wardley
+
+```text
+                            Tea Shop
+▲ Visibility
+┌──────────────────────────────────────────────────────────────┐
+│                                                              │
+│    Standardising power              ┌■ Business              │
+│    allows Kettles to                │                        │
+│    evolve faster                    │                        │
+│                                     │                        │
+│                                     ● Cup of Tea             │
+│                                                │             │
+│                                                │             │
+│                                                │             │
+│                                                ● Hot Water   │
+│                                                │             │
+│                                                │             │
+│                                                │             │
+│                      ● Kettle (inertia)────────┘             │
+│           ┌─ Kettle (inertia) ──────────────┐                │
+│           │                                 │                │
+│           │ ● Stove     ● Electric  ● Smart │                │
+│           │                  │              │                │
+│           └──────────────────│──────────────┘                │
+│                              │                               │
+│                              │                               │
+│                              Power (buy) ●┄┄┄┄┄┄┄┄┄┄►        │
+│                                                              │
+│                                                              │
+└────────────────┬──────────────┬─────────────┬────────────────┘
+     Genesis       Custom Built     Product       Commodity
+                                                     Evolution ►
+```
+
+The map takes the whole width, and has three rows for each eight cells of it. A component is a `●` and an anchor a `■` on the
+cell of its coordinates: the visibility goes up and the evolution to the right. The rows of a pipeline are its own, so what is
+below one moves down, but the order of the components stays: one that is more visible is never below another, and one that
+is more evolved never at its left. As in Mermaid, a coordinate over 1 is a percentage: `50.0` is `0.5`. Whole numbers are
+read too.
+
+A name is beside its component, at the right or at the left, with its decorators after it: `Power (buy, inertia)`. A name that
+would overlap something is a number instead, and is in a list below the map with the coordinates, rounded to two
+decimals. Components on one cell share a number. The number is beside the mark, or above or below it; where components are so
+close that it has no room, the list has the mark (`●`) in its place, and the coordinates tell which one it is.
+
+A link is a line that turns at right angles and goes around the components and their names. It ends at the mark of a
+component or at its name. Lines cross, and never join: one that is interrupted goes straight on after the crossing. As in
+Mermaid, a link has an arrowhead only when it is a flow (`+>`, `+<`, `+<>`), and `-.->` is a dotted line. The label of a link
+is on its line, or, when it has no room there, in the list, as `A -> B: label`, with the arrow of its kind. A link is in the list too when there is no
+way left for its line, or when one of its ends shares its cell with another component. A `%%` after a space starts a
+comment in the label after a `;`.
+
+`evolve` is a dotted arrow to the place where the component will be. One that has no room, or that is shorter than a cell,
+is in the list. An arrow to a place next to another component ends up to two cells before it, as it is no link to
+that one, or is in the list. A `pipeline` is a box under its component, with the component's name on its side and its own
+components in it.
+
+A note is as near to its place as there is room, or in the list, with a letter that is on the map (`[a]`), or as `note` when not even that has room. An annotation is its
+number on the map (`[1]`), if there is room, with its text in the list, wherever `annotations [x, y]` puts that in Mermaid. The names of the
+stages are below the map, and replaced by those of an `evolution` statement. When each has a boundary (`Genesis@0.2`), the
+stages are as wide as these say. One with less than three cells has its name in the list.
+
+As in Mermaid, a name without quotes is words of ASCII letters, digits and the signs `_ & ( ) -`; any other needs quotes.
+Unlike there, it may start with a keyword (`notebook`). A link or an `evolve` that names no component, and a link from a
+component to itself, draw nothing, and a link written twice alike is drawn once. A component of a pipeline is moved by its whole name, `evolve Kettle_Smart 0.8`.
+
+A trend (`A -.- (0.5, 0.6)`) is an error of the kind `syntax`, as in Mermaid 13.
+
+Not drawn, an error of the kind `unsupported`: `accelerator` and `deaccelerator`, and a block of YAML (`---`) in the
+diagram. `size` and the offset of a label (`label [x, y]`) are ignored, and so is the `config`. Mermaid has no styling in
+wardley maps. Here `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored unless the line is a link
+between components, and so are a class (`:::name`) and an icon (`::icon(...)`) after a name or a statement.
 
 ### Pie
 

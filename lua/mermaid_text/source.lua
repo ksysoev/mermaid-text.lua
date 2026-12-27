@@ -26,7 +26,7 @@
 --- the first word, and `accTitle` and `accDescr` are text too.
 --- In a JSON or a YAML diagram nothing is taken out below the line of the keyword: its parser, which knows where the
 --- strings are, skips what is around the value. In an event modeling, a railroad and a ZenUML diagram, an XY and a radar
---- chart nothing is taken out after the keyword.
+--- chart and a wardley map nothing is taken out after the keyword.
 --- In a treeView diagram single quotes hold text too, where a word may start.
 --- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
 --- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
@@ -75,7 +75,7 @@ local CLOSERS = {
 ---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
 ---graph, among those of a packet diagram, among those of a cynefin diagram, among those of a pie chart, among those
 ---of a quadrant chart, among the lines of an Ishikawa diagram, or among those of a JSON, a YAML, an event modeling, a railroad or a ZenUML
----diagram, an XY or a radar chart.
+---diagram, an XY or a radar chart, or a wardley map.
 ---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"domains"|"slices"|"points"|"causes"|"values"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
@@ -105,13 +105,23 @@ local PLACE_WORDS = {
     "zenuml",
     "xychart",
     "radar",
+    "wardley",
   },
 }
 
 ---Those of the diagrams whose first statement may be on the line of the word, which their parsers read whole.
 ---@type string[]
-local WHOLE_LINE_WORDS =
-  { "eventmodeling", "railroad", "railroad-ebnf", "railroad-abnf", "railroad-peg", "zenuml", "xychart", "radar" }
+local WHOLE_LINE_WORDS = {
+  "eventmodeling",
+  "railroad",
+  "railroad-ebnf",
+  "railroad-abnf",
+  "railroad-peg",
+  "zenuml",
+  "xychart",
+  "radar",
+  "wardley",
+}
 
 ---The words of the statements of a git graph that have texts in quotes. In a title, an apostrophe opens none.
 ---@type table<string, boolean>
@@ -156,7 +166,8 @@ function M.is_keyword(word, keywords)
 end
 
 ---The first word in `text`. The keyword of a cynefin diagram ends with its `:`, and before a comment, as those of a pie
----chart, a quadrant, an XY and a radar chart do. A `:` may follow the one of a radar chart, and is not part of it.
+---chart, a quadrant, an XY and a radar chart and a wardley map do. A `:` may follow the one of a radar chart, and is not
+---part of it.
 ---@param text string without white space before it
 ---@return string|nil
 local function first_word(text)
@@ -167,6 +178,7 @@ local function first_word(text)
     or text:match("^(xychart[%w%-]*)%%%%")
     or text:match("^(radar[%w%-]*)%%%%")
     or text:match("^(radar[%w%-]*)[:\194\227]")
+    or text:match("^(wardley[%w%-]*)%%%%")
     or text:match("^[^%s;]+")
 end
 
