@@ -2,7 +2,29 @@
 
 ## Development
 
-See the Development section of the [README](README.md): `mise run fmt`, `mise run lint` and `mise run test`.
+See the Development section of the [README](README.md) for the setup and the tasks: `mise run fmt`, `mise run lint`,
+`mise run test` and `mise run test-portable`.
+
+`lua/` is plain Lua that runs the same on Lua 5.1, LuaJIT and Lua 5.4: `mise run lint` fails when a module there uses
+the `vim` global. The specs and the scripts run in Neovim and may use it.
+
+### Tests
+
+There are two ways to run tests, and CI runs both, on Linux and macOS:
+
+- **In Neovim**: `mise run test` runs every spec, `tests/test_*.lua`, with
+  [mini.test](https://github.com/nvim-mini/mini.test) in headless Neovim; `mise run test tests/test_layout.lua` runs
+  one. It takes the `nvim` on `PATH`, or the one `$MERMAID_TEXT_NVIM_BIN` names.
+- **On a plain Lua**: `mise run test-portable` runs `tests/measure_portable.lua` and `tests/diagrams_portable.lua` on
+  each target Lua, with no Neovim and no test framework. `mise run test-portable:lua5.1`, `test-portable:luajit` and
+  `test-portable:lua5.4` run them on one. mise installs an interpreter on its first run, and builds Lua 5.1 and 5.4
+  from source, which needs a C compiler and `make`. With a Lua of your own:
+  `lua tests/diagrams_portable.lua`, from the repository root.
+
+Both draw the diagrams of `tests/diagram_samples.lua` and compare them with the drawings there. To add a diagram, add
+its source with an empty `drawing`, run a portable test, check the drawing it prints (its lines after `+ `) and paste
+it in. A text that the default measure and Neovim measure differently does not belong there, but in
+`tests/measure_samples.lua`.
 
 ## Releasing
 

@@ -1,6 +1,7 @@
 std = "vim"
 # .claude/: local agent worktrees, each a checkout of its own.
-exclude = [".tests/*", ".claude/*", ".git/*"]
+# lua/: the package is plain Lua, checked with selene.package.toml.
+exclude = ["lua/*", ".tests/*", ".claude/*", ".git/*"]
 
 [lints]
 # Off by default in selene; keep functions under the default threshold (40).

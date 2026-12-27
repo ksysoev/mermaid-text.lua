@@ -1,0 +1,6 @@
+# For the package's modules, lua/: plain Lua, without the `vim` global.
+std = "package"
+
+[lints]
+# As in selene.toml.
+high_cyclomatic_complexity = "warn"

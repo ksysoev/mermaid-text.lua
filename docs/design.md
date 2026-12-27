@@ -133,7 +133,8 @@ on LuaRocks for everyone else. Versions follow SemVer, starting at 0.1.0.
 - The specs of the parsers, layouts and canvas move with the code, and so does the checker of drawing invariants
   (`tests/mermaid_check.lua`). Specs of buffers, windows and the cache stay in rubric.
 - The moved specs keep running on mini.test in headless Neovim, so they move with few changes.
-- A set of diagrams with their expected drawings runs on each target Lua, and proves portability in CI.
+- A set of diagrams with their expected drawings runs on each target Lua, and proves portability in CI. **Done:**
+  `tests/diagram_samples.lua`, which the specs in Neovim draw too.
 - New: specs of `measure`, comparing the default with Neovim's answers.
 
 ## Plan

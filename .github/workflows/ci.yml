@@ -45,3 +45,18 @@ jobs:
           neovim: true
           version: ${{ matrix.nvim }}
       - run: scripts/test.sh
+
+  # The package without Neovim, on each Lua it targets. mise installs the interpreter (mise.toml).
+  portable:
+    name: portable (${{ matrix.os }}, ${{ matrix.lua }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        lua: [lua5.1, luajit, lua5.4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: mise run test-portable:${{ matrix.lua }}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "Lua 5.1",
+  "runtime.path": ["?.lua", "?/init.lua"],
+  "workspace.checkThirdParty": false,
+  "diagnostics.globals": ["jit"],
+  "diagnostics.groupFileStatus": {
+    "await": "Any",
+    "conventions": "Any",
+    "luadoc": "Any",
+    "strict": "Any",
+    "unused": "Any"
+  }
+}
