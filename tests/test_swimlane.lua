@@ -35,7 +35,7 @@ local function problem(graph)
     return found
   end
   local canvas, _, frames = layout.draw(graph, neovim)
-  assert(canvas and frames)
+  assert(canvas and frames, "no drawing")
   local down = graph.direction == "TB" or graph.direction == "BT"
   local start, size, across, breadth = "y", "height", "x", "width"
   if not down then
@@ -120,7 +120,7 @@ end]]))
       parse("swimlane " .. direction .. "\nx --> a --> y -->|z| b\nsubgraph L1\na\nend\nsubgraph L2\nb\nend")
     expect_good(graph)
     local _, boxes, frames = layout.draw(graph, neovim)
-    assert(frames)
+    assert(frames, "no frames")
     local down = direction == "TB" or direction == "BT"
     for _, box in ipairs(boxes) do
       if box.id == "x" or box.id == "y" then
