@@ -15,8 +15,8 @@
 -- https://mermaid.js.org/syntax/kanban.html, https://mermaid.js.org/syntax/gitgraph.html,
 -- https://mermaid.js.org/syntax/ishikawa.html, https://mermaid.js.org/syntax/timeline.html,
 -- https://mermaid.js.org/syntax/userJourney.html, https://mermaid.js.org/syntax/packet.html,
--- https://mermaid.js.org/syntax/json.html and https://mermaid.js.org/syntax/eventmodeling.html, MIT) that use only
--- syntax this package draws. They are copied as they are on the page, numbered in the page's order, without the
+-- https://mermaid.js.org/syntax/json.html, https://mermaid.js.org/syntax/eventmodeling.html and
+-- https://mermaid.js.org/syntax/railroad.html, MIT) that use only syntax this package draws. They are copied as they are on the page, numbered in the page's order, without the
 -- indentation of the page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
@@ -11785,6 +11785,370 @@ Model        │
 Stream: Shop │ │ 04 evt  │
              │ │ Counted │
              │ └─────────┘
+]],
+  },
+  {
+    name = "railroad example 1",
+    docs = { type = "railroad", example = 1 },
+    source = [[
+railroad-ebnf
+title "Digit Definition"
+
+digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+]],
+    drawing = [[
+  Digit Definition
+digit ├──┬─ "0" ─┬──┤
+         ├─ "1" ─┤
+         ├─ "2" ─┤
+         ├─ "3" ─┤
+         ├─ "4" ─┤
+         ├─ "5" ─┤
+         ├─ "6" ─┤
+         ├─ "7" ─┤
+         ├─ "8" ─┤
+         └─ "9" ─┘
+]],
+  },
+  {
+    name = "railroad example 2",
+    docs = { type = "railroad", example = 2 },
+    source = [[
+railroad-ebnf
+letter = "a" | "b" | "c" ;
+identifier = letter ;
+]],
+    drawing = [[
+letter     ├──┬─ "a" ─┬──┤
+              ├─ "b" ─┤
+              └─ "c" ─┘
+
+              ┌────────┐
+identifier ├──┤ letter ├──┤
+              └────────┘
+]],
+  },
+  {
+    name = "railroad example 3",
+    docs = { type = "railroad", example = 3 },
+    source = [[
+railroad-ebnf
+greeting = "Hello" " " "World" ;
+]],
+    drawing = [[
+greeting ├── "Hello" ─ " " ─ "World" ──┤
+]],
+  },
+  {
+    name = "railroad example 4",
+    docs = { type = "railroad", example = 4 },
+    source = [[
+railroad-ebnf
+sign = "+" | "-" ;
+]],
+    drawing = [[
+sign ├──┬─ "+" ─┬──┤
+        └─ "-" ─┘
+]],
+  },
+  {
+    name = "railroad example 5",
+    docs = { type = "railroad", example = 5 },
+    source = [[
+railroad-ebnf
+title "Optional Sign"
+
+sign = "+" | "-" ;
+number = sign? digit+ ;
+digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+]],
+    drawing = [[
+             Optional Sign
+sign   ├──┬─ "+" ─┬──┤
+          └─ "-" ─┘
+
+          ┌──────────┐
+          │ ┌──────┐ │   ┌───────┐
+number ├──┴─┤ sign ├─┴─┬─┤ digit ├─┬──┤
+            └──────┘   │ └───────┘ │
+                       └─────◄─────┘
+
+digit  ├──┬─ "0" ─┬──┤
+          ├─ "1" ─┤
+          ├─ "2" ─┤
+          ├─ "3" ─┤
+          ├─ "4" ─┤
+          ├─ "5" ─┤
+          ├─ "6" ─┤
+          ├─ "7" ─┤
+          ├─ "8" ─┤
+          └─ "9" ─┘
+]],
+  },
+  {
+    name = "railroad example 6",
+    docs = { type = "railroad", example = 6 },
+    source = [[
+railroad-ebnf
+title "Identifier with Repetition"
+
+identifier = letter ( letter | digit | "_" )* ;
+letter = "a" | "b" | "c" | "d" | "e" ;
+digit = "0" | "1" | "2" ;
+]],
+    drawing = [[
+          Identifier with Repetition
+                         ┌────────────────┐
+              ┌────────┐ │   ┌────────┐   │
+identifier ├──┤ letter ├─┼─┬─┤ letter ├─┬─┼──┤
+              └────────┘ │ │ └────────┘ │ │
+                         │ │ ┌───────┐  │ │
+                         │ ├─┤ digit ├──┤ │
+                         │ │ └───────┘  │ │
+                         │ └─ "_" ──────┘ │
+                         └───────◄────────┘
+
+letter     ├──┬─ "a" ─┬──┤
+              ├─ "b" ─┤
+              ├─ "c" ─┤
+              ├─ "d" ─┤
+              └─ "e" ─┘
+
+digit      ├──┬─ "0" ─┬──┤
+              ├─ "1" ─┤
+              └─ "2" ─┘
+]],
+  },
+  {
+    name = "railroad example 7",
+    docs = { type = "railroad", example = 7 },
+    source = [[
+railroad-ebnf
+expression = term ( ( "+" | "-" ) term )* ;
+term = "number" ;
+]],
+    drawing = [[
+                       ┌────────────────────┐
+              ┌──────┐ │           ┌──────┐ │
+expression ├──┤ term ├─┼─┬─ "+" ─┬─┤ term ├─┼──┤
+              └──────┘ │ └─ "-" ─┘ └──────┘ │
+                       └─────────◄──────────┘
+
+term       ├── "number" ──┤
+]],
+  },
+  {
+    name = "railroad example 8",
+    docs = { type = "railroad", example = 8 },
+    source = [[
+railroad-ebnf
+title "Arithmetic Expression Grammar"
+
+expression = term ( ( "+" | "-" ) term )* ;
+term = factor ( ( "*" | "/" ) factor )* ;
+factor = number | "(" expression ")" ;
+number = digit+ ;
+digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+]],
+    drawing = [[
+           Arithmetic Expression Grammar
+                       ┌────────────────────┐
+              ┌──────┐ │           ┌──────┐ │
+expression ├──┤ term ├─┼─┬─ "+" ─┬─┤ term ├─┼──┤
+              └──────┘ │ └─ "-" ─┘ └──────┘ │
+                       └─────────◄──────────┘
+
+                         ┌──────────────────────┐
+              ┌────────┐ │           ┌────────┐ │
+term       ├──┤ factor ├─┼─┬─ "*" ─┬─┤ factor ├─┼──┤
+              └────────┘ │ └─ "/" ─┘ └────────┘ │
+                         └──────────◄───────────┘
+
+                ┌────────┐
+factor     ├──┬─┤ number ├─────────────────┬──┤
+              │ └────────┘                 │
+              │       ┌────────────┐       │
+              └─ "(" ─┤ expression ├─ ")" ─┘
+                      └────────────┘
+
+                ┌───────┐
+number     ├──┬─┤ digit ├─┬──┤
+              │ └───────┘ │
+              └─────◄─────┘
+
+digit      ├──┬─ "0" ─┬──┤
+              ├─ "1" ─┤
+              ├─ "2" ─┤
+              ├─ "3" ─┤
+              ├─ "4" ─┤
+              ├─ "5" ─┤
+              ├─ "6" ─┤
+              ├─ "7" ─┤
+              ├─ "8" ─┤
+              └─ "9" ─┘
+]],
+  },
+  {
+    name = "railroad example 9",
+    docs = { type = "railroad", example = 9 },
+    source = [[
+railroad-ebnf
+title "JSON Grammar"
+
+json = element ;
+element = object | array | string | number | "true" | "false" | "null" ;
+object = "{" [ member ( "," member )* ] "}" ;
+array = "[" [ element ( "," element )* ] "]" ;
+member = string ":" element ;
+]],
+    drawing = [[
+                         JSON Grammar
+           ┌─────────┐
+json    ├──┤ element ├──┤
+           └─────────┘
+
+             ┌────────┐
+element ├──┬─┤ object ├─┬──┤
+           │ └────────┘ │
+           │ ┌───────┐  │
+           ├─┤ array ├──┤
+           │ └───────┘  │
+           │ ┌────────┐ │
+           ├─┤ string ├─┤
+           │ └────────┘ │
+           │ ┌────────┐ │
+           ├─┤ number ├─┤
+           │ └────────┘ │
+           ├─ "true" ───┤
+           ├─ "false" ──┤
+           └─ "null" ───┘
+
+                 ┌─────────────────────────────────┐
+                 │            ┌──────────────────┐ │
+                 │ ┌────────┐ │       ┌────────┐ │ │
+object  ├── "{" ─┴─┤ member ├─┼─ "," ─┤ member ├─┼─┴─ "}" ──┤
+                   └────────┘ │       └────────┘ │
+                              └────────◄─────────┘
+
+                 ┌───────────────────────────────────┐
+                 │             ┌───────────────────┐ │
+                 │ ┌─────────┐ │       ┌─────────┐ │ │
+array   ├── "[" ─┴─┤ element ├─┼─ "," ─┤ element ├─┼─┴─ "]" ──┤
+                   └─────────┘ │       └─────────┘ │
+                               └─────────◄─────────┘
+
+           ┌────────┐       ┌─────────┐
+member  ├──┤ string ├─ ":" ─┤ element ├──┤
+           └────────┘       └─────────┘
+]],
+  },
+  {
+    name = "railroad example 14",
+    docs = { type = "railroad", example = 14 },
+    source = [[
+railroad
+title Expression Grammar
+
+expression = sequence(
+    nonterminal("term"),
+    zeroOrMore(sequence(
+        choice(terminal("+"), terminal("-")),
+        nonterminal("term")
+    ))
+) ;
+term = sequence(
+    nonterminal("factor"),
+    zeroOrMore(sequence(
+        choice(terminal("*"), terminal("/")),
+        nonterminal("factor")
+    ))
+) ;
+factor = choice(
+    nonterminal("number"),
+    sequence(terminal("("), nonterminal("expression"), terminal(")"))
+) ;
+number = oneOrMore(nonterminal("digit")) ;
+digit = choice(terminal("0"), terminal("1"), terminal("2"), terminal("3"), terminal("4"), terminal("5"), terminal("6"), terminal("7"), terminal("8"), terminal("9")) ;
+]],
+    drawing = [[
+                 Expression Grammar
+                       ┌────────────────────┐
+              ┌──────┐ │           ┌──────┐ │
+expression ├──┤ term ├─┼─┬─ "+" ─┬─┤ term ├─┼──┤
+              └──────┘ │ └─ "-" ─┘ └──────┘ │
+                       └─────────◄──────────┘
+
+                         ┌──────────────────────┐
+              ┌────────┐ │           ┌────────┐ │
+term       ├──┤ factor ├─┼─┬─ "*" ─┬─┤ factor ├─┼──┤
+              └────────┘ │ └─ "/" ─┘ └────────┘ │
+                         └──────────◄───────────┘
+
+                ┌────────┐
+factor     ├──┬─┤ number ├─────────────────┬──┤
+              │ └────────┘                 │
+              │       ┌────────────┐       │
+              └─ "(" ─┤ expression ├─ ")" ─┘
+                      └────────────┘
+
+                ┌───────┐
+number     ├──┬─┤ digit ├─┬──┤
+              │ └───────┘ │
+              └─────◄─────┘
+
+digit      ├──┬─ "0" ─┬──┤
+              ├─ "1" ─┤
+              ├─ "2" ─┤
+              ├─ "3" ─┤
+              ├─ "4" ─┤
+              ├─ "5" ─┤
+              ├─ "6" ─┤
+              ├─ "7" ─┤
+              ├─ "8" ─┤
+              └─ "9" ─┘
+]],
+  },
+  {
+    name = "railroad: every kind of expression, nested two deep",
+    source = [[
+railroad-ebnf
+assignment = [ "let" | "var" ] name ( "." ( name | "#" index+ ) )* , { "?" } , "=" , ( value - "void" | ? any call ? )+ ;
+]],
+    drawing = [[
+                                       ┌───────────────────────────────┐
+              ┌─────────────┐ ┌──────┐ │         ┌──────┐              │ ┌───────┐           ┌───────┐
+assignment ├──┴─┬─ "let" ─┬─┴─┤ name ├─┼─ "." ─┬─┤ name ├────────────┬─┼─┼─ "?" ─┼─ "=" ─┬─┬─┤ value ├─ - ─ "void" ─┬─┬──┤
+                └─ "var" ─┘   └──────┘ │       │ └──────┘            │ │ └───◄───┘       │ │ └───────┘              │ │
+                                       │       │         ┌───────┐   │ │                 │ └─ ? any call ? ─────────┘ │
+                                       │       └─ "#" ─┬─┤ index ├─┬─┘ │                 └─────────────◄──────────────┘
+                                       │               │ └───────┘ │   │
+                                       │               └─────◄─────┘   │
+                                       └───────────────◄───────────────┘
+]],
+  },
+  {
+    name = "railroad: the intermediate form with a title of the front matter, styling and wide characters",
+    source = [[
+---
+title: 文法
+---
+railroad-beta
+%% The same as [ '"' ] { 文字 } '"' | ? end ?
+classDef quote fill:#eee
+text:::quote = choice(
+  sequence(optional(terminal('"')), zeroOrMore(nonterminal("文字")), terminal('"')),
+  special("end") /* of the line */
+) ;
+click text "https://example.com"
+]],
+    drawing = [[
+                   文法
+                    ┌──────────┐
+          ┌───────┐ │ ┌──────┐ │
+text ├──┬─┴─ '"' ─┴─┼─┤ 文字 ├─┼─ '"' ─┬──┤
+        │           │ └──────┘ │       │
+        │           └────◄─────┘       │
+        └─ ? end ? ────────────────────┘
 ]],
   },
 }
