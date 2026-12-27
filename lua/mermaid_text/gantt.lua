@@ -68,6 +68,10 @@ M.WEEKDAYS = { sunday = 0, monday = 1, tuesday = 2, wednesday = 3, thursday = 4,
 ---@type table<string, boolean>
 local TAGS = { active = true, done = true, crit = true, milestone = true, vert = true }
 
+-- An entity code (`#quot;`), and what stands for it while the `#` and the `;` of a statement are looked for.
+local ENTITY, HIDDEN_ENTITY = "#([%w_]+);", "\1%1\2"
+local HIDDEN, SHOWN_ENTITY = "\1([%w_]+)\2", "#%1;"
+
 -- The most fields a task has after its tags.
 local MAX_FIELDS = 3
 
@@ -79,6 +83,20 @@ local function mistake(message, lnum)
   return errors.at_line(errors.syntax(message), lnum)
 end
 
+---`text` as the source has it, with its entity codes.
+---@param text string
+---@return string
+local function with_entities(text)
+  return (text:gsub(HIDDEN, SHOWN_ENTITY))
+end
+
+---`text`, a value, with the characters of its entity codes.
+---@param text string
+---@return string
+local function decode(text)
+  return (with_entities(text):gsub("#(%w+);", Text.entity))
+end
+
 ---The error for what comes after the value of a statement, if it is one: a `#` starts a comment, and Mermaid reads nothing
 ---after a `;`.
 ---@param rest string from the `#` or the `;` on
@@ -87,7 +105,7 @@ end
 ---@return mermaid_text.Error|nil
 local function check_rest(rest, measure, lnum)
   if rest:sub(1, 1) == ";" and Text.strip(rest:sub(2)) ~= "" then
-    return errors.cannot_parse(rest, measure, lnum)
+    return errors.cannot_parse(with_entities(rest), measure, lnum)
   end
   return nil
 end
@@ -98,14 +116,15 @@ end
 local function split_fields(data)
   local fields = {}
   for index, field in ipairs(util.split(data, ",")) do
-    fields[index] = Text.strip(field)
+    fields[index] = Text.strip(decode(field))
   end
   return fields
 end
 
 ---Whether `text`, a line that may style something, is a task all the same, as every line with a `:` is to Mermaid:
----`style guide :3d`. It is when its data ends as that of a task does.
----@param text string
+---`style guide :3d`. It is when its data ends as that of a task does, or has fields and no property of a style is before
+---it.
+---@param text string its entity codes hidden
 ---@return boolean
 local function is_task(text)
   local name, data = text:match("^([^:]*):([^#;]*)")
@@ -115,7 +134,17 @@ local function is_task(text)
   end
   local fields = split_fields(data)
   local last = fields[#fields]
-  return Dates.duration(last) ~= nil or last:find("^%d+[%-/%.:]%d") ~= nil or last:find("^until%s") ~= nil
+  if
+    Dates.duration(last)
+    or last:find("^until%s")
+    or last:find("^%d+[%-/:]%d")
+    or last:find("^%d+%.%d+%.%d") -- `1.5` is a number of a style.
+  then
+    return true
+  end
+  local property = name:match("^%a+%s+%S+%s+([%a%-]+)%s*$")
+  return not (property and Styling.is_property(property))
+    and (last:find("^%d%d%d%d+$") ~= nil or #fields > 1 and not data:find(":", 1, true))
 end
 
 ---Whether `text`, a line, is a statement that styles something or makes it clickable.
@@ -123,11 +152,11 @@ end
 ---@param classes table<string, boolean> the classes that are defined
 ---@return boolean
 local function is_styling(text, classes)
-  local action = text:lower():match("^click%s+%S+%s+(%a+)")
-  if action == "href" or action == "call" then
+  local lower = text:lower()
+  if lower:find('^click%s+%S+%s+href%s+"') or lower:find("^click%s+%S+%s+call%s+[^%s%(]+%s*%(") then
     return true
   end
-  return not is_task(text)
+  return not is_task((text:gsub(ENTITY, HIDDEN_ENTITY)))
     and (
       Styling.is_statement(text, classes)
       or text:find("^class%s+%S+%s+[%w_%-]+;?$") ~= nil
@@ -222,7 +251,7 @@ end
 ---@param lnum integer
 ---@return mermaid_text.Error|nil err
 local function read_task(chart, text, measure, lnum)
-  local raw_name, data, rest = text:match("^([^:]*):([^#;]*)(.*)$")
+  local raw_name, data, rest = text:gsub(ENTITY, HIDDEN_ENTITY):match("^([^:]*):([^#;]*)(.*)$")
   if not raw_name then
     return errors.cannot_parse(text, measure, lnum)
   elseif Text.strip(raw_name) == "" then
@@ -247,7 +276,7 @@ local function read_task(chart, text, measure, lnum)
     return mistake("a task has more than an id, a start and an end", lnum)
   end
   local name
-  name, err = read_label(raw_name, lnum)
+  name, err = read_label(with_entities(raw_name), lnum)
   if not name then
     return err
   end
@@ -296,8 +325,8 @@ local function read_statement(chart, text, measure, lnum)
   elseif word == "todaymarker" and value then
     return nil
   elseif SETTINGS[word] and value then
-    local setting, rest = value:match("^([^#;]*)(.*)$")
-    setting = Text.strip(setting)
+    local setting, rest = value:gsub(ENTITY, HIDDEN_ENTITY):match("^([^#;]*)(.*)$")
+    setting = Text.strip(decode(setting))
     if setting == "" then
       return errors.cannot_parse(text, measure, lnum)
     end

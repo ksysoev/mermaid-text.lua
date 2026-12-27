@@ -183,7 +183,8 @@ end
 ---@return mermaid_text.Error|nil err
 function M.draw(chart, spans, measure, width, limits, title)
   width = math.min(width, MAX_WIDTH)
-  local name_x, natural = LEFT, 0
+  -- A name may have no width at all, such as a zero-width space.
+  local name_x, natural = LEFT, 1
   for _, section in ipairs(chart.sections) do
     if section.name and #section.tasks > 0 then
       name_x = LEFT + INDENT
@@ -244,7 +245,8 @@ function M.draw(chart, spans, measure, width, limits, title)
     write(row.index and name_x or LEFT, row.lines)
     local span, kind = spans[row.index], KINDS[row.kind]
     if kind and kind.tag == "milestone" then
-      local middle = column((span.start + span.finish) / 2)
+      -- One that ends before it starts may have its middle before the axis.
+      local middle = math.max(column((span.start + span.finish) / 2), 0)
       canvas:box(axis_x + math.min(middle, axis_width - 1), y, 1, 1, "milestone")
     elseif kind and span.finish >= span.start then
       -- One cell at least, also at the end of the axis. There is no bar for a task that ends before it starts.

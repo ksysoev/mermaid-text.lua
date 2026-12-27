@@ -44,22 +44,28 @@ local function mistake(message, lnum)
   return errors.at_line(errors.syntax(message), lnum)
 end
 
----The day that a word of `excludes` or `includes` is, or an error when it is none. A time of day counts for nothing: it
----belongs to the date before it (`excludes 2024-01-01 00:00`).
+---Add the day that a word of `excludes` or `includes` is to `days`. As in Mermaid, a word that is an ISO date and one in
+---the format of the chart too (`YYYY-DD-MM`) is both days. A time of day counts for nothing: it belongs to the date before
+---it (`excludes 2024-01-01 00:00`).
+---@param days table<integer, boolean> changed in place
 ---@param day mermaid_text.gantt.Day
 ---@param format mermaid_text.dates.Format
 ---@param measure mermaid_text.Measure
----@return integer|nil number counted from 1970-01-01
----@return mermaid_text.Error|nil err
-local function read_day(day, format, measure)
-  local time = Dates.read(day.word, ISO) or Dates.read(day.word, format)
-  if time then
-    return math.floor(time / DAY)
-  elseif day.word:find("^%d%d?:%d%d[:%d%.]*$") then
+---@return mermaid_text.Error|nil err when it is none
+local function add_day(days, day, format, measure)
+  local known = day.word:find("^%d%d?:%d%d[:%d%.]*$") ~= nil
+  for _, either in ipairs({ ISO, format }) do
+    local time = Dates.read(day.word, either)
+    if time then
+      days[math.floor(time / DAY)] = true
+      known = true
+    end
+  end
+  if known then
     return nil
   end
   local message = '"%s" is no weekday, not `weekends` and does not match the `dateFormat` `%s`'
-  return nil, mistake(message:format(Text.clip(day.word, measure), Text.clip(format.source, measure)), day.lnum)
+  return mistake(message:format(Text.clip(day.word, measure), Text.clip(format.source, measure)), day.lnum)
 end
 
 ---What the chart excludes.
@@ -82,12 +88,9 @@ local function read_exclusions(chart, measure)
         found.weekdays[(chart.weekend_start + 1) % 7] = true
       end
     else
-      local number, err = read_day(day, chart.format, measure)
+      local err = add_day(found.days, day, chart.format, measure)
       if err then
         return nil, err
-      elseif number then
-        found.any = true
-        found.days[number] = true
       end
     end
   end
@@ -95,14 +98,13 @@ local function read_exclusions(chart, measure)
     local word = day.word:lower()
     -- As in Mermaid, only dates are included again.
     if word ~= "weekends" and not WEEKDAYS[word] then
-      local number, err = read_day(day, chart.format, measure)
+      local err = add_day(found.included, day, chart.format, measure)
       if err then
         return nil, err
-      elseif number then
-        found.included[number] = true
       end
     end
   end
+  found.any = found.any or next(found.days) ~= nil
   return found
 end
 

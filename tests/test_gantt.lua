@@ -165,6 +165,28 @@ local READS = {
       "link x [] task4, -, 2d",
     },
   },
+  {
+    "tasks that start like styling, with dates that are only digits or wrong, and with words of actions",
+    "style guide draft :20240103, 20240105\nstyle guide draft :2024\nstyle a b :x, y\n"
+      .. "Click the call button :1d\nclick the href link :1d",
+    {
+      "style guide draft [] task1, 20240103, 20240105",
+      "style guide draft [] task2, -, 2024",
+      "style a b [] task3, x, y",
+      "Click the call button [] task4, -, 1d",
+      "click the href link [] task5, -, 1d",
+    },
+  },
+  {
+    "styling with numbers",
+    "classDef late stroke-width:1.5px\nstyle a opacity:0.5\nstyle a font-family:Arial, sans\na :1d",
+    { "a [] task1, -, 1d" },
+  },
+  {
+    "entity codes, which start no comment",
+    "a#35;b :x#45;1, 2024#45;01-01, 1d #c\nd :after x#45;1, 1d",
+    { "a#b [] x-1, 2024-01-01, 1d", "d [] task1, after x-1, 1d" },
+  },
 }
 
 for _, case in ipairs(READS) do
@@ -192,6 +214,7 @@ T["reads"]["the settings, of which the last ones count"] = function()
     { word = "Monday", lnum = 8 },
   })
   eq(chart.includes, { { word = "2024-01-02", lnum = 9 } })
+  eq(parse("gantt\naxisFormat %d#47;%m # c\na :1d").axis_format, "%d/%m")
 end
 
 T["refuses"] = MiniTest.new_set()
@@ -438,6 +461,11 @@ local COMPUTES = {
     },
   },
   {
+    "excluded days that are dates of the format and of ISO, as both",
+    "dateFormat YYYY-DD-MM\nexcludes 2024-05-01\na :2024-03-01, 4d\nb :2024-30-04, 2d",
+    { "a: 2024-01-03 > 2024-01-08", "b: 2024-04-30 > 2024-05-03" },
+  },
+  {
     "an id that is there again, and those of tasks without one",
     "a :x, 2024-01-01, 1d\nb :x, 2024-01-03, 1d\nc :after x, 1d\nd :after task1, 1d",
     {
@@ -602,6 +630,16 @@ T["draws"]["a milestone in the middle of its duration"] = function()
   local lines = assert(draw("gantt\na :2024-01-01, 10d\nb :milestone, 2024-01-03, 4d", 25))
   -- An axis of 21 cells, two for a day: it is after four days.
   eq(vim.api.nvim_strwidth(lines[2]:match("^(.-)◆")) - bar(lines[1]), 8)
+end
+
+T["draws"]["a milestone that ends before it starts within the axis"] = function()
+  local lines = assert(draw("gantt\nab :2024-01-05, 20d\nb :milestone, 2024-01-06, 2023-01-02", 40))
+  eq(lines[2], " b   ◆")
+end
+
+T["draws"]["a name without a width"] = function()
+  local lines = assert(draw("gantt\n\226\128\139 :2024-01-01, 1d", 40))
+  eq(#lines, 3)
 end
 
 T["draws"]["a cell at least for a task, and none for one that ends before it starts"] = function()
