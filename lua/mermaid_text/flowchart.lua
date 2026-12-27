@@ -10,11 +10,7 @@
 --- else is an error that names the line and the construct, never a guess: a diagram this package cannot
 --- draw right is left as its source. Errors are returned, not thrown.
 ---
---- A node is a member of the first subgraph to end that names it in its body, as in Mermaid: a
---- subgraph nested in another ends first, so a node both name is the inner one's. An id that names
---- a subgraph is that subgraph wherever it is used, also in a link written before the subgraph.
---- A subgraph at the top that another one's body names is nested in that one, the first to end
---- that names it, as in Mermaid: `subgraph two; one; end` puts the subgraph `one` in `two`.
+--- Which nodes and subgraphs are in a subgraph is up to lua/mermaid_text/subgraphs.lua.
 ---
 --- A type written in this syntax with rules of its own passes them as a dialect: the lanes of a swimlane
 --- diagram are the subgraphs at the top. A lane without nodes is left out.
@@ -26,6 +22,7 @@ end
 
 local Graph = require("mermaid_text.graph")
 local Scan = require("mermaid_text.flow_scanner")
+local Subgraphs = require("mermaid_text.subgraphs")
 local errors = require("mermaid_text.errors")
 local Text = require("mermaid_text.text")
 local util = require("mermaid_text.util")
@@ -88,17 +85,9 @@ local TAILS = { ["<"] = "arrow", o = "circle", x = "cross" }
 -- The bytes of a node id: letters, digits, `_`, and the bytes of any non-ASCII character.
 local ID = "^([%w_\128-\255]+)()"
 
----A subgraph whose `end` is not read yet.
----@class mermaid_text.flowchart.Open
----@field subgraph mermaid_text.Subgraph
----@field lnum integer the line of its `subgraph` statement
----@field mentioned string[] the ids its statements name, in order, once each
----@field seen table<string, boolean>
-
 ---What the parser keeps while it reads, besides the graph.
 ---@class mermaid_text.flowchart.State: mermaid_text.flowchart.Chains
----@field open mermaid_text.flowchart.Open[] the subgraphs being read, the innermost last
----@field closed mermaid_text.flowchart.Open[] the subgraphs read, in the order of their `end`
+---@field subgraphs mermaid_text.Subgraphs
 ---@field outlined table<string, integer> the ids given a text or a shape, with the line of the first time
 
 ---The error for an id that names a node and a subgraph, which Mermaid draws.
@@ -143,11 +132,7 @@ local function read_node(scanner, state)
   elseif not graph:subgraph(id) then
     graph:add_node(id)
   end
-  local open = state.open[#state.open]
-  if open and not open.seen[id] then
-    open.seen[id] = true
-    open.mentioned[#open.mentioned + 1] = id
-  end
+  state.subgraphs:mention(id)
   return id
 end
 
@@ -406,23 +391,10 @@ local function open_subgraph(scanner, state)
     return nil, title --[[@as mermaid_text.Error]]
   end
   ---@cast title string[]
-  local graph = state.graph
   if state.outlined[id] then
     return names_both(scanner, id)
   end
-  -- A link before the subgraph named it as a node.
-  graph:remove_node(id)
-  local parent = state.open[#state.open]
-  local subgraph, err = graph:add_subgraph(id, title, parent and parent.subgraph)
-  if not subgraph then
-    return nil, errors.at_line(err --[[@as mermaid_text.Error]], scanner.lnum)
-  end
-  if parent and not parent.seen[id] then
-    parent.seen[id] = true
-    parent.mentioned[#parent.mentioned + 1] = id
-  end
-  state.open[#state.open + 1] = { subgraph = subgraph, lnum = scanner.lnum, mentioned = {}, seen = {} }
-  return true
+  return state.subgraphs:start(id, title, scanner.lnum)
 end
 
 ---Read one statement into the graph: a chain of nodes, or groups of nodes joined by `&`, joined by
@@ -459,30 +431,10 @@ local function read_statement(scanner, state)
     return open_subgraph(scanner, state)
   end
   if word == "end" and is_keyword(scanner.text, after) then
-    local open = table.remove(state.open)
-    if not open then
-      return fail(scanner, "`end` without a subgraph")
-    end
-    state.closed[#state.closed + 1] = open
     scanner.pos = after
-    return true
+    return state.subgraphs:finish(scanner.lnum)
   end
   return read_chain(scanner, state, read_node, read_link)
-end
-
----Whether a node is in `subgraph`, at any depth.
----@param subgraph mermaid_text.Subgraph
----@return boolean
-local function has_nodes(subgraph)
-  if #subgraph.nodes > 0 then
-    return true
-  end
-  for _, child in ipairs(subgraph.children) do
-    if has_nodes(child) then
-      return true
-    end
-  end
-  return false
 end
 
 ---Take the lanes without nodes out of the graph. A link to or from a lane as a whole is an error: a lane
@@ -512,60 +464,28 @@ local function resolve_lanes(state)
       end
     end
   end
+  local with_nodes = Subgraphs.with_nodes(graph)
   graph:remove_subgraphs(function(lane)
-    return not linked[lane] and not has_nodes(lane)
+    return not linked[lane] and not with_nodes[lane]
   end)
   return true
 end
 
----Give the subgraphs their members, now that every id is known to be a node or a subgraph: each
----subgraph, in the order of their `end`, takes the nodes its statements named that no subgraph
----took before, and the subgraphs they named that are at the top, unless that one is the subgraph
----or a subgraph it is in. Then check what a layout cannot draw: an empty subgraph, and a link between a
----subgraph and itself, or a node or a subgraph inside it.
+---Give the subgraphs their members, and check that they can be drawn.
 ---@param state mermaid_text.flowchart.State
 ---@return boolean|nil ok
 ---@return mermaid_text.Error|nil err
 local function resolve_subgraphs(state)
-  local graph = state.graph
-  local lnums = {}
-  for _, closed in ipairs(state.closed) do
-    lnums[closed.subgraph] = closed.lnum
-    for _, id in ipairs(closed.mentioned) do
-      local named = graph:subgraph(id)
-      if graph:node(id) then
-        graph:add_member(closed.subgraph, id)
-      elseif named and not named.parent and not Graph.within(closed.subgraph, named) then
-        graph:nest(named, closed.subgraph)
-      end
-    end
+  local ok, err = state.subgraphs:assign_members()
+  if ok and state.graph.lanes then
+    ok, err = resolve_lanes(state)
   end
-  if graph.lanes then
-    local ok, err = resolve_lanes(state)
-    if not ok then
-      return nil, err
-    end
+  if not ok then
+    return nil, err
   end
-  for _, subgraph in ipairs(graph.subgraphs) do
-    if not has_nodes(subgraph) then
-      -- Mermaid draws it as a node.
-      return nil, errors.at_line(errors.unsupported("a subgraph is empty"), lnums[subgraph])
-    end
-  end
-  for _, edge in ipairs(graph.edges) do
-    local from, to = graph:subgraph(edge.from), graph:subgraph(edge.to)
-    -- The subgraph of each end: its own for a subgraph, the one it is in for a node.
-    local from_in = from or graph:subgraph_of(edge.from)
-    local to_in = to or graph:subgraph_of(edge.to)
-    if (from and Graph.within(to_in, from)) or (to and Graph.within(from_in, to)) then
-      local lnum = state.links[edge.from .. "\0" .. edge.to]
-      local what = from and from == to and "links from a subgraph to itself"
-        or "links between a subgraph and its own nodes"
-      local err = errors.unsupported(what .. " are not supported yet")
-      return nil, errors.at_line(err, lnum)
-    end
-  end
-  return true
+  return state.subgraphs:check(function(edge)
+    return state.links[edge.from .. "\0" .. edge.to]
+  end)
 end
 
 ---Parse a flowchart, or a diagram of another type in its syntax.
@@ -590,10 +510,10 @@ function M.parse(lines, measure, max_edges, dialect)
         if not direction then
           return nil, err
         end
+        local graph = Graph.new(direction)
         state = {
-          graph = Graph.new(direction),
-          open = {},
-          closed = {},
+          graph = graph,
+          subgraphs = Subgraphs.new(graph),
           outlined = {},
           links = {},
           max_edges = max_edges,
@@ -608,9 +528,6 @@ function M.parse(lines, measure, max_edges, dialect)
   end
   if not state then
     return nil, errors.syntax("the diagram is empty")
-  end
-  if #state.open > 0 then
-    return nil, errors.at_line(errors.syntax("a subgraph is not closed"), state.open[#state.open].lnum)
   end
   local ok, err = resolve_subgraphs(state)
   if not ok then
