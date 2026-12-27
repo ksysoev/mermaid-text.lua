@@ -27,6 +27,8 @@ local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
 local treeview = require("mermaid_text.treeview")
+local timeline = require("mermaid_text.timeline")
+local timeline_layout = require("mermaid_text.timeline_layout")
 local usecase = require("mermaid_text.usecase")
 
 local eq = MiniTest.expect.equality
@@ -152,6 +154,10 @@ local KINDS = {
   { "a kanban board without columns", "kanban", "syntax" },
   { "a kanban board of too many tasks", "kanban\na" .. ("\n b"):rep(201), "too_large" },
   { "a kanban board of too many columns", "kanban\na\nb\nc\nd\ne\nf\ng\nh", "too_large" },
+  { "a timeline with a markdown text", 'timeline\na : "`b`"', "unsupported" },
+  { "a timeline that does not parse", "timeline\na :b", "syntax" },
+  { "a timeline without periods", "timeline", "syntax" },
+  { "a timeline of too many periods", "timeline" .. ("\na"):rep(201), "too_large" },
   { "an ER diagram with a subgraph", "erDiagram\nsubgraph a\nb\nend", "unsupported" },
   { "an ER diagram that does not parse", "erDiagram\na ||-- b", "syntax" },
   { "an entity that is not closed", "erDiagram\na {", "syntax" },
@@ -230,6 +236,8 @@ local THROWS = {
   { "the treeView parser", treeview, "parse", "treeView\na" },
   { "the kanban parser", kanban, "parse", "kanban\na" },
   { "the kanban layout", kanban_layout, "draw", "kanban\na" },
+  { "the timeline parser", timeline, "parse", "timeline\na" },
+  { "the timeline layout", timeline_layout, "draw", "timeline\na" },
   { "the ER parser", er, "parse", "erDiagram\na" },
   { "the architecture parser", architecture, "parse", "architecture\nservice a" },
   { "the architecture layout", architecture_layout, "draw", "architecture\nservice a" },

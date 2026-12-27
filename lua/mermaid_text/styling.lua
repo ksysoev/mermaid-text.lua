@@ -1,6 +1,6 @@
 ---@brief The styling statements (`classDef`, `class`, `style`, `click`) in diagrams whose lines are names: treeView
---- diagrams (lua/mermaid_text/treeview.lua), kanban boards (lua/mermaid_text/kanban.lua) and Ishikawa diagrams
---- (lua/mermaid_text/ishikawa.lua). Mindmaps (lua/mermaid_text/mindmap.lua) have rules of their own, and share what
+--- diagrams (lua/mermaid_text/treeview.lua), kanban boards (lua/mermaid_text/kanban.lua), Ishikawa diagrams
+--- (lua/mermaid_text/ishikawa.lua) and timelines (lua/mermaid_text/timeline.lua). Mindmaps (lua/mermaid_text/mindmap.lua) have rules of their own, and share what
 --- tells a property and a click action from a text. Mermaid has no such statements there; this package ignores them, as
 --- it does in the other types.
 
@@ -69,6 +69,32 @@ function M.is_statement(text, classes)
     or text:find("^click%s+%S+%s+href%s") ~= nil
     or text:find("^click%s+%S+%s+call%s") ~= nil
     or (class ~= nil and classes[class] == true)
+end
+
+---Whether `text`, a line, is a styling statement of something in the diagram. One that styles anything else is a name to
+---Mermaid, and may well be one: `click the "Save" button`.
+---@param text string without white space around it
+---@param classes table<string, boolean> the classes that are defined
+---@param ids table<string, boolean> what the diagram has
+---@return boolean
+function M.applies(text, classes, ids)
+  if not M.is_statement(text, classes) then
+    return false
+  end
+  local target, property = text:match("^style%s+([^%s,]+)%S*%s+(%a+)")
+  if target then
+    return ids[target] == true and util.contains(M.PROPERTIES, property)
+  end
+  local action
+  target, action = text:match("^click%s+(%S+)%s+(.*)$")
+  if not target then
+    return true
+  end
+  -- A link, with the tooltip and the target after it, or a call.
+  local after = action:match('^"[^"]*"()') or action:match('^href%s+"[^"]*"()')
+  after = after and (action:match('^%s*"[^"]*"()', after) or after)
+  return ids[target] == true
+    and (after ~= nil and action:find("^%s*_?%a*;?$", after) ~= nil or action:find("^call%s+[%w_.]+%s*%(") ~= nil)
 end
 
 return M
