@@ -21,7 +21,8 @@
 -- https://mermaid.js.org/syntax/gantt.html, https://mermaid.js.org/syntax/xyChart.html,
 -- https://mermaid.js.org/syntax/radar.html, https://mermaid.js.org/syntax/wardley.html and
 -- https://mermaid.js.org/syntax/venn.html, MIT) that use only syntax this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
--- page's code block. The other diagrams are our own.
+-- page's code block. Those of `c4-beta` are test diagrams of Mermaid's repository, which that page does not have, and our
+-- own, as are the other diagrams.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -7006,6 +7007,304 @@ C4Dynamic
 │                             └───────────────────┘         │
 │                                                           │
 └───────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "c4-beta orders",
+    source = [[
+c4-beta container
+title Orders
+person buyer "Buyer" "Places orders."
+softwareSystem shop "Shop" {
+  container api "API" "Serves orders." "Kotlin"
+  container db "Orders" "" "PostgreSQL" :::store
+}
+softwareSystem mail "Mail" :::external
+buyer --> api : "Orders using" "HTTPS"
+api --> db : "Reads and writes"
+mail <-- api : "Sends receipts through"
+style store shape:cylinder
+]],
+    drawing = [[
+                               Orders
+                     ┌────────────────┐
+                     │    «person»    │
+                     │     Buyer      │
+                     ├────────────────┤
+                     │ Places orders. │
+                     └───────┬────────┘
+                             │
+                             │
+                        Orders using
+                          [HTTPS]
+                             │
+                             │
+┌─ Shop [Software System] ───│────────────┐
+│                            ▼            │
+│                 ┌─────────────────────┐ │
+│                 │         API         │ │
+│                 │ [Container: Kotlin] │ │
+│                 ├─────────────────────┤ │
+│                 │ Serves orders.      │ │
+│                 └──────────┬──────────┘ │
+│              ┌─────────────┴──────────────────────────┐
+│              │                          │             │
+│       Reads and writes                  │   Sends receipts through
+│              │                          │             │
+│              ▼                          │             ▼
+│ ╭─────────────────────────╮             │   ┌───────────────────┐
+│ ├─────────────────────────┤             │   │    «external»     │
+│ │         Orders          │             │   │       Mail        │
+│ │ [Container: PostgreSQL] │             │   │ [Software System] │
+│ ╰─────────────────────────╯             │   └───────────────────┘
+│                                         │
+└─────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "c4-beta nested boundaries",
+    source = [[
+c4-beta container
+title Internet Banking - Containers
+person customer "Personal Customer" "A customer of the bank."
+softwareSystem banking "Internet Banking" {
+    group web "Web tier" {
+        container spa "Single-Page App" "Shows the accounts." "TypeScript"
+        container api "API Application" "Serves account data." "Kotlin"
+    }
+    container db "Database" "Stores accounts." "PostgreSQL" :::store
+}
+softwareSystem mainframe "Mainframe Banking" "Holds the core data." :::external
+style store shape:cylinder
+customer --> spa : "Uses" "HTTPS"
+spa --> api : "Calls" "JSON/HTTPS"
+api --> db : "Reads and writes" "SQL"
+api --> mainframe : "Reads accounts from" "XML/HTTPS"
+]],
+    drawing = [[
+                                    Internet Banking - Containers
+                 ┌─────────────────────────┐
+                 │        «person»         │
+                 │    Personal Customer    │
+                 ├─────────────────────────┤
+                 │ A customer of the bank. │
+                 └────────────┬────────────┘
+                              │
+                              │
+                            Uses
+                           [HTTPS]
+                              └───┐
+                                  │
+┌─────────────────────────────────│─ Internet Banking [Software System] ─┐
+│                                 │                                      │
+│                  ┌──────────────│─ Web tier [Group] ─┐                 │
+│                  │              ▼                    │                 │
+│                  │ ┌─────────────────────────┐       │                 │
+│                  │ │     Single-Page App     │       │                 │
+│                  │ │ [Container: TypeScript] │       │                 │
+│                  │ ├─────────────────────────┤       │                 │
+│                  │ │ Shows the accounts.     │       │                 │
+│                  │ └────────────┬────────────┘       │                 │
+│                  │          ┌───┘                    │                 │
+│                  │          │                        │                 │
+│                  │        Calls                      │                 │
+│                  │     [JSON/HTTPS]                  │                 │
+│                  │          └─┐                      │                 │
+│                  │            ▼                      │                 │
+│                  │ ┌──────────────────────┐          │                 │
+│                  │ │   API Application    │          │                 │
+│                  │ │ [Container: Kotlin]  │          │                 │
+│                  │ ├──────────────────────┤          │                 │
+│                  │ │ Serves account data. │          │                 │
+│                  │ └──────────┬───────────┘          │                 │
+│                  │            │                      │                 │
+│                  └────────────│──────────────────────┘                 │
+│              ┌────────────────┴─────────────────────────────────────────────────────┐
+│              │                                                         │            │
+│       Reads and writes                                                 │   Reads accounts from
+│            [SQL]                                                       │       [XML/HTTPS]
+│              │                                                         │            └─┐
+│              ▼                                                         │              ▼
+│ ╭─────────────────────────╮                                            │   ┌──────────────────────┐
+│ ├─────────────────────────┤                                            │   │      «external»      │
+│ │        Database         │                                            │   │  Mainframe Banking   │
+│ │ [Container: PostgreSQL] │                                            │   │  [Software System]   │
+│ ├─────────────────────────┤                                            │   ├──────────────────────┤
+│ │ Stores accounts.        │                                            │   │ Holds the core data. │
+│ ╰─────────────────────────╯                                            │   └──────────────────────┘
+│                                                                        │
+└────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "c4-beta deployment",
+    source = [[
+c4-beta deployment
+deploymentNode dc "Data centre" "" "Linux" {
+    infrastructureNode lb "Load balancer" "Routes requests." "nginx"
+    deploymentNode web "web" "" "Ubuntu" instances "2..4" {
+        container app "Shop API" "Serves orders." "Kotlin"
+    }
+}
+lb --> app : "Forwards requests to" "HTTPS"
+]],
+    drawing = [[
+┌─ Data centre [Deployment Node: Linux] ───────────────────┐
+│                                                          │
+│ ┌──────────────────────────────┐                         │
+│ │        Load balancer         │                         │
+│ │ [Infrastructure Node: nginx] │                         │
+│ ├──────────────────────────────┤                         │
+│ │ Routes requests.             │                         │
+│ └──────────────┬───────────────┘                         │
+│                │                                         │
+│                │                                         │
+│       Forwards requests to                               │
+│             [HTTPS]                                      │
+│                │                                         │
+│                │                                         │
+│   ┌────────────│─ web [Deployment Node: Ubuntu] x2..4 ─┐ │
+│   │            ▼                                       │ │
+│   │ ┌─────────────────────┐                            │ │
+│   │ │      Shop API       │                            │ │
+│   │ │ [Container: Kotlin] │                            │ │
+│   │ ├─────────────────────┤                            │ │
+│   │ │ Serves orders.      │                            │ │
+│   │ └─────────────────────┘                            │ │
+│   │                                                    │ │
+│   └────────────────────────────────────────────────────┘ │
+│                                                          │
+└──────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "c4-beta undirected relations",
+    source = [[
+c4-beta container
+person user "User"
+softwareSystem shop "Shop" {
+  container web "Web shop" "" "TypeScript"
+  container db "Orders" "" "PostgreSQL"
+}
+softwareSystem mail "Mail" :::external
+user---web : "Browses"
+web --- db : "Shares data with" "SQL"
+db --> mail : "Sends receipts through"
+mail <--> user : "Talks to"
+]],
+    drawing = [[
+          ┌──────────┐
+          │ «person» │
+          │   User   │
+          └────┬─────┘
+               │ ▲
+               │ └───────────────┐
+               │                 │
+            Browses              │
+               │                 │
+               │                 └───────────┐
+               │                             │
+┌──────────────│─ Shop [Software System] ─┐  │
+│              │                          │  │
+│ ┌────────────┴────────────┐             │  │
+│ │        Web shop         │             │  │
+│ │ [Container: TypeScript] │             │  │
+│ └────────────┬────────────┘             │  │
+│              │                          │  │
+│              │                          │  └───┐
+│              │                          │      │
+│       Shares data with                  │   Talks to
+│            [SQL]                        │      │
+│              │                          │      │
+│              │                          │  ┌───┘
+│              │                          │  │
+│ ┌────────────┴────────────┐             │  │
+│ │         Orders          │             │  │
+│ │ [Container: PostgreSQL] │             │  │
+│ └────────────┬────────────┘             │  │
+│              │                          │  │
+└──────────────│──────────────────────────┘  │
+               │                             │
+               └──┐              ┌───────────┘
+                  │              │
+        Sends receipts through   │
+                  │              │
+                  └─────┐ ┌──────┘
+                        ▼ ▼
+              ┌───────────────────┐
+              │    «external»     │
+              │       Mail        │
+              │ [Software System] │
+              └───────────────────┘
+]],
+  },
+  {
+    name = "c4-beta every arrow and a dashed line",
+    source = [[
+c4-beta dynamic
+%% every kind of element, arrow and line
+title Café, step by step
+style store shape:cylinder, fill:#1f2937
+style async line:dashed
+deploymentNode server "Server" "" "Debian" instances "2" {
+  component api "API" "It's {quick} -- \"mostly\"." "Lua" :::critical
+  component db "Notes" "" "SQLite" :::store
+}
+person guest "Guest" :::external
+infrastructureNode lb "Balancer" "" "nginx"
+group spare "Spare"
+1: guest --> lb : "Asks"
+2: lb --> api : "Passes on" "HTTPS" :::async
+db <-- api : "Reads"
+api <--> spare :::async
+guest --- spare : "Knows of"
+]],
+    drawing = [[
+                               Café, step by step
+          ┌─────────────────────┐
+          │ «external» «person» │
+          │        Guest        │
+          └──────────┬─┬────────┘
+                     │ └────────────────────┐
+                     │                      │
+                  1: Asks                   │
+                     │                      │
+                     ▼                      │
+      ┌──────────────────────────────┐      │
+      │           Balancer           │   Knows of
+      │ [Infrastructure Node: nginx] │      │
+      └──────────────┬───────────────┘      │
+                     └┄┄┄┐                  │
+                         ┆                  │
+                    2: Passes on            │
+                      [HTTPS]               │
+                         ┆                  └───────────────────────┐
+                         ┆                                          │
+┌────────────────────────┆─ Server [Deployment Node: Debian] x2 ─┐  │
+│                        ▼                                       │  │
+│          ┌───────────────────────────┐                         │  │
+│          │            API            │                         │  │
+│          │     [Component: Lua]      │                         │  │
+│          ├───────────────────────────┤                         │  │
+│          │ It's {quick} -- "mostly". │                         │  │
+│          └─────────────┬─────────────┘                         │  │
+│                        │ ▲                                     │  │
+│            ┌───────────┘ ┆                                     │  └───────┐
+│            │             └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ │
+│            │                                                   │        ▼ │
+│            │                                                   │   ┌──────┴──┐
+│          Reads                                                 │   │  Spare  │
+│            │                                                   │   │ [Group] │
+│            │                                                   │   └─────────┘
+│            │                                                   │
+│            ▼                                                   │
+│ ╭─────────────────────╮                                        │
+│ ├─────────────────────┤                                        │
+│ │        Notes        │                                        │
+│ │ [Component: SQLite] │                                        │
+│ ╰─────────────────────╯                                        │
+│                                                                │
+└────────────────────────────────────────────────────────────────┘
 ]],
   },
   {

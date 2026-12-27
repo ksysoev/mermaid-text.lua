@@ -1,6 +1,7 @@
 ---@brief The diagram type `c4`: its keywords, its limits, and how it is drawn: the parser
---- (lua/mermaid_text/c4.lua), the size checks (there and in lua/mermaid_text/graph_limits.lua), and the
---- layout (lua/mermaid_text/layout.lua).
+--- (lua/mermaid_text/c4.lua, and lua/mermaid_text/c4_beta.lua for `c4-beta`), the size checks (there, in
+--- lua/mermaid_text/c4_graph.lua and in lua/mermaid_text/graph_limits.lua), and the layout
+--- (lua/mermaid_text/layout.lua).
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -27,7 +28,9 @@ local LIMITS = {
 ---@return mermaid_text.Canvas|nil
 ---@return mermaid_text.Error|nil err
 local function draw(source, measure, limits)
-  local graph, title = require("mermaid_text.c4").parse(source.lines, measure, limits)
+  -- `c4-beta` is no other name of a keyword here, but a syntax of its own.
+  local parser = source.word == "c4-beta" and require("mermaid_text.c4_beta") or require("mermaid_text.c4")
+  local graph, title = parser.parse(source.lines, measure, limits)
   if not graph then
     return nil, title --[[@as mermaid_text.Error]]
   end
@@ -50,7 +53,7 @@ end
 ---@type mermaid_text.Type
 return {
   name = "c4",
-  keywords = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment" },
+  keywords = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment", "c4-beta" },
   limits = LIMITS,
   draw = draw,
 }

@@ -28,6 +28,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   their type, technology and description, which wraps at 40 cells, boundaries and deployment nodes as frames, and every
   kind of relation. The [support matrix](docs/support.md#c4-diagrams) says what is not drawn. Their size limits are in
   `opts.limits.c4`.
+- Draws `c4-beta` diagrams, the second C4 syntax of Mermaid 13, like the other C4 diagrams: every kind of element, arrow
+  and diagram, steps, and the cylinders and dashed lines of `style`. Its colors and the legend are ignored.
 - Draws use case diagrams (`usecase`): actors as stick figures, use cases, system boundaries as frames, notes, whose text
   wraps at 40 cells, and every kind of relation, with `«include»` and `«extend»`. The
   [support matrix](docs/support.md#use-case-diagrams) says what is not drawn. Their size limits are in

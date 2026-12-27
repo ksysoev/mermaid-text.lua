@@ -84,7 +84,7 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [Class](https://mermaid.js.org/syntax/classDiagram.html) | `classDiagram`, `classDiagram-v2` | yes | Boxes with compartments for attributes and methods; UML [line ends](#line-ends); namespaces are frames. [Not drawn](#class-diagrams): markdown strings, quoted texts of several lines, lollipops with another end |
 | [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | yes | Boxes with a table of attributes; crow's-foot line ends; subgraphs are frames |
 | [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation |
-| [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment` | yes | Boxes with name, type, technology and wrapped description; databases are cylinders; boundaries are frames. [Not drawn](#c4-diagrams): the direction of a relation, styles, markdown strings, quoted texts of several lines, `c4-beta` |
+| [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`, `c4-beta` | yes | Boxes with name, type, technology and wrapped description; databases are cylinders; boundaries are frames. [Not drawn](#c4-diagrams): the direction of a relation, styles, markdown strings, quoted texts of several lines, `c4-beta` |
 | [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | yes | Stick figures for actors and boxes with round sides for use cases; systems are frames. [Not drawn](#use-case-diagrams): JSON tables, markdown strings |
 | [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | yes | Boxes [shaped by the kind of step](#agentflow); flows are frames; [some syntax](#agentflow) is not drawn |
@@ -230,12 +230,46 @@ Not drawn, each an error of the kind `unsupported`:
 
 - a `direction` in a boundary that is not the diagram's;
 - a relation of a boundary with itself or with what is in it;
-- markdown strings (``"`**text**`"``) and quoted texts of several lines;
-- `c4-beta` diagrams, which have a syntax of their own.
+- markdown strings (``"`**text**`"``) and quoted texts of several lines.
 
 Styles and layout settings (`UpdateElementStyle`, `UpdateRelStyle`, `UpdateLayoutConfig`, `AddElementTag`, `AddRelTag`,
 `classDef`, `style`, `click`), sprites, tags and links are ignored, and so are the description of a relation and the one
 of a deployment node that is a frame.
+
+#### `c4-beta`
+
+The second C4 syntax of Mermaid 13, which its documentation does not mention yet, is drawn in the same way:
+
+```
+c4-beta container
+person buyer "Buyer" "Places orders."
+softwareSystem shop "Shop" {
+  container api "API" "Serves orders." "Kotlin"
+  container db "Orders" "" "PostgreSQL" :::store
+}
+buyer --> api : "Orders using" "HTTPS"
+api --> db : "Reads and writes" :::async
+style store shape:cylinder
+style async line:dashed
+```
+
+| Part | Drawn as |
+| --- | --- |
+| `person`, `softwareSystem`, `container`, `component`, `group`, `deploymentNode`, `infrastructureNode` | A box with its kind and technology, such as `[Container: Kotlin]`, or `«person»`. One whose body holds elements is a frame with the same on its border |
+| `instances "2..4"` of a deployment node | `x2..4` after its kind |
+| `:::external` | Marked `«external»` |
+| `-->`, `<--`, `<-->`, `---` | An arrow to the right end, to the left one or to both, or a line without one |
+| Step (`2:`) | A number before the label, in a `dynamic` diagram only |
+| `style` with `shape:cylinder` | The elements of the tag or the kind as cylinders |
+| `style` with `line:dashed` or `line:dotted` | The relations of the tag with a dashed line |
+
+As in Mermaid, only `title`, `accTitle`, `accDescr`, `direction`, `legend` and `style` cannot be ids. Left out as there are
+the technology of a person or a software system, `instances` of anything but a deployment node, and a `style` with a value
+that cannot be read (`fill:#12`), as a whole. An id that is declared twice, or that a relation names and nothing has, is an
+error of the kind `syntax`.
+
+Not drawn, each an error of the kind `unsupported`: a relation of a frame with itself or with what is in it, and markdown
+strings. The colors of a `style`, tags without one, the `legend` and the description of a frame are ignored.
 
 ### Use case diagrams
 

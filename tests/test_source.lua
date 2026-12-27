@@ -270,6 +270,11 @@ T["read()"]["keeps the lines in the braces of a class but comments"] = function(
   eq(assert(read("C4Context\nNode(a, 5 %% b) { %% c {d}\n} %% e")).lines, { "C4Context", "Node(a, 5 %% b) {", "}" })
   local source = assert(read("C4Context\ntitle 5%%\nNode(a, b)%% c\n{%% d\n}%% e"))
   eq(source.lines, { "C4Context", "title 5%%", "Node(a, b)", "{", "}" })
+  -- Nothing is taken out of a `c4-beta` diagram, whose parser knows its quotes.
+  local lines = { "c4-beta %% a", "accTitle: b", 'person p "%% c" %% d' }
+  source = assert(read("%% e\n" .. table.concat(lines, "\n")))
+  eq(source.lines, { "", unpack(lines) })
+  eq({ source.word, assert(read("c4-beta%% a")).word }, { "c4-beta", "c4-beta" })
 end
 
 T["read()"]["leaves comments after a statement of a use case diagram to its parser"] = function()

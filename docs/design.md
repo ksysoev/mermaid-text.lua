@@ -40,6 +40,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
                                      er           graph    layout
                                      agentflow    graph    layout
                                      c4           graph    layout
+                                     c4_beta      graph    layout
                                      usecase      graph    layout
                                      block                 block_layout
                                      mindmap               mindmap_layout
@@ -82,7 +83,8 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `class.lua` | new | Parser of class diagrams, to the model of a flowchart |
 | `requirement.lua`, `er.lua` | new | Parsers of requirement and ER diagrams, to the model of a flowchart |
 | `agentflow.lua` | new | Parser of agentflow diagrams, to the model of a flowchart |
-| `c4.lua` | new | Parser of C4 diagrams, to the model of a flowchart |
+| `c4.lua`, `c4_beta.lua` | new | Parsers of C4 diagrams, to the model of a flowchart: the one with macros, and the one of `c4-beta` |
+| `c4_graph.lua` | new | What these parsers share: from elements and relations to the model |
 | `usecase.lua` | new | Parser of use case diagrams, to the model of a flowchart |
 | `subgraphs.lua` | `flowchart.lua`, in part | What the parsers of flowcharts and ER diagrams share: which nodes and subgraphs are in a subgraph, and which of these are not drawn |
 | `flow_scanner.lua` | `flowchart.lua`, in part | What the parsers of flowcharts, agentflow diagrams and block diagrams share: header, texts in brackets, chains of links, styling |
