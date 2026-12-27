@@ -15,7 +15,7 @@ flowchart LR
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
 Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
-architecture, block, treeView and Ishikawa (fishbone) diagrams, mindmaps, kanban boards, git graphs and user journeys are
+architecture, block, treeView and Ishikawa (fishbone) diagrams, mindmaps, kanban boards, git graphs, timelines and user journeys are
 drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
@@ -118,17 +118,19 @@ Neovim's does after a change of `'ambiwidth'`, `'emoji'` and `setcellwidths()`.
 
 ### Width
 
-The drawing of a scaled type fits in `opts.width`, and its texts wrap to it. The scaled types are:
+The drawing of a scaled type is fitted to `opts.width` and is never wider, and its texts wrap to fit. The scaled types are:
 
-- `kanban`: the columns fill the width and share it equally. The cells that are left over stay unused.
-- `journey`: the table is as wide as its texts, and at most as wide as `opts.width`. The names of the tasks and the
-  actors wrap when they do not fit beside each other.
+- `kanban`: the columns share the width equally. The cells that are left over stay unused.
+- `timeline`: the names of the periods get up to half of the width, or more when the events leave it, and the events the
+  rest. With short texts the drawing is narrower.
+- `journey`: the names of the tasks and the actors wrap when they do not fit beside each other. With short texts the
+  table is narrower.
 
 Every other type is as wide as its diagram needs and ignores the option.
 
-A scaled type needs a least width: a kanban board 11 cells for each column, less one, and a user journey up to 23, or a
-few more when a score has a fraction. Below that the error is of the kind `"too_large"`, and its message has the width
-that is needed.
+A scaled type cannot be drawn in any width: a kanban board needs 11 cells for each column, less one, a timeline
+15, and a user journey 23, or a few more when a score has a fraction. The last two need less when their texts are short.
+Below that the error is of the kind `"too_large"`, and its message has the width that is needed.
 
 ### The diagram
 
@@ -247,6 +249,10 @@ nil	too_large: too large to draw (more than 100 edges)
 | `ishikawa` | `nodes` | 1000 | causes, and the effect |
 | `ishikawa` | `rows` | 1000 | rows of the drawing |
 | `ishikawa` | `columns` | 700 | columns of the drawing |
+| `timeline` | `periods` | 200 | time periods |
+| `timeline` | `events` | 500 | events of all periods |
+| `timeline` | `rows` | 1000 | rows of the drawing |
+| `timeline` | `columns` | 700 | columns of the drawing |
 | `journey` | `tasks` | 500 | tasks |
 | `journey` | `rows` | 1000 | rows of the drawing |
 | `journey` | `columns` | 700 | columns of the drawing |

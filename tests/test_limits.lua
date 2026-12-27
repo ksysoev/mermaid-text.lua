@@ -38,6 +38,7 @@ local DEFAULTS = {
   kanban = { tasks = 200, rows = 1000, columns = 700 },
   gitgraph = { commits = 500, rows = 1000, columns = 700 },
   ishikawa = { nodes = 1000, rows = 1000, columns = 700 },
+  timeline = { periods = 200, events = 500, rows = 1000, columns = 700 },
   journey = { tasks = 500, rows = 1000, columns = 700 },
 }
 
@@ -231,6 +232,10 @@ local CASES = {
   { "ishikawa", "nodes", "ishikawa\na\n b\n  c", 3, "3 nodes" },
   { "ishikawa", "rows", "ishikawa\na\n b\n c", 5, "5 rows" },
   { "ishikawa", "columns", "ishikawa\na\n b", 12, "12 columns" },
+  { "timeline", "periods", "timeline\na\nsection b\nc", 2, "2 periods" },
+  { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
+  { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },
+  { "timeline", "columns", "timeline\na : b", 9, "9 columns" },
   { "journey", "tasks", "journey\na: 1\nsection b\nc: 2", 2, "2 tasks" },
   { "journey", "rows", "journey\ntitle a\nsection b\nc<br>d: 1\ne: 2", 5, "5 rows" },
   { "journey", "columns", "journey\na: 1: b", 17, "17 columns" },

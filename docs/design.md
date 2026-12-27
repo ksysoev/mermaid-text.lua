@@ -49,13 +49,14 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
                                      architecture          architecture_layout
                                      treeview              tree
                                      kanban                kanban_layout
+                                     timeline              timeline_layout
                                      journey               journey_layout
 ```
 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/journey.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/timeline.lua`, `types/journey.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `state.lua` | new | Parser of state diagrams, to the model of a flowchart |
@@ -72,8 +73,9 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `kanban.lua` | new | Parser of kanban boards, to a model of its own: columns with their tasks |
 | `ishikawa.lua` | new | Parser of Ishikawa diagrams, to a model of its own: an effect and a tree of causes |
 | `metadata.lua` | new | Reads the metadata of a node (`@{ ... }`), for the parsers of agentflow diagrams and kanban boards |
-| `styling.lua` | new | Tells styling statements from names, for the parsers of treeView diagrams, kanban boards, Ishikawa diagrams and user journeys |
+| `styling.lua` | new | Tells styling statements from names, for the parsers of treeView diagrams, kanban boards, Ishikawa diagrams, timelines and user journeys |
 | `gitgraph.lua` | new | Parser of git graphs, to a model of its own: branches, and commits with those they come from |
+| `timeline.lua` | new | Parser of timelines, to a model of its own: sections with their periods and events |
 | `journey.lua` | new | Parser of user journeys, to a model of its own: sections with their tasks |
 | `graph.lua` | same | Model of a flowchart, a state diagram, a class diagram, a requirement diagram, an ER diagram, an agentflow diagram, a C4 diagram and a use case diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
@@ -86,6 +88,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `kanban_layout.lua` | new | Layout of a kanban board: columns that share `opts.width`, with the texts wrapped to them |
 | `gitgraph_layout.lua` | new | Layout of git graphs: a lane for each branch, a place along the lanes for each commit and each line across them |
 | `ishikawa_layout.lua` | new | Layout of Ishikawa diagrams: a spine, and bones above and below it with lists along them |
+| `timeline_layout.lua` | new | Layout of a timeline: a list down a line, with the texts wrapped to `opts.width` |
 | `journey_layout.lua` | new | Layout of a user journey: a table that fits in `opts.width`, with the names and the actors wrapped to it |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
 | `errors.lua` | new | Why a diagram is not drawn: the kinds and their messages |
@@ -222,7 +225,7 @@ After 0.1.0 the package learns the other diagram types of Mermaid, in this order
 
 1. State, class and ER diagrams (drawn).
 2. The rest of the graph family: requirement (drawn), C4 (drawn), use case (drawn), swimlanes (drawn), agentflow (drawn), architecture (drawn), block (drawn).
-3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), user journeys (drawn), the others.
+3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), timelines (drawn), user journeys (drawn), the others.
 4. Charts. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such as percent bars.
 
 The [support matrix](support.md) has every type, whether it is drawn, and the planned shape of its drawing.
@@ -249,5 +252,5 @@ Made on 2026-12-26.
    In an Ishikawa diagram, whose lines are all text, only a line that starts with `%%` is a comment.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).
-10. **Width:** `opts.width` binds the scaled types only, those whose drawing can fit in any width: kanban boards, user journeys, and
-    the charts to come. The others are as wide as their diagram needs, as a graph squeezed into a width is hard to read.
+10. **Width:** `opts.width` binds the scaled types only, those whose drawing has no size of its own: kanban boards, timelines, user
+    journeys, and the charts to come. The others are as wide as their diagram needs, as a graph squeezed into a width is hard to read.
