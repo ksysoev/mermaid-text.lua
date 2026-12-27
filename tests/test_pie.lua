@@ -43,6 +43,11 @@ local READS = {
   { "a markdown string", '"`**a** _b_`": 1\n"**a**": 2', { "a b=1", "**a**=2" } },
   { "a tag with an attribute in quotes", '"<b class="c">d</b>": 1', { "<b class='c'>d</b>=1" } },
   {
+    "a tag over several lines with percent signs in its attribute",
+    '"<b\nclass="c %% d">e</b>": 1 %% f\n"g": 2',
+    { "<b class='c %% d'>e</b>=1", "g=2" },
+  },
+  {
     "no-break and wide spaces",
     '\227\128\128"a"\194\160:\194\1601\194\160%% b\ntitle\194\160d',
     { "a=1" },
@@ -79,6 +84,8 @@ T["reads"]["a statement on the line of the keyword"] = function()
   eq({ outline('pie title showData\n"b": 1') }, { { "b=1" }, "showData", false })
   eq({ outline('pie accDescr{x}\n"b": 1') }, { { "b=1" }, nil, false })
   eq({ outline('pie%% a\n"b": 1') }, { { "b=1" }, nil, false })
+  eq({ outline('pie-beta%% a\n"b": 1') }, { { "b=1" }, nil, false })
+  eq({ outline('pie-beta%%{init: {}}%%\n"b": 1') }, { { "b=1" }, nil, false })
   eq({ outline('pie showData%% a\n"b": 1') }, { { "b=1" }, nil, true })
 end
 

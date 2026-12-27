@@ -142,7 +142,7 @@ end
 local function first_word(text)
   return text:match("^cynefin[%w%-]*:")
     or text:match("^(cynefin[%w%-]*)%%%%")
-    or text:match("^(pie)%%%%")
+    or text:match("^(pie[%w%-]*)%%%%")
     or text:match("^[^%s;]+")
 end
 
@@ -969,7 +969,7 @@ function M.read(text, measure)
       for name, words in pairs(PLACE_WORDS) do
         place = M.is_keyword(word, words) and name or place
       end
-      if place == "domains" then
+      if place == "domains" or place == "slices" then
         -- As the parser reads them: a tag may be on several lines.
         raw = util.split(Text.quote_attributes(text), "\n")
       end
