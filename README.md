@@ -14,9 +14,9 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4 and architecture
-diagrams are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned
-for each.
+Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
+architecture, block and treeView diagrams and mindmaps are drawn today. The [support matrix](docs/support.md) lists all
+34 diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -207,6 +207,21 @@ nil	too_large: too large to draw (more than 100 edges)
 | `architecture` | `groups` | 50 | groups |
 | `architecture` | `aligned` | 200 | members of all `align` statements together |
 | `architecture` | `node_rows` | 100 | lines in the box of one service, its icon's included |
+| `usecase` | `nodes` | 100 | actors and use cases, and the boundaries that hold nothing; also the extra ranks of all relations together: one for each extra dash, at least one for a relation with a text, `include` and `extend` ones with them |
+| `usecase` | `edges` | 100 | relations; one written twice alike is drawn once |
+| `usecase` | `subgraphs` | 50 | boundaries that hold something |
+| `usecase` | `notes` | 50 | notes |
+| `usecase` | `node_rows` | 100 | lines of a note, once wrapped |
+| `block` | `blocks` | 100 | blocks, with those that have blocks in them; a `space` is none |
+| `block` | `edges` | 100 | links; also, whatever the limit, `render` gives up when it takes too long to find paths for them |
+| `block` | `block_depth` | 8 | blocks nested in each other |
+| `block` | `rows` | 1000 | rows of the drawing |
+| `block` | `columns` | 700 | columns of the drawing |
+| `treeview` | `nodes` | 500 | entries |
+| `treeview` | `columns` | 700 | columns of the drawing; each level of the tree takes four |
+| `mindmap` | `nodes` | 1000 | nodes, with the root |
+| `mindmap` | `rows` | 1000 | rows of the drawing |
+| `mindmap` | `columns` | 700 | columns of the drawing |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

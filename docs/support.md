@@ -57,11 +57,11 @@ Boxes joined by lines, placed as in a flowchart unless the row says otherwise.
 | [ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) | `erDiagram` | yes | Boxes with a table of attributes; crow's-foot line ends |
 | [Requirement](https://mermaid.js.org/syntax/requirementDiagram.html) | `requirementDiagram` | yes | Boxes with the fields as rows; arrows labelled with the relation |
 | [C4](https://mermaid.js.org/syntax/c4.html) | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment` | yes | Boxes with name, type, technology and wrapped description; databases are cylinders; boundaries are frames. [Not drawn](#c4-diagrams): the direction of a relation, styles, markdown strings, quoted texts of several lines, `c4-beta` |
-| [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | no | Stick figures for actors and rounded boxes for use cases; the system is a frame |
+| [Use case](https://mermaid.js.org/syntax/usecase.html) | `usecase`, `usecase-beta` | yes | Stick figures for actors and boxes with round sides for use cases; systems are frames. [Not drawn](#use-case-diagrams): JSON tables, markdown strings |
 | [Swimlanes](https://mermaid.js.org/syntax/swimlanes.html) | `swimlane`, `swimlane-beta` | yes | A flowchart in lanes, each a band across the whole drawing; [some syntax](#swimlanes) is not drawn |
 | [Agentflow](https://mermaid.js.org/syntax/agentflow.html) | `agentflow`, `agentflow-beta` | yes | Boxes [shaped by the kind of step](#agentflow); flows are frames; [some syntax](#agentflow) is not drawn |
 | [Architecture](https://mermaid.js.org/syntax/architecture.html) | `architecture`, `architecture-beta` | yes | Services as boxes, placed by the sides their lines leave from, not as in Mermaid; groups are frames; [some syntax](#architecture) is not drawn |
-| [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | no | Boxes on the grid of columns the source gives, with a layout of its own |
+| [Block](https://mermaid.js.org/syntax/block.html) | `block`, `block-beta` | yes | Boxes on the grid of columns the source gives, with lines around them; [some syntax](#block-diagrams) is not drawn |
 
 Not drawn in an ER diagram, with an error of the kind `unsupported`: subgraphs, markdown strings (``"`**text**`"``),
 quoted texts and attributes of several lines, a blank name, and the parent end `u`. The marks of `**bold**` and
@@ -207,6 +207,53 @@ Styles and layout settings (`UpdateElementStyle`, `UpdateRelStyle`, `UpdateLayou
 `classDef`, `style`, `click`), sprites, tags and links are ignored, and so are the description of a relation and the one
 of a deployment node that is a frame.
 
+### Use case diagrams
+
+| Part | Drawn as |
+| --- | --- |
+| Actor | A stick figure with its label under it, without a box around it |
+| Use case `Login`, `Login("Sign in")` | A box with round sides: `( Sign in )` |
+| Use case `Login[Sign in]` | A box with square corners |
+| `<<Employee>>` | `«Employee»` above the label |
+| `systemBoundary` | A frame with its title on the border. One that holds nothing is a box |
+| `-->`, `--o`, `--x`, `--` and `<--`, `o--`, `x--` | A line with an arrow, a circle, a cross or nothing at that end |
+| `--\|>` | A line with a hollow triangle at the more general one |
+| `..> : include`, `..> : extend` | A dashed arrow with `«include»` or `«extend»` on it |
+| `note for` | A box joined to its actor or use case by a dashed line; its text wraps at 40 cells |
+
+An actor looks like this:
+
+```text
+     ○         ╭─────────────╮
+    ─┼─ ──────►( Place order )
+    ╱ ╲        ╰─────────────╯
+  Customer
+```
+
+As in Mermaid, the diagram runs from left to right unless a `direction` says otherwise, a name that nothing declares is a
+use case, and more dashes make a line longer. A relation written twice alike is drawn once.
+
+Not drawn, each an error of the kind `unsupported`:
+
+- JSON tables (`json Order@{ ... }`);
+- markdown strings (``"`**text**`"``).
+
+The metadata of an actor, a use case, a boundary or a relation (`@{ type: hollow, icon: "fa:user", business: true }`) is
+read and ignored: every actor is the same figure, and a `package` is a frame. So are `classDef`, `class`, `style`, `:::`,
+`click` and `linkStyle`, and the ids of relations (`e1@-->`). What is ignored is not checked either: an unknown key or
+value of the metadata, a class or a style of a name that nothing has, or an id that two relations share is no error here,
+though it is in Mermaid.
+
+What would change the drawing is an error of the kind `syntax`, as in Mermaid: a name with two labels, shapes or
+stereotypes, or of two kinds, an `include` or `extend` with an actor, a generalization between an actor and a use case, a
+relation in or to a boundary, or a boundary in another one.
+
+A `%%` in a label, in quotes or in a stereotype is text (`A <<50 %% off>>`). After a statement it starts a comment, which
+Mermaid takes only on a line of its own.
+
+An actor with more lines on a side than fit at its figure and label, or with a relation to itself, has a border on that
+side, which the lines join.
+
 ### Architecture
 
 Mermaid places these diagrams with a force-directed layout. Here they are placed on a grid, so a drawing has the same
@@ -231,12 +278,40 @@ Not drawn, each an error of the kind `unsupported`:
 As in Mermaid, an id is ASCII and starts neither with a capital `L`, `R`, `T` or `B` nor with `title`. Two edges between
 the same sides of a junction and of a service are one line.
 
+### Block diagrams
+
+The columns of a grid all have the width that its widest block needs, and the blocks of a row have one height. A grid in
+a block has columns of its own. A block that is wider than the columns left in its row is cut to them. A block that has
+blocks in it is a frame with its text as the title, whatever its shape, as in Mermaid.
+
+A block arrow (`id<["Label"]>(right)`) is a box with an arrowhead in the border of each side it points to: `x` is left
+and right, `y` is up and down, and several may be given, as in `(x, down)`. No link meets the box at an arrowhead.
+
+A link takes a free way from block to block. It never runs through a block that is not its own; it may cross other links
+and the frames of blocks that have blocks in them. The grid gets more room when the links need it. A link that still has
+no free way, or none with a place for its label, is an error of the kind `unsupported`, with its line. The search for
+the ways gives up after a while, which many links with long labels, or between the same two blocks, can lead to: that is
+an error of the kind `too_large`.
+
+Styles, classes and links (`classDef`, `class`, `style`, `:::`, `click`) are ignored, and an icon such as `fa:fa-car` is
+drawn as written. As in Mermaid, a block with a link after it loses its span.
+
+Not drawn, each an error of the kind `unsupported`:
+
+- flags, parallelograms, trapezoids and double circles;
+- a shape or a text that a block with blocks in it is given after its `end`;
+- a link between a block and one in it;
+- invisible links (`~~~`), and texts of links between bars (`-->|text|`);
+- markdown strings, and quoted texts of several lines.
+
+A text without double quotes, in brackets or on a link, is an error of the kind `syntax`.
+
 ## Trees, lists and lanes
 
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
-| [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | no | A tree that grows to the right from its root |
-| [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | no | A tree of lines downwards, like a listing of folders |
+| [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | yes | A tree that grows to the right from its root, not around it as in Mermaid; [colors and icons](#mindmaps) are not drawn |
+| [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | yes | A tree of lines downwards, like a listing of folders, with the descriptions in a column. [Not drawn](#treeview): icons, highlights, markdown strings, quoted texts of several lines |
 | [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | no | Columns side by side, with a box for each task |
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | no | A list down a vertical line, a point for each period |
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | no | Tasks by section, each with its score as a bar and its actors |
@@ -248,6 +323,71 @@ the same sides of a junction and of a service are one line.
 | [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
+
+### Mindmaps
+
+```text
+ ╭───────╮  ┌─ Origins
+( mindmap )─┼─ Research ─┬─ On effectiveness
+ ╰───────╯  └─ Tools     └─ On automatic creation
+```
+
+The root is on the left, and the nodes of one depth start in one column. Children are below each other in the order of
+the source. A branch meets a node at its middle row, the upper one of two. A bang and a cloud are rounded boxes, like
+`(text)`.
+
+As in Mermaid, the parent of a node is the nearest one above it that is indented less, whatever the number of spaces; a
+tab counts as one. A second node without a parent is an error of the kind `syntax`.
+
+A label breaks at `<br>` and where the source breaks it. In a markdown string (``"`**text**`"``) the marks of bold and
+italic text are left out, and it wraps at 40 cells. In other labels, where Mermaid 13 reads markdown too, the marks are
+drawn as written.
+
+Icons (`::icon(...)`) and classes (`:::name`) are ignored, and so are the colors and the layout that the `config` of the
+front matter chooses. Mermaid has no other styling in mindmaps and takes a line such as `classDef a fill:#f96` for a
+node. Here these are ignored: `classDef`, `style` and `linkStyle` with a common property (`classDef a fill:#f96`), and
+`click` with a link or a `call` (`click a "https://example.com"`). `class a b` and any other `click` may be text, and
+are ignored only when they are not indented more than the root. Any other line that starts with one of these words, such
+as `style guide`, is a node.
+
+As in Mermaid, an icon or a class has a line of its own: `Status:::done` is text, and `Status ::icon(done)` is a node
+`done` with a rounded border. After a shape (`id[text]:::done`) they are ignored. Unlike in Mermaid, a `%%` after a space
+starts a comment also in a text without a shape: write `["50 %% more"]` for the text.
+
+All shapes and texts of nodes are drawn: none is an error of the kind `unsupported`. The keyword needs a space or a line
+break after it, so `mindmap((root))` is not read as a mindmap.
+
+### TreeView
+
+```text
+├── src/
+│   ├── index.ts  entry point
+│   └── utils.ts
+└── README.md     read me first
+```
+
+The levels are given by indentation, or by connectors: `├──`, `└──` and `│`, or the heavy `┣━━`, `┗━━` and `┃`. A
+diagram with a connector at the start of any line is read the second way. A single root has no connector, several have
+one each. A description (`## text`) is drawn in a column beside all names, and a `title` statement before the first
+entry above the tree. Names are drawn as they are written, with their spaces and the `/` of a directory; a `<br>` in one
+is text.
+
+The levels are checked, where Mermaid takes any indentation. Each of these is an error of the kind `syntax`:
+
+- tabs and spaces mixed in the indentation, on one line or in the diagram (among connectors, a tab goes to the next
+  multiple of four columns);
+- an entry further below its parent than the first step to the right in the diagram, which skips a level;
+- an entry to the left of the one above it that is in line with no level above;
+- in a diagram with connectors, an indented name without one.
+
+Icons (`icon(name)`) and classes (`:::name`) are ignored, so `:::highlight` marks nothing. The styling statements of
+other diagrams are names to Mermaid here. This package ignores them when they are complete: `classDef name fill:#f00`,
+`style name fill:#f00`, `click name "url"` (or `href`, `call`), and `class name other` when `other` has a
+`classDef`. In quotes, such a text is a name. As in the other types, ` %%` ends a name or a description, where to Mermaid
+it is text; in quotes, a name keeps it.
+
+Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), quoted texts of several lines
+and blank names.
 
 ## Charts
 

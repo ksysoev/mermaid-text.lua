@@ -1,6 +1,7 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
--- default, are in tests/test_layout.lua, tests/test_sequence.lua and tests/test_state.lua.
+-- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua and
+-- tests/test_mindmap.lua.
 
 local MiniTest = require("mini.test")
 
@@ -30,6 +31,10 @@ local DEFAULTS = {
   agentflow = { nodes = 100, edges = 100, subgraphs = 50 },
   c4 = { nodes = 100, edges = 100, subgraphs = 50, node_rows = 100 },
   architecture = { nodes = 100, edges = 100, groups = 50, aligned = 200, node_rows = 100 },
+  usecase = { nodes = 100, edges = 100, subgraphs = 50, notes = 50, node_rows = 100 },
+  block = { blocks = 100, edges = 100, block_depth = 8, rows = 1000, columns = 700 },
+  treeview = { nodes = 500, columns = 700 },
+  mindmap = { nodes = 1000, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -195,6 +200,23 @@ local CASES = {
     "more than 1 subgraphs",
   },
   { "c4", "node_rows", 'C4Context\nSystem(a, A, "x<br>y")', 4, "4 rows in a node" },
+  { "usecase", "nodes", "usecase\nactor A\nA --> B", 2, "2 nodes, 1 edges" },
+  { "usecase", "nodes", "usecase\nA -- x --> B\nB ----> A", 3, "links 3 ranks longer than the shortest" },
+  { "usecase", "edges", "usecase\nA --> B\nA --o B\nA --x B", 3, "more than 2 relations" },
+  { "usecase", "subgraphs", "usecase\nsystemBoundary a\nA\nend\nsystemBoundary b\nB\nend", 2, "2 subgraphs" },
+  { "usecase", "notes", 'usecase\nA\nnote for A "x"\nnote for A "y"', 2, "2 notes" },
+  { "usecase", "node_rows", 'usecase\nA\nnote for A "x<br>y"', 2, "2 rows in a note" },
+  -- The space does not count, the block around the others does.
+  { "block", "blocks", "block\nblock\na space b\nend", 3, "3 blocks, 0 edges" },
+  { "block", "edges", "block\na --> b --> a", 2, "2 blocks, 2 edges" },
+  { "block", "block_depth", "block\nblock\nblock\na\nend\nend", 2, "blocks nested 2 deep" },
+  { "block", "rows", "block\ncolumns 1\na b", 7, "7 rows" },
+  { "block", "columns", "block\na b", 12, "12 columns" },
+  { "treeview", "nodes", "treeView\na\n b\n c", 3, "3 nodes" },
+  { "treeview", "columns", "treeView\na\n b ## x", 8, "8 columns" },
+  { "mindmap", "nodes", "mindmap\na\n b\n c", 3, "3 nodes" },
+  { "mindmap", "rows", "mindmap\na\n b\n [c]", 4, "4 rows" },
+  { "mindmap", "columns", "mindmap\na\n b", 7, "7 columns" },
 }
 
 for _, case in ipairs(CASES) do

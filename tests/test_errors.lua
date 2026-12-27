@@ -6,6 +6,8 @@ local MiniTest = require("mini.test")
 local agentflow = require("mermaid_text.agentflow")
 local architecture = require("mermaid_text.architecture")
 local architecture_layout = require("mermaid_text.architecture_layout")
+local block = require("mermaid_text.block")
+local block_layout = require("mermaid_text.block_layout")
 local c4 = require("mermaid_text.c4")
 local class = require("mermaid_text.class")
 local er = require("mermaid_text.er")
@@ -13,9 +15,13 @@ local flowchart = require("mermaid_text.flowchart")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
+local mindmap = require("mermaid_text.mindmap")
+local mindmap_layout = require("mermaid_text.mindmap_layout")
 local requirement = require("mermaid_text.requirement")
 local sequence = require("mermaid_text.sequence")
 local sequence_layout = require("mermaid_text.sequence_layout")
+local treeview = require("mermaid_text.treeview")
+local usecase = require("mermaid_text.usecase")
 
 local eq = MiniTest.expect.equality
 
@@ -125,10 +131,39 @@ local KINDS = {
   { "a boundary that is not closed", "C4Context\nBoundary(a, b) {\nPerson(c, d)", "syntax" },
   { "a C4 diagram without elements", "C4Context", "syntax" },
   { "an element of too many rows", 'C4Context\nPerson(a, b, "' .. ("x<br>"):rep(100) .. 'x")', "too_large" },
+  { "a use case diagram with a JSON table", "usecase\njson a@{}", "unsupported" },
+  { "a use case diagram that does not parse", "usecase\nactor A -> B", "syntax" },
+  { "a system boundary that is not closed", "usecase\nsystemBoundary a\nb", "syntax" },
+  { "a use case diagram without use cases", "usecase", "syntax" },
+  { "a use case diagram of too many notes", "usecase\nA" .. ("\nnote for A x"):rep(51), "too_large" },
+  { "a treeView with a markdown name", 'treeView\n"`a`"', "unsupported" },
+  { "a treeView that does not parse", 'treeView\n"a" b', "syntax" },
+  { "a treeView that skips a level", "treeView\na\n b\n   c", "syntax" },
+  { "a treeView without entries", "treeView", "syntax" },
+  { "a treeView of too many entries", "treeView" .. ("\na"):rep(501), "too_large" },
   { "an ER diagram with a subgraph", "erDiagram\nsubgraph a\nb\nend", "unsupported" },
   { "an ER diagram that does not parse", "erDiagram\na ||-- b", "syntax" },
   { "an entity that is not closed", "erDiagram\na {", "syntax" },
   { "an ER diagram without entities", "erDiagram", "syntax" },
+  { "a block diagram with a shape that is not drawn", 'block\na>"x"]', "unsupported" },
+  {
+    "a block diagram without a path for a link",
+    'block\na(("x"))' .. ("\na --> a"):rep(5),
+    "unsupported",
+  },
+  {
+    "a block diagram with too many links between two blocks",
+    "block\ncolumns 3\na b c d e f g h i" .. ("\na --> e"):rep(100),
+    "too_large",
+  },
+  { "a block diagram that does not parse", "block\na - b", "syntax" },
+  { "a block that is not closed", "block\nblock:a\nb", "syntax" },
+  { "a block diagram without blocks", "block", "syntax" },
+  { "a block diagram of too many columns", "block\nspace:1000 a", "too_large" },
+  { "a mindmap that does not parse", "mindmap\na{b}", "syntax" },
+  { "a mindmap with two roots", "mindmap\na\nb", "syntax" },
+  { "a mindmap without nodes", "mindmap", "syntax" },
+  { "a mindmap of too many rows", "mindmap\na" .. ("\n b"):rep(999) .. "\n c<br>d", "too_large" },
   { "an entity of too many attributes", "erDiagram\na {\n" .. ("int x\n"):rep(101) .. "}", "too_large" },
   { "an architecture diagram with a markdown title", 'architecture\nservice a["`b`"]', "unsupported" },
   { "an architecture diagram that does not parse", "architecture\nservice a b", "syntax" },
@@ -169,9 +204,15 @@ local THROWS = {
   { "the requirement parser", requirement, "parse", "requirementDiagram\nelement a {\n}" },
   { "the class parser", class, "parse", "classDiagram\nclass A" },
   { "the C4 parser", c4, "parse", "C4Context\nPerson(a, b)" },
+  { "the use case parser", usecase, "parse", "usecase\nactor A" },
+  { "the treeView parser", treeview, "parse", "treeView\na" },
   { "the ER parser", er, "parse", "erDiagram\na" },
   { "the architecture parser", architecture, "parse", "architecture\nservice a" },
   { "the architecture layout", architecture_layout, "draw", "architecture\nservice a" },
+  { "the block parser", block, "parse", "block\na" },
+  { "the block layout", block_layout, "draw", "block\na" },
+  { "the mindmap parser", mindmap, "parse", "mindmap\na" },
+  { "the mindmap layout", mindmap_layout, "draw", "mindmap\na" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
 }
 
@@ -244,7 +285,7 @@ local UNTYPED = {
 
 for _, case in ipairs(UNTYPED) do
   T["dispatcher"]["refuses " .. case[1] .. " without a parser"] = function()
-    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow, architecture }) do
+    for _, parser in ipairs({ flowchart, sequence, class, requirement, er, agentflow, architecture, block, mindmap }) do
       replace(parser, "parse", function()
         error("called")
       end)

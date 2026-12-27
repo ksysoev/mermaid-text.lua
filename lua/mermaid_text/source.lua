@@ -17,6 +17,9 @@
 --- their brackets, bars and dashes are those of the relations (`A ||--o{ B`, `A <|-- B`), which nothing closes.
 --- In a C4 diagram the brackets of a macro hold text too, but not the braces of a boundary.
 --- In an architecture diagram quotes, `'` too, and brackets hold text, but not its lines (`a:R -- L:b`).
+--- In a use case diagram only comments on a line of their own are taken out: its parser, which knows where a
+--- statement ends and what is a label, a stereotype or metadata, skips those after a statement.
+--- In a treeView diagram single quotes hold text too, where a word may start.
 --- In a class diagram backticks hold text too, as do the braces of a class: closed on their line, all of it, and
 --- otherwise the lines below the `{`, where a comment is only at the start of a line and `accTitle` is a member.
 
@@ -46,6 +49,7 @@ local M = {}
 ---@type table<string, string>
 local CLOSERS = {
   ['"'] = '"',
+  ["'"] = "'",
   ["`"] = "`",
   ["|"] = "|",
   ["["] = "]",
@@ -57,9 +61,10 @@ local CLOSERS = {
 }
 
 ---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
----of an ER diagram, among those of a C4 diagram, among those of an architecture diagram, among those of a class diagram,
----on a line that starts in the braces of a class, among those of a state diagram, or in a note of several lines of one.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"classes"|"members"|"states"|"note"
+---of an ER diagram, among those of a C4 diagram, among those of a use case diagram, among those of an architecture
+---diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in the braces of
+---a class, among those of a state diagram, or in a note of several lines of one.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
@@ -67,6 +72,8 @@ local PLACE_WORDS = {
   quotes = { "erDiagram" },
   macros = { "C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment" },
   services = { "architecture" },
+  usecases = { "usecase" },
+  names = { "treeView" },
   classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
 }
@@ -75,7 +82,12 @@ local PLACE_WORDS = {
 local STOPS = '["%%;#|%[%({%-=]'
 -- The ones of a place that has its own.
 ---@type table<mermaid_text.source.Place, string>
-local PLACE_STOPS = { classes = '["`%%;#{]', macros = '["%%;#%(]', services = "[\"'%%;#%[%({]" }
+local PLACE_STOPS = {
+  classes = '["`%%;#{]',
+  macros = '["%%;#%(]',
+  services = "[\"'%%;#%[%({]",
+  names = "[\"'%%;#|%[%({%-=]",
+}
 -- Those before the text of a statement in a state diagram.
 local STATE_STOPS = '["%%;#:]'
 
@@ -129,7 +141,7 @@ local function after_closed(line, pos, opener)
   local closer = CLOSERS[opener]
   local from = pos + #opener
   local found = line:find(closer, from, true)
-  if opener == '"' or opener == "`" or (opener == "|" and line:sub(from, from) ~= '"') then
+  if opener == '"' or opener == "'" or opener == "`" or (opener == "|" and line:sub(from, from) ~= '"') then
     return found and found + 1
   end
   while found do
@@ -191,15 +203,31 @@ local function place_on_line(line, start, place)
   return place
 end
 
+---Whether the `'` at `pos` is an apostrophe: not at the start of a line or a word, nor after a connector (`├──`).
+---@param line string
+---@param pos integer
+---@param start integer where the text of the line starts
+---@return boolean
+local function is_apostrophe(line, pos, start)
+  return pos > start and not line:find("^[%s;]", pos - 1) and not line:find("^\226\148[\128-\191]", pos - 3)
+end
+
 ---Whether `char` at `pos` opens no text though it is one that may: a bracket, bar or dash of a relation in an ER
----diagram, or an apostrophe in an architecture diagram.
+---diagram, or an apostrophe in a treeView or an architecture diagram.
+---@param line string
 ---@param char string
 ---@param pos integer
+---@param start integer where the text of the line starts
 ---@param place mermaid_text.source.Place
 ---@param icon? integer see icon_place()
 ---@return boolean
-local function opens_nothing(char, pos, place, icon)
-  return (place == "quotes" and char ~= '"') or (char == "'" and pos ~= icon)
+local function opens_nothing(line, char, pos, start, place, icon)
+  if char ~= "'" then
+    return place == "quotes" and char ~= '"'
+  elseif place == "names" then
+    return is_apostrophe(line, pos, start)
+  end
+  return pos ~= icon
 end
 
 ---Where the text in place of an icon may start in a statement of an architecture diagram: `service a 'text'`. Only
@@ -353,13 +381,16 @@ local function find_members(line)
 end
 
 ---Whether white space or a `;` is before `pos`, where a `%%` then starts a comment, or one of the characters that end a
----statement in a C4 diagram.
+---statement in a C4 diagram, or the quote that ends a name in a treeView diagram.
 ---@param line string
 ---@param pos integer
 ---@param place mermaid_text.source.Place
 ---@return boolean
 local function after_statement(line, pos, place)
   if place == "macros" and line:find("^[%){}]", pos - 1) then
+    return true
+  end
+  if place == "names" and line:find("^[\"']", pos - 1) then
     return true
   end
   return line:find("^[%s;]", pos - 1) ~= nil or line:sub(pos - #Text.NBSP, pos - 1) == Text.NBSP
@@ -445,7 +476,7 @@ local function find_skipped(line, place)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
-      if opens_nothing(char, pos, place, icon) then
+      if opens_nothing(line, char, pos, start, place, icon) then
         opener = nil
       end
       if opener and not unclosed[opener] then
@@ -455,6 +486,27 @@ local function find_skipped(line, place)
       end
     end
     pos = line:find(bare and STATE_STOPS or stops, next_pos)
+  end
+end
+
+---The first thing in `line` of a use case diagram that draws nothing in any type. Only a directive may be anywhere: a
+---comment and a text for screen readers are lines of their own.
+---@param line string
+---@param at_start boolean whether nothing is kept of what was before `line` on its line
+---@return mermaid_text.source.Skipped|nil what
+---@return integer|nil first
+---@return integer|nil after for a directive and a block: the position after its opening part
+local function find_skipped_in_use_cases(line, at_start)
+  if at_start then
+    local start = skip_spaces(line, 1)
+    local what, after = accessibility(line, start)
+    if what then
+      return what, start, after
+    end
+  end
+  local what, first, after = find_skipped_in_note(line)
+  if what == "directive" or at_start then
+    return what, first, after
   end
 end
 
@@ -549,11 +601,18 @@ local function read_line(raw, lines, lnum, place)
   -- What is kept of the line, and what of it is still to be read.
   local kept, rest = "", raw[lnum]
   while true do
-    local what, first, after = find_skipped(rest, place)
+    ---@type mermaid_text.source.Skipped|nil, integer|nil, integer|nil
+    local what, first, after
+    if place == "usecases" then
+      what, first, after = find_skipped_in_use_cases(rest, kept == "")
+    else
+      what, first, after = find_skipped(rest, place)
+    end
     if not what then
       lines[lnum] = kept .. (rest == raw[lnum] and rest or trim_end(rest))
       return lnum
     end
+    local before = kept
     -- No-break spaces are part of a name to a parser that does not know them: none stay before a cut.
     kept = trim_end(kept .. rest:sub(1, first - 1))
     ---@type integer|nil, integer|nil
@@ -571,8 +630,8 @@ local function read_line(raw, lines, lnum, place)
       end
     end
     if not closer then
-      -- Also a directive that nothing closes: it is a comment.
-      lines[lnum] = kept
+      -- Also a directive that nothing closes: it is a comment, or text that the parser of use case diagrams knows.
+      lines[lnum] = (place == "usecases" and kept ~= "") and before .. rest or kept
       return lnum
     end
     if closer > lnum then

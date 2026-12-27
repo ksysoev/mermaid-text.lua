@@ -20,8 +20,8 @@ local M = {}
 ---The outline of a node: a rectangle, one with rounded corners, a stadium (round ends), a
 ---subroutine (double sides), a cylinder (a database), a circle, a rhombus (a decision) or a
 ---hexagon. Three have no outline and show no label: the marks of a start and an end, and a bar across the
----edges, where they fork or join.
----@alias mermaid_text.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"bar"
+---edges, where they fork or join. An actor is a stick figure with the label under it, without an outline too.
+---@alias mermaid_text.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"bar"|"actor"
 
 ---How the line of an edge is drawn.
 ---@alias mermaid_text.Line "normal"|"dotted"|"thick"

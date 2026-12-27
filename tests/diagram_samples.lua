@@ -9,9 +9,11 @@
 -- https://mermaid.js.org/syntax/requirementDiagram.html,
 -- https://mermaid.js.org/syntax/classDiagram.html, https://mermaid.js.org/syntax/entityRelationshipDiagram.html,
 -- https://mermaid.js.org/syntax/swimlanes.html, https://mermaid.js.org/syntax/c4.html,
--- https://mermaid.js.org/syntax/agentflow.html and https://mermaid.js.org/syntax/architecture.html, MIT) that use only syntax this package draws. They
--- are copied as they are on the page, numbered in the page's order, without the indentation of the page's
--- code block. The other diagrams are our own.
+-- https://mermaid.js.org/syntax/usecase.html, https://mermaid.js.org/syntax/agentflow.html,
+-- https://mermaid.js.org/syntax/architecture.html, https://mermaid.js.org/syntax/block.html,
+-- https://mermaid.js.org/syntax/treeView.html and https://mermaid.js.org/syntax/mindmap.html, MIT) that use only syntax
+-- this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of
+-- the page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -7076,6 +7078,1879 @@ architecture
 │    └───┘   └───┘     └───┘  │
 │                             │
 └─────────────────────────────┘
+]],
+  },
+  {
+    name = "usecase example 1",
+    docs = { type = "usecase", example = 1 },
+    source = [[
+usecase
+direction LR
+actor Customer("Customer")
+systemBoundary "Order system"
+  Checkout("Place order")
+end
+Customer --> Checkout
+]],
+    drawing = [[
+               ┌─ Order system ──┐
+               │                 │
+     ○         │ ╭─────────────╮ │
+    ─┼─ ────────►( Place order ) │
+    ╱ ╲        │ ╰─────────────╯ │
+  Customer     │                 │
+               └─────────────────┘
+]],
+  },
+  {
+    name = "usecase example 2",
+    docs = { type = "usecase", example = 2 },
+    source = [[
+usecase
+Customer --> Login
+actor Customer
+actor Admin("Main administrator")
+Login("Sign in")
+Report[Generate report]
+"Reset password"
+Admin --> Report
+]],
+    drawing = [[
+          ○                  ╭─────────╮
+         ─┼─ ───────────────►( Sign in )
+         ╱ ╲                 ╰─────────╯
+       Customer
+
+          ○              ┌─────────────────┐
+         ─┼─ ───────────►│ Generate report │
+         ╱ ╲             └─────────────────┘
+  Main administrator
+
+  ╭────────────────╮
+  ( Reset password )
+  ╰────────────────╯
+]],
+  },
+  {
+    name = "usecase example 3",
+    docs = { type = "usecase", example = 3 },
+    source = [[
+usecase
+actor Normal("Normal actor")
+actor Hollow("Hollow actor")@{ type: hollow }
+actor Awesome("Awesome actor")@{ type: awesome }
+actor Icon("Registered icon")@{ icon: "fa:user" }
+actor Fallback("Missing icon fallback")@{ icon: "not-registered:user" }
+Normal --> Manage
+Hollow --> Manage
+Awesome --> Manage
+Icon --> Manage
+Fallback --> Manage
+]],
+    drawing = [[
+           ○
+          ─┼─ ────────────┐
+          ╱ ╲             │
+      Normal actor        │
+                          │
+           ○              │
+          ─┼─ ────────────┤
+          ╱ ╲             │
+      Hollow actor        │
+                          │
+            ○             │ ╭────────╮
+           ─┼─ ───────────┼►( Manage )
+           ╱ ╲            │ ╰────────╯
+      Awesome actor       │
+                          │
+            ○             │
+           ─┼─ ───────────┤
+           ╱ ╲            │
+     Registered icon      │
+                          │
+            ○             │
+           ─┼─ ───────────┘
+           ╱ ╲
+  Missing icon fallback
+]],
+  },
+  {
+    name = "usecase example 4",
+    docs = { type = "usecase", example = 4 },
+    source = [[
+usecase
+actor SalesAgent("Sales agent")@{ business: true } <<Employee>>
+actor Broker@{ type: hollow, business: true }
+Quote("Prepare quote")@{ business: true } <<Core>>
+Archive[Archive quote] <<Record>>
+SalesAgent --> Quote
+Broker --> Quote
+Quote --> Archive
+]],
+    drawing = [[
+       ○
+      ─┼─
+      ╱ ╲ ──────┐
+  «Employee»    │ ╭───────────────╮   ┌───────────────┐
+  Sales agent   ├►(    «Core»     )──►│   «Record»    │
+                │ ( Prepare quote )   │ Archive quote │
+      ○         │ ╰───────────────╯   └───────────────┘
+     ─┼─ ───────┘
+     ╱ ╲
+    Broker
+]],
+  },
+  {
+    name = "usecase example 5",
+    docs = { type = "usecase", example = 5 },
+    source = [[
+usecase
+actor Analyst(*Analyst*)
+Literal(**Literal markers**)
+Priced[Costs 19.95 EUR — VAT included!]
+Analyst -- files R&D report --> Literal
+Analyst --> Priced
+]],
+    drawing = [[
+      ○         ┌─────────────────────────────────┐
+     ─┼─ ─────┬►│ Costs 19.95 EUR — VAT included! │
+     ╱ ╲      │ └─────────────────────────────────┘
+  *Analyst*   │                                       ╭─────────────────────╮
+              └───────── files R&D report ───────────►( **Literal markers** )
+                                                      ╰─────────────────────╯
+]],
+  },
+  {
+    name = "usecase example 7",
+    docs = { type = "usecase", example = 7 },
+    source = [[
+usecase
+%% Actors are declared explicitly.
+actor User
+
+%% Each relationship is a separate statement.
+User --> Login
+Login --> Dashboard
+]],
+    drawing = [[
+   ○       ╭───────╮   ╭───────────╮
+  ─┼─ ────►( Login )──►( Dashboard )
+  ╱ ╲      ╰───────╯   ╰───────────╯
+  User
+]],
+  },
+  {
+    name = "usecase example 8",
+    docs = { type = "usecase", example = 8 },
+    source = [[
+usecase
+systemBoundary sb1["Payment service"]@{ type: package }:::system
+  actor Clerk("Payment clerk")
+  Authorize("Authorize payment")
+  Receipt[Create receipt]
+end
+Clerk --> Authorize
+Authorize --> Receipt
+classDef system stroke:#4b4b7a
+]],
+    drawing = [[
+┌─ Payment service ──────────────────────────────────────────────┐
+│                                                                │
+│         ○           ╭───────────────────╮   ┌────────────────┐ │
+│        ─┼─ ────────►( Authorize payment )──►│ Create receipt │ │
+│        ╱ ╲          ╰───────────────────╯   └────────────────┘ │
+│   Payment clerk                                                │
+│                                                                │
+└────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "usecase example 9",
+    docs = { type = "usecase", example = 9 },
+    source = [[
+usecase
+systemBoundary "Payment service"
+  actor Clerk("Payment clerk")
+  Authorize("Authorize payment")
+end
+Payment_service@{ type: package }
+Clerk --> Authorize
+]],
+    drawing = [[
+┌─ Payment service ─────────────────────────┐
+│                                           │
+│         ○           ╭───────────────────╮ │
+│        ─┼─ ────────►( Authorize payment ) │
+│        ╱ ╲          ╰───────────────────╯ │
+│   Payment clerk                           │
+│                                           │
+└───────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "usecase example 10",
+    docs = { type = "usecase", example = 10 },
+    source = [[
+usecase
+actor User
+actor Support
+Start
+Finish
+User --> Start
+Start <-- Support
+Start -- Finish
+User --o Start
+Start o-- Support
+User --x Finish
+Finish x-- Support
+]],
+    drawing = [[
+                     ┌──────────────┐
+                     │              │
+           ╭───────╮ │┌────────────┐│
+           (       )◄┘│            │└───── ○
+   ○ ─────►( Start )○─┘ ╭────────╮ └───── ─┼─
+  ─┼─ ────○(       )────( Finish )×────── ╱ ╲
+  ╱ ╲ ───┐ ╰───────╯ ┌─×(        )      Support
+  User   │           │  ╰────────╯
+         └───────────┘
+]],
+  },
+  {
+    name = "usecase example 11",
+    docs = { type = "usecase", example = 11 },
+    source = [[
+usecase
+actor User
+Login
+User -- "include account details" --> Login
+]],
+    drawing = [[
+   ○                                   ╭───────╮
+  ─┼─ ───── include account details ──►( Login )
+  ╱ ╲                                  ╰───────╯
+  User
+]],
+  },
+  {
+    name = "usecase example 12",
+    docs = { type = "usecase", example = 12 },
+    source = [[
+usecase
+actor Admin
+actor Person
+Checkout
+Payment
+ApplyCoupon
+Admin --|> Person
+Checkout ..> : include Payment
+ApplyCoupon ..> : extend Checkout
+ApplyCoupon --|> Checkout
+]],
+    drawing = [[
+       ○              ○
+      ─┼─ ─────────▷ ─┼─
+      ╱ ╲            ╱ ╲
+     Admin          Person
+
+╭─────────────╮                ╭──────────╮                 ╭─────────╮
+( ApplyCoupon )┄┄┄ «extend» ┄┄►( Checkout )┄┄┄ «include» ┄┄►( Payment )
+(             )─┐            ┌▷(          )                 ╰─────────╯
+╰─────────────╯ └────────────┘ ╰──────────╯
+]],
+  },
+  {
+    name = "usecase example 13",
+    docs = { type = "usecase", example = 13 },
+    source = [[
+usecase
+actor Customer
+Checkout
+Payment
+Customer opens@-- "starts checkout" ---> Checkout
+Checkout payment@..> : include Payment
+classDef emphasized stroke:#d33,stroke-width:3px
+class opens,payment emphasized
+style opens stroke:#06c,stroke-width:4px
+opens@{ animation: fast }
+payment@{ animate: false }
+]],
+    drawing = [[
+     ○                             ╭──────────╮                 ╭─────────╮
+    ─┼─ ─────── starts checkout ──►( Checkout )┄┄┄ «include» ┄┄►( Payment )
+    ╱ ╲                            ╰──────────╯                 ╰─────────╯
+  Customer
+]],
+  },
+  {
+    name = "usecase example 17",
+    docs = { type = "usecase", example = 17 },
+    source = [[
+---
+config:
+  theme: redux-color
+---
+usecase
+direction LR
+actor Customer
+systemBoundary Catalogue
+  Browse("Browse catalogue")
+end
+systemBoundary Payment
+  Checkout("Checkout")
+end
+Customer --> Browse
+Browse --> Checkout
+Checkout ..> : include Browse
+]],
+    drawing = [[
+               ┌─ Catalogue ──────────┐                 ┌─ Payment ────┐
+               │                      │                 │              │
+     ○         │ ╭──────────────────╮ │                 │ ╭──────────╮ │
+    ─┼─ ────────►( Browse catalogue )────────────────────►( Checkout ) │
+    ╱ ╲        │ (                  )◄┄┄┐             ┌┄┄┄(          ) │
+  Customer     │ ╰──────────────────╯ │ └┄ «include» ┄┘ │ ╰──────────╯ │
+               │                      │                 │              │
+               └──────────────────────┘                 └──────────────┘
+]],
+  },
+  {
+    name = "usecase example 18",
+    docs = { type = "usecase", example = 18 },
+    source = [[
+---
+config:
+  theme: redux-color
+  usecase:
+    colorScheme: rotate
+---
+usecase
+direction LR
+actor Customer
+actor Auditor
+Browse("Browse catalogue")
+Checkout("Checkout")
+Customer --> Browse
+Browse --> Checkout
+Auditor --> Checkout
+]],
+    drawing = [[
+                        ○
+                       ─┼─ ─────────┐
+                       ╱ ╲          │ ╭──────────╮
+                     Auditor        ├►( Checkout )
+                                    │ ╰──────────╯
+     ○         ╭──────────────────╮ │
+    ─┼─ ──────►( Browse catalogue )─┘
+    ╱ ╲        ╰──────────────────╯
+  Customer
+]],
+  },
+  {
+    name = "usecase example 19",
+    docs = { type = "usecase", example = 19 },
+    source = [[
+---
+config:
+  usecase:
+    actorFontSize: 16
+    actorFontFamily: Arial
+    actorFontWeight: bold
+    usecaseFontSize: 14
+    usecaseFontFamily: Georgia
+    usecaseFontWeight: normal
+    nodeSpacing: 60
+    rankSpacing: 70
+    diagramPadding: 24
+    colorScheme: role
+    useMaxWidth: false
+---
+usecase
+direction LR
+actor Customer
+Browse("Browse catalog")
+Customer --> Browse
+]],
+    drawing = [[
+     ○         ╭────────────────╮
+    ─┼─ ──────►( Browse catalog )
+    ╱ ╲        ╰────────────────╯
+  Customer
+]],
+  },
+  {
+    name = "usecase example 20",
+    docs = { type = "usecase", example = 20 },
+    source = [[
+usecase
+accTitle: Account access use cases
+accDescr {
+  A customer signs in and can reset a password.
+  The diagram names the actor, use cases, and associations.
+}
+actor Customer
+SignIn("Sign in")
+Reset("Reset password")
+Customer --> SignIn
+Customer --> Reset
+]],
+    drawing = [[
+                  ╭─────────╮
+             ┌───►( Sign in )
+     ○       │    ╰─────────╯
+    ─┼─ ─────┤
+    ╱ ╲      │ ╭────────────────╮
+  Customer   └►( Reset password )
+               ╰────────────────╯
+]],
+  },
+  {
+    name = "usecase relations of every kind",
+    source = [[
+usecase
+actor Clerk
+actor Manager("Shop manager")
+systemBoundary shop[Shop]
+  Sell(Sell goods)
+  Pay(Take payment) <<Core>>
+  Refund[Refund]
+end
+Manager --|> Clerk
+Clerk -- at the till --> Sell
+Manager --o Refund
+Sell ..> : include Pay
+Refund ..> : extend Sell
+note for Manager "Refunds need a signature"
+]],
+    drawing = [[
+             ○                       ○
+            ─┼─ ──────────────────▷ ─┼─ ────┐
+            ╱ ╲ ─────────────┐      ╱ ╲     └─ at the till ──┐
+        Shop manager         │     Clerk                     │
+             ┆               │                               │
+┌──────────────────────────┐ │ ┌─ Shop ──────────────────────│─────────────────────────────────────────────────┐
+│ Refunds need a signature │ │ │                             │                                                 │
+└──────────────────────────┘ │ │ ┌────────┐ ┌┄┄ «extend» ┄┄┄┐│ ╭────────────╮ ┌┄ «include» ┄┐ ╭──────────────╮ │
+                             └──○│ Refund ├┄┘               ┆└►( Sell goods )┄┘             └►(    «Core»    ) │
+                               │ └────────┘                 └┄►(            )                 ( Take payment ) │
+                               │                               ╰────────────╯                 ╰──────────────╯ │
+                               │                                                                               │
+                               └───────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "usecase top to bottom",
+    source = [[
+usecase
+direction TB
+actor Guest
+actor Member
+actor Admin
+Member --|> Guest
+Admin --|> Guest
+Guest --> Browse
+Member -- signs in --> Browse
+Member --x Archive[Old orders]
+Admin -- cleans up --- Archive
+]],
+    drawing = [[
+            ○            ○
+           ─┼─          ─┼─
+           ╱ ╲          ╱ ╲
+          Member       Admin
+    ┌─────┘ │ └────┬─────┘ └─────────────────┐
+    │       │      ▽                         │
+    │       │      ○                         │
+ signs in   │     ─┼─                    cleans up
+    │       │     ╱ ╲                        │
+    │       │    Guest                       │
+    │       └──────│──────────────┐ ┌────────┘
+    └──────────────┤              │ │
+                   ▼              × │
+               ╭────────╮   ┌───────┴────┐
+               ( Browse )   │ Old orders │
+               ╰────────╯   └────────────┘
+]],
+  },
+  {
+    name = "block example 1",
+    docs = { type = "block", example = 1 },
+    source = [[
+block
+columns 1
+  db(("DB"))
+  blockArrowId6<["&nbsp;&nbsp;&nbsp;"]>(down)
+  block:ID
+    A
+    B["A wide one in the middle"]
+    C
+  end
+  space
+  D
+  ID --> D
+  C --> D
+  style B fill:#969,stroke:#333,stroke-width:4px
+]],
+    drawing = [[
+ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+(                                               DB                                               )
+ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                │
+└───────────────────────────────────────────────▼────────────────────────────────────────────────┘
+
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                │
+│  ┌──────────────────────────┐    ┌──────────────────────────┐    ┌──────────────────────────┐  │
+│  │            A             │    │ A wide one in the middle │    │            C             │  │
+│  └──────────────────────────┘    └──────────────────────────┘    └────────────┬─────────────┘  │
+│                                                                               │                │
+└───────────────────────────────────────────────┬───────────────────────────────│────────────────┘
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                ▼                               ▼
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                               D                                                │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "block example 2",
+    docs = { type = "block", example = 2 },
+    source = [[
+block
+  a b c
+]],
+    drawing = [[
+┌───┐  ┌───┐  ┌───┐
+│ a │  │ b │  │ c │
+└───┘  └───┘  └───┘
+]],
+  },
+  {
+    name = "block example 3",
+    docs = { type = "block", example = 3 },
+    source = [[
+block
+  columns 3
+  a b c d
+]],
+    drawing = [[
+┌───┐  ┌───┐  ┌───┐
+│ a │  │ b │  │ c │
+└───┘  └───┘  └───┘
+
+┌───┐
+│ d │
+└───┘
+]],
+  },
+  {
+    name = "block example 4",
+    docs = { type = "block", example = 4 },
+    source = [[
+block
+  columns 3
+  a["A label"] b:2 c:2 d
+]],
+    drawing = [[
+┌─────────┐  ┌──────────────────────┐
+│ A label │  │          b           │
+└─────────┘  └──────────────────────┘
+
+┌──────────────────────┐  ┌─────────┐
+│          c           │  │    d    │
+└──────────────────────┘  └─────────┘
+]],
+  },
+  {
+    name = "block example 5",
+    docs = { type = "block", example = 5 },
+    source = [[
+block
+    block
+      D
+    end
+    A["A: I am a wide one"]
+]],
+    drawing = [[
+┌────────────────────┐  ┌────────────────────┐
+│ ┌────────────────┐ │  │                    │
+│ │       D        │ │  │ A: I am a wide one │
+│ └────────────────┘ │  │                    │
+└────────────────────┘  └────────────────────┘
+]],
+  },
+  {
+    name = "block example 6",
+    docs = { type = "block", example = 6 },
+    source = [[
+block
+  columns 3
+  a:3
+  block:group1:2
+    columns 2
+    h i j k
+  end
+  g
+  block:group2:3
+    %% columns auto (default)
+    l m n o p q r
+  end
+]],
+    drawing = [[
+┌──────────────────────────────────────────────────┐
+│                        a                         │
+└──────────────────────────────────────────────────┘
+
+┌────────────────────────────────┐  ┌──────────────┐
+│ ┌────────────┐  ┌────────────┐ │  │              │
+│ │     h      │  │     i      │ │  │              │
+│ └────────────┘  └────────────┘ │  │              │
+│                                │  │      g       │
+│ ┌────────────┐  ┌────────────┐ │  │              │
+│ │     j      │  │     k      │ │  │              │
+│ └────────────┘  └────────────┘ │  │              │
+└────────────────────────────────┘  └──────────────┘
+
+┌──────────────────────────────────────────────────┐
+│ ┌───┐  ┌───┐  ┌───┐  ┌───┐  ┌───┐  ┌───┐  ┌───┐  │
+│ │ l │  │ m │  │ n │  │ o │  │ p │  │ q │  │ r │  │
+│ └───┘  └───┘  └───┘  └───┘  └───┘  └───┘  └───┘  │
+└──────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "block example 7",
+    docs = { type = "block", example = 7 },
+    source = [[
+block
+  block
+    columns 1
+    a["A label"] b c d
+  end
+]],
+    drawing = [[
+┌─────────────┐
+│ ┌─────────┐ │
+│ │ A label │ │
+│ └─────────┘ │
+│             │
+│ ┌─────────┐ │
+│ │    b    │ │
+│ └─────────┘ │
+│             │
+│ ┌─────────┐ │
+│ │    c    │ │
+│ └─────────┘ │
+│             │
+│ ┌─────────┐ │
+│ │    d    │ │
+│ └─────────┘ │
+└─────────────┘
+]],
+  },
+  {
+    name = "block example 8",
+    docs = { type = "block", example = 8 },
+    source = [[
+block
+    id1("This is the text in the box")
+]],
+    drawing = [[
+╭─────────────────────────────╮
+│ This is the text in the box │
+╰─────────────────────────────╯
+]],
+  },
+  {
+    name = "block example 9",
+    docs = { type = "block", example = 9 },
+    source = [[
+block
+    id1(["This is the text in the box"])
+]],
+    drawing = [[
+╭─────────────────────────────╮
+( This is the text in the box )
+╰─────────────────────────────╯
+]],
+  },
+  {
+    name = "block example 10",
+    docs = { type = "block", example = 10 },
+    source = [=[
+block
+    id1[["This is the text in the box"]]
+]=],
+    drawing = [[
+┌┬─────────────────────────────┬┐
+││ This is the text in the box ││
+└┴─────────────────────────────┴┘
+]],
+  },
+  {
+    name = "block example 11",
+    docs = { type = "block", example = 11 },
+    source = [[
+block
+    id1[("Database")]
+]],
+    drawing = [[
+╭──────────╮
+├──────────┤
+│ Database │
+╰──────────╯
+]],
+  },
+  {
+    name = "block example 12",
+    docs = { type = "block", example = 12 },
+    source = [[
+block
+    id1(("This is the text in the circle"))
+]],
+    drawing = [[
+ ╭──────────────────────────────╮
+( This is the text in the circle )
+ ╰──────────────────────────────╯
+]],
+  },
+  {
+    name = "block example 14",
+    docs = { type = "block", example = 14 },
+    source = [[
+block
+    id1{"This is the text in the box"}
+]],
+    drawing = [[
+╱─────────────────────────────╲
+< This is the text in the box >
+╲─────────────────────────────╱
+]],
+  },
+  {
+    name = "block example 15",
+    docs = { type = "block", example = 15 },
+    source = [[
+block
+    id1{{"This is the text in the box"}}
+]],
+    drawing = [[
+ ╱───────────────────────────╲
+< This is the text in the box >
+ ╲───────────────────────────╱
+]],
+  },
+  {
+    name = "block example 18",
+    docs = { type = "block", example = 18 },
+    source = [[
+block
+  blockArrowId<["Label"]>(right)
+  blockArrowId2<["Label"]>(left)
+  blockArrowId3<["Label"]>(up)
+  blockArrowId4<["Label"]>(down)
+  blockArrowId5<["Label"]>(x)
+  blockArrowId6<["Label"]>(y)
+  blockArrowId7<["Label"]>(x, down)
+]],
+    drawing = [[
+┌───────┐  ┌───────┐  ┌───▲───┐  ┌───────┐  ┌───────┐  ┌───▲───┐  ┌───────┐
+│ Label ►  ◄ Label │  │ Label │  │ Label │  ◄ Label ►  │ Label │  ◄ Label ►
+└───────┘  └───────┘  └───────┘  └───▼───┘  └───────┘  └───▼───┘  └───▼───┘
+]],
+  },
+  {
+    name = "block example 19",
+    docs = { type = "block", example = 19 },
+    source = [[
+block
+  columns 3
+  a space b
+  c   d   e
+]],
+    drawing = [[
+┌───┐         ┌───┐
+│ a │         │ b │
+└───┘         └───┘
+
+┌───┐  ┌───┐  ┌───┐
+│ c │  │ d │  │ e │
+└───┘  └───┘  └───┘
+]],
+  },
+  {
+    name = "block example 20",
+    docs = { type = "block", example = 20 },
+    source = [[
+block
+  ida space:3 idb idc
+]],
+    drawing = [[
+┌─────┐                             ┌─────┐  ┌─────┐
+│ ida │                             │ idb │  │ idc │
+└─────┘                             └─────┘  └─────┘
+]],
+  },
+  {
+    name = "block example 21",
+    docs = { type = "block", example = 21 },
+    source = [[
+block
+  A space B
+  A-->B
+]],
+    drawing = [[
+┌───┐             ┌───┐
+│ A ├────────────►│ B │
+└───┘             └───┘
+]],
+  },
+  {
+    name = "block example 22",
+    docs = { type = "block", example = 22 },
+    source = [[
+block
+  A space:2 B
+  A-- "X" -->B
+]],
+    drawing = [[
+┌───┐                      ┌───┐
+│ A ├───────── X ─────────►│ B │
+└───┘                      └───┘
+]],
+  },
+  {
+    name = "block example 23",
+    docs = { type = "block", example = 23 },
+    source = [[
+block
+columns 1
+  db(("DB"))
+  blockArrowId6<["&nbsp;&nbsp;&nbsp;"]>(down)
+  block:ID
+    A
+    B["A wide one in the middle"]
+    C
+  end
+  space
+  D
+  ID --> D
+  C --> D
+  style B fill:#939,stroke:#333,stroke-width:4px
+]],
+    drawing = [[
+ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+(                                               DB                                               )
+ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                │
+└───────────────────────────────────────────────▼────────────────────────────────────────────────┘
+
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                │
+│  ┌──────────────────────────┐    ┌──────────────────────────┐    ┌──────────────────────────┐  │
+│  │            A             │    │ A wide one in the middle │    │            C             │  │
+│  └──────────────────────────┘    └──────────────────────────┘    └────────────┬─────────────┘  │
+│                                                                               │                │
+└───────────────────────────────────────────────┬───────────────────────────────│────────────────┘
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                │                               │
+                                                ▼                               ▼
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                               D                                                │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+]],
+  },
+  {
+    name = "block example 24",
+    docs = { type = "block", example = 24 },
+    source = [[
+block
+  id1 space id2
+  id1("Start")-->id2("Stop")
+  style id1 fill:#636,stroke:#333,stroke-width:4px
+  style id2 fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
+]],
+    drawing = [[
+╭───────╮                 ╭───────╮
+│ Start ├────────────────►│ Stop  │
+╰───────╯                 ╰───────╯
+]],
+  },
+  {
+    name = "block example 25",
+    docs = { type = "block", example = 25 },
+    source = [[
+block
+  A space B
+  A-->B
+  classDef blue fill:#6e6ce6,stroke:#333,stroke-width:4px;
+  class A blue
+  style B fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
+]],
+    drawing = [[
+┌───┐             ┌───┐
+│ A ├────────────►│ B │
+└───┘             └───┘
+]],
+  },
+  {
+    name = "block example 26",
+    docs = { type = "block", example = 26 },
+    source = [[
+block
+  columns 3
+  Frontend blockArrowId6<[" "]>(right) Backend
+  space:2 down<[" "]>(down)
+  Disk left<[" "]>(left) Database[("Database")]
+
+  classDef front fill:#696,stroke:#333;
+  classDef back fill:#969,stroke:#333;
+  class Frontend front
+  class Backend,Database back
+]],
+    drawing = [[
+┌──────────┐  ┌──────────┐  ┌──────────┐
+│ Frontend │  │          ►  │ Backend  │
+└──────────┘  └──────────┘  └──────────┘
+
+                            ┌──────────┐
+                            │          │
+                            └────▼─────┘
+
+┌──────────┐  ┌──────────┐  ╭──────────╮
+│   Disk   │  ◄          │  ├──────────┤
+│          │  │          │  │ Database │
+└──────────┘  └──────────┘  ╰──────────╯
+]],
+  },
+  {
+    name = "block example 27",
+    docs = { type = "block", example = 27 },
+    source = [[
+block
+  columns 3
+  Start(("Start")) space:2
+  down<[" "]>(down) space:2
+  Decision{{"Make Decision"}} right<["Yes"]>(right) Process1["Process A"]
+  downAgain<["No"]>(down) space r3<["Done"]>(down)
+  Process2["Process B"] r2<["Done"]>(right) End(("End"))
+
+  style Start fill:#969;
+  style End fill:#696;
+]],
+    drawing = [[
+ ╭─────────────╮
+(     Start     )
+ ╰─────────────╯
+
+┌───────────────┐
+│               │
+└───────▼───────┘
+
+ ╱─────────────╲   ┌───────────────┐  ┌───────────────┐
+< Make Decision >  │      Yes      ►  │   Process A   │
+ ╲─────────────╱   └───────────────┘  └───────────────┘
+
+┌───────────────┐                     ┌───────────────┐
+│      No       │                     │     Done      │
+└───────▼───────┘                     └───────▼───────┘
+
+┌───────────────┐  ┌───────────────┐   ╭─────────────╮
+│   Process B   │  │     Done      ►  (      End      )
+└───────────────┘  └───────────────┘   ╰─────────────╯
+]],
+  },
+  {
+    name = "block example 29",
+    docs = { type = "block", example = 29 },
+    source = [[
+block
+  A space B
+  A --> B
+]],
+    drawing = [[
+┌───┐             ┌───┐
+│ A ├────────────►│ B │
+└───┘             └───┘
+]],
+  },
+  {
+    name = "block example 30",
+    docs = { type = "block", example = 30 },
+    source = [[
+block
+  A
+  style A fill#969;
+]],
+    drawing = [[
+┌───┐
+│ A │
+└───┘
+]],
+  },
+  {
+    name = "block example 31",
+    docs = { type = "block", example = 31 },
+    source = [[
+block
+  A
+  style A fill:#969,stroke:#333;
+]],
+    drawing = [[
+┌───┐
+│ A │
+└───┘
+]],
+  },
+  {
+    name = "block diagram with spans, a space and a block with columns of its own",
+    source = [[
+block
+  columns 3
+  gateway["API gateway"]:3
+  auth["Auth"] space block:data["Data"]
+    columns 2
+    db[("Main")] cache["Cache"]
+    backup["Backup"]:2
+  end
+  log(["Log"]):2 jobs{{"Jobs"}}
+]],
+    drawing = [[
+┌──────────────────────────────────────────────────────────────────────────┐
+│                               API gateway                                │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────┐                            ┌─ Data ───────────────┐
+│                      │                            │ ╭───────╮  ┌───────┐ │
+│                      │                            │ ├───────┤  │ Cache │ │
+│                      │                            │ │ Main  │  │       │ │
+│         Auth         │                            │ ╰───────╯  └───────┘ │
+│                      │                            │                      │
+│                      │                            │ ┌──────────────────┐ │
+│                      │                            │ │      Backup      │ │
+│                      │                            │ └──────────────────┘ │
+└──────────────────────┘                            └──────────────────────┘
+
+╭────────────────────────────────────────────────╮   ╱────────────────────╲
+(                      Log                       )  <         Jobs         >
+╰────────────────────────────────────────────────╯   ╲────────────────────╱
+]],
+  },
+  {
+    name = "block diagram with links around blocks and into a frame",
+    source = [[
+---
+title: Orders
+---
+block
+  columns 3
+  web["Web"] api["API"] queue(["Queue"])
+  space:3
+  block:store["Store"]:2
+    db[("Orders")] log["Log"]
+  end
+  mail["Mail"]
+  web -- "order" --> queue
+  web <--> api
+  api == "write" ==> db
+  queue -.-> mail
+  mail --x log
+]],
+    drawing = [[
+                    Orders
+      ┌───────────── order ─────────────┐
+      │                                 ▼
+┌─────┴─────┐    ┌───────────┐    ╭───────────╮
+│    Web    │◄──►│    API    │    (   Queue   )
+└───────────┘    └─────┬─────┘    ╰─────┬─────╯
+                       ┃                ┆
+                       ┃                ┆
+                       ┃                ┆
+                       ┃                ┆
+                       ┃                ┆
+                       ┃                ┆
+         ┏━━━ write ━━━┛                ▼
+┌─ Store ┃───────────────────┐    ┌───────────┐
+│        ▼                   │    │           │
+│  ╭────────╮    ┌────────┐  │    │           │
+│  ├────────┤    │  Log   │×──────┤   Mail    │
+│  │ Orders │    │        │  │    │           │
+│  ╰────────╯    └────────┘  │    │           │
+│                            │    │           │
+└────────────────────────────┘    └───────────┘
+]],
+  },
+  {
+    name = "treeview example 1",
+    docs = { type = "treeview", example = 1 },
+    source = [[
+treeView
+    my-project/
+        src/
+            index.js
+        package.json
+        README.md
+]],
+    drawing = [[
+my-project/
+├── src/
+│   └── index.js
+├── package.json
+└── README.md
+]],
+  },
+  {
+    name = "treeview example 2",
+    docs = { type = "treeview", example = 2 },
+    source = [[
+treeView
+    "my project"
+        "folder with spaces"
+            "file.js"
+]],
+    drawing = [[
+my project
+└── folder with spaces
+    └── file.js
+]],
+  },
+  {
+    name = "treeview example 3",
+    docs = { type = "treeview", example = 3 },
+    source = [[
+treeView
+├── src/
+│   ├── index.ts
+│   └── utils.ts
+├── package.json
+└── README.md
+]],
+    drawing = [[
+├── src/
+│   ├── index.ts
+│   └── utils.ts
+├── package.json
+└── README.md
+]],
+  },
+  {
+    name = "treeview example 4",
+    docs = { type = "treeview", example = 4 },
+    source = [[
+treeView
+├── src/
+│   ├── App.tsx :::highlight icon(logos:react) ## main component
+│   └── index.ts ## entry point
+├── .env ## environment variables
+├── Dockerfile
+└── package.json
+]],
+    drawing = [[
+├── src/
+│   ├── App.tsx   main component
+│   └── index.ts  entry point
+├── .env          environment variables
+├── Dockerfile
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 5",
+    docs = { type = "treeview", example = 5 },
+    source = [[
+treeView
+├── packages/
+│   ├── mermaid/
+│   │   ├── src/
+│   │   │   ├── parser.ts
+│   │   │   └── renderer.ts
+│   │   └── package.json
+│   └── parser/
+│       └── src/
+└── README.md
+]],
+    drawing = [[
+├── packages/
+│   ├── mermaid/
+│   │   ├── src/
+│   │   │   ├── parser.ts
+│   │   │   └── renderer.ts
+│   │   └── package.json
+│   └── parser/
+│       └── src/
+└── README.md
+]],
+  },
+  {
+    name = "treeview example 6",
+    docs = { type = "treeview", example = 6 },
+    source = [[
+treeView
+    src/
+        App.tsx :::highlight
+        index.js
+    package.json
+]],
+    drawing = [[
+├── src/
+│   ├── App.tsx
+│   └── index.js
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 7",
+    docs = { type = "treeview", example = 7 },
+    source = [[
+treeView
+    src/
+        index.js ## app entry point
+        config.ts ## runtime configuration
+    package.json ## project manifest
+]],
+    drawing = [[
+├── src/
+│   ├── index.js   app entry point
+│   └── config.ts  runtime configuration
+└── package.json   project manifest
+]],
+  },
+  {
+    name = "treeview example 8",
+    docs = { type = "treeview", example = 8 },
+    source = [[
+---
+config:
+  treeView:
+    showIcons: true
+---
+treeView
+    src/
+        index.js
+    package.json
+]],
+    drawing = [[
+├── src/
+│   └── index.js
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 9",
+    docs = { type = "treeview", example = 9 },
+    source = [[
+---
+config:
+  treeView:
+    showIcons: true
+    defaultIconPack: material-icon-theme
+    filenameIcons:
+      Dockerfile: docker
+    extensionIcons:
+      .ts: typescript
+      .tsx: react-ts
+      .txt: none
+---
+treeView
+    src/
+        App.tsx
+        utils.ts
+    Dockerfile
+    notes.txt
+    README.md
+]],
+    drawing = [[
+├── src/
+│   ├── App.tsx
+│   └── utils.ts
+├── Dockerfile
+├── notes.txt
+└── README.md
+]],
+  },
+  {
+    name = "treeview example 10",
+    docs = { type = "treeview", example = 10 },
+    source = [[
+treeView
+    src/
+        App.tsx icon(logos:react)
+        index.js
+    package.json
+]],
+    drawing = [[
+├── src/
+│   ├── App.tsx
+│   └── index.js
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 11",
+    docs = { type = "treeview", example = 11 },
+    source = [[
+---
+config:
+  treeView:
+    showIcons: true
+---
+treeView
+    src/
+        index.js icon(none)
+    package.json
+]],
+    drawing = [[
+├── src/
+│   └── index.js
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 12",
+    docs = { type = "treeview", example = 12 },
+    source = [[
+treeView
+    my-project/
+        src/
+            App.tsx :::highlight icon(logos:react) ## main component
+            index.js ## entry point
+        .env ## environment variables
+        Dockerfile
+        package.json
+]],
+    drawing = [[
+my-project/
+├── src/
+│   ├── App.tsx   main component
+│   └── index.js  entry point
+├── .env          environment variables
+├── Dockerfile
+└── package.json
+]],
+  },
+  {
+    name = "treeview example 13",
+    docs = { type = "treeview", example = 13 },
+    source = [[
+treeView
+    %% Generated files — do not edit
+    src/
+        generated/
+        index.js
+]],
+    drawing = [[
+src/
+├── generated/
+└── index.js
+]],
+  },
+  {
+    name = "treeview example 14",
+    docs = { type = "treeview", example = 14 },
+    source = [[
+treeView
+    "packages"
+        "mermaid"
+            "src"
+        "parser"
+]],
+    drawing = [[
+packages
+├── mermaid
+│   └── src
+└── parser
+]],
+  },
+  {
+    name = "treeview example 15",
+    docs = { type = "treeview", example = 15 },
+    source = [[
+treeView
+    🚀 rocket-app/
+        📦 packages/
+            🎨 ui/
+            🛠️ utils/
+        🧪 tests/
+        📝 README.md
+        ⚙️ config.yaml
+]],
+    drawing = [[
+🚀 rocket-app/
+├── 📦 packages/
+│   ├── 🎨 ui/
+│   └── 🛠️ utils/
+├── 🧪 tests/
+├── 📝 README.md
+└── ⚙️ config.yaml
+]],
+  },
+  {
+    name = "treeview example 16",
+    docs = { type = "treeview", example = 16 },
+    source = [[
+---
+config:
+    treeView:
+        rowIndent: 80
+        lineThickness: 3
+    themeVariables:
+        treeView:
+            labelFontSize: '20px'
+            labelColor: '#FF0000'
+            lineColor: '#00FF00'
+---
+treeView
+    "packages"
+        "mermaid"
+            "src"
+        "parser"
+]],
+    drawing = [[
+packages
+├── mermaid
+│   └── src
+└── parser
+]],
+  },
+  {
+    name = "treeview last child with children",
+    source = [[
+treeView
+    docs/
+        guide/
+            install.md
+            usage.md
+        index.md
+    lua/
+        mermaid/
+            init.lua
+    LICENSE
+    tests/
+        unit/
+            parser_spec.lua
+]],
+    drawing = [[
+├── docs/
+│   ├── guide/
+│   │   ├── install.md
+│   │   └── usage.md
+│   └── index.md
+├── lua/
+│   └── mermaid/
+│       └── init.lua
+├── LICENSE
+└── tests/
+    └── unit/
+        └── parser_spec.lua
+]],
+  },
+  {
+    name = "treeview from a listing below its folder",
+    source = [[
+---
+title: The package
+---
+treeView
+my-project/
+┣━━ src/ ## 日本語 and more
+┃   ┣━━ "main file.ts" :::highlight ## where it starts
+┃   ┗━━ lib/
+┃       ┗━━ a#35;b.ts icon(logos:typescript)
+┃
+┗━━ README.md ## read me first
+]],
+    drawing = [[
+             The package
+my-project/
+├── src/              日本語 and more
+│   ├── main file.ts  where it starts
+│   └── lib/
+│       └── a#b.ts
+└── README.md         read me first
+]],
+  },
+  {
+    name = "mindmap example 1",
+    docs = { type = "mindmap", example = 1 },
+    source = [[
+mindmap
+  root((mindmap))
+    Origins
+      Long history
+      ::icon(fa fa-book)
+      Popularisation
+        British popular psychology author Tony Buzan
+    Research
+      On effectiveness<br/>and features
+      On Automatic creation
+        Uses
+            Creative techniques
+            Strategic planning
+            Argument mapping
+    Tools
+      Pen and paper
+      Mermaid
+]],
+    drawing = [[
+            ┌─ Origins ──┬─ Long history
+            │            └─ Popularisation ────────── British popular psychology author Tony Buzan
+ ╭───────╮  │
+( mindmap )─┤            ┌─ On effectiveness
+ ╰───────╯  ├─ Research ─┤  and features
+            │            │                                                                          ┌─ Creative techniques
+            │            └─ On Automatic creation ─── Uses ─────────────────────────────────────────┼─ Strategic planning
+            └─ Tools ────┬─ Pen and paper                                                           └─ Argument mapping
+                         └─ Mermaid
+]],
+  },
+  {
+    name = "mindmap example 3",
+    docs = { type = "mindmap", example = 3 },
+    source = [[
+mindmap
+Root
+    A
+      B
+      C
+]],
+    drawing = [[
+Root ─── A ─┬─ B
+            └─ C
+]],
+  },
+  {
+    name = "mindmap example 4",
+    docs = { type = "mindmap", example = 4 },
+    source = [[
+mindmap
+    id[I am a square]
+]],
+    drawing = [[
+┌───────────────┐
+│ I am a square │
+└───────────────┘
+]],
+  },
+  {
+    name = "mindmap example 5",
+    docs = { type = "mindmap", example = 5 },
+    source = [[
+mindmap
+    id(I am a rounded square)
+]],
+    drawing = [[
+╭───────────────────────╮
+│ I am a rounded square │
+╰───────────────────────╯
+]],
+  },
+  {
+    name = "mindmap example 6",
+    docs = { type = "mindmap", example = 6 },
+    source = [[
+mindmap
+    id((I am a circle))
+]],
+    drawing = [[
+ ╭─────────────╮
+( I am a circle )
+ ╰─────────────╯
+]],
+  },
+  {
+    name = "mindmap example 7",
+    docs = { type = "mindmap", example = 7 },
+    source = [[
+mindmap
+    id))I am a bang((
+]],
+    drawing = [[
+╭─────────────╮
+│ I am a bang │
+╰─────────────╯
+]],
+  },
+  {
+    name = "mindmap example 8",
+    docs = { type = "mindmap", example = 8 },
+    source = [[
+mindmap
+    id)I am a cloud(
+]],
+    drawing = [[
+╭──────────────╮
+│ I am a cloud │
+╰──────────────╯
+]],
+  },
+  {
+    name = "mindmap example 9",
+    docs = { type = "mindmap", example = 9 },
+    source = [[
+mindmap
+    id{{I am a hexagon}}
+]],
+    drawing = [[
+ ╱──────────────╲
+< I am a hexagon >
+ ╲──────────────╱
+]],
+  },
+  {
+    name = "mindmap example 10",
+    docs = { type = "mindmap", example = 10 },
+    source = [[
+mindmap
+    I am the default shape
+]],
+    drawing = [[
+I am the default shape
+]],
+  },
+  {
+    name = "mindmap example 11",
+    docs = { type = "mindmap", example = 11 },
+    source = [[
+---
+config:
+  mindmap:
+    colorBy: depth
+---
+mindmap
+  root((mindmap))
+    origins{{Origins}}
+      history[Long history]
+        Popularisation
+        British popular psychology author Tony Buzan
+    research{{Research}}
+      uses[Uses]
+        Creative techniques
+]],
+    drawing = [[
+               ╱───────╲     ┌──────────────┐
+ ╭───────╮  ┌─< Origins >────┤ Long history ├─┬─ Popularisation
+( mindmap )─┤  ╲───────╱     └──────────────┘ └─ British popular psychology author Tony Buzan
+ ╰───────╯  │  ╱────────╲    ┌──────┐
+            └─< Research >───┤ Uses ├─────────── Creative techniques
+               ╲────────╱    └──────┘
+]],
+  },
+  {
+    name = "mindmap example 12",
+    docs = { type = "mindmap", example = 12 },
+    source = [[
+---
+config:
+  theme: base
+  mindmap:
+    colorBy: depth
+  themeVariables:
+    git0: '#374151'
+    gitBranchLabel0: '#ffffff'
+    cScaleLabel0: '#ffffff'
+    cScale1: '#bfdbfe'
+    cScaleLabel1: '#172554'
+    cScale2: '#bbf7d0'
+    cScaleLabel2: '#14532d'
+    cScale3: '#fde68a'
+    cScaleLabel3: '#451a03'
+---
+mindmap
+  root((mindmap))
+    origins{{Origins}}
+      history[Long history]
+        Popularisation
+        British popular psychology author Tony Buzan
+    research{{Research}}
+      uses[Uses]
+        Creative techniques
+]],
+    drawing = [[
+               ╱───────╲     ┌──────────────┐
+ ╭───────╮  ┌─< Origins >────┤ Long history ├─┬─ Popularisation
+( mindmap )─┤  ╲───────╱     └──────────────┘ └─ British popular psychology author Tony Buzan
+ ╰───────╯  │  ╱────────╲    ┌──────┐
+            └─< Research >───┤ Uses ├─────────── Creative techniques
+               ╲────────╱    └──────┘
+]],
+  },
+  {
+    name = "mindmap example 13",
+    docs = { type = "mindmap", example = 13 },
+    source = [[
+mindmap
+    Root
+        A
+        ::icon(fa fa-book)
+        B(B)
+        ::icon(fa fa-skull)
+]],
+    drawing = [[
+      ┌─ A
+Root ─┤ ╭───╮
+      └─┤ B │
+        ╰───╯
+]],
+  },
+  {
+    name = "mindmap example 14",
+    docs = { type = "mindmap", example = 14 },
+    source = [[
+mindmap
+    Root
+        A[A]
+        :::urgent large
+        B(B)
+        C
+]],
+    drawing = [[
+        ┌───┐
+      ┌─┤ A │
+      │ └───┘
+Root ─┤ ╭───╮
+      ├─┤ B │
+      │ ╰───╯
+      └─ C
+]],
+  },
+  {
+    name = "mindmap example 16",
+    docs = { type = "mindmap", example = 16 },
+    source = [[
+mindmap
+Root
+    A
+        B
+      C
+]],
+    drawing = [[
+Root ─── A ─┬─ B
+            └─ C
+]],
+  },
+  {
+    name = "mindmap example 17",
+    docs = { type = "mindmap", example = 17 },
+    source = [[
+mindmap
+    id1["`**Root** with
+a second line
+Unicode works too: 🤓`"]
+      id2["`The dog in **the** hog... a *very long text* that wraps to a new line`"]
+      id3[Regular labels still works]
+]],
+    drawing = [[
+                            ┌────────────────────────────────────────┐
+┌───────────────────────┐ ┌─┤ The dog in the hog... a very long text │
+│       Root with       │ │ │        that wraps to a new line        │
+│     a second line     ├─┤ └────────────────────────────────────────┘
+│ Unicode works too: 🤓 │ │ ┌────────────────────────────┐
+└───────────────────────┘ └─┤ Regular labels still works │
+                            └────────────────────────────┘
+]],
+  },
+  {
+    name = "mindmap example 18",
+    docs = { type = "mindmap", example = 18 },
+    source = [[
+---
+config:
+  layout: tidy-tree
+---
+mindmap
+root((mindmap is a long thing))
+  A
+  B
+  C
+  D
+]],
+    drawing = [[
+ ╭───────────────────────╮  ┌─ A
+( mindmap is a long thing )─┼─ B
+ ╰───────────────────────╯  ├─ C
+                            └─ D
+]],
+  },
+  {
+    name = "a mindmap whose leaves leave their rows to the nodes below their siblings",
+    source = [[
+mindmap
+  root((mindmap))
+    Origins
+    Research
+      On effectiveness
+      On automatic creation
+    Tools
+]],
+    drawing = [[
+ ╭───────╮  ┌─ Origins
+( mindmap )─┼─ Research ─┬─ On effectiveness
+ ╰───────╯  └─ Tools     └─ On automatic creation
+]],
+  },
+  {
+    name = "a mindmap with every shape and labels of two lines",
+    source = [[
+mindmap
+  root[two<br/>lines]
+    a((a<br/>circle))
+      b{{a<br/>hexagon}}
+        c))a bang((
+        d)a cloud(
+        e(rounded<br/>box)
+    a text<br/>of two lines
+    ((no id))
+]],
+    drawing = [[
+                                           ╭────────╮
+                                         ┌─┤ a bang │
+                                         │ ╰────────╯
+             ╭──────╮         ╱───────╲  │ ╭─────────╮
+          ┌─(   a    )───────<    a    >─┼─┤ a cloud │
+          │ ( circle )       < hexagon > │ ╰─────────╯
+┌───────┐ │  ╰──────╯         ╲───────╱  │ ╭─────────╮
+│  two  ├─┼─ a text                      └─┤ rounded │
+│ lines │ │  of two lines                  │   box   │
+└───────┘ │  ╭─────╮                       ╰─────────╯
+          └─( no id )
+             ╰─────╯
+]],
+  },
+  {
+    name = "a mindmap with a title and wide characters",
+    source = [[
+---
+title: 計画
+---
+mindmap
+  計画
+    ["`**調査** と _設計_`"]
+      実装
+    試験
+]],
+    drawing = [[
+              計画
+        ┌──────────────┐
+      ┌─┤ 調査 と 設計 ├─── 実装
+計画 ─┤ └──────────────┘
+      └─ 試験
 ]],
   },
 }
