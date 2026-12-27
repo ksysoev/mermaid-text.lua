@@ -532,6 +532,18 @@ T["note"]["for a class is beside it, joined by a dashed line"] = function()
   eq(draw('note for Duck "can fly<br>or swim"', "class Duck"), expected)
 end
 
+T["note"]["of one line is joined at its text in a rank with a taller class"] = function()
+  eq(draw("class A {", "x", "y", "}", "class B {", "x", "y", "z", "}", 'note for A "n"'), {
+    "       ┌───┐   ┌───┐",
+    "┌───┐  │ A │   │ B │",
+    "│ n │┄┄├───┤   ├───┤",
+    "└───┘  │ x │   │ x │",
+    "       │ y │   │ y │",
+    "       └───┘   │ z │",
+    "               └───┘",
+  })
+end
+
 T["note"]["for a class with a relation to itself is joined to it"] = function()
   local lines = table.concat(draw("A --> A", 'note for A "x"'), "\n")
   eq(lines:find("│ x │┄┄│ A", 1, true) ~= nil, true)

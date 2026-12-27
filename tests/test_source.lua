@@ -308,6 +308,52 @@ T["read()"]["keeps the lines of an Ishikawa diagram but comments on a line of th
   eq(assert(read("graph TD\nishikawa a %% b")).lines[2], "ishikawa a")
 end
 
+T["read()"]["keeps the metadata of an agentflow whole, but directives"] = function()
+  -- { lines, what is left of them }
+  for _, case in ipairs({
+    { 'a@{ x: "b\n %% c\naccTitle: d\naccDescr {" } %% e', 'a@{ x: "b\n %% c\naccTitle: d\naccDescr {" }' },
+    { "a@{\n%% b\n} --> c@{\n x: 1 %% d\n}; accTitle: e", "a@{\n%% b\n} --> c@{\n x: 1 %% d\n};" },
+    { "a@{ x: 1 %%{b}%% y: 2 }", "a@{ x: 1  y: 2 }" },
+    { "a@{ x: 1 %%{b\n}}%%\n} %% c", "a@{ x: 1 \n\n}" },
+    { "a@{ x: 5 %%{ b\n} %% c", "a@{ x: 5 %%{ b\n}" },
+    -- Only double quotes hide a brace.
+    { "a@{ x: '} %% b' }", "a@{ x: '}" },
+    { 'a@{ x: "} %% b" } %% c', 'a@{ x: "} %% b" }' },
+    -- Text that has an `@{`.
+    { "a[@{] %% b\nc}", "a[@{]\nc}" },
+    -- Not closed.
+    { 'a@{ x: "b\n c %% }\naccTitle: d', 'a@{ x: "b\n c\n' },
+  }) do
+    eq(
+      { case[1], table.concat(assert(read("agentflow\n" .. case[1])).lines, "\n") },
+      { case[1], "agentflow\n" .. case[2] }
+    )
+    eq(table.concat(assert(read("agentflow; " .. case[1])).lines, "\n"), "agentflow; " .. case[2])
+  end
+  -- Other types have no such text.
+  eq(lines_of('a@{ x: "b\n c %% d" }'), { 'a@{ x: "b', " c" })
+end
+
+T["read()"]["keeps the texts of the nodes of a mindmap, but comments on a line of their own"] = function()
+  -- { lines, what is left of them }
+  for _, case in ipairs({
+    { 'a["b\n 5 %% c\n%% d\naccDescr: e"] %% f\n%% g', 'a["b\n 5 %% c\n\naccDescr: e"]\n' },
+    { "a[b\n%% ]\n5 %% c] %% d", "a[b\n\n5 %% c]" },
+    -- A quote opens a text only right after the bracket.
+    { 'a[\n"b] %% "', 'a[\n"b]' },
+    { "a[b %%{c}%%\n d] ::icon(e) %% f", "a[b \n d] ::icon(e)" },
+    -- What is around a directive of several lines is one line.
+    { "a[b %%{c\n}%% %% d]", "a[b \n %% d]" },
+    { "a[b\n %%{c\n}%% %% d\n]", "a[b\n\n\n]" },
+    { "a %% [b\n c %% d]", "a\n c" },
+    { "::icon(a\n b %% c)", "::icon(a\n b" },
+    { "a[b\n c %% d\naccTitle: e", "a[b\n c\n" },
+  }) do
+    eq({ case[1], table.concat(assert(read("mindmap\n" .. case[1])).lines, "\n") }, { case[1], "mindmap\n" .. case[2] })
+  end
+  eq(assert(read("mindmap a[b\n5 %% c] %% d\n e %% f")).lines, { "mindmap a[b", "5 %% c]", " e" })
+end
+
 T["read()"]["leaves out directives"] = function()
   eq(lines_of("%%{init: {}}%%\nA"), { "", "A" })
   eq(lines_of(" %%{wrap}%%\194\160"), { "" })
@@ -415,6 +461,31 @@ T["read()"]["takes a long hostile source at once"] = function()
   end
   read("x\n[" .. ('""'):rep(50000) .. "]")
   read("x\n" .. ("A %%{ a\n"):rep(20000))
+  eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
+end
+
+T["read()"]["takes a long hostile agentflow or mindmap at once"] = function()
+  local started = vim.uv.hrtime()
+  for _, piece in ipairs({
+    "a@{",
+    'a@{ "',
+    "a@{}",
+    "a@{%%{",
+    "a@{ %%{ } ",
+    "a@{%%{}%%}",
+    '["',
+    '["`',
+    "a[",
+    "(b)",
+    "%% ",
+    "%%{a}%%",
+  }) do
+    for _, start in ipairs({ "agentflow\n", "agentflow\na@{", "mindmap\n", "mindmap\na[" }) do
+      read(start .. piece:rep(5000))
+      read(start .. (piece .. "\n"):rep(5000))
+      read(start .. (piece .. "\n"):rep(5000) .. "}")
+    end
+  end
   eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
 end
 
