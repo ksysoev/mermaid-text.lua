@@ -59,8 +59,6 @@ local KINDS = {
   { "a direction by its sign", "graph >\nA --> B", "unsupported" },
   { "a direction by its letter", "graph v\nA --> B", "unsupported" },
   { "the direction BR", "graph BR\nA --> B", "unsupported" },
-  { "a link with a head only at its start", "graph TD\nA <--- B", "unsupported" },
-  { "a link with two different heads", "graph TD\nA x--> B", "unsupported" },
   { "a blank text between bars", "graph TD\nA -->| | B", "unsupported" },
   { "no text between bars", "graph TD\nA -->|| B", "syntax" },
   { "a blank quoted text in a link", 'graph TD\nA -- " " --> B', "unsupported" },

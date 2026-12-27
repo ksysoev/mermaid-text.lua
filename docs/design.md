@@ -42,7 +42,7 @@ source ─► init ─► types/* ─► parser ─► model ─► layout ─�
 | `init.lua` | `init.lua`, in part | Public API, table of types |
 | `types/flowchart.lua`, `types/sequence.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own) |
-| `graph.lua` | same | Model of a flowchart: nodes, with or without compartments, edges and subgraphs |
+| `graph.lua` | same | Model of a flowchart: nodes, with or without compartments, edges with a head and a text at each end, and subgraphs |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |

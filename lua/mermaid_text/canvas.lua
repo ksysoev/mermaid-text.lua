@@ -25,8 +25,12 @@ local M = {}
 ---How a line is drawn: as a normal, dotted or thick line.
 ---@alias mermaid_text.canvas.Style "normal"|"dotted"|"thick"
 
----What an end of a line has on it: an arrowhead, a circle, a cross or an open arrowhead.
----@alias mermaid_text.canvas.Head "arrow"|"circle"|"cross"|"open"
+---What an end of a line has on it: an arrowhead, a circle, a cross, an open arrowhead, a hollow
+---triangle, a filled or a hollow diamond, or a crow's foot, which takes two cells (see CROWS_FEET).
+---@alias mermaid_text.canvas.Head "arrow"|"circle"|"cross"|"open"|"triangle"|"diamond"|"hollow_diamond"|"one"|"zero_or_one"|"one_or_more"|"zero_or_more"
+
+---Where a head points.
+---@alias mermaid_text.canvas.Direction "up"|"down"|"left"|"right"
 
 ---The outline of a box (see mermaid_text.Shape).
 ---@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"
@@ -99,9 +103,36 @@ local ARROW_GLYPHS = { up = "▲", down = "▼", left = "◄", right = "►" }
 ---@type table<string, string>
 local OPEN_GLYPHS = { up = "^", down = "v", left = "<", right = ">" }
 
+---The glyphs of a hollow triangle.
+---@type table<string, string>
+local TRIANGLE_GLYPHS = { up = "△", down = "▽", left = "◁", right = "▷" }
+
+---The glyphs of the heads that have one for each way they point.
+---@type table<mermaid_text.canvas.Head, table<string, string>>
+local POINTED_GLYPHS = { arrow = ARROW_GLYPHS, open = OPEN_GLYPHS, triangle = TRIANGLE_GLYPHS }
+
 ---The glyphs of the heads that look the same whichever way they point.
 ---@type table<mermaid_text.canvas.Head, string>
-local HEAD_GLYPHS = { circle = "○", cross = "×" }
+local HEAD_GLYPHS = { circle = "○", cross = "×", diamond = "◆", hollow_diamond = "◇" }
+
+---The parts of a crow's foot, by the way it points: a bar across the line, the toes, which spread
+---towards the box, and a circle. The bar is heavy, so it is no junction (`┼`).
+---@type table<string, table<string, string>>
+local FOOT_GLYPHS = {
+  bar = { up = "┿", down = "┿", left = "╂", right = "╂" },
+  toes = { up = OPEN_GLYPHS.down, down = OPEN_GLYPHS.up, left = OPEN_GLYPHS.right, right = OPEN_GLYPHS.left },
+  circle = { up = "○", down = "○", left = "○", right = "○" },
+}
+
+---The parts of the crow's feet: first the one next to the box, which tells the most there may be (a
+---bar for one, the toes for many), then the one that tells the least (a circle for none, a bar for one).
+---@type table<mermaid_text.canvas.Head, { [1]: string, [2]: string }>
+local CROWS_FEET = {
+  one = { "bar", "bar" },
+  zero_or_one = { "bar", "circle" },
+  one_or_more = { "toes", "bar" },
+  zero_or_more = { "toes", "circle" },
+}
 
 ---The fixed glyphs of the shapes of boxes: rounded corners, round and pointed sides, slants.
 ---@type table<string, string>
@@ -124,7 +155,12 @@ local SHAPE_GLYPHS = {
 ---@param measure mermaid_text.Measure
 ---@return boolean
 function M.single_width(measure)
-  local sets = { LINE_GLYPHS, THICK_GLYPHS, DOTTED_GLYPHS, ARROW_GLYPHS, OPEN_GLYPHS, HEAD_GLYPHS, SHAPE_GLYPHS }
+  local sets = { LINE_GLYPHS, THICK_GLYPHS, DOTTED_GLYPHS, HEAD_GLYPHS, SHAPE_GLYPHS }
+  for _, group in ipairs({ POINTED_GLYPHS, FOOT_GLYPHS }) do
+    for _, glyphs in pairs(group) do
+      sets[#sets + 1] = glyphs
+    end
+  end
   for _, glyphs in ipairs(sets) do
     for _, glyph in pairs(glyphs) do
       if measure.width(glyph) ~= 1 then
@@ -133,6 +169,13 @@ function M.single_width(measure)
     end
   end
   return true
+end
+
+---The cells a head takes along its line.
+---@param head mermaid_text.canvas.Head
+---@return integer
+function M.head_length(head)
+  return CROWS_FEET[head] and 2 or 1
 end
 
 ---@class mermaid_text.canvas.Cell
@@ -364,15 +407,32 @@ function Canvas:text(x, y, text, kind)
   end
 end
 
----Draw a head at `x`, `y`, over the line that ends there.
+---Put `glyph` at `x`, `y`: a part of a head, over the line there.
+---@private
 ---@param x integer
 ---@param y integer
----@param direction "up"|"down"|"left"|"right" where the head points; a circle and a cross look the same either way
+---@param glyph string
+function Canvas:mark(x, y, glyph)
+  local cell = self:cell(x, y, "edge")
+  cell.kind, cell.glyph = "edge", glyph
+end
+
+---Draw a head over the line that ends at `x`, `y`. One of two cells has its second cell on the line,
+---behind the first.
+---@param x integer
+---@param y integer
+---@param direction mermaid_text.canvas.Direction where the head points; a circle, a cross and a diamond look the same either way
 ---@param head? mermaid_text.canvas.Head default "arrow"; "open" is an arrowhead of two strokes (`>`)
 function Canvas:arrow(x, y, direction, head)
-  local cell = self:cell(x, y, "edge")
-  cell.kind = "edge"
-  cell.glyph = HEAD_GLYPHS[head] or (head == "open" and OPEN_GLYPHS or ARROW_GLYPHS)[direction]
+  local foot = CROWS_FEET[head]
+  if not foot then
+    self:mark(x, y, HEAD_GLYPHS[head] or (POINTED_GLYPHS[head] or ARROW_GLYPHS)[direction])
+    return
+  end
+  local back_x = direction == "left" and 1 or direction == "right" and -1 or 0
+  local back_y = direction == "up" and 1 or direction == "down" and -1 or 0
+  self:mark(x, y, FOOT_GLYPHS[foot[1]][direction])
+  self:mark(x + back_x, y + back_y, FOOT_GLYPHS[foot[2]][direction])
 end
 
 ---The glyph of a cell drawn as a line.

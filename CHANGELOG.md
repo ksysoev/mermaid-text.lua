@@ -9,6 +9,7 @@ The first release. The renderer comes from [rubric.nvim](https://github.com/ksys
 Neovim.
 
 - Draws flowcharts (`flowchart`, `graph`) and sequence diagrams (`sequenceDiagram`) as lines of box-drawing characters.
+- Links of flowcharts may have an arrowhead, a circle or a cross at either end, alike or not.
 - Runs on Lua 5.1, LuaJIT and Lua 5.4, with no dependencies.
 - `render(source, opts)` returns the drawing as strings (`lines`) and as runs marked `node`, `text` or `edge` (`chunks`),
   with its `width` and `height`.
