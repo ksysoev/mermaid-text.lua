@@ -2005,7 +2005,7 @@ end
 ---What the placing of a rank goes by, each by vertex id.
 ---@class mermaid_text.layout.Wishes
 ---@field wanted table<integer, integer> where the vertex would be; for one with a leader, how far after its leader
----@field weights table<integer, integer> how much holds the vertex there; 0 for one that only follows or stays
+---@field weights table<integer, integer> how much holds the vertex there; 0 for one that only follows or stays, -1 for one that is placed after those
 ---@field leaders table<integer, mermaid_text.layout.Vertex> the vertex it keeps its distance to
 
 ---The ports a net has on the rank of `port`, and the ones on the other rank. With lanes, only those in the
@@ -2066,7 +2066,8 @@ end
 ---it points at, the boxes of a fork or a merge stay as far apart as they are, and one line at
 ---least of a net is straight. A vertex with several nets there takes the middle one of what
 ---they ask. One without nets there keeps its distance to the vertex it follows on its other
----side, or stays where it is.
+---side, or stays where it is. In a rank with a row of a block of unconnected boxes, the row and the border items
+---weigh least: they are many, and their wish to stay would keep the others apart.
 ---@param rank mermaid_text.layout.Vertex[]
 ---@param side "up"|"down" the side of the vertices that faces the other rank
 ---@return mermaid_text.layout.Wishes
@@ -2075,13 +2076,19 @@ local function wishes_of(rank, side)
   local wishes = { wanted = {}, weights = {}, leaders = {} }
   ---@type mermaid_text.layout.Middles
   local middles = {}
+  local with_row = false
+  for _, vertex in ipairs(rank) do
+    with_row = with_row or (vertex.border ~= nil and vertex.border.rows ~= nil)
+  end
   for _, vertex in ipairs(rank) do
     local places = asked_places(vertex, side, middles)
     local total = 0
     for _, place in ipairs(places) do
       total = total + place.weight
     end
-    wishes.weights[vertex.id] = total
+    local cluster = home(vertex)
+    local yields = with_row and (vertex.border ~= nil or cluster ~= nil and cluster.rows ~= nil)
+    wishes.weights[vertex.id] = yields and -1 or total
     local leader = leader_of(vertex, side, middles) or leader_of(vertex, side == "up" and "down" or "up", middles)
     if #places > 0 then
       -- Between two nets, one is straight: the mean would bend both. The same one on either
@@ -2334,7 +2341,9 @@ local function fit_frames(ranks, clusters, metrics)
       if after.border ~= cluster then
         tight = math.min(tight, after.c - room(border, after, metrics) - border.csize)
       end
-      if before then
+      -- Around a block of unconnected boxes, the side of the frame it is in is still where it was packed, and
+      -- comes to it later: some rows may have moved away from there with what is beside them.
+      if before and not (cluster.rows and before.side == "left") then
         least = math.max(least, before.c + before.csize + room(before, border, metrics))
       end
       packed = math.max(packed, border.c)
@@ -2874,7 +2883,7 @@ local function framed_children(cluster)
   local framed = {}
   for _, child in ipairs(cluster.children) do
     if child.region then
-      util.extend(framed, child.children)
+      util.extend(framed, util.filter(child.children, has_frame))
     elseif has_frame(child) then
       framed[#framed + 1] = child
     end

@@ -201,6 +201,35 @@ T["moves the rows of a frame to its last rank with the frame's links"] = functio
   eq(frames.S.y > boxes.C.y, true)
 end
 
+T["keeps the rows of a frame next to the links to it and to what is beside it"] = function()
+  local frame = "subgraph S\n" .. nodes("n", 9) .. "\nend\n"
+  for _, direction in ipairs({ "TD", "BT" }) do
+    for _, links in ipairs({
+      "X --> S\nX --> Y",
+      "X --> S\nX --> Y\nX --> Z\nS --> Q\nY --> Q",
+      "S --> X\nY --> X",
+    }) do
+      local boxes, frames = draw(("graph %s\n%s%s"):format(direction, frame, links))
+      eq(row_sizes(pick(boxes, "n", 9)), { 5, 4 })
+      -- The rows are 102 columns; the points of the links before them, one in each rank, may be some columns apart.
+      eq(frames.S.width <= ROW_WIDTH + 20, true)
+      eq(boxes.Y.x - (frames.S.x + frames.S.width) <= 3, true)
+    end
+  end
+end
+
+T["leaves one blank row above the rows in a region"] = function()
+  local lines = { "stateDiagram-v2", "state Both {" }
+  for index = 1, 8 do
+    lines[#lines + 1] = ('state "An unconnected state" as n%d'):format(index)
+  end
+  vim.list_extend(lines, { "--", "A --> B", "}" })
+  local boxes, frames, graph = drawn_boxes(table.concat(lines, "\n"))
+  eq(check.problem(graph), nil)
+  eq(row_sizes(pick(boxes, "n", 8)), { 4, 4 })
+  eq(boxes.n1.y, frames.Both.y + 2)
+end
+
 T["moves a note with its box"] = function()
   local lines = { "stateDiagram-v2" }
   local ids = {}

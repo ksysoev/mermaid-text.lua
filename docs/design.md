@@ -171,8 +171,9 @@ Each frame has rows of its own, and so have the boxes outside all frames. A wide
   frame a box is in.
 - Boxes that fit in one row stay in the first rank, among the others. Several rows are a block without a frame: a rank for
   each row, one column where they all start, and connected boxes and nested frames before it.
-- The limit is for the rows of one frame, not for the drawing: frames side by side, connected boxes and the blocks beside
-  them add up. Only unconnected boxes are moved, as another row of connected ones would need lines that pass it.
+- The limit is for the rows of one frame, not for the drawing: frames side by side, connected boxes and the blocks
+  beside them add up. A frame with several rows is taller, so two frames that would be one above the other may be side
+  by side. Only unconnected boxes are moved, as another row of connected ones would need lines that pass it.
 - Left to right and right to left, where such boxes are in one column, and in swimlanes, nothing is moved.
 
 **Architecture diagrams have a layout of their own.** `layout.lua` has one direction for all edges, and so two sides of a
