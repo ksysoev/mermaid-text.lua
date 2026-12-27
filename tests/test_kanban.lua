@@ -340,6 +340,14 @@ T["opts.width"]["has to fit the columns"] = function()
   eq({ mermaid.render(BOARD, { width = 1 }) }, { nil, { kind = "too_large", message = message } })
 end
 
+T["opts.width"]["does not put a comma after Japanese on the next line"] = function()
+  local diagram = assert(mermaid.render("kanban\n  a[名前]\n    b[山田太郎, 佐藤花子]", { width = 14 }))
+  local drawing = table.concat(diagram.lines, "\n")
+  for _, line in ipairs({ "│ 山田太   │", "│ 郎, 佐藤 │", "│ 花子     │" }) do
+    eq({ line, drawing:find(line, 1, true) ~= nil }, { line, true })
+  end
+end
+
 T["opts.width"]["is a limit for wide characters and the title too"] = function()
   local source =
     "---\ntitle: 日本語のとても長いタイトルです\n---\nkanban\na[日本語 👩‍👩‍👧]\n b[日本語のテキスト]"

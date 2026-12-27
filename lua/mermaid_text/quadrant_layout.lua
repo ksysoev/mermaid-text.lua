@@ -298,7 +298,10 @@ end
 ---@param measure mermaid_text.Measure
 ---@return string[]
 local function wrap_label(label, width, rows, measure)
-  local lines = label and Text.wrap({ label }, width, measure) or {}
+  if not label then
+    return {}
+  end
+  local lines = Text.wrap({ label }, width, measure)
   if #lines <= rows then
     return lines
   end
@@ -306,7 +309,7 @@ local function wrap_label(label, width, rows, measure)
   for index = 1, rows - 1 do
     kept[index] = lines[index]
   end
-  kept[rows] = Text.cut(lines[rows] .. " " .. lines[rows + 1] .. (" "):rep(width) .. ".", width, measure)
+  kept[rows] = Text.cut(Text.unwrapped(label, lines, rows) .. (" "):rep(width) .. ".", width, measure)
   return kept
 end
 

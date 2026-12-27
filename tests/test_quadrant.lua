@@ -337,6 +337,20 @@ T["draws"]["the labels of the axes at their ends"] = function()
   })
 end
 
+T["draws"]["a label that is cut without a space where it wrapped"] = function()
+  local source = "quadrantChart\ny-axis " .. ("日本語」。テ"):rep(20) .. "\nA: [0.9, 0.9]"
+  local cut = 0
+  for width = 21, 80 do
+    for _, line in ipairs(assert(draw(source, width))) do
+      if line:find("…", 1, true) then
+        cut = cut + 1
+        eq({ width, line, line:find("^ *[^ ]+…") ~= nil }, { width, line, true })
+      end
+    end
+  end
+  eq(cut > 0, true)
+end
+
 T["draws"]["within any width, or says which one it needs"] = function()
   local source = "quadrantChart\ntitle A title of some words\nx-axis Low reach --> High reach\n"
     .. "y-axis Low engagement --> High engagement\nquadrant-1 We should expand\nquadrant-2 推進する必要がある\n"
