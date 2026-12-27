@@ -208,14 +208,32 @@ T["keeps the rows of a frame next to the links to it and to what is beside it"] 
       "X --> S\nX --> Y",
       "X --> S\nX --> Y\nX --> Z\nS --> Q\nY --> Q",
       "S --> X\nY --> X",
+      "X --> S\nX -- label --> Y\nS --> Y",
     }) do
       local boxes, frames = draw(("graph %s\n%s%s"):format(direction, frame, links))
       eq(row_sizes(pick(boxes, "n", 9)), { 5, 4 })
-      -- The rows are 102 columns; the points of the links before them, one in each rank, may be some columns apart.
-      eq(frames.S.width <= ROW_WIDTH + 20, true)
+      eq(frames.S.width <= ROW_WIDTH, true)
       eq(boxes.Y.x - (frames.S.x + frames.S.width) <= 3, true)
     end
   end
+end
+
+T["forks and joins the links of a frame at one place"] = function()
+  for _, direction in ipairs({ "TD", "BT" }) do
+    -- The links, and how many heads they are drawn with.
+    for links, heads in pairs({ ["S --> A & B & C"] = 3, ["A & B & C --> S"] = 1 }) do
+      local source = ("graph %s\n%s\nsubgraph S\n%s\nend"):format(direction, links, nodes("n", 9))
+      local _, frames = draw(source)
+      -- The rows are 102 columns, and the point of the links before them takes 3.
+      eq(frames.S.width, 109)
+      local drawing = table.concat(assert(mermaid.render(source, { measure = neovim })).lines, "\n")
+      eq(select(2, drawing:gsub(direction == "TD" and "▼" or "▲", "")), heads)
+    end
+  end
+end
+
+T["keeps links that look different apart at a frame"] = function()
+  draw("graph TD\nA --> S\nB -.-> S\nC --o S\nS --> D\nS ==> E\nsubgraph S\n" .. nodes("n", 9) .. "\nend")
 end
 
 T["leaves one blank row above the rows in a region"] = function()

@@ -916,7 +916,8 @@ end
 ---it is, from one cell outside the frame. When the other end is in a rank the subgraph spans, the
 ---line cannot meet the frame from outside its ranks, and the edge cannot be drawn. A box in a block of
 ---unconnected ones is never the end of a line: it would grow for the line, and be pulled out of its row. A
----point of the subgraph's own is there instead, whatever the box's rank.
+---point of the subgraph's own is there instead, whatever the box's rank: one for all the lines into the
+---subgraph and one for all those out of it, so that they join and fork as they do at a box.
 ---@param vertices mermaid_text.layout.Vertex[] the new vertices are added to it
 ---@param edges mermaid_text.layout.Edge[]
 ---@return mermaid_text.layout.Segment[][]|nil gaps the segments after each rank, by rank; nil for an edge that cannot be drawn
@@ -951,6 +952,24 @@ local function split_edges(vertices, edges)
   local function in_block(vertex)
     return vertex.cluster ~= nil and vertex.cluster.rows ~= nil
   end
+  ---@type table<mermaid_text.layout.Cluster, table<integer, mermaid_text.layout.Vertex>>
+  local shared = {}
+  ---The point in `rank` that `cluster` has for `edge` instead of the node `vertex`.
+  ---@param edge mermaid_text.layout.Edge
+  ---@param rank integer
+  ---@param cluster mermaid_text.layout.Cluster
+  ---@param vertex mermaid_text.layout.Vertex
+  ---@return mermaid_text.layout.Vertex
+  local function cut_point(edge, rank, cluster, vertex)
+    local points = shared[cluster] or {}
+    local point = in_block(vertex) and points[rank] or new_point(edge, rank, cluster, vertex.slot)
+    point.cut = true
+    if in_block(vertex) then
+      points[rank] = point
+      shared[cluster] = points
+    end
+    return point
+  end
   for _, edge in ipairs(edges) do
     local first, last = vertices[edge.from], vertices[edge.to]
     local upper_clip, lower_clip = edge.upper_clip, edge.lower_clip
@@ -965,12 +984,10 @@ local function split_edges(vertices, edges)
     local middle = math.floor((top + bottom) / 2)
     local head, tail = first, last
     if top > first.rank or in_block(first) then
-      head = new_point(edge, top, upper_clip, first.slot)
-      head.cut = true
+      head = cut_point(edge, top, upper_clip --[[@as mermaid_text.layout.Cluster]], first)
     end
     if bottom < last.rank or in_block(last) then
-      tail = new_point(edge, bottom, lower_clip, last.slot)
-      tail.cut = true
+      tail = cut_point(edge, bottom, lower_clip --[[@as mermaid_text.layout.Cluster]], last)
     end
     local cluster = common_cluster(first.cluster, last.cluster)
     local slot = slot_between(first.slot, last.slot)
@@ -1851,6 +1868,15 @@ local function size_vertices(vertices, metrics, measure, direction)
       end
       vertex.csize = metrics.horizontal and #vertex.label or width + 2
       vertex.msize = metrics.horizontal and width + 2 or #vertex.label
+    elseif vertex.cut then
+      -- The lines of several nets may end at the frame here.
+      for _, side in ipairs({ "up", "down" }) do
+        local places = port_places(vertex.csize, vertex[side], side, metrics)
+        while #places > 0 and (places[1] < 0 or places[#places] >= vertex.csize) do
+          vertex.csize = vertex.csize + metrics.port_step
+          places = port_places(vertex.csize, vertex[side], side, metrics)
+        end
+      end
     end
     for _, side in ipairs({ "up", "down" }) do
       local places = port_places(vertex.csize, vertex[side], side, metrics)
@@ -2314,6 +2340,39 @@ local function title_place(cluster, left)
   return at, at + cluster.title_width + 3
 end
 
+---Move the points where lines end at the frame around `block` back to the left side of the frame, in the
+---ranks of the block: its rows all start after them, so points far apart in two ranks would leave a blank strip.
+---@param ranks mermaid_text.layout.Vertex[][]
+---@param block mermaid_text.layout.Cluster a block of unconnected boxes
+---@param metrics mermaid_text.layout.Metrics
+local function gather_points(ranks, block, metrics)
+  local parent = block.parent
+  if not parent then
+    return
+  end
+  ---@type { rank: mermaid_text.layout.Vertex[], first: integer, last: integer }[] what is before each row
+  local befores = {}
+  local start = math.huge
+  for _, border in ipairs(block.lefts) do
+    local rank = ranks[border.rank]
+    local first = parent.lefts[border.rank - parent.first + 1].order + 1
+    if first < border.order then
+      befores[#befores + 1] = { rank = rank, first = first, last = border.order - 1 }
+      start = math.min(start, rank[first].c)
+    end
+  end
+  for _, before in ipairs(befores) do
+    local least = start
+    for order = before.first, before.last do
+      local vertex = before.rank[order]
+      if vertex.cut then
+        vertex.c = math.min(vertex.c, least)
+      end
+      least = vertex.c + vertex.csize + room(vertex, before.rank[order + 1], metrics)
+    end
+  end
+end
+
 ---Put the sides of each frame as close to what it holds as the ranks allow: the left border items
 ---at the place of the one that can be furthest to the right, unless an item before one of them is
 ---in the way; the right ones at the place of the one that must be furthest to the right. Inner
@@ -2332,6 +2391,9 @@ local function fit_frames(ranks, clusters, metrics)
     return a.index < b.index
   end)
   for _, cluster in ipairs(inner_first) do
+    if cluster.rows then
+      gather_points(ranks, cluster, metrics)
+    end
     -- A rank where the frame holds nothing does not count: its two border items are where they
     -- were packed.
     local tight, least, packed = math.huge, -math.huge, -math.huge
