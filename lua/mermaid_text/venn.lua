@@ -312,6 +312,13 @@ local function read_note(reader, pos, sets)
   return after
 end
 
+---Whether the last character of `text` is white space, no-break and wide spaces included.
+---@param text string
+---@return boolean
+local function ends_in_space(text)
+  return text:find("%s$") ~= nil or text:sub(-#Text.NBSP) == Text.NBSP or text:sub(-#Text.WIDE_SPACE) == Text.WIDE_SPACE
+end
+
 ---Read the title: the rest of the line without its comment, or of the line below when there is nothing after the word. As
 ---in Mermaid, a `#` that starts no entity code or a `;` ends it.
 ---@param reader mermaid_text.venn.Reader
@@ -319,9 +326,7 @@ end
 ---@return integer after
 local function read_title(reader, pos)
   local text = reader.text
-  if text:find("^\r?\n", pos) then
-    pos = skip(text, pos, true)
-  end
+  pos = text:match("^\r?\n()", pos) or pos
   ---@type string[]
   local parts = {}
   while true do
@@ -329,7 +334,7 @@ local function read_title(reader, pos)
     parts[#parts + 1] = text:sub(pos, found - 1)
     pos = found
     local kept = text:match("^#%w+;", pos) or text:match("^%%%%?", pos)
-    if kept == "%%" and (text:sub(pos + 2, pos + 2) == "{" or text:find("^%s", pos - 1)) then
+    if kept == "%%" and (text:sub(pos + 2, pos + 2) == "{" or ends_in_space(text:sub(pos - 3, pos - 1))) then
       -- A comment, or a directive, which may end on another line. The title goes on after it.
       pos = skip(text, pos, false)
       parts[#parts + 1] = text:match("^%s", pos - 1) and " " or nil
@@ -341,6 +346,7 @@ local function read_title(reader, pos)
     end
   end
   local value = Text.strip(table.concat(parts))
+  -- As in Mermaid, also when there are quotes between those at its ends.
   local title = shown(value:match('^"(.*)"$') or value)
   reader.title = title ~= "" and title or nil
   return pos

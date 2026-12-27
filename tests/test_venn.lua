@@ -108,8 +108,17 @@ local READS = {
   { "a title in quotes", 'title "Team #amp; overlap"\nset A', { "A" }, "Team & overlap" },
   { "a title that starts with quotes", 'title "a" b\nset A', { "A" }, '"a" b' },
   { "a title on the line below", "title\n  A title\nset A", { "A" }, "A title" },
+  { "a title with quotes at its ends", 'title "a" and "b"\nset A', { "A" }, 'a" and "b' },
+  { "a title above a blank line", "title\n\nset A", { "A" } },
+  { "a title above a comment", "title\n%% c\nset A", { "A" } },
+  {
+    "a title with a comment after a no-break space",
+    "title a\194\160%% c\ntitle b\227\128\128%% c\nset A",
+    { "A" },
+    "b",
+  },
   { "a title without a text", "title a\ntitle \nset A", { "A" } },
-  { "a title with a comment", "title 100%% of a%b %% c\nset A", { "A" }, "100%% of a%b" },
+  { "a title with a comment", "title 100%%%% of a%b %% c\nset A", { "A" }, "100%%%% of a%b" },
   { "a title around a directive", "title a %%{x\n}%% b%%{y}%%c\nset A", { "A" }, "a bc" },
   {
     "comments and directives",
