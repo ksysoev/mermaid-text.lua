@@ -216,7 +216,7 @@ T["alias"]["of aliases of aliases is counted no further than the limit"] = funct
   local diagram, err = render(table.concat(lines, "\n"))
   eq(diagram, nil)
   eq(err and err.kind, "too_large")
-  eq(err and err.message:gsub("%d+", "N"), "too large to draw (more than N nodes)")
+  eq(err and err.message, "too large to draw (more than 500 nodes)")
 end
 
 refuses("alias", {
@@ -251,7 +251,7 @@ refuses("mistake", {
   { "of a missing comma", "[1\n{}]", "line 3: expected `,` or `]`, got `{`" },
   { "of a comma without a value", "[1,,2]", "line 2: expected a value or `]`, got `,`" },
   { "of a key without a colon", "a: 1\nb\nc: 2", "line 3: expected a key and `:`, got `b`" },
-  { "of two keys on a line", "a: b: c", "line 2: expected the end of the line after the value, got `:`" },
+  { "of two keys on a line", "a: b: c", "line 2: a value with `: ` in it must be in quotes" },
   { "of text after a quoted scalar", "a: 'b' c", "line 2: expected the end of the line after the value, got `c`" },
   { "of a sequence on the line of its key", "a: - b", "line 2: expected a value, got `-`" },
   { "of a reserved character", "a: @b", "line 2: expected a value, got `@`" },
@@ -343,6 +343,59 @@ refuses("statement", {
     "of no direction",
     "direction XY\na: 1",
     "line 2: expected `TB`, `TD`, `BT`, `LR` or `RL` after `direction`, got `XY`",
+  },
+})
+
+local KEYS = "anchors and aliases of keys are not supported yet"
+
+refuses("complex key", {
+  { "that is a collection in a block", "a:\n  [1, 2]: 3", "line 3: complex keys are not supported yet", "unsupported" },
+  {
+    "that is a collection after a key",
+    "a: 1\n{b: 2} :\n  3",
+    "line 3: complex keys are not supported yet",
+    "unsupported",
+  },
+  { "with an anchor", "&a b: 1", "line 2: " .. KEYS, "unsupported" },
+  { "with an anchor, of an item", "- &a b: 1", "line 2: " .. KEYS, "unsupported" },
+  { "with an anchor, after a key", "a: 1\n&a b: 1", "line 3: " .. KEYS, "unsupported" },
+  { "that is an alias", "a: &a b\n*a : 1", "line 3: " .. KEYS, "unsupported" },
+})
+
+reads("block sequence", {
+  { "may have tabs after its dashes", "-\ta\n- \t{b: 1}", '["a", {b: 1}]' },
+})
+
+reads("alias", {
+  { "stands for a sequence below its anchor, as far in as its key", "a:\n  &a\n- 1\nb: *a", "{a: [1], b: *[1]}" },
+})
+
+reads("quoted scalar", {
+  { "has a replacement for half of a character", [["\U0000D800"]], '"\239\191\189"' },
+})
+
+reads("block scalar", {
+  { "may keep the line breaks at the end of the diagram", "a: |+\n  b\n\n", '{a: "b\n\n"}' },
+  { "may end with the diagram", "a: |+\n  b", '{a: "b\n"}' },
+})
+
+refuses("indentation", {
+  { "with a tab, after a dash", "-\ta: 1", "line 2: expected spaces for the indentation, got a tab" },
+})
+
+refuses("document", {
+  { "with a directive", "%YAML 1.2\n---\na: 1", "line 2: directives of YAML are not supported yet", "unsupported" },
+})
+
+reads("statement", {
+  { "may be the start of a first key of several words", "direction of travel: 1", "{direction of travel: 1}" },
+})
+
+refuses("statement", {
+  {
+    "with a key that needs quotes",
+    "jobs.runs-on@{ view: collapsed }\na: 1",
+    'line 2: expected a path such as `key[0].other` or `["a key"]`, got `jobs.runs-on`',
   },
 })
 

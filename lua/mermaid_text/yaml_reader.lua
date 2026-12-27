@@ -108,7 +108,7 @@ end
 ---@param text string
 ---@return boolean
 local function is_item(text)
-  return text == "-" or text:find("^%- ") ~= nil
+  return text == "-" or text:find("^%-[ \t]") ~= nil
 end
 
 ---The position after the quoted text that starts at `pos`.
@@ -218,6 +218,8 @@ local function read_escape(text, pos)
   if not code or code > 0x10FFFF then
     return nil, pos
   end
+  -- Half of a character is none.
+  code = code >= 0xD800 and code <= 0xDFFF and 0xFFFD or code
   return util.utf8_char(code --[[@as integer]]), after
 end
 
@@ -520,6 +522,22 @@ function read_flow(reader, level, in_mapping)
   return read_flow_plain(reader, in_mapping)
 end
 
+---Check the start of an entry that is not one that is read: its key may be one that is not supported.
+---@param reader mermaid_text.yaml_reader.Reader
+---@param text string the line from the key on
+---@param pos integer that of `text`
+---@return mermaid_text.Error|nil err
+local function check_key(reader, text, pos)
+  local after_anchor = text:match("^&[^ \t]+[ \t]+(.*)$")
+  if
+    after_anchor and split_key(after_anchor)
+    or text:find("^%*[^ \t]+[ \t]+:[ \t]")
+    or text:find("^%*[^ \t]+[ \t]+:$")
+  then
+    return not_supported(reader, "anchors and aliases of keys are", pos)
+  end
+end
+
 ---Go on with the line after the one that `reader.pos` is on, where nothing but a comment may follow.
 ---@param reader mermaid_text.yaml_reader.Reader
 ---@return mermaid_text.Error|nil err
@@ -594,10 +612,8 @@ local function read_plain(reader, indent)
   if text:find("^[%]},%%@`]") or text:find("^%-[ \t]") or text == "-" then
     return nil, json.expected(reader, "a value")
   end
-  local colon = find_colon(text, 1)
-  if colon then
-    reader.pos = reader.pos + colon - 1
-    return nil, json.expected(reader, "the end of the line after the value")
+  if find_colon(text, 1) then
+    return nil, json.at_position(reader, errors.syntax("a value with `: ` in it must be in quotes"), reader.pos)
   end
   local pieces, breaks = { text }, 0
   reader.index = reader.index + 1
@@ -687,7 +703,13 @@ local function read_rest(reader, column, indent, level, after_key)
     return read_plain(reader, indent)
   end
   local value
+  local start = reader.pos
+  -- Only dashes are before a value that could be a key.
+  local starts_entry = char:find("[%[{]") and reader.lines[reader.index]:find("^[ \t%-]*[%[{]")
   value, err = read_flow(reader, level, false)
+  if value and starts_entry and text:find("^[ \t]*:[ \t\n]", reader.pos) then
+    return nil, not_supported(reader, "complex keys are", start)
+  end
   err = err or end_line(reader)
   return not err and value or nil, err
 end
@@ -713,9 +735,18 @@ local function read_sequence(reader, indent, level)
       reader.index = reader.index + 1
       item, err = read_block(reader, indent + 1, level + 1, false)
     elseif is_item(text) or split_key(text) then
+      local tab = line:sub(1, column - 1):find("\t", 1, true)
+      if tab then
+        reader.pos = reader.starts[reader.index] + tab - 1
+        return nil, json.expected(reader, "spaces for the indentation", "a tab")
+      end
       reader.lines[reader.index] = (" "):rep(column - 1) .. text
       item, err = read_block(reader, column - 1, level + 1, false)
     else
+      err = check_key(reader, text, reader.starts[reader.index] + column - 1)
+      if err then
+        return nil, err
+      end
       item, err = read_rest(reader, column, indent, level + 1, false)
     end
     if not item then
@@ -757,7 +788,10 @@ local function read_mapping(reader, indent, level)
     end
     local key, after = split_key(line)
     if not key or not after then
-      return nil, json.expected(reader, "a key and `:`")
+      if line:find("^[%[{].*[%]}][ \t]*:[ \t]") or line:find("^[%[{].*[%]}][ \t]*:$") then
+        return nil, not_supported(reader, "complex keys are", reader.pos)
+      end
+      return nil, check_key(reader, line, reader.pos) or json.expected(reader, "a key and `:`")
     end
     if not key:find("^[\"']") then
       key = LITERALS[key] or key
@@ -809,8 +843,12 @@ function read_block(reader, min_indent, level, after_key)
   elseif split_key(text) then
     return read_mapping(reader, indent, level)
   end
+  err = check_key(reader, text, reader.starts[reader.index] + indent)
+  if err then
+    return nil, err
+  end
   local column = text:match("^[ \t]*()") --[[@as integer]]
-  return read_rest(reader, indent + column, min_indent - 1, level, false)
+  return read_rest(reader, indent + column, min_indent - 1, level, after_key)
 end
 
 ---Read a document.

@@ -109,7 +109,8 @@ function M.entries(root, limits, measure)
   end
   add(root, 1)
   if count > limits.nodes then
-    return nil, errors.too_large(("too large to draw (%s%d nodes)"):format(partial and "more than " or "", count))
+    local nodes = partial and ("more than %d"):format(limits.nodes) or ("%d"):format(count)
+    return nil, errors.too_large(("too large to draw (%s nodes)"):format(nodes))
   end
   return entries
 end

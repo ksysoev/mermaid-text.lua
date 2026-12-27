@@ -16,7 +16,7 @@ local M = {}
 
 ---The words that statements start with. Those whose text has no `: ` in it are true.
 ---@type table<string, boolean>
-local KEYWORDS = { direction = false, classDef = false, class = true, style = false, click = true }
+local KEYWORDS = { direction = true, classDef = false, class = true, style = false, click = true }
 
 ---Whether a statement is at the position of `state`, and not the first line of the document: the key of a mapping may be
 ---one of the keywords, or start with one.
@@ -27,6 +27,9 @@ local function is_statement(state)
   line = Text.trim((line:gsub("%%%%.*", "")))
   local after_path = json.path_end(line, 1)
   if after_path > 1 and (line:find("^@{", after_path) or line:find("^:::[ \t]*[%w_%-]+$", after_path)) then
+    return true
+  elseif line:find("^[^ \t:]+@{[^}]*}$") then
+    -- A path that is none, such as `runs-on`.
     return true
   end
   local word, rest = line:match("^(%a+)(.*)$")
@@ -77,10 +80,15 @@ end
 
 ---Read the document at the position of `state`.
 ---@param state mermaid_text.json.State
+---@param blank integer the empty lines after the text of `state`
 ---@return mermaid_text.json.Value|nil
 ---@return mermaid_text.Error|nil err
-local function read_document(state)
+local function read_document(state, blank)
   local raw, lnum = rest_of(state)
+  -- A block scalar at the end may keep them.
+  for _ = 1, blank do
+    raw[#raw + 1] = ""
+  end
   local index = 1
   ---@param err mermaid_text.Error
   ---@return mermaid_text.Error
@@ -98,6 +106,9 @@ local function read_document(state)
   end
 
   skip_blank()
+  if raw[index] and raw[index]:find("^%%[A-Z]") then
+    return nil, at_index(errors.unsupported("directives of YAML are not supported yet"))
+  end
   local marker_indent = indent_of()
   if raw[index] and marker_of(raw[index]:sub(marker_indent + 1)) == "---" then
     if not is_blank(raw[index]:sub(marker_indent + 4)) then
@@ -158,13 +169,22 @@ function M.parse(lines, measure)
     local read = false
     if not err and is_statement(state) then
       read, err = json.read_statement(state, folds)
+      if not read and not err then
+        local got = ("`%s`"):format(Text.clip(state.text:match("^[^\n@]*", state.pos), measure))
+        err = json.expected(state, 'a path such as `key[0].other` or `["a key"]`', got)
+      end
     end
     if err then
       return nil, err
     end
   until not read
   local root
-  root, err = read_document(state)
+  local last = #lines
+  while Text.trim(lines[last]) == "" do
+    last = last - 1
+  end
+  -- What is after the last line break is no line.
+  root, err = read_document(state, math.max(#lines - last - 1, 0))
   if not root then
     return nil, err
   end
