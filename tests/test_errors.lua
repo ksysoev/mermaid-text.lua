@@ -10,6 +10,8 @@ local block = require("mermaid_text.block")
 local block_layout = require("mermaid_text.block_layout")
 local c4 = require("mermaid_text.c4")
 local class = require("mermaid_text.class")
+local cynefin = require("mermaid_text.cynefin")
+local cynefin_layout = require("mermaid_text.cynefin_layout")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
 local ishikawa = require("mermaid_text.ishikawa")
@@ -41,6 +43,8 @@ local treeview = require("mermaid_text.treeview")
 local timeline = require("mermaid_text.timeline")
 local timeline_layout = require("mermaid_text.timeline_layout")
 local usecase = require("mermaid_text.usecase")
+local yaml = require("mermaid_text.yaml")
+local yaml_reader = require("mermaid_text.yaml_reader")
 
 local eq = MiniTest.expect.equality
 
@@ -174,6 +178,14 @@ local KINDS = {
   { "a JSON diagram without a value", "json", "syntax" },
   { "a JSON diagram of too many nodes", "json\n[1" .. (",1"):rep(500) .. "]", "too_large" },
   { "a JSON diagram that is nested too deep", "json\n" .. ("["):rep(257), "too_large" },
+  { "a YAML diagram that does not parse", "yaml\na: 'b", "syntax" },
+  { "a YAML diagram with a bad statement", "yaml\na@{ b: c }\n1", "syntax" },
+  { "a YAML diagram without a value", "yaml", "syntax" },
+  { "a YAML diagram with a tag", "yaml\na: !b c", "unsupported" },
+  { "a YAML diagram with a complex key", "yaml\n? a\n: b", "unsupported" },
+  { "a YAML diagram of two documents", "yaml\na\n---\nb", "unsupported" },
+  { "a YAML diagram of too many nodes", "yaml" .. ("\n- a"):rep(501), "too_large" },
+  { "a YAML diagram that is nested too deep", "yaml\n" .. ("- "):rep(65), "too_large" },
   { "an ER diagram with a subgraph", "erDiagram\nsubgraph a\nb\nend", "unsupported" },
   { "an ER diagram that does not parse", "erDiagram\na ||-- b", "syntax" },
   { "an entity that is not closed", "erDiagram\na {", "syntax" },
@@ -213,6 +225,12 @@ local KINDS = {
   { "a packet without fields", "packet", "syntax" },
   { "a packet of too many fields", "packet" .. ('\n+1: "a"'):rep(501), "too_large" },
   { "a packet of too many rows", 'packet\n+99999: "a"', "too_large" },
+  { "a cynefin diagram that does not parse", "cynefin\ncomplex a", "syntax" },
+  { "a cynefin diagram with a block of YAML in it", "cynefin\n---\na: b\n---\nclear", "unsupported" },
+  { "a cynefin diagram with an item of no domain", 'cynefin\n"a"', "syntax" },
+  { "a cynefin diagram of too many items", "cynefin\nclear" .. (' "a"'):rep(201), "too_large" },
+  { "a cynefin diagram of too many transitions", "cynefin" .. ("\nclear --> complex"):rep(101), "too_large" },
+  { "a cynefin diagram of too many rows", 'cynefin\nclear "' .. ("a "):rep(20000) .. '"', "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
@@ -278,6 +296,8 @@ local THROWS = {
   { "the timeline layout", timeline_layout, "draw", "timeline\na" },
   { "the JSON parser", json, "parse", "json\n1" },
   { "the entries of a JSON diagram", json_tree, "entries", "json\n1" },
+  { "the YAML parser", yaml, "parse", "yaml\n1" },
+  { "the YAML reader", yaml_reader, "read", "yaml\n1" },
   { "the ER parser", er, "parse", "erDiagram\na" },
   { "the architecture parser", architecture, "parse", "architecture\nservice a" },
   { "the architecture layout", architecture_layout, "draw", "architecture\nservice a" },
@@ -291,6 +311,8 @@ local THROWS = {
   { "the Ishikawa layout", ishikawa_layout, "draw", "ishikawa\na" },
   { "the packet parser", packet, "parse", 'packet\n0: "a"' },
   { "the packet layout", packet_layout, "draw", 'packet\n0: "a"' },
+  { "the cynefin parser", cynefin, "parse", "cynefin" },
+  { "the cynefin layout", cynefin_layout, "draw", "cynefin" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
@@ -383,6 +405,7 @@ for _, case in ipairs(UNTYPED) do
       gitgraph,
       ishikawa,
       packet,
+      cynefin,
       journey,
       eventmodeling,
       railroad,

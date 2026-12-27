@@ -15,8 +15,9 @@
 -- https://mermaid.js.org/syntax/kanban.html, https://mermaid.js.org/syntax/gitgraph.html,
 -- https://mermaid.js.org/syntax/ishikawa.html, https://mermaid.js.org/syntax/timeline.html,
 -- https://mermaid.js.org/syntax/userJourney.html, https://mermaid.js.org/syntax/packet.html,
--- https://mermaid.js.org/syntax/json.html, https://mermaid.js.org/syntax/eventmodeling.html and
--- https://mermaid.js.org/syntax/railroad.html, MIT) that use only syntax this package draws. They are copied as they are on the page, numbered in the page's order, without the
+-- https://mermaid.js.org/syntax/cynefin.html, https://mermaid.js.org/syntax/json.html,
+-- https://mermaid.js.org/syntax/eventmodeling.html and https://mermaid.js.org/syntax/railroad.html, MIT) that use only
+-- syntax this package draws. They are copied as they are on the page, numbered in the page's order, without the
 -- indentation of the page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
@@ -10947,6 +10948,286 @@ The "header" of a packet whose title is
 ]],
   },
   {
+    name = "cynefin example 1",
+    docs = { type = "cynefin", example = 1 },
+    source = [[
+cynefin
+title Optional Diagram Title
+
+complex
+"Item label"
+"Another item"
+
+complicated
+"Expert analysis needed"
+
+clear
+"Known procedure"
+
+chaotic
+"Crisis response"
+
+confusion
+"Item of unknown domain"
+
+complex --> complicated : "Pattern identified"
+clear --> chaotic : "Complacency"
+]],
+    drawing = [[
+                             Optional Diagram Title
+┌─ Complex ──────────────────┐                    ┌─ Complicated ──────────────┐
+│ - Item label               │ Pattern identified │ - Expert analysis needed   │
+│ - Another item             ├───────────────────►│                            │
+└────────────────────────────┘                    └────────────────────────────┘
+                         ┌──────── Confusion ─────────┐
+                         │ - Item of unknown domain   │
+                         └────────────────────────────┘
+┌─ Chaotic ──────────────────┐                    ┌─ Clear ────────────────────┐
+│ - Crisis response          │    Complacency     │ - Known procedure          │
+│                            │◄───────────────────┤                            │
+└────────────────────────────┘                    └────────────────────────────┘
+]],
+  },
+  {
+    name = "cynefin example 2",
+    docs = { type = "cynefin", example = 2 },
+    source = [[
+cynefin
+  title Incident Response
+
+  complex
+    "Investigate root cause"
+    "Run chaos experiment"
+
+  complicated
+    "Analyze performance data"
+    "Expert review needed"
+
+  clear
+    "Restart service"
+    "Apply known fix"
+
+  chaotic
+    "Page on-call immediately"
+
+  confusion
+    "Unknown failure mode"
+]],
+    drawing = [[
+                               Incident Response
+┌─ Complex ───────────────────────────┐  ┌─ Complicated ───────────────────────┐
+│ - Investigate root cause            │  │ - Analyze performance data          │
+│ - Run chaos experiment              │  │ - Expert review needed              │
+└─────────────────────────────────────┘  └─────────────────────────────────────┘
+                     ┌──────────── Confusion ─────────────┐
+                     │ - Unknown failure mode             │
+                     └────────────────────────────────────┘
+┌─ Chaotic ───────────────────────────┐  ┌─ Clear ─────────────────────────────┐
+│ - Page on-call immediately          │  │ - Restart service                   │
+│                                     │  │ - Apply known fix                   │
+└─────────────────────────────────────┘  └─────────────────────────────────────┘
+]],
+  },
+  {
+    name = "cynefin example 3",
+    docs = { type = "cynefin", example = 3 },
+    source = [[
+cynefin
+  title Strategy Categorization
+
+  complex
+    "Market research"
+
+  complicated
+    "Competitive analysis"
+
+  clear
+    "Standard pricing"
+
+  chaotic
+    "Crisis management"
+
+  complex --> complicated : "Pattern identified"
+  complicated --> clear : "Best practice codified"
+  clear --> chaotic : "Complacency"
+  chaotic --> complex : "Stabilized"
+]],
+    drawing = [[
+                            Strategy Categorization
+┌─ Complex ──────────────────┐                    ┌─ Complicated ──────────────┐
+│ - Market research          │ Pattern identified │ - Competitive analysis     │
+│                            ├───────────────────►│                            │
+└────────────────────────────┘                    └───────────────────────────┬┘
+ ▲                        ┌─────── Confusion ────────┐                        │
+ │ Stabilized             │                          │ Best practice codified │
+ │                        └──────────────────────────┘                        ▼
+┌┴ Chaotic ──────────────────┐                    ┌─ Clear ────────────────────┐
+│ - Crisis management        │    Complacency     │ - Standard pricing         │
+│                            │◄───────────────────┤                            │
+└────────────────────────────┘                    └────────────────────────────┘
+]],
+  },
+  {
+    name = "cynefin example 4",
+    docs = { type = "cynefin", example = 4 },
+    source = [[
+cynefin
+  title Cynefin Framework
+
+  complex
+  complicated
+  clear
+  chaotic
+]],
+    drawing = [[
+                               Cynefin Framework
+┌─ Complex ───────────────────────────┐  ┌─ Complicated ───────────────────────┐
+│                                     │  │                                     │
+└─────────────────────────────────────┘  └─────────────────────────────────────┘
+                     ┌──────────── Confusion ─────────────┐
+                     │                                    │
+                     └────────────────────────────────────┘
+┌─ Chaotic ───────────────────────────┐  ┌─ Clear ─────────────────────────────┐
+│                                     │  │                                     │
+└─────────────────────────────────────┘  └─────────────────────────────────────┘
+]],
+  },
+  {
+    name = "cynefin example 5",
+    docs = { type = "cynefin", example = 5 },
+    source = [[
+---
+config:
+  cynefin:
+    width: 1000
+    showDomainDescriptions: false
+---
+cynefin
+  complex
+    "Adaptive work"
+]],
+    drawing = [[
+┌─ Complex ───────────────────────────┐  ┌─ Complicated ───────────────────────┐
+│ - Adaptive work                     │  │                                     │
+└─────────────────────────────────────┘  └─────────────────────────────────────┘
+                     ┌──────────── Confusion ─────────────┐
+                     │                                    │
+                     └────────────────────────────────────┘
+┌─ Chaotic ───────────────────────────┐  ┌─ Clear ─────────────────────────────┐
+│                                     │  │                                     │
+└─────────────────────────────────────┘  └─────────────────────────────────────┘
+]],
+  },
+  {
+    name = "cynefin example 6",
+    docs = { type = "cynefin", example = 6 },
+    source = [[
+cynefin
+  accTitle: Cynefin framework for software delivery decisions
+  accDescr: A Cynefin map categorizing software tasks by complexity domain
+
+  complex
+    "New feature discovery"
+]],
+    drawing = [[
+┌─ Complex ───────────────────────────┐  ┌─ Complicated ───────────────────────┐
+│ - New feature discovery             │  │                                     │
+└─────────────────────────────────────┘  └─────────────────────────────────────┘
+                     ┌──────────── Confusion ─────────────┐
+                     │                                    │
+                     └────────────────────────────────────┘
+┌─ Chaotic ───────────────────────────┐  ┌─ Clear ─────────────────────────────┐
+│                                     │  │                                     │
+└─────────────────────────────────────┘  └─────────────────────────────────────┘
+]],
+  },
+  {
+    name = "a cynefin diagram in 40 cells with styling and comments",
+    width = 40,
+    source = [[
+cynefin: title Team "practices" %% it's a comment
+complex "Probe the market with a small pilot" 'It\'s new'
+complicated "`**Ask** an expert`"
+chaotic:::hot "東京の障害対応"
+  "Restore<br>service first" %% then learn
+clear
+complex --> complicated : "Codified"
+complicated --> clear : "Best"
+clear --> chaotic
+clear --> complex : "New facts broke the old practice"
+classDef hot fill:#f96
+]],
+    drawing = [[
+            Team "practices"
+┌─ Complex ─────┐      ┌─ Complicated ─┐
+│ - Probe the   │      │ - Ask an      │
+│   market with │      │   expert      │
+│   a small     │      │               │
+│   pilot       │      │               │
+│ - It's new    │      │               │
+└───────────────┘      └──────────────┬┘
+            ┌─ Confusion ──┐          │
+            │              │     Best │
+            └──────────────┘          ▼
+┌─ Chaotic ─────┐      ┌─ Clear ───────┐
+│ - 東京の障害  │      │               │
+│   対応        │      │               │
+│ - Restore     │◄─────┤               │
+│   service     │      │               │
+│   first       │      │               │
+└───────────────┘      └───────────────┘
+
+Complex ──► Complicated: Codified
+Clear ──► Complex: New facts broke the
+                   old practice
+]],
+  },
+  {
+    name = "a cynefin diagram with transitions in both directions and a list",
+    source = [[
+cynefin-beta
+  confusion
+    "Which domain is it?"
+  complex --> chaotic : "Loss of control"
+  chaotic --> complex : "Stabilized"
+  complicated --> clear : "Codified"
+  complex --> complicated : "Pattern identified"
+  complicated --> complex : "New facts"
+  chaotic --> clear
+  confusion --> complicated : "ask"
+  chaotic --> confusion
+  complex --> complicated : "Again"
+  complex --> clear : "A shortcut that skips the analysis"
+  clear --> clear : "not drawn"
+]],
+    drawing = [[
+┌─ Complex ──────────────────┐                    ┌─ Complicated ──────────────┐
+│                            │ Pattern identified │                            │
+│                            ├───────────────────►│                            │
+│                            │                    │                            │
+│                            │     New facts      │                            │
+│                            │◄───────────────────┤                            │
+└─────────────┬──────────────┘                    └───────────────────────────┬┘
+ ▲            │                                      ▲ ask                    │
+ │            │                                      │                        │
+ │            │ Loss of  ┌──────── Confusion ────────┴┐                       │
+ │ Stabilized │ control  │ - Which domain is it?      │              Codified │
+ │            │          └────────────────────────────┘                       │
+ │            │           ▲                                                   │
+ │            ▼           │                                                   ▼
+┌┴ Chaotic ───────────────┴──┐                    ┌─ Clear ────────────────────┐
+│                            │                    │                            │
+│                            │                    │                            │
+│                            ├───────────────────►│                            │
+│                            │                    │                            │
+│                            │                    │                            │
+└────────────────────────────┘                    └────────────────────────────┘
+
+Complex ──► Complicated: Again
+Complex ──► Clear: A shortcut that skips the analysis
+]],
+  },
+  {
     name = "json example 1",
     docs = { type = "json", example = 1 },
     source = [[
@@ -11046,6 +11327,101 @@ style people fill:#f96
     │   └── [1]: -2.5e3
     └── [1]
         └── [0]: true
+]],
+  },
+  {
+    name = "yaml example 2",
+    docs = { type = "yaml", example = 2 },
+    source = [[
+yaml
+direction LR
+
+name: deploy-docs
+on:
+  push:
+    branches:
+      - develop
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pnpm build
+]],
+    drawing = [[
+├── "name": "deploy-docs"
+├── "on"
+│   └── "push"
+│       └── "branches"
+│           └── [0]: "develop"
+└── "jobs"
+    └── "build"
+        ├── "runs-on": "ubuntu-latest"
+        └── "steps"
+            ├── [0]
+            │   └── "uses": "actions/checkout@v4"
+            └── [1]
+                └── "run": "pnpm build"
+]],
+  },
+  {
+    name = "yaml with anchors and block scalars",
+    source = [[
+---
+title: Services
+---
+yaml
+%% our own
+classDef hot fill:#f96
+class services.db hot
+services.cache@{ view: collapsed }
+---
+# The defaults
+defaults: &defaults {restart: always, ports: [80, 443]}
+services:
+  db: &db
+    <<: *defaults
+    image: "postgres:16 \u65e5\u672c" # quoted
+    healthy: ~
+  replica: *db
+  cache:
+    size: 0x1F
+    on: True
+script: |
+  make
+  make test
+note: >-
+  one
+  line
+...
+]],
+    drawing = [[
+               Services
+├── "defaults"
+│   ├── "restart": "always"
+│   └── "ports"
+│       ├── [0]: 80
+│       └── [1]: 443
+├── "services"
+│   ├── "db"
+│   │   ├── "<<"
+│   │   │   ├── "restart": "always"
+│   │   │   └── "ports"
+│   │   │       ├── [0]: 80
+│   │   │       └── [1]: 443
+│   │   ├── "image": "postgres:16 日本"
+│   │   └── "healthy": null
+│   ├── "replica"
+│   │   ├── "<<"
+│   │   │   ├── "restart": "always"
+│   │   │   └── "ports"
+│   │   │       ├── [0]: 80
+│   │   │       └── [1]: 443
+│   │   ├── "image": "postgres:16 日本"
+│   │   └── "healthy": null
+│   └── "cache": {…} 2 keys
+├── "script": "make make test "
+└── "note": "one line"
 ]],
   },
   {

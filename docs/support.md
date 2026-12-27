@@ -9,8 +9,8 @@ package reads a keyword of every type it draws with `-beta` too.
 
 What is the same in every type is read for all of them. The `title` of the front matter is drawn above the diagram. The
 rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments, `accTitle` and `accDescr` are skipped.
-Only an [Ishikawa diagram](#ishikawa) takes some of these for text, and so do the strings of a [JSON diagram](#json) and
-of a [railroad diagram](#railroad).
+Only an [Ishikawa diagram](#ishikawa) takes some of these for text, and so do the strings of a [JSON diagram](#json) and of a
+[railroad diagram](#railroad), and the document of a [YAML diagram](#yaml).
 
 ## Flowcharts and sequence diagrams
 
@@ -321,9 +321,9 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | yes | Rows of 32 bits, split into fields with the numbers of their bits above; they fit in [`opts.width`](../README.md#width). [Not drawn](#packet): other lengths of a row, a descending order of the bits, rows without numbers |
 | [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | yes | A horizontal spine that ends in the effect, with the causes above and below it and their sub-causes listed along them; [styling and the title](#ishikawa) are not drawn |
 | [JSON](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta` | yes | A tree of keys and values downwards, not linked cards as in Mermaid. [Not drawn](#json): colors, the direction, the end of long strings |
-| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | no | A tree of keys and values |
+| [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | yes | The same tree as for JSON. [Not drawn](#yaml): tags, complex keys, several documents, the links of aliases, and what is not drawn for JSON |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | yes | A grid with a column for each frame, from left to right, and a lane for each kind and namespace, joined by arrows; it goes on in another band below when it is wider than [`opts.width`](../README.md#width). [Not drawn](#event-modeling): frames that come from themselves, notes, specifications, colors, the `swimlane` layout |
-| [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
+| [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta`, `cynefin:`, `cynefin-beta:` | yes | Four frames in a 2x2 grid, with confusion between them, items as lists and transitions as arrows, as wide as [`opts.width`](../README.md#width). [Not drawn](#cynefin): the subtitles of the domains, wavy boundaries; diagonal transitions are in a list |
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | yes | A track from left to right for each rule, with branches, lines past what is optional and lines back from what is repeated. [Not drawn](#railroad): grammars in ABNF and PEG |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
 
@@ -536,6 +536,53 @@ ascending order (`bitOrder`). Mermaid has no styling in packet diagrams. Here `c
 `click`, `link` and `links` are ignored, and so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a line.
 All the syntax of Mermaid 13 is read, so nothing is an error of the kind `unsupported`.
 
+### Cynefin
+
+```text
+┌─ Complex ──────────────────┐                    ┌─ Complicated ──────────────┐
+│ - Market research          │ Pattern identified │ - Competitive analysis     │
+│                            ├───────────────────►│                            │
+└────────────────────────────┘                    └───────────────────────────┬┘
+ ▲                        ┌─────── Confusion ────────┐                        │
+ │ Stabilized             │                          │ Best practice codified │
+ │                        └──────────────────────────┘                        ▼
+┌┴ Chaotic ──────────────────┐                    ┌─ Clear ────────────────────┐
+│ - Crisis management        │    Complacency     │ - Standard pricing         │
+│                            │◄───────────────────┤                            │
+└────────────────────────────┘                    └────────────────────────────┘
+
+Complex ──► Clear: Shortcut
+```
+
+The five domains are always drawn, at their places in Mermaid and whatever their order in the source; one without items is
+an empty frame. The four frames at the corners have one size. The drawing is as wide as [`opts.width`](../README.md#width),
+36 cells at least, and the items wrap to their frames. All items of confusion are drawn, not only the first three.
+
+A transition is an arrow between two frames beside each other or above each other, or between confusion and a corner, with
+its label beside it. These are in a list below the grid, in the order of the source:
+
+- a transition from corner to corner across the grid (complex and clear, complicated and chaotic);
+- one with a label that does not fit beside its arrow: a word is too wide, or it takes more than four lines. In a wider
+  drawing it may fit;
+- one of two opposite ones above each other, when both labels together do not fit beside confusion;
+- one that repeats an arrow, from and to the same domains;
+- a second one between confusion and the same corner;
+- between frames beside each other, any transition when the drawing is narrower than 39 cells.
+
+As in Mermaid, a domain that is there twice has the items of the last one, and a transition from a domain to itself is not
+drawn. An item before the first domain, or after a transition or a title, is an error of the kind `syntax`.
+
+The last `title` of the diagram is drawn above it, rather than the one of the front matter. In a markdown string
+(``"`**text**`"``) the marks of bold and italic text are left out; in other texts they are drawn as written.
+
+Not drawn: the subtitles of the domains ("Probe → Sense → Respond", "Emergent Practices"), the wavy boundaries and the
+cliff between clear and chaotic. The `cynefin` part of the `config` is ignored: `width`, `height`, `padding`,
+`showDomainDescriptions`, `boundaryAmplitude` and `seed`. Mermaid has no styling in cynefin diagrams. Here `classDef`,
+`class`, `style`, `linkStyle`, `click`, `link` and `links` at the start of a line are ignored, and so are a class
+(`:::name`) and an icon (`::icon(...)`) after a domain, an item or a transition.
+
+A block between two lines `---` below the keyword, which Mermaid skips, is an error of the kind `unsupported`.
+
 ### Timelines
 
 ```text
@@ -632,6 +679,54 @@ not in it. More than 256 levels are an error of the kind `too_large`, whatever t
 
 Ignored: `direction`, `classDef`, `class`, `style`, `click` and `path:::name`, and `json.collapseDepth` in the `config` of
 the front matter.
+
+### YAML
+
+```yaml
+yaml
+services.cache@{ view: collapsed }
+
+services:
+  db: &db
+    image: postgres # the main one
+    ports: [5432]
+  replica: *db
+  cache: {size: 1.0, on: True}
+```
+
+```text
+"services"
+├── "db"
+│   ├── "image": "postgres"
+│   └── "ports"
+│       └── [0]: 5432
+├── "replica"
+│   ├── "image": "postgres"
+│   └── "ports"
+│       └── [0]: 5432
+└── "cache": {…} 2 keys
+```
+
+A document is drawn as the [JSON](#json) of the same data, with the same statements and limits. The statements are
+before the document only, as in Mermaid: from its first line on, or from a `---` on, all is YAML. Even a `# comment`
+starts it. In it `#` starts a comment, and `%%` is text. A document whose first key starts like a statement (`style
+guide url:`) needs the `---`.
+
+The reader knows the subset of YAML that Mermaid draws: block and flow mappings and sequences, plain, single-quoted and
+double-quoted scalars, block scalars (`|`, `>`), comments, anchors and aliases.
+
+- Numbers are drawn as written (`1.0`, `0x1F`, `.inf`). `True` is drawn as `true`, and `~` or a value that is left out
+  as `null`. All other plain scalars are strings, `yes` and `on` too.
+- An alias is drawn as the value of its anchor, once more, where Mermaid has a link to it. One that is in the value it
+  stands for has no end, so it is drawn as `{…}` or `[…]`. A path does not lead on from an alias: what is collapsed
+  inside the anchored value is collapsed in both.
+- A key that is there twice is drawn twice, `<<` is an ordinary key, and `[a: 1]` has the string `a: 1`, all as in
+  Mermaid.
+
+Not drawn, each an error of the kind `unsupported`: tags (`!!str`, `!name`), complex keys (`? key`, or a collection as a
+key), a quoted key in a sequence (`["a": 1]`), an anchor or an alias of a key outside of brackets, `%YAML` directives,
+and more than one document. A mistake, such as a bad indentation or a quote that is not closed, is an error of the kind
+`syntax` with its line. More than 64 levels are an error of the kind `too_large`, whatever the limits.
 
 ### Event modeling
 

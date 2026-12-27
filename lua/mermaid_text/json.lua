@@ -2,6 +2,7 @@
 --- it. The value is strict JSON (RFC 8259), without comments or trailing commas. Its entries keep the order of the
 --- source, and a key that is there twice has two. Of the statements only `path@{ view: collapsed }` changes the drawing;
 --- `direction` and the styling ones (`classDef`, `class`, `style`, `click`, `path:::name`) are read and ignored.
+--- The parser of YAML diagrams (lua/mermaid_text/yaml.lua) has the same statements and reads them here.
 ---
 --- As a string of the value may hold any text, lua/mermaid_text/source.lua leaves the lines below the keyword as they
 --- are: what it takes out in the other types (comments, directives, `accTitle` and `accDescr`) is skipped here, and only
@@ -19,12 +20,14 @@ local util = require("mermaid_text.util")
 
 local M = {}
 
----A value of a document.
+---A value of a document, JSON or YAML.
 ---@class mermaid_text.json.Value
 ---@field kind "object"|"array"|"string"|"literal" a literal is a number, `true`, `false` or `null`
 ---@field text string of a string, with its escapes decoded, or of a literal, as written; else empty
 ---@field entries mermaid_text.json.Entry[] of an object or an array, in the order of the source; else empty
 ---@field collapsed? boolean whether its entries are left out of the drawing
+---@field alias? boolean whether it stands for a value of a YAML document that is elsewhere: `entries` is that one's
+---@field cyclic? boolean of an alias, whether it is somewhere in the value it stands for, and so has no end
 
 ---@class mermaid_text.json.Entry
 ---@field key? string nil in an array
@@ -74,7 +77,7 @@ local DIRECTIONS = { TB = true, TD = true, BT = true, LR = true, RL = true }
 ---@param err mermaid_text.Error
 ---@param pos integer
 ---@return mermaid_text.Error
-local function at_position(state, err, pos)
+function M.at_position(state, err, pos)
   local _, breaks = state.text:sub(1, math.min(pos, #state.text) - 1):gsub("\n", "")
   return errors.at_line(err, state.lnum + breaks)
 end
@@ -94,6 +97,8 @@ local function found(state)
     return "the end of the line"
   elseif char:find("%c") then
     return "a control character"
+  elseif char == "`" then
+    return "a backtick"
   end
   local token = text:match("^[%w_%$%+%.%-]+", pos) or text:match("^[^\128-\191][\128-\191]*", pos) or char
   return ("`%s`"):format(Text.clip(token, state.measure))
@@ -104,8 +109,8 @@ end
 ---@param what string
 ---@param got? string default: what is there
 ---@return mermaid_text.Error
-local function expected(state, what, got)
-  return at_position(state, errors.syntax(("expected %s, got %s"):format(what, got or found(state))), state.pos)
+function M.expected(state, what, got)
+  return M.at_position(state, errors.syntax(("expected %s, got %s"):format(what, got or found(state))), state.pos)
 end
 
 ---The code unit of the escape `\uXXXX` at `pos`.
@@ -122,7 +127,7 @@ end
 ---@param pos integer
 ---@return string|nil char nil when JSON has no such escape
 ---@return integer after
-local function read_escape(text, pos)
+function M.read_escape(text, pos)
   local char = ESCAPES[text:sub(pos + 1, pos + 1)]
   if char then
     return char, pos + 2
@@ -154,17 +159,17 @@ local function read_string(state)
     local char = stop and text:sub(stop, stop) or ""
     if not stop or char == "\n" or text:find("^\r\n", stop) then
       return nil,
-        expected(state, 'a `"` at the end of the string', stop and "the end of the line" or "the end of the text")
+        M.expected(state, 'a `"` at the end of the string', stop and "the end of the line" or "the end of the text")
     elseif char == '"' then
       pieces[#pieces + 1] = text:sub(from, stop - 1)
       state.pos = stop + 1
       return table.concat(pieces)
     elseif char == "\\" then
-      local decoded, after = read_escape(text, stop)
+      local decoded, after = M.read_escape(text, stop)
       if not decoded then
         state.pos = stop
         local got = text:match("^\\u%x*", stop) or text:match("^\\[%g ]", stop) or "\\"
-        return nil, expected(state, 'an escape of JSON (`\\"`, `\\\\`, `\\n`, `\\u0041`, ...)', ("`%s`"):format(got))
+        return nil, M.expected(state, 'an escape of JSON (`\\"`, `\\\\`, `\\n`, `\\u0041`, ...)', ("`%s`"):format(got))
       end
       pieces[#pieces + 1] = text:sub(from, stop - 1)
       pieces[#pieces + 1] = decoded
@@ -174,7 +179,7 @@ local function read_string(state)
       pos = stop + 1
     else
       state.pos = stop
-      return nil, expected(state, "an escape such as `\\t` in the string")
+      return nil, M.expected(state, "an escape such as `\\t` in the string")
     end
   end
 end
@@ -209,10 +214,10 @@ local function read_scalar(state)
   local token = state.text:match("^[%w_%$%+%.%-]+", state.pos) or ""
   if token:find("^%-?%d") then
     if not is_number(token) then
-      return nil, expected(state, "a number of JSON, such as `12`, `-0.5` or `1e3`")
+      return nil, M.expected(state, "a number of JSON, such as `12`, `-0.5` or `1e3`")
     end
   elseif not LITERALS[token] then
-    return nil, expected(state, "a value")
+    return nil, M.expected(state, "a value")
   end
   state.pos = state.pos + #token
   return { kind = "literal", text = token, entries = {} }
@@ -225,14 +230,14 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_key(state, first)
   if skip_space(state) ~= '"' then
-    return nil, expected(state, first and "a key in double quotes or `}`" or "a key in double quotes")
+    return nil, M.expected(state, first and "a key in double quotes or `}`" or "a key in double quotes")
   end
   local key, err = read_string(state)
   if not key then
     return nil, err
   end
   if skip_space(state) ~= ":" then
-    return nil, expected(state, "`:` after the key")
+    return nil, M.expected(state, "`:` after the key")
   end
   state.pos = state.pos + 1
   return key
@@ -249,7 +254,7 @@ local function read_value(state, level)
     return read_scalar(state)
   elseif level >= MAX_NESTING then
     local message = ("too large to draw (nested deeper than %d levels)"):format(MAX_NESTING)
-    return nil, at_position(state, errors.too_large(message), state.pos)
+    return nil, M.at_position(state, errors.too_large(message), state.pos)
   end
   local closer = opener == "{" and "}" or "]"
   ---@type mermaid_text.json.Value
@@ -275,7 +280,7 @@ local function read_value(state, level)
     value.entries[#value.entries + 1] = { key = key, value = item }
     local char = skip_space(state)
     if char ~= closer and char ~= "," then
-      return nil, expected(state, ("`,` or `%s`"):format(closer))
+      return nil, M.expected(state, ("`,` or `%s`"):format(closer))
     end
     state.pos = state.pos + 1
     if char == closer then
@@ -321,7 +326,7 @@ end
 ---Move `state` to the next statement or value: over white space, comments, directives, and the texts for screen readers.
 ---@param state mermaid_text.json.State
 ---@return mermaid_text.Error|nil err
-local function skip_to_statement(state)
+function M.skip_to_statement(state)
   local text = state.text
   while true do
     state.pos = Text.skip_blanks(text, state.pos)
@@ -336,7 +341,7 @@ local function skip_to_statement(state)
       elseif word == "accdescr" and sign == "{" then
         local close = text:find("}", sign_pos, true)
         if not close then
-          return at_position(state, errors.syntax("`accDescr` is not closed"), state.pos)
+          return M.at_position(state, errors.syntax("`accDescr` is not closed"), state.pos)
         end
         after = close + 1
       else
@@ -351,7 +356,7 @@ end
 ---@param state mermaid_text.json.State
 ---@param what string what ends there
 ---@return mermaid_text.Error|nil err
-local function check_line_end(state, what)
+function M.check_line_end(state, what)
   local text = state.text
   while true do
     state.pos = skip_blanks(text, state.pos)
@@ -362,7 +367,7 @@ local function check_line_end(state, what)
     state.pos = after
   end
   if state.pos <= #text and text:sub(state.pos, state.pos) ~= "\n" then
-    return expected(state, "the end of the line after " .. what)
+    return M.expected(state, "the end of the line after " .. what)
   end
 end
 
@@ -370,7 +375,7 @@ end
 ---@param text string
 ---@param pos integer
 ---@return integer after `pos` when there is none
-local function path_end(text, pos)
+function M.path_end(text, pos)
   while true do
     local after = text:match("^[%w_%$%.%[%]]+()", pos)
     if not after and text:find('^"', pos) then
@@ -420,7 +425,7 @@ local function read_path(state, last)
     if not step or not after then
       state.pos = start
       local got = ("`%s`"):format(Text.clip(text:sub(start, last), state.measure))
-      return nil, expected(state, 'a path such as `key[0].other` or `["a key"]`', got)
+      return nil, M.expected(state, 'a path such as `key[0].other` or `["a key"]`', got)
     end
     path[#path + 1] = step
     pos = after --[[@as integer]]
@@ -434,9 +439,9 @@ end
 ---@param folds mermaid_text.json.Fold[] gets the one of the statement
 ---@return boolean read
 ---@return mermaid_text.Error|nil err
-local function read_statement(state, folds)
+function M.read_statement(state, folds)
   local text = state.text
-  local after_path = path_end(text, state.pos)
+  local after_path = M.path_end(text, state.pos)
   local class_end = after_path > state.pos and text:match("^:::[ \t]*[%w_%-]+()", after_path)
   if after_path > state.pos and text:find("^@{", after_path) then
     local path, err = read_path(state, after_path - 1)
@@ -447,24 +452,24 @@ local function read_statement(state, folds)
     local view = data:gsub(Text.NBSP, " "):match("^@{%s*[\"']?view[\"']?%s*:%s*[\"']?(%a+)[\"']?%s*,?%s*}$")
     if view ~= "collapsed" and view ~= "expanded" then
       local got = ("`%s`"):format(Text.clip(data, state.measure))
-      return false, expected(state, "`@{ view: collapsed }` or `@{ view: expanded }`", got)
+      return false, M.expected(state, "`@{ view: collapsed }` or `@{ view: expanded }`", got)
     end
     folds[#folds + 1] = { path = path, collapsed = view == "collapsed" }
     state.pos = state.pos + #data
-    return true, check_line_end(state, "the statement")
+    return true, M.check_line_end(state, "the statement")
   elseif class_end then
     state.pos = class_end
-    return true, check_line_end(state, "the statement")
+    return true, M.check_line_end(state, "the statement")
   end
   local word, after = text:match("^(%a+)()%f[^%w_%-]", state.pos)
   if word == "direction" then
     state.pos = skip_blanks(text, after)
     local direction = text:match("^%a+%f[^%w_%-]", state.pos)
     if not DIRECTIONS[direction] then
-      return false, expected(state, "`TB`, `TD`, `BT`, `LR` or `RL` after `direction`")
+      return false, M.expected(state, "`TB`, `TD`, `BT`, `LR` or `RL` after `direction`")
     end
     state.pos = state.pos + #direction
-    return true, check_line_end(state, "the statement")
+    return true, M.check_line_end(state, "the statement")
   elseif STYLING[word] then
     state.pos = text:find("\n", after, true) or #text + 1
     return true
@@ -472,12 +477,12 @@ local function read_statement(state, folds)
   return false
 end
 
----The value that `path` leads to. Of a key that is there twice it is the first, as in Mermaid.
+---The value that `path` leads to. Of a key that is there twice it is the first, and no path leads on from an alias, as in
+---Mermaid.
 ---@param root mermaid_text.json.Value
 ---@param path (string|integer)[]
 ---@return mermaid_text.json.Value|nil
 local function value_at(root, path)
-  ---@type mermaid_text.json.Value|nil
   local value = root
   for _, step in ipairs(path) do
     ---@type mermaid_text.json.Value|nil
@@ -493,12 +498,52 @@ local function value_at(root, path)
         end
       end
     end
-    if not below then
+    if not below or value.alias then
       return nil
     end
     value = below
   end
   return value
+end
+
+---Do what the statements `path@{ view: … }` say.
+---@param root mermaid_text.json.Value
+---@param folds mermaid_text.json.Fold[] in the order of the source
+function M.fold(root, folds)
+  for _, fold in ipairs(folds) do
+    local value = value_at(root, fold.path)
+    -- As in Mermaid, the document itself cannot be collapsed.
+    if value and value ~= root then
+      value.collapsed = fold.collapsed
+    end
+  end
+end
+
+---Read the line of the keyword.
+---@param lines string[] as lua/mermaid_text/source.lua gives them
+---@param keyword string
+---@param measure mermaid_text.Measure what cuts the text an error quotes
+---@return mermaid_text.json.State|nil state at the end of that line
+---@return mermaid_text.Error|nil err
+function M.open(lines, keyword, measure)
+  local lnum = 1
+  while lines[lnum] and Text.trim(lines[lnum]) == "" do
+    lnum = lnum + 1
+  end
+  local header = Text.trim(lines[lnum] or "")
+  local word = header:match("^[^%s;]*") --[[@as string]]
+  if not Source.is_keyword(word, { keyword }) then
+    return nil, errors.cannot_parse(header, measure, lnum)
+  end
+  -- Without the no-break spaces around the keyword.
+  local below = table.concat(lines, "\n", lnum + 1)
+  ---@type mermaid_text.json.State
+  local state = { text = Text.trim(header .. "\n" .. below), pos = #word + 1, lnum = lnum, measure = measure }
+  local err = M.check_line_end(state, "`" .. word .. "`")
+  if err then
+    return nil, err
+  end
+  return state
 end
 
 ---Read a JSON diagram.
@@ -507,21 +552,8 @@ end
 ---@return mermaid_text.json.Value|nil root
 ---@return mermaid_text.Error|nil err
 function M.parse(lines, measure)
-  local lnum = 1
-  while lines[lnum] and Text.trim(lines[lnum]) == "" do
-    lnum = lnum + 1
-  end
-  local header = Text.trim(lines[lnum] or "")
-  local word = header:match("^[^%s;]*") --[[@as string]]
-  if not Source.is_keyword(word, { "json" }) then
-    return nil, errors.cannot_parse(header, measure, lnum)
-  end
-  -- Without the no-break spaces around the keyword.
-  local below = table.concat(lines, "\n", lnum + 1)
-  ---@type mermaid_text.json.State
-  local state = { text = Text.trim(header .. "\n" .. below), pos = #word + 1, lnum = lnum, measure = measure }
-  local err = check_line_end(state, "`" .. word .. "`")
-  if err then
+  local state, err = M.open(lines, "json", measure)
+  if not state then
     return nil, err
   end
 
@@ -530,7 +562,7 @@ function M.parse(lines, measure)
   ---@type mermaid_text.json.Fold[]
   local folds = {}
   while true do
-    err = skip_to_statement(state)
+    err = M.skip_to_statement(state)
     if err then
       return nil, err
     end
@@ -538,28 +570,22 @@ function M.parse(lines, measure)
       break
     end
     local read
-    read, err = read_statement(state, folds)
+    read, err = M.read_statement(state, folds)
     if not read and not err then
       if root then
-        return nil, expected(state, "nothing more after the JSON value")
+        return nil, M.expected(state, "nothing more after the JSON value")
       end
       root, err = read_value(state, 0)
-      err = err or check_line_end(state, "the JSON value")
+      err = err or M.check_line_end(state, "the JSON value")
     end
     if err then
       return nil, err
     end
   end
   if not root then
-    return nil, expected(state, "a JSON value")
+    return nil, M.expected(state, "a JSON value")
   end
-  for _, fold in ipairs(folds) do
-    local value = value_at(root, fold.path)
-    -- As in Mermaid, the document itself cannot be collapsed.
-    if value and value ~= root then
-      value.collapsed = fold.collapsed
-    end
-  end
+  M.fold(root, folds)
   return root
 end
 

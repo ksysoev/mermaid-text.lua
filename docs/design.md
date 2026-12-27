@@ -46,6 +46,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
                                      gitgraph              gitgraph_layout
                                      ishikawa              ishikawa_layout
                                      packet                packet_layout
+                                     cynefin               cynefin_layout
                                      sequence              sequence_layout
                                      architecture          architecture_layout
                                      treeview              tree
@@ -53,6 +54,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
                                      timeline              timeline_layout
                                      journey               journey_layout
                                      json      json_tree   tree
+                                     yaml      json_tree   tree
                                      eventmodeling         eventmodeling_layout
                                      railroad              railroad_layout
                                      railroad_ebnf         railroad_layout
@@ -61,7 +63,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/packet.lua`, `types/timeline.lua`, `types/journey.lua`, `types/json.lua`, `types/eventmodeling.lua`, `types/railroad.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua`, `types/class.lua`, `types/requirement.lua`, `types/swimlane.lua`, `types/er.lua`, `types/agentflow.lua`, `types/c4.lua`, `types/usecase.lua`, `types/architecture.lua`, `types/block.lua`, `types/treeview.lua`, `types/mindmap.lua`, `types/kanban.lua`, `types/gitgraph.lua`, `types/ishikawa.lua`, `types/packet.lua`, `types/cynefin.lua`, `types/timeline.lua`, `types/journey.lua`, `types/json.lua`, `types/yaml.lua`, `types/eventmodeling.lua`, `types/railroad.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own). `flowchart.lua` reads swimlane diagrams too |
 | `state.lua` | new | Parser of state diagrams, to the model of a flowchart |
@@ -78,13 +80,16 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `kanban.lua` | new | Parser of kanban boards, to a model of its own: columns with their tasks |
 | `ishikawa.lua` | new | Parser of Ishikawa diagrams, to a model of its own: an effect and a tree of causes |
 | `packet.lua` | new | Parser of packet diagrams, to a model of its own: fields with their bits |
+| `cynefin.lua` | new | Parser of cynefin diagrams, to a model of its own: the items of the five domains, and transitions |
 | `metadata.lua` | new | Reads the metadata of a node (`@{ ... }`), for the parsers of agentflow diagrams and kanban boards |
 | `styling.lua` | new | Tells styling statements from names, for the parsers of treeView diagrams, kanban boards, Ishikawa diagrams, timelines, user journeys and railroad diagrams |
 | `gitgraph.lua` | new | Parser of git graphs, to a model of its own: branches, and commits with those they come from |
 | `timeline.lua` | new | Parser of timelines, to a model of its own: sections with their periods and events |
 | `journey.lua` | new | Parser of user journeys, to a model of its own: sections with their tasks |
 | `json.lua` | new | Parser of JSON diagrams, with a strict JSON reader, to a model of its own: a document, and what of it is collapsed |
-| `json_tree.lua` | new | A document as the entries of a tree, with long strings and deep values cut short |
+| `yaml.lua` | new | Parser of YAML diagrams, to the model of a JSON diagram, with that one's statements |
+| `yaml_reader.lua` | new | Reader of the subset of YAML that Mermaid draws |
+| `json_tree.lua` | new | A document, JSON or YAML, as the entries of a tree, with long strings and deep values cut short |
 | `eventmodeling.lua` | new | Parser of event modeling diagrams, to a model of its own: lanes, and frames with their data and those they come from |
 | `railroad_scanner.lua` | new | What the parsers of railroad diagrams share: white space, comments, the title, styling, and rules but for their expressions |
 | `railroad.lua` | new | Model of a railroad diagram, rules with a tree of expressions, and the parser of its intermediate form |
@@ -101,13 +106,14 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `gitgraph_layout.lua` | new | Layout of git graphs: a lane for each branch, a place along the lanes for each commit and each line across them |
 | `ishikawa_layout.lua` | new | Layout of Ishikawa diagrams: a spine, and bones above and below it with lists along them |
 | `packet_layout.lua` | new | Layout of packet diagrams: rows of 32 bits, each as many cells wide as fit in `opts.width` |
+| `cynefin_layout.lua` | new | Layout of cynefin diagrams: a grid as wide as `opts.width`, with an arrow for each transition that has room for its label, and a list of the others |
 | `timeline_layout.lua` | new | Layout of a timeline: a list down a line, with the texts wrapped to `opts.width` |
 | `journey_layout.lua` | new | Layout of a user journey: a table that fits in `opts.width`, with the names and the actors wrapped to it |
 | `eventmodeling_layout.lua` | new | Layout of event modeling diagrams: a grid of lanes and frames in bands that fit in `opts.width`, and the links between the frames |
 | `railroad_layout.lua` | new | Layout of railroad diagrams: a track for each rule, with branches below it, lines past an expression above it and lines back below it |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
 | `errors.lua` | new | Why a diagram is not drawn: the kinds and their messages |
-| `text.lua` | same | Labels: `<br>`, entity codes, trimming, type parameters, quoted texts with escapes, the marks of markdown strings, wrapping to a width |
+| `text.lua` | same | Labels: `<br>`, entity codes, trimming, type parameters, quoted texts with escapes, the marks of markdown strings, classes and icons after a statement, wrapping to a width |
 | `measure.lua` | new | Default character splitting and width |
 | `unicode.lua` | new, generated | The character ranges `measure.lua` reads |
 | `util.lua` | new | The few `vim.*` helpers the code uses |
@@ -240,7 +246,7 @@ After 0.1.0 the package learns the other diagram types of Mermaid, in this order
 
 1. State, class and ER diagrams (drawn).
 2. The rest of the graph family: requirement (drawn), C4 (drawn), use case (drawn), swimlanes (drawn), agentflow (drawn), architecture (drawn), block (drawn).
-3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), packet (drawn), timelines (drawn), user journeys (drawn), JSON (drawn), event modeling (drawn), railroad in EBNF (drawn), the others.
+3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), packet (drawn), cynefin (drawn), timelines (drawn), user journeys (drawn), JSON (drawn), YAML (drawn), event modeling (drawn), railroad in EBNF (drawn), the others.
 4. Charts. Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such as percent bars.
 
 The [support matrix](support.md) has every type, whether it is drawn, and the planned shape of its drawing.
@@ -267,10 +273,11 @@ Made on 2026-12-26.
    In an event modeling diagram, whose parser reads the comments, `%%` in the data is text, and so it is in the quotes of
    a railroad diagram.
    In an Ishikawa diagram, whose lines are all text, only a line that starts with `%%` is a comment.
-   In git graphs and packet diagrams only quotes hold text, `'` too, and any other `%%` starts a comment.
-   In a JSON diagram comments are around the document only, as JSON has none.
+   In git graphs, packet and cynefin diagrams only quotes hold text, `'` too, and any other `%%` starts a comment.
+   In a JSON diagram comments are around the document only, as JSON has none. In a YAML diagram they are before the document
+   only, as in it `%%` is text.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).
 10. **Width:** `opts.width` binds the scaled types only, those whose drawing has no size of its own: kanban boards, packet
-    diagrams, timelines, user journeys, event models, and the charts to come. The others are as wide as their diagram
-    needs, as a graph squeezed into a width is hard to read.
+    and cynefin diagrams, timelines, user journeys, event models, and the charts to come. The others are as wide as their
+    diagram needs, as a graph squeezed into a width is hard to read.

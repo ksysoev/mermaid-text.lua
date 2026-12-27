@@ -1,8 +1,8 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
 -- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
--- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua,
--- tests/test_packet.lua and tests/test_railroad.lua.
+-- tests/test_mindmap.lua, tests/test_gitgraph.lua, tests/test_ishikawa.lua, tests/test_packet.lua,
+-- tests/test_cynefin.lua and tests/test_railroad.lua.
 
 local MiniTest = require("mini.test")
 
@@ -40,9 +40,11 @@ local DEFAULTS = {
   gitgraph = { commits = 500, rows = 1000, columns = 700 },
   ishikawa = { nodes = 1000, rows = 1000, columns = 700 },
   packet = { fields = 500, rows = 1000, columns = 700 },
+  cynefin = { items = 200, transitions = 100, rows = 1000, columns = 700 },
   timeline = { periods = 200, events = 500, rows = 1000, columns = 700 },
   journey = { tasks = 500, rows = 1000, columns = 700 },
   json = { depth = 20, nodes = 500, text = 80, columns = 700 },
+  yaml = { depth = 20, nodes = 500, text = 80, columns = 700 },
   eventmodeling = { frames = 200, links = 400, rows = 1000, columns = 700 },
   railroad = { items = 1000, depth = 30, rows = 1000, columns = 700 },
 }
@@ -241,6 +243,10 @@ local CASES = {
   { "packet", "rows", 'packet\n0-95: "a"\n96: "b"', 12, "12 rows" },
   { "packet", "rows", '---\ntitle: T\n---\npacket\n0: "a"', 5, "5 rows" },
   { "packet", "columns", 'packet\n0-31: "a"', 65, "65 columns" },
+  { "cynefin", "items", 'cynefin\nclear "a" "b"\ncomplex "c"', 3, "3 items" },
+  { "cynefin", "transitions", "cynefin\nclear --> complex\nclear --> complex", 2, "2 transitions" },
+  { "cynefin", "rows", "cynefin\ntitle a\nclear --> complex", 12, "12 rows" },
+  { "cynefin", "columns", "cynefin", 80, "80 columns" },
   { "timeline", "periods", "timeline\na\nsection b\nc", 2, "2 periods" },
   { "timeline", "events", "timeline\na : b : c\nd : e", 3, "3 events" },
   { "timeline", "rows", "timeline\ntitle a\nb : c : d\ne", 5, "5 rows" },
@@ -251,6 +257,8 @@ local CASES = {
   { "journey", "columns", "journey\ntitle abcdefghijklmnopqrst\na: 1", 21, "21 columns" },
   { "json", "nodes", "json\n[1, [2]]", 3, "3 nodes" },
   { "json", "columns", 'json\n{"a": 12}', 7, "7 columns" },
+  { "yaml", "nodes", "yaml\n- 1\n- [2]", 3, "3 nodes" },
+  { "yaml", "columns", "yaml\na: 12", 7, "7 columns" },
   { "eventmodeling", "frames", "eventmodeling tf 1 ui A tf 2 ui B", 2, "2 frames" },
   { "eventmodeling", "links", "eventmodeling tf 1 ui A tf 2 cmd B tf 3 evt C ->> 1 ->> 2", 3, "3 links" },
   { "eventmodeling", "rows", "eventmodeling title T\ntf 1 ui A { b }", 7, "7 rows" },

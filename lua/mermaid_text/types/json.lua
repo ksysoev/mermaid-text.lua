@@ -1,13 +1,10 @@
 ---@brief The diagram type `json`: its keyword, its limits, and how it is drawn: the parser (lua/mermaid_text/json.lua),
---- the entries of the tree (lua/mermaid_text/json_tree.lua), which checks their number, and the layout
---- (lua/mermaid_text/tree.lua), which checks the width.
+--- and the tree of its value (lua/mermaid_text/json_tree.lua), which checks the size.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
-
-local errors = require("mermaid_text.errors")
 
 ---The largest document that is drawn whole. What is over `depth` or `text` is cut short, not an error.
 ---@type table<string, integer>
@@ -31,23 +28,12 @@ local function draw(source, measure, limits)
   if not root then
     return nil, err
   end
-  local title_width = source.title and measure.width(source.title) or 0
-  if title_width > limits.columns then
-    return nil, errors.too_large(("too large to draw (%d columns)"):format(title_width))
-  end
-  local entries, size_err = require("mermaid_text.json_tree").entries(root, {
+  return require("mermaid_text.json_tree").draw(root, source.title, measure, {
     depth = limits.depth,
     nodes = limits.nodes,
     text = limits.text,
-  }, measure)
-  if not entries then
-    return nil, size_err
-  end
-  local canvas, draw_err = require("mermaid_text.tree").draw(entries, measure, limits.columns)
-  if canvas and source.title then
-    canvas:title(source.title)
-  end
-  return canvas, draw_err
+    columns = limits.columns,
+  })
 end
 
 ---@type mermaid_text.Type

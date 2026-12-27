@@ -15,8 +15,8 @@ flowchart LR
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
 Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
-architecture, block, treeView, Ishikawa (fishbone) and packet diagrams, mindmaps, kanban boards, git graphs, timelines,
-user journeys, JSON documents, event models and railroad diagrams of grammars are drawn today. The
+architecture, block, treeView, Ishikawa (fishbone), packet and cynefin diagrams, mindmaps, kanban boards, git graphs,
+timelines, user journeys, JSON and YAML documents, event models and railroad diagrams of grammars are drawn today. The
 [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
@@ -125,6 +125,8 @@ are:
 - `kanban`: the columns share the width equally. The cells that are left over stay unused.
 - `packet`: every bit takes the same number of cells, the most that 32 of them fit with. The cells that are left over stay
   unused. Labels are cut to their fields.
+- `cynefin`: the framework takes the whole width. The labels of its transitions get a part of it; one that does not fit
+  there is in a list below.
 - `timeline`: the names of the periods get up to half of the width, or more when the events leave it, and the events the
   rest. With short texts the drawing is narrower.
 - `journey`: the names of the tasks and the actors wrap when they do not fit beside each other. With short texts the
@@ -135,9 +137,9 @@ are:
 Every other type is as wide as its diagram needs and ignores the option.
 
 A scaled type cannot be drawn in any width: a kanban board needs 11 cells for each column, less one, a packet diagram 33,
-a timeline 15, and a user journey 23, or a few more when a score has a fraction. The last two need less when their texts
-are short. An event model needs up to 28, by the names of its lanes. Below that the error is of the kind `"too_large"`,
-and its message has the width that is needed.
+a cynefin diagram 36, a timeline 15, and a user journey 23, or a few more when a score has a fraction. The last two need
+less when their texts are short. An event model needs up to 28, by the names of its lanes. Below that the error is of the
+kind `"too_large"`, and its message has the width that is needed.
 
 ### The diagram
 
@@ -259,6 +261,10 @@ nil	too_large: too large to draw (more than 100 edges)
 | `packet` | `fields` | 500 | fields |
 | `packet` | `rows` | 1000 | rows of the drawing; each row of 32 bits takes four, or two when no field starts in it |
 | `packet` | `columns` | 700 | columns of the drawing |
+| `cynefin` | `items` | 200 | items of all domains |
+| `cynefin` | `transitions` | 100 | transitions, those in the list too |
+| `cynefin` | `rows` | 1000 | rows of the drawing |
+| `cynefin` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
 | `timeline` | `periods` | 200 | time periods |
 | `timeline` | `events` | 500 | events of all periods |
 | `timeline` | `rows` | 1000 | rows of the drawing |
@@ -270,6 +276,10 @@ nil	too_large: too large to draw (more than 100 edges)
 | `json` | `nodes` | 500 | keys and items that are drawn, each a row |
 | `json` | `text` | 80 | cells of a string or a key; a longer one is cut with `…`, not an error |
 | `json` | `columns` | 700 | columns of the drawing; each level of the tree takes four |
+| `yaml` | `depth` | 20 | levels of mappings and sequences whose entries are drawn; those below are drawn as `{…}` or `[…]`, not an error |
+| `yaml` | `nodes` | 500 | keys and items that are drawn, each a row, those of an alias included |
+| `yaml` | `text` | 80 | cells of a string or a key; a longer one is cut with `…`, not an error |
+| `yaml` | `columns` | 700 | columns of the drawing; each level of the tree takes four |
 | `eventmodeling` | `frames` | 200 | frames |
 | `eventmodeling` | `links` | 400 | arrows between frames, those of Mermaid's inference included |
 | `eventmodeling` | `rows` | 1000 | rows of the drawing |

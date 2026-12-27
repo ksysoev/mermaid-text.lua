@@ -45,7 +45,7 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type is fitted to, 80 by default. Kanban boards,
-  packet diagrams, timelines, user journeys and event models are such types; the others ignore it.
+  packet and cynefin diagrams, timelines, user journeys and event models are such types; the others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
@@ -55,6 +55,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws packet diagrams (`packet`): rows of 32 bits, split into fields with the numbers of their bits above, where every
   bit is equally wide and the rows fit in `opts.width`. The limits are `fields`, `rows` and `columns` in
   `opts.limits.packet`. The [support matrix](docs/support.md#packet) says what is ignored.
+- Draws cynefin diagrams (`cynefin`): the framework's grid of four frames with confusion between them, the items as lists,
+  and the transitions as arrows between the frames, or in a list below where there is no room for one. The drawing is as
+  wide as `opts.width`. The limits are `items`, `transitions`, `rows` and `columns` in `opts.limits.cynefin`. The
+  [support matrix](docs/support.md#cynefin) says what is not drawn.
 - Draws timelines (`timeline`): a list down a line, with a point for each time period, its events beside it, and the names
   of the sections above their periods. The [support matrix](docs/support.md#timelines) says what is not drawn. The limits
   are `periods`, `events`, `rows` and `columns` in `opts.limits.timeline`.
@@ -65,6 +69,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   mistake in it is a `syntax` error with its line. The limits are `depth`, `nodes`, `text` and `columns` in
   `opts.limits.json`; the first and the third shorten the drawing instead of giving an error. The
   [support matrix](docs/support.md#json) says what is ignored.
+- Draws YAML diagrams (`yaml`): the same tree as for JSON, of the subset of YAML that Mermaid reads, with anchors, aliases
+  and block scalars. Tags, complex keys and several documents are `unsupported`. The limits are `depth`, `nodes`, `text`
+  and `columns` in `opts.limits.yaml`. The [support matrix](docs/support.md#yaml) says how each is read.
 - Draws event modeling diagrams (`eventmodeling`): a grid with a column for each frame and a lane for each kind and
   namespace, the data of the frames, and arrows between them. What does not fit in `opts.width` goes on in another band
   below. The limits are `frames`, `links`, `rows` and `columns` in `opts.limits.eventmodeling`. The
