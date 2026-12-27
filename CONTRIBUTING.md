@@ -56,6 +56,8 @@ returns a table (`mermaid_text.Type`):
 diagram, the one with the keyword included, and an index in it is the line number of an error. Front matter,
 `%%{...}%%` directives, `%%` comments, `accTitle` and `accDescr` are blank there: a parser has no code for them.
 A statement around a directive of several lines is one line, the last of them.
+A type whose texts may go on over several lines leaves the lines of `source.left_out` out of them, by their numbers: they
+are blank in `source.lines`, but were none in the text.
 `source.title` is the title of the front matter, or nil. A type that shows it calls `canvas:title(source.title)` last,
 which puts it above the drawing. A title of several lines, such as one that `Text.wrap()` gave, goes to it as a list in
 one call, never line by line: each call moves all that is drawn. The title counts in a limit on rows or columns.

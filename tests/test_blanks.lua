@@ -180,6 +180,7 @@ local LISTED = {
   },
   state = {
     sources = {
+      "stateDiagram-v2\n·note·right·of·A·\n·one·\n·\n·%% x\n·two·\n·end·note·",
       '·stateDiagram-v2·\n·direction·LR·\n·[*]·-->·A·\n·A·-->·B·:·go·\n·B·-->·[*]·\n·state·"The c"·as·C·\n·C·:·more·',
       "stateDiagram\n·state·A·{·\n·[*]·-->·B·\n·--·\n·[*]·-->·C·\n·}·\n·state·D·<<choice>>·\n·A·-->·D·\n·state·E·<<·fork·>>\n"
         .. "·D·-->·E·\n·state·F\n·{·\nG\n·}",
@@ -229,6 +230,7 @@ local LISTED = {
   },
   mindmap = {
     sources = {
+      "mindmap\n·r[one\n·\n·%% note\ntwo]·\n··a",
       "·mindmap·\n··root((r))·\n···a·\n····b[x]·\n···c(y)·::icon(z)·\n···d·\n···:::k·\n·%%·a comment",
       'mindmap·root\n··[a]·\n···{{b}}·\n···id["c"·]·:::x\n··)d(·\n··classDef·x·fill:#f00\n··e',
     },
@@ -236,6 +238,7 @@ local LISTED = {
   },
   kanban = {
     sources = {
+      'kanban\n·c["one\n·\n·%% x\ntwo"]·\n··d[y]·',
       "·kanban·\n·todo[To do]·\n··a[A]·\n··b·\n··c[C]@{ assigned : 'x' , priority: 'High' , ticket: T-1 }·\n·done·\n··d·:::x·",
       "kanban·one·\n··a[A]·:::x·\n··b[B]@{\n    priority: 'Low' \n    ticket: \"T\" # x\n  }·:::x·\n·two·\n··c·%%·a comment\n"
         .. "·two·\n··d·::icon(x)·\n·classDef·x·fill:#f00\n·style·a·fill:#f00\n·%%·a comment",

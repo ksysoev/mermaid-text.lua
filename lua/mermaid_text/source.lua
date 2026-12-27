@@ -8,7 +8,8 @@
 ---
 --- What is taken out leaves a blank, so a line keeps its number for the errors. As in Mermaid, the line breaks of a
 --- directive go with it, before anything else is read: what is around one of several lines is one statement, on the last
---- of them. It also finds the word a diagram starts with, which tells its type.
+--- of them. In a text over several lines a blank line would be drawn, so the blanks that were none in it are listed too.
+--- It also finds the word a diagram starts with, which tells its type.
 ---
 --- White space before that word is all of lua/mermaid_text/blanks.lua in every type, and after it in the types of
 --- `BLANK_WORDS`. The others have no-break spaces and U+3000 at most (lua/mermaid_text/text.lua). A byte order mark that
@@ -57,6 +58,9 @@ local M = {}
 ---@class mermaid_text.Source
 ---@field lines string[] its lines, as many as were given; what every type skips is blank
 ---@field raw string[] its lines as they were given, without a byte order mark at their start
+---@field left_out table<integer, boolean> those of its blank lines that are no part of the text they are in, by their
+---number: all but one of the lines that a directive goes on over, and in a mindmap's node or a note of a state diagram a
+---comment, with the blank lines right above it
 ---@field title? string the `title` of its front matter, on one line
 ---@field word string the word it starts with, as it is written
 ---@field lnum integer the line of that word
@@ -213,6 +217,7 @@ local TAGGED_PLACES = { "fields", "domains", "slices", "points", "tiles" }
 ---@field root? integer the characters of white space before the root of a mindmap, when it is read
 ---@field inside table<integer, boolean> the lines that start in a text, of which a blank line above them would be part;
 ---false for those in metadata
+---@field comments table<integer, boolean> the lines in a mindmap's node or a note of a state diagram that were comments
 
 -- The characters `find_skipped()` stops at.
 local STOPS = '["%%;#|%[%({%-=]'
@@ -1193,10 +1198,11 @@ end
 ---@param pos integer
 ---@param texts mermaid_text.source.Texts
 ---@param inside table<integer, boolean> see mermaid_text.source.Quotes, changed in place
+---@param comments table<integer, boolean> see mermaid_text.source.Quotes, changed in place
 ---@return string[]|nil lines what is kept of each line it is on, with what ends it; nil when it does not end
 ---@return integer|nil after the position after its end, on the last of these lines
 ---@return boolean|nil unclosed whether nothing closes it, which is an error to the parser
-local function read_open_text(raw, lnum, pos, texts, inside)
+local function read_open_text(raw, lnum, pos, texts, inside, comments)
   local lines = {}
   ---@type mermaid_text.source.TextState
   local state = "start"
@@ -1214,6 +1220,7 @@ local function read_open_text(raw, lnum, pos, texts, inside)
     end
     if texts == "shape" and at_start and line:find("^%%%%", first) and not (closer and first == directive) then
       line, pos, directive, closer = "", 1, nil, nil
+      comments[lnum] = true
     end
     if #lines > 0 and #pieces == 0 then
       inside[lnum] = state == "quoted" or state == "markdown" or (texts == "shape" and Blanks.skip(line, 1) <= #line)
@@ -1382,6 +1389,14 @@ local function with_quoted_attributes(raw, place, texts)
   return util.split(Text.quote_attributes(table.concat(raw, "\n")), "\n")
 end
 
+---Whether a directive that nothing closes is text that the parser of the type knows, not a comment.
+---@param place mermaid_text.source.Place
+---@param kept string what is kept of what is before it on its line
+---@return boolean
+local function keeps_unclosed(place, kept)
+  return place == "cards" or (place == "usecases" and kept ~= "")
+end
+
 ---Read line `lnum` of `raw` into `lines`, and the lines below it that a directive or a block that starts
 ---on it goes on over.
 ---@param raw string[] before the first word of the diagram, plain spaces take the place of the blanks after a directive
@@ -1463,7 +1478,8 @@ local function read_line(raw, lines, lnum, place, quotes)
       while what == "text" do
         ---@cast first integer
         ---@cast texts mermaid_text.source.Texts
-        local text, stop, unclosed = read_open_text(raw, lnum, #raw[lnum] - #rest + first, texts, quotes.inside)
+        local text, stop, unclosed =
+          read_open_text(raw, lnum, #raw[lnum] - #rest + first, texts, quotes.inside, quotes.comments)
         if text then
           text[1] = kept .. rest:sub(1, first - 1) .. text[1]
           for index = 1, #text - 1 do
@@ -1502,9 +1518,11 @@ local function read_line(raw, lines, lnum, place, quotes)
       end
     end
     if not closer then
-      -- Also a directive that nothing closes: it is a comment, or text that the parser of the type knows.
-      local whole = place == "cards" or (place == "usecases" and kept ~= "")
-      lines[lnum] = whole and before .. rest or kept
+      -- Also a directive that nothing closes.
+      lines[lnum] = keeps_unclosed(place, kept) and before .. rest or kept
+      if place == "note" and kept == "" then
+        quotes.comments[lnum] = true
+      end
       return lnum
     end
     if place == "header" and not begun and kept ~= "" then
@@ -1619,6 +1637,7 @@ end
 ---@param blanks boolean whether the type has all the white space of lua/mermaid_text/blanks.lua
 ---@return string[] placed
 ---@return integer[] numbers the new number of each line
+---@return table<integer, boolean> added the numbers of the blank lines
 local function place_lines(lines, spans, inside, blanks)
   -- How many blank lines are above and below each line, and the line on which the text starts that a line is in.
   local above, below = {}, {}
@@ -1630,18 +1649,37 @@ local function place_lines(lines, spans, inside, blanks)
     above[index] = 0
     above[start] = above[start] + span.count - 1 - below[index]
   end
-  local placed, numbers = {}, {}
+  local placed, numbers, added = {}, {}, {}
   for index, line in ipairs(lines) do
     for _ = 1, above[index] do
       placed[#placed + 1] = ""
+      added[#placed] = true
     end
     placed[#placed + 1] = spans[index].ends and inside[index + 1] == nil and trim_end(line, blanks) or line
     numbers[index] = #placed
     for _ = 1, below[index] do
       placed[#placed + 1] = ""
+      added[#placed] = true
     end
   end
-  return placed, numbers
+  return placed, numbers, added
+end
+
+---The lines of a text of a mindmap, a kanban board or a state diagram that are no part of it: comments, with the blank lines right above each as in Mermaid, and `added`.
+---@param lines string[]
+---@param comments table<integer, boolean> the numbers of those that are, or were, comments
+---@param added? table<integer, boolean> see place_lines()
+---@return table<integer, boolean> left_out by their numbers
+function M.left_out(lines, comments, added)
+  local left_out = {}
+  local below = false
+  for lnum = #lines, 1, -1 do
+    below = comments[lnum] or (below and Blanks.skip(lines[lnum], 1) > #lines[lnum])
+    if below or (added and added[lnum]) then
+      left_out[lnum] = true
+    end
+  end
+  return left_out
 end
 
 ---What closes the text that is open at the end of `line` of a kanban board, if any: quotes or a bracket.
@@ -1690,6 +1728,7 @@ end
 ---@field title? string
 ---@field from integer the first line below the front matter
 ---@field inside table<integer, boolean> see mermaid_text.source.Quotes
+---@field comments table<integer, boolean> see mermaid_text.source.Quotes
 
 ---Read the lines of a diagram.
 ---@param raw string[] before the first word, plain spaces take the place of its blanks
@@ -1713,7 +1752,7 @@ local function read_lines(raw, from, head, number, wide, measure)
   ---@type mermaid_text.source.Place
   local place = "header"
   ---@type mermaid_text.source.Quotes
-  local quotes = { wide = wide, blanks = false, allowed = false, inside = {} }
+  local quotes = { wide = wide, blanks = false, allowed = false, inside = {}, comments = {} }
   local lnum = from
   while lnum <= #raw and not (head and word) do
     ---@type integer|nil
@@ -1781,7 +1820,15 @@ local function read_lines(raw, from, head, number, wide, measure)
     end
     lnum = last + 1
   end
-  return { lines = lines, word = word, lnum = word_lnum, title = title, from = from, inside = quotes.inside }
+  return {
+    lines = lines,
+    word = word,
+    lnum = word_lnum,
+    title = title,
+    from = from,
+    inside = quotes.inside,
+    comments = quotes.comments,
+  }
 end
 
 ---The lines of a diagram of `word`, with plain spaces for the blanks in their line breaks where the type has them. As one
@@ -1837,8 +1884,14 @@ function M.read(text, measure)
     if not reading then
       return nil, err
     end
-    local lines = with_plain_breaks(reading.lines, head.word, wide)
-    return { lines = lines, raw = given, title = head.title, word = head.word, lnum = head.lnum }
+    return {
+      lines = with_plain_breaks(reading.lines, head.word, wide),
+      raw = given,
+      left_out = M.left_out(reading.lines, reading.comments),
+      title = head.title,
+      word = head.word,
+      lnum = head.lnum,
+    }
   end
   local ends, last = {}, 0
   for index, span in ipairs(spans) do
@@ -1854,9 +1907,19 @@ function M.read(text, measure)
   elseif not reading.word then
     return nil, errors.syntax("the diagram is empty")
   end
-  local lines, numbers = place_lines(reading.lines, spans, reading.inside, blanks)
-  lines = with_plain_breaks(lines, reading.word, wide)
-  return { lines = lines, raw = given, title = head.title, word = reading.word, lnum = numbers[reading.lnum] }
+  local lines, numbers, added = place_lines(reading.lines, spans, reading.inside, blanks)
+  local comments = {}
+  for index in pairs(reading.comments) do
+    comments[numbers[index]] = true
+  end
+  return {
+    lines = with_plain_breaks(lines, reading.word, wide),
+    raw = given,
+    left_out = M.left_out(lines, comments, added),
+    title = head.title,
+    word = reading.word,
+    lnum = numbers[reading.lnum],
+  }
 end
 
 return M
