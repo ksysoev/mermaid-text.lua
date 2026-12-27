@@ -119,14 +119,15 @@ local SHAPE_GLYPHS = {
 }
 
 ---Whether every glyph a canvas draws lines, corners and arrowheads with takes one screen cell.
----They take two with 'ambiwidth' set to "double", and may with |setcellwidths()|: a drawing made
----of them would be torn apart.
+---In Neovim they take two with 'ambiwidth' set to "double", and may with |setcellwidths()|: a
+---drawing made of them would be torn apart.
+---@param measure mermaid_text.Measure
 ---@return boolean
-function M.single_width()
+function M.single_width(measure)
   local sets = { LINE_GLYPHS, THICK_GLYPHS, DOTTED_GLYPHS, ARROW_GLYPHS, OPEN_GLYPHS, HEAD_GLYPHS, SHAPE_GLYPHS }
   for _, glyphs in ipairs(sets) do
     for _, glyph in pairs(glyphs) do
-      if vim.api.nvim_strwidth(glyph) ~= 1 then
+      if measure.width(glyph) ~= 1 then
         return false
       end
     end
@@ -148,13 +149,15 @@ end
 ---@field private rows table<integer, table<integer, mermaid_text.canvas.Cell>> by y, then x
 ---@field private ends table<integer, integer> by y: the x of the row's last cell
 ---@field private last_row integer the y of the last row with a cell, -1 when there is none
+---@field private measure mermaid_text.Measure
 local Canvas = {}
 Canvas.__index = Canvas
 
 ---An empty canvas.
+---@param measure mermaid_text.Measure what splits the text written on it into cells
 ---@return mermaid_text.Canvas
-function M.new()
-  return setmetatable({ rows = {}, ends = {}, last_row = -1 }, Canvas)
+function M.new(measure)
+  return setmetatable({ rows = {}, ends = {}, last_row = -1, measure = measure }, Canvas)
 end
 
 ---The cell at `x`, `y`, created when it is missing. A cell that exists keeps its kind: a line
@@ -340,8 +343,8 @@ end
 ---@param text string one line
 ---@param kind mermaid_text.canvas.Kind
 function Canvas:text(x, y, text, kind)
-  for _, char in ipairs(vim.fn.split(text, [[\zs]])) do
-    local width = vim.api.nvim_strwidth(char)
+  for _, char in ipairs(self.measure.chars(text)) do
+    local width = self.measure.width(char)
     if width > 0 then
       local cell = self:cell(x, y, kind)
       cell.kind, cell.glyph = kind, char

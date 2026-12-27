@@ -115,6 +115,7 @@ M.KEYWORD = "sequenceDiagram"
 ---@field numbering boolean whether messages show their number
 ---@field lnum integer the line being read
 ---@field statement string the statement being read
+---@field measure mermaid_text.Measure what cuts the text an error quotes
 
 ---Reads the rest of a statement, after its keyword, into the state.
 ---@alias mermaid_text.sequence.Handler fun(state: mermaid_text.sequence.State, rest: string): boolean|nil, string|nil
@@ -177,7 +178,7 @@ end
 ---@return nil
 ---@return string
 local function cannot_parse(state)
-  return fail(state, ('cannot parse "%s"'):format(clip(state.statement)))
+  return fail(state, ('cannot parse "%s"'):format(clip(state.statement, state.measure)))
 end
 
 local NBSP = Text.NBSP
@@ -317,7 +318,7 @@ end
 local function deactivate(state, id)
   local active = state.active[id] or 0
   if active == 0 then
-    return fail(state, ('"%s" is not active'):format(clip(id)))
+    return fail(state, ('"%s" is not active'):format(clip(id, state.measure)))
   end
   state.active[id] = active - 1
   return true
@@ -634,7 +635,7 @@ local function read_header(state)
     return unsupported(state, "front matter is")
   end
   if word ~= M.KEYWORD then
-    return nil, ('"%s" is not supported'):format(clip(word))
+    return nil, ('"%s" is not supported'):format(clip(word, state.measure))
   end
   if state.statement ~= M.KEYWORD then
     return cannot_parse(state)
@@ -642,8 +643,9 @@ local function read_header(state)
   return true
 end
 
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.sequence.State
-local function new_state()
+local function new_state(measure)
   ---@type mermaid_text.Sequence
   local sequence = { participants = {}, items = {}, counts = { items = 0, activations = 0, blocks = 0, depth = 0 } }
   return {
@@ -657,15 +659,17 @@ local function new_state()
     numbering = false,
     lnum = 0,
     statement = "",
+    measure = measure,
   }
 end
 
 ---Parse a sequence diagram.
 ---@param lines string[] the lines of the diagram, without the fences of its code block
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.Sequence|nil sequence
 ---@return string|nil err a short reason, with the line it is about when there is one
-function M.parse(lines)
-  local state = new_state()
+function M.parse(lines, measure)
+  local state = new_state(measure)
   local header = false
   for lnum, line in ipairs(lines) do
     local text = trim(line)

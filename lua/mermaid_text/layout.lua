@@ -214,9 +214,10 @@ end
 
 ---The clusters of the subgraphs of `graph`, in the graph's order, and the cluster of each subgraph.
 ---@param graph mermaid_text.Graph
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.layout.Cluster[]
 ---@return table<mermaid_text.Subgraph, mermaid_text.layout.Cluster>
-local function make_clusters(graph)
+local function make_clusters(graph, measure)
   ---@type mermaid_text.layout.Cluster[]
   local clusters = {}
   ---@type table<mermaid_text.Subgraph, mermaid_text.layout.Cluster>
@@ -230,7 +231,7 @@ local function make_clusters(graph)
       children = {},
       depth = 1,
       title = title,
-      title_width = vim.api.nvim_strwidth(title),
+      title_width = measure.width(title),
       first = math.huge,
       last = -math.huge,
       lefts = {},
@@ -1113,14 +1114,15 @@ end
 ---passing through its middle.
 ---@param vertices mermaid_text.layout.Vertex[]
 ---@param metrics mermaid_text.layout.Metrics
-local function size_vertices(vertices, metrics)
+---@param measure mermaid_text.Measure
+local function size_vertices(vertices, metrics, measure)
   for _, vertex in ipairs(vertices) do
     local count = math.max(#vertex.up, #vertex.down)
     if vertex.node then
       local shape = SHAPES[vertex.node.shape] or SHAPES.rect
       local width = 0
       for _, line in ipairs(vertex.node.label) do
-        width = math.max(width, vim.api.nvim_strwidth(line))
+        width = math.max(width, measure.width(line))
       end
       width = width + 4 + shape.width
       local height = #vertex.node.label + 2 + shape.height
@@ -1139,7 +1141,7 @@ local function size_vertices(vertices, metrics)
     elseif vertex.label then
       local width = 0
       for _, line in ipairs(vertex.label) do
-        width = math.max(width, vim.api.nvim_strwidth(line))
+        width = math.max(width, measure.width(line))
       end
       vertex.csize = metrics.horizontal and #vertex.label or width + 2
       vertex.msize = metrics.horizontal and width + 2 or #vertex.label
@@ -2080,6 +2082,7 @@ end
 ---@field canvas mermaid_text.Canvas
 ---@field direction mermaid_text.Direction
 ---@field extent integer the length of the diagram along the main axis
+---@field measure mermaid_text.Measure
 local Pen = {}
 Pen.__index = Pen
 
@@ -2147,7 +2150,7 @@ function Pen:box(vertex)
   local label = vertex.node.label
   local top = inner_y + math.floor((inner_height - #label) / 2)
   for index, line in ipairs(label) do
-    local left = inner_x + math.floor((inner_width - vim.api.nvim_strwidth(line)) / 2)
+    local left = inner_x + math.floor((inner_width - self.measure.width(line)) / 2)
     self.canvas:text(left, top + index - 1, line, "text")
   end
   return { id = vertex.node.id, x = x, y = y, width = width, height = height }
@@ -2172,7 +2175,7 @@ function Pen:label(vertex)
     if horizontal and row == line_row then
       self.canvas:text(x, row, (" "):rep(width), "text")
     end
-    local left = x + 1 + math.floor((width - 2 - vim.api.nvim_strwidth(line)) / 2)
+    local left = x + 1 + math.floor((width - 2 - self.measure.width(line)) / 2)
     self.canvas:text(left, row, line, "text")
   end
 end
@@ -2309,12 +2312,13 @@ end
 
 ---Draw `graph` as a text diagram.
 ---@param graph mermaid_text.Graph with at least one node
+---@param measure mermaid_text.Measure
 ---@return mermaid_text.Canvas|nil canvas nil when the graph cannot be laid out
 ---@return mermaid_text.layout.Box[]|string boxes the boxes drawn, in the order of the graph's nodes; the reason when there is no canvas
 ---@return mermaid_text.layout.Frame[]|nil frames the frames of the subgraphs, in the order of the graph's subgraphs
-function M.draw(graph)
+function M.draw(graph, measure)
   local metrics = (graph.direction == "LR" or graph.direction == "RL") and HORIZONTAL or VERTICAL
-  local clusters, by_subgraph = make_clusters(graph)
+  local clusters, by_subgraph = make_clusters(graph, measure)
   local vertices, edges = orient(graph, by_subgraph)
   assign_ranks(vertices, edges)
   span_clusters(vertices)
@@ -2326,7 +2330,7 @@ function M.draw(graph)
   local ranks = rank_lists(vertices)
   order_ranks(ranks, segments, clusters)
   local nets = build_nets(ranks, segments)
-  size_vertices(vertices, metrics)
+  size_vertices(vertices, metrics, measure)
   place_cross(ranks, metrics)
   if #clusters > 0 then
     find_crossers(ranks, clusters, graph.direction)
@@ -2340,7 +2344,8 @@ function M.draw(graph)
   local gaps, extent = place_main(ranks, nets, metrics, clusters, graph.direction)
 
   ---@type mermaid_text.layout.Pen
-  local pen = setmetatable({ canvas = Canvas.new(), direction = graph.direction, extent = extent }, Pen)
+  local pen =
+    setmetatable({ canvas = Canvas.new(measure), measure = measure, direction = graph.direction, extent = extent }, Pen)
   -- The frames first, the outer ones before the ones nested in them: the lines pass over them.
   ---@type mermaid_text.layout.Frame[]
   local frames = {}

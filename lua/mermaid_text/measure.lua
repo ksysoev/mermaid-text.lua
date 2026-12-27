@@ -18,6 +18,11 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+---How text is measured: the module's own `chars()` and `width()`, or the ones a host gives `render()`.
+---@class mermaid_text.Measure
+---@field chars fun(text: string): string[] the characters of a text as the screen shows them; joined, they are the text
+---@field width fun(text: string): integer the cells a text takes
+
 local M = {}
 
 local ZWJ = 0x200D

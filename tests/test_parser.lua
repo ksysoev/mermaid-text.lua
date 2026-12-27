@@ -5,6 +5,7 @@
 local MiniTest = require("mini.test")
 
 local flowchart = require("mermaid_text.flowchart")
+local neovim = require("tests.neovim_measure")
 local Graph = require("mermaid_text.graph")
 
 local eq = MiniTest.expect.equality
@@ -40,7 +41,7 @@ end
 -- `-->` link, and, when there are subgraphs, a subgraph as "id=title: members", with "<parent"
 -- after the id of a nested one ("inner<outer=Inner: b c").
 local function parse(source)
-  local graph, err = flowchart.parse(vim.split(source, "\n", { plain = true }))
+  local graph, err = flowchart.parse(vim.split(source, "\n", { plain = true }), neovim)
   if not graph then
     return { err = err }
   end
@@ -375,14 +376,14 @@ T["edges"]["stop the parse at an edge past the limit"] = function()
   end
   local lines = { "graph TD", table.concat(froms, " & ") .. " --> " .. table.concat(tos, " & ") }
   local start = vim.uv.hrtime()
-  eq({ flowchart.parse(lines, 100) }, { nil, "too large to draw (more than 100 edges)" })
+  eq({ flowchart.parse(lines, neovim, 100) }, { nil, "too large to draw (more than 100 edges)" })
   -- A million pairs would take a second.
   eq((vim.uv.hrtime() - start) / 1e6 < 100, true)
   local chain = { "graph TD", "a --> b & c & d" }
-  eq(#assert(flowchart.parse(chain, 3)).edges, 3)
-  eq({ flowchart.parse(chain, 2) }, { nil, "too large to draw (more than 2 edges)" })
+  eq(#assert(flowchart.parse(chain, neovim, 3)).edges, 3)
+  eq({ flowchart.parse(chain, neovim, 2) }, { nil, "too large to draw (more than 2 edges)" })
   -- A node named twice in a group is linked once.
-  eq(#assert(flowchart.parse({ "graph TD", "a & a & a --> b & b" }, 1)).edges, 1)
+  eq(#assert(flowchart.parse({ "graph TD", "a & a & a --> b & b" }, neovim, 1)).edges, 1)
 end
 
 T["styles"] = MiniTest.new_set()

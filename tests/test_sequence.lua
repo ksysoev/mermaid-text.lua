@@ -8,11 +8,17 @@ local MiniTest = require("mini.test")
 
 local layout = require("mermaid_text.sequence_layout")
 local mermaid = require("mermaid_text")
+local neovim = require("tests.neovim_measure")
 local sequence = require("mermaid_text.sequence")
 
 local eq = MiniTest.expect.equality
 
 local T = MiniTest.new_set()
+
+-- render() with Neovim's measure.
+local function render(source)
+  return mermaid.render(source, { measure = neovim })
+end
 
 -- The lines of `source`, a string or a list of lines.
 local function lines_of(source)
@@ -22,13 +28,13 @@ end
 -- Parse the statements `body` of a sequence diagram, a string or a list of lines: the model.
 local function parse(body)
   local lines = { "sequenceDiagram" }
-  return assert(sequence.parse(vim.list_extend(lines, lines_of(body))))
+  return assert(sequence.parse(vim.list_extend(lines, lines_of(body)), neovim))
 end
 
 -- The reason the statements `body` of a sequence diagram are not parsed. They start on line 2.
 local function err_of(body)
   local lines = { "sequenceDiagram" }
-  local parsed, err = sequence.parse(vim.list_extend(lines, lines_of(body)))
+  local parsed, err = sequence.parse(vim.list_extend(lines, lines_of(body)), neovim)
   eq(parsed, nil)
   return err
 end
@@ -56,8 +62,8 @@ end
 
 -- Parse and draw `source`, a whole diagram: the rows of the drawing.
 local function draw(source)
-  local model = assert(sequence.parse(lines_of(source)))
-  return assert(layout.draw(model)):lines()
+  local model = assert(sequence.parse(lines_of(source), neovim))
+  return assert(layout.draw(model, neovim)):lines()
 end
 
 local function expect_drawing(source, expected)
@@ -67,39 +73,43 @@ end
 T["header"] = MiniTest.new_set()
 
 T["header"]["reads a diagram that starts with sequenceDiagram"] = function()
-  local model = assert(sequence.parse({ "sequenceDiagram", "  Alice->>Bob: Hi" }))
+  local model = assert(sequence.parse({ "sequenceDiagram", "  Alice->>Bob: Hi" }, neovim))
   eq(ids(model), { "Alice", "Bob" })
   eq(model.items, { message("Alice", "Bob", { "Hi" }) })
 end
 
 T["header"]["skips blank lines and comment lines"] = function()
-  local model = assert(sequence.parse({ "", "%% a comment", "sequenceDiagram", "", "  %% another", "A->>B: Hi" }))
+  local model =
+    assert(sequence.parse({ "", "%% a comment", "sequenceDiagram", "", "  %% another", "A->>B: Hi" }, neovim))
   eq(#model.items, 1)
 end
 
 T["header"]["separates statements at `;`, but not in an entity code"] = function()
-  local model = assert(sequence.parse({ "sequenceDiagram; participant A; A->>B: a#59; b; B->>A: c;" }))
+  local model = assert(sequence.parse({ "sequenceDiagram; participant A; A->>B: a#59; b; B->>A: c;" }, neovim))
   eq(ids(model), { "A", "B" })
   eq(model.items, { message("A", "B", { "a; b" }), message("B", "A", { "c" }) })
 end
 
 T["header"]["names the line of an error"] = function()
-  eq({ sequence.parse({ "sequenceDiagram", "", "A->>B: Hi", "A ? B" }) }, { nil, 'line 4: cannot parse "A ? B"' })
+  eq(
+    { sequence.parse({ "sequenceDiagram", "", "A->>B: Hi", "A ? B" }, neovim) },
+    { nil, 'line 4: cannot parse "A ? B"' }
+  )
 end
 
 T["header"]["does not read another diagram, front matter or text after the keyword"] = function()
-  eq({ sequence.parse({ "classDiagram", "A <|-- B" }) }, { nil, '"classDiagram" is not supported' })
-  eq({ sequence.parse({ "---", "title: T", "---", "sequenceDiagram" }) }, {
+  eq({ sequence.parse({ "classDiagram", "A <|-- B" }, neovim) }, { nil, '"classDiagram" is not supported' })
+  eq({ sequence.parse({ "---", "title: T", "---", "sequenceDiagram" }, neovim) }, {
     nil,
     "line 1: front matter is not supported yet",
   })
-  eq({ sequence.parse({ "sequenceDiagram LR" }) }, { nil, 'line 1: cannot parse "sequenceDiagram LR"' })
+  eq({ sequence.parse({ "sequenceDiagram LR" }, neovim) }, { nil, 'line 1: cannot parse "sequenceDiagram LR"' })
 end
 
 T["header"]["calls a diagram without participants empty"] = function()
-  eq({ sequence.parse({}) }, { nil, "the diagram is empty" })
-  eq({ sequence.parse({ "sequenceDiagram" }) }, { nil, "the diagram is empty" })
-  eq({ sequence.parse({ "sequenceDiagram", "autonumber", "loop x", "end" }) }, { nil, "the diagram is empty" })
+  eq({ sequence.parse({}, neovim) }, { nil, "the diagram is empty" })
+  eq({ sequence.parse({ "sequenceDiagram" }, neovim) }, { nil, "the diagram is empty" })
+  eq({ sequence.parse({ "sequenceDiagram", "autonumber", "loop x", "end" }, neovim) }, { nil, "the diagram is empty" })
 end
 
 T["header"]["returns a reason for any text, and throws for none"] = function()
@@ -126,7 +136,7 @@ T["header"]["returns a reason for any text, and throws for none"] = function()
     ";;;",
   }
   for _, statement in ipairs(odd) do
-    local ok, parsed, err = pcall(sequence.parse, { "sequenceDiagram", statement })
+    local ok, parsed, err = pcall(sequence.parse, { "sequenceDiagram", statement }, neovim)
     eq(ok, true)
     eq({ statement, parsed, type(err) }, { statement, nil, "string" })
   end
@@ -516,7 +526,7 @@ T["other statements"]["ends a statement at a `#` that starts no entity code"] = 
   eq(#parse("A->>B: one #59; B->>A: two").items, 1)
   -- A message cut before its `:` is no message.
   eq(err_of("A->>B # nothing: x"), 'line 2: cannot parse "A->>B"')
-  local model = assert(sequence.parse({ "sequenceDiagram # a comment", "A->>B: Hi" }))
+  local model = assert(sequence.parse({ "sequenceDiagram # a comment", "A->>B: Hi" }, neovim))
   eq(#model.items, 1)
 end
 
@@ -1659,8 +1669,8 @@ T["layout"]["draws the same lines for the same diagram"] = function()
 end
 
 T["layout"]["tells the kinds of the cells apart, for their highlights"] = function()
-  local model = assert(sequence.parse({ "sequenceDiagram", "loop L", "A->>B: Hi", "end", "Note over A: N" }))
-  local chunks = assert(layout.draw(model)):chunks()
+  local model = assert(sequence.parse({ "sequenceDiagram", "loop L", "A->>B: Hi", "end", "Note over A: N" }, neovim))
+  local chunks = assert(layout.draw(model, neovim)):chunks()
   -- The boxes of the participants and of the notes are drawn like nodes, with their text.
   eq(chunks[1], { { "┌───┐", "node" }, { "  " }, { "┌───┐", "node" } })
   eq(chunks[2][3], { "A", "text" })
@@ -1725,20 +1735,22 @@ T["layout"]["draws the example of the help"] = function()
 end
 
 T["layout"]["does not draw a diagram without participants"] = function()
-  eq(
-    { layout.draw({ participants = {}, items = {}, counts = { items = 0, activations = 0, blocks = 0, depth = 0 } }) },
-    {
-      nil,
-      "the diagram is empty",
-    }
-  )
+  eq({
+    layout.draw(
+      { participants = {}, items = {}, counts = { items = 0, activations = 0, blocks = 0, depth = 0 } },
+      neovim
+    ),
+  }, {
+    nil,
+    "the diagram is empty",
+  })
 end
 
 T["render()"] = MiniTest.new_set({ hooks = { pre_case = mermaid.reset } })
 
 T["render()"]["draws a sequence diagram, and keeps it until its text changes"] = function()
   local source = "sequenceDiagram\n  Alice->>Bob: Hi"
-  local diagram = assert(mermaid.render(source))
+  local diagram = assert(render(source))
   eq(diagram.lines, {
     "┌───────┐  ┌─────┐",
     "│ Alice │  │ Bob │",
@@ -1749,19 +1761,19 @@ T["render()"]["draws a sequence diagram, and keeps it until its text changes"] =
     "    │         │",
   })
   eq({ diagram.width, diagram.height }, { 18, 7 })
-  eq(rawequal(mermaid.render(source), diagram), true)
+  eq(rawequal(render(source), diagram), true)
   eq(mermaid.stats(), { hits = 1, misses = 1 })
-  mermaid.render(source .. "!")
+  render(source .. "!")
   eq(mermaid.stats(), { hits = 1, misses = 2 })
 end
 
 T["render()"]["gives the reason a sequence diagram is not drawn"] = function()
-  eq({ mermaid.render("sequenceDiagram\n  box Aqua\n  A->>B: Hi\n  end") }, {
+  eq({ render("sequenceDiagram\n  box Aqua\n  A->>B: Hi\n  end") }, {
     nil,
     "line 2: participant boxes are not supported yet",
   })
-  eq({ mermaid.render("%% first\nsequenceDiagram\n  A->>B") }, { nil, 'line 3: cannot parse "A->>B"' })
-  eq({ mermaid.render("sequenceDiagram") }, { nil, "the diagram is empty" })
+  eq({ render("%% first\nsequenceDiagram\n  A->>B") }, { nil, 'line 3: cannot parse "A->>B"' })
+  eq({ render("sequenceDiagram") }, { nil, "the diagram is empty" })
 end
 
 T["render()"]["lists sequence diagrams among the types it draws"] = function()
@@ -1771,11 +1783,11 @@ end
 
 T["render()"]["knows a sequence diagram by a header indented with no-break spaces"] = function()
   local nbsp = "\194\160"
-  local plain = assert(mermaid.render("sequenceDiagram\nA->>B: x")).lines
-  eq(assert(mermaid.render(nbsp .. " " .. nbsp .. "sequenceDiagram" .. nbsp .. "\nA->>B: x")).lines, plain)
+  local plain = assert(render("sequenceDiagram\nA->>B: x")).lines
+  eq(assert(render(nbsp .. " " .. nbsp .. "sequenceDiagram" .. nbsp .. "\nA->>B: x")).lines, plain)
   -- Before the header, a line of them is a blank one, and a `%%` line after them a comment.
   local source = { nbsp .. nbsp, nbsp .. "%% a comment", " " .. nbsp .. "sequenceDiagram", "A->>B: x" }
-  eq(assert(mermaid.render(table.concat(source, "\n"))).lines, plain)
+  eq(assert(render(table.concat(source, "\n"))).lines, plain)
 end
 
 -- The source of a diagram of `participants` participants and `messages` messages, each from a
@@ -1794,13 +1806,13 @@ local function large(participants, messages, span)
 end
 
 T["render()"]["does not draw a diagram of too many participants, messages or notes"] = function()
-  eq({ mermaid.render(large(mermaid.MAX_PARTICIPANTS + 1, 1, 1)) }, {
+  eq({ render(large(mermaid.MAX_PARTICIPANTS + 1, 1, 1)) }, {
     nil,
     "too large to draw (31 participants, 1 messages and notes)",
   })
   local source = large(2, mermaid.MAX_SEQUENCE_ITEMS, 1)
-  eq(mermaid.render(source) ~= nil, true)
-  eq({ mermaid.render(source .. "\nNote over P1: One more") }, {
+  eq(render(source) ~= nil, true)
+  eq({ render(source .. "\nNote over P1: One more") }, {
     nil,
     "too large to draw (2 participants, 201 messages and notes)",
   })
@@ -1811,18 +1823,18 @@ T["render()"]["does not draw a diagram of too many blocks, or of blocks nested t
   for _ = 1, mermaid.MAX_BLOCKS + 1 do
     vim.list_extend(lines, { "opt", "A->>B: x", "end" })
   end
-  eq({ mermaid.render(table.concat(lines, "\n")) }, { nil, "too large to draw (51 blocks)" })
+  eq({ render(table.concat(lines, "\n")) }, { nil, "too large to draw (51 blocks)" })
   local function nested(depth)
     return "sequenceDiagram\n" .. ("loop\n"):rep(depth) .. "A->>B: x\n" .. ("end\n"):rep(depth)
   end
-  eq(mermaid.render(nested(mermaid.MAX_BLOCK_DEPTH)) ~= nil, true)
-  eq({ mermaid.render(nested(mermaid.MAX_BLOCK_DEPTH + 1)) }, { nil, "too large to draw (blocks nested 9 deep)" })
+  eq(render(nested(mermaid.MAX_BLOCK_DEPTH)) ~= nil, true)
+  eq({ render(nested(mermaid.MAX_BLOCK_DEPTH + 1)) }, { nil, "too large to draw (blocks nested 9 deep)" })
 end
 
 -- Render `source` and give what render() returns, or fail when it took longer than a second.
 local function render_in_time(source)
   local start = vim.uv.hrtime()
-  local diagram, err = mermaid.render(source)
+  local diagram, err = render(source)
   local elapsed = (vim.uv.hrtime() - start) / 1e6
   if elapsed > 1000 then
     error(("rendering took %.0f ms"):format(elapsed), 0)
@@ -1885,7 +1897,7 @@ end
 -- Parse `lines`, or fail when it took longer than a second.
 local function parse_in_time(lines)
   local start = vim.uv.hrtime()
-  local model, err = sequence.parse(lines)
+  local model, err = sequence.parse(lines, neovim)
   local elapsed = (vim.uv.hrtime() - start) / 1e6
   if elapsed > 1000 then
     error(("parsing took %.0f ms"):format(elapsed), 0)
@@ -1917,8 +1929,8 @@ T["render()"]["counts at least the rows a diagram is drawn on"] = function()
   for _, source in ipairs(sources) do
     -- With a message more, of as many lines as make the drawing `rows` high.
     local function filled(rows)
-      local lines = rows - assert(mermaid.render(source)).height - 1
-      return mermaid.render(source .. "\nA->>B: " .. ("x<br>"):rep(lines - 1) .. "x")
+      local lines = rows - assert(render(source)).height - 1
+      return render(source .. "\nA->>B: " .. ("x<br>"):rep(lines - 1) .. "x")
     end
     local limit = mermaid.MAX_SEQUENCE_ROWS
     eq({ source, assert(filled(limit - 10)).height }, { source, limit - 10 })
@@ -1983,7 +1995,7 @@ T["render()"]["draws the largest diagrams it accepts without a long pause"] = fu
   }
   for index, source in ipairs(cases) do
     local start = vim.uv.hrtime()
-    local diagram, err = mermaid.render(source)
+    local diagram, err = render(source)
     local elapsed = (vim.uv.hrtime() - start) / 1e6
     assert(diagram, err)
     eq(#diagram.lines, diagram.height)

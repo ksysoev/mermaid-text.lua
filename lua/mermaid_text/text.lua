@@ -56,12 +56,14 @@ end
 
 ---`text`, cut to the longest piece of source an error quotes.
 ---@param text string
+---@param measure mermaid_text.Measure
 ---@return string
-function M.clip(text)
-  if vim.fn.strchars(text) <= QUOTE_LENGTH then
+function M.clip(text, measure)
+  local chars = measure.chars(text)
+  if #chars <= QUOTE_LENGTH then
     return text
   end
-  return vim.fn.strcharpart(text, 0, QUOTE_LENGTH) .. "…"
+  return table.concat(chars, "", 1, QUOTE_LENGTH) .. "…"
 end
 
 ---The character of the entity code `#name;`, or nil for a name Mermaid does not know or a number
