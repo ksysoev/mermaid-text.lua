@@ -316,14 +316,19 @@ T["edges"]["join every node of a group with & to every node of the next"] = func
   eq(parse("graph LR\nA & B").nodes, { "A=A", "B=B" })
   eq(err_of("graph LR\nA & --> B"), 'line 2: cannot parse "--> B"')
   eq(err_of("graph LR\nA --> B &"), "line 2: `&` has no node after it")
-  eq(err_of("graph LR\nA & B --> B"), "line 2: self-loops are not supported yet")
+  eq(parse("graph LR\nA & B --> B").edges, { "A>B", "B>B" })
 end
 
-T["edges"]["are one between two nodes"] = function()
+T["edges"]["are kept once between two nodes when they look the same, else each"] = function()
   eq(parse("graph TD\nA --- B\nA --- B\nB ==> A").edges, { "A>B head=none", "B>A line=thick" })
-  eq(err_of("graph TD\nA --> B\nA --- B"), "line 3: parallel edges are not supported yet")
-  eq(err_of("graph TD\nA --> B\nA ---> B"), "line 3: parallel edges are not supported yet")
-  eq(err_of("graph TD\nA & B --> C\nB -.-> C"), "line 3: parallel edges are not supported yet")
+  eq(parse("graph TD\nA --> B\nA --- B").edges, { "A>B", "A>B head=none" })
+  eq(parse("graph TD\nA --> B\nA ---> B").edges, { "A>B", "A>B length=2" })
+  eq(parse("graph TD\nA & B --> C\nB -.-> C\nB --> C").edges, { "A>C", "B>C", "B>C line=dotted" })
+end
+
+T["edges"]["lead from a node to itself"] = function()
+  eq(parse("graph TD\nA --> A"), { direction = "TB", nodes = { "A=A" }, edges = { "A>A" } })
+  eq(parse("graph TD\nA -->|again| A\nA o--o A\nA o--o A").edges, { "A>A label=again", "A>A head=circle tail=circle" })
 end
 
 T["edges"]["have a label in bars after the link, or inside it"] = function()
@@ -359,7 +364,7 @@ T["edges"]["have labels in a chain and from a group"] = function()
   eq(parse("graph LR\nA -- text --> B -- text2 --> C").edges, { "A>B label=text", "B>C label=text2" })
   eq(parse("graph TD\nA --> B -- yes --> C").edges, { "A>B", "B>C label=yes" })
   eq(parse("graph TD\nA & B -->|go| C").edges, { "A>C label=go", "B>C label=go" })
-  eq(err_of("graph TD\nA -->|yes| B\nA -->|no| B"), "line 3: parallel edges are not supported yet")
+  eq(parse("graph TD\nA -->|yes| B\nA -->|no| B").edges, { "A>B label=yes", "A>B label=no" })
   eq(err_of("graph TD\nA -->|| B"), 'line 2: cannot parse "-->|| B"')
 end
 
@@ -528,8 +533,9 @@ T["subgraphs"]["are ends of links, also written before them"] = function()
     },
     subgraphs = { "one=one: a1 a2", "two=two: b1 b2" },
   })
-  -- Not a parallel edge: the error is the one of two different links between the same ends.
-  eq(err_of(source .. "\n  two --> c1"), "line 12: parallel edges are not supported yet")
+  -- Another link between the same ends.
+  local edges = parse(source .. "\n  two --> c1").edges
+  eq(edges[#edges], "two>c1")
 end
 
 T["subgraphs"]["nest a subgraph at the top in the first later one to end that names it"] = function()
@@ -618,7 +624,11 @@ local SUBGRAPH_ERRORS = {
     "subgraph one\nsubgraph two\na\nend\nend\na -.- one",
     "line 7: links between a subgraph and its own nodes are not supported yet",
   },
-  { "a self-loop of a subgraph", "subgraph one\na\nend\none --> one", "line 5: self-loops are not supported yet" },
+  {
+    "a self-loop of a subgraph",
+    "subgraph one\na\nend\none --> one",
+    "line 5: links from a subgraph to itself are not supported yet",
+  },
 }
 
 for _, case in ipairs(SUBGRAPH_ERRORS) do
@@ -654,8 +664,6 @@ local UNSUPPORTED = {
   { "an invisible link", "A ~~~ B", "line 2: invisible links are not supported yet" },
   { "an edge id", "A e1@--> B", "line 2: edge ids are not supported yet" },
   { "a direction statement", "direction LR", "line 2: direction statements are not supported yet" },
-  { "a self-loop", "A --> A", "line 2: self-loops are not supported yet" },
-  { "a self-loop of another kind", "A o--o A", "line 2: self-loops are not supported yet" },
   { "text after a node", "A B", 'line 2: cannot parse "B"' },
   { "text after a label", "A[a]b", 'line 2: cannot parse "b"' },
   { "other text", "?", 'line 2: cannot parse "?"' },
@@ -700,7 +708,7 @@ T["graph"] = MiniTest.new_set()
 T["graph"]["adds the nodes of an edge and keeps an edge once"] = function()
   local graph = Graph.new("LR")
   eq(graph:add_edge("a", "b"), true)
-  eq(graph:add_edge("a", "b"), true)
+  eq(graph:add_edge("a", "b"), false)
   graph:add_node("a", { "First", "node" })
   eq(graph.direction, "LR")
   eq(graph.nodes, {
@@ -721,7 +729,7 @@ T["graph"]["gives a node a new label or shape and keeps the other"] = function()
   eq(graph:node("a"), { id = "a", label = { "A" }, shape = "hexagon" })
 end
 
-T["graph"]["adds an edge as it looks, and no other one between the same nodes"] = function()
+T["graph"]["adds an edge as it looks, and others between the same nodes that look different"] = function()
   local graph = Graph.new()
   eq(graph:add_edge("a", "b", { line = "thick", tail = "circle", head = "circle", length = 2 }), true)
   -- Options without a head: an end without one.
@@ -730,15 +738,15 @@ T["graph"]["adds an edge as it looks, and no other one between the same nodes"] 
     { from = "a", to = "b", line = "thick", head = "circle", tail = "circle", length = 2 },
     { from = "b", to = "c", line = "normal", length = 1 },
   })
-  eq(graph:add_edge("a", "b", { line = "thick", tail = "circle", head = "circle", length = 2 }), true)
-  eq({ graph:add_edge("a", "b") }, { nil, { kind = "unsupported", message = "parallel edges are not supported yet" } })
-  eq(
-    { graph:add_edge("b", "c", { label = { "x" } }) },
-    { nil, { kind = "unsupported", message = "parallel edges are not supported yet" } }
-  )
-  -- The other way round is another edge.
+  eq(graph:add_edge("a", "b", { line = "thick", tail = "circle", head = "circle", length = 2 }), false)
+  eq(graph:add_edge("a", "b"), true)
+  eq(graph:add_edge("b", "c", { label = { "x" } }), true)
+  eq(graph:add_edge("b", "c", { label = { "x" } }), false)
+  -- The other way round is another edge, and so is one from a node to itself.
   eq(graph:add_edge("b", "a"), true)
-  eq(#graph.edges, 3)
+  eq(graph:add_edge("a", "a"), true)
+  eq(graph:add_edge("a", "a"), false)
+  eq(#graph.edges, 6)
 end
 
 T["graph"]["is top-down by default"] = function()

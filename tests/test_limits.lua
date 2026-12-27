@@ -69,6 +69,8 @@ local CASES = {
   { "flowchart", "nodes", nodes(3), 3, "3 nodes, 0 edges" },
   { "flowchart", "nodes", "graph TD\nA -----> B", 3, "links 3 ranks longer than the shortest" },
   { "flowchart", "edges", "graph TD\nA --> B --> C --> D", 3, "more than 2 edges" },
+  { "flowchart", "edges", "graph TD\nA --> B\nA -.-> B\nA -->|x| B\nB --> A", 4, "more than 3 edges" },
+  { "flowchart", "edges", "graph TD\nA --> A\nA -.-> A", 2, "more than 1 edges" },
   {
     "flowchart",
     "subgraphs",
