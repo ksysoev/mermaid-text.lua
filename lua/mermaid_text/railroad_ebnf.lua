@@ -24,12 +24,17 @@ local BRACKETS = {
 }
 
 ---Whether `text`, between two `?` that may be the signs of elements, has more of the syntax than words: a `|`, a text in
----double quotes or a bracket without its partner.
+---quotes, a comment, a bracket without its partner, or a sign at its start.
 ---@param text string
 ---@return boolean
 local function has_syntax(text)
   local rest = text:gsub("%b()", ""):gsub("%b[]", ""):gsub("%b{}", "")
-  return text:find("|", 1, true) ~= nil or text:find('".-"') ~= nil or rest:find("[%(%)%[%]{}]") ~= nil
+  for _, pattern in ipairs({ '[|"]', "^'", "[%s,%(%[{]'", "^[,%-*+]", "%%%%", "/%*", "%(%*" }) do
+    if text:find(pattern) then
+      return true
+    end
+  end
+  return rest:find("[%(%)%[%]{}]") ~= nil
 end
 
 ---The special sequence `? text ?` that is next.
@@ -85,8 +90,8 @@ local function read_primary(scanner)
   if not name then
     return nil
   end
-  if name:find("[^%-]%-$") and scanner.text:find("^[\"'%(%[{]", scanner.pos) then
-    -- The sign of an exception, `a-"b"`, and no part of the name.
+  if name:find("[^%-]%-$") then
+    -- The sign of an exception, `a- b`, and no part of the name.
     name = name:sub(1, -2)
     scanner.pos, scanner.last = scanner.pos - 1, scanner.last - 1
   end

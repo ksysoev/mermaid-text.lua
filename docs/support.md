@@ -713,7 +713,7 @@ a `◄` goes back:
 | Optional | `a?`, `[ a ]` | `optional(a)` | A line above it that passes it by |
 | Once or more | `a+` | `oneOrMore(a)` | A line below it that goes back |
 | Any number of times | `a*`, `{ a }` | `zeroOrMore(a)` | Both lines |
-| Exception | `a - b` | | A `-` between the two, as in Mermaid: `a` but not `b` |
+| Exception | `a - b` | | A `-` between the two, as in Mermaid: `a` but not `b`. It is in brackets without quotes in a sequence, as is a sequence in it |
 
 `railroad-ebnf` reads both notations of EBNF, also mixed, and the comments `/* */` and `(* *)`; `railroad`, the
 intermediate form, reads `/* */`. The same grammar gives the same drawing in both. In quotes, `\n`, `\r` and `\t` are
@@ -724,9 +724,8 @@ The `title` of the diagram is drawn above it, rather than the one of the front m
 A rule without its `;` is an error of the kind `syntax`, with the line where it should be.
 
 In some places Mermaid 13 reads EBNF in another way. In `a? b?` it takes `? b?` for a special sequence; here a `?` right
-after an element always makes that one optional. So does one after a space, when there is a `|`, a text in double quotes or
-half a pair of brackets before the next `?`; a `,` before a special sequence makes it clear. In `a-"b"` the `-` is the sign
-of an exception, not the end of the name `a-`. A rule may have a name that starts with `title`, or be called `title`.
+after an element always makes that one optional. So does one after a space, unless there are only words up to the next `?`; a `,` before a
+special sequence makes it clear. In `a-"b"` and `a- b` the `-` is the sign of an exception, not the end of the name `a-`. A rule may have a name that starts with `title`, or be called `title`.
 
 Two readings are Mermaid's, but not those of the W3C: `a - b*` is `(a - b)*`, for which `a - (b*)` is the way to write the
 other, and `[a-z]` is no class of characters but the rule `a-z`, optional.

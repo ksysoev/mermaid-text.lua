@@ -33,7 +33,7 @@ local ESCAPED = { ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
 
 ---An expression with the size of its drawing.
 ---@class mermaid_text.railroad_layout.Part
----@field kind mermaid_text.railroad.LeafKind|mermaid_text.railroad.GroupKind|"minus"
+---@field kind mermaid_text.railroad.LeafKind|mermaid_text.railroad.GroupKind|"mark"
 ---@field text? string what is shown of a leaf
 ---@field parts mermaid_text.railroad_layout.Part[]
 ---@field width integer
@@ -54,6 +54,24 @@ local function shown(node)
   return node.kind == "special" and "? " .. text .. " ?" or text
 end
 
+---A sign between or around the operands of an exception.
+---@param text "-"|"("|")"
+---@return mermaid_text.railroad_layout.Part
+local function mark(text)
+  return { kind = "mark", text = text, parts = {}, width = 3, up = 0, down = 0 }
+end
+
+---Whether `item` needs brackets among the items of `node`, to show what the `-` of an exception is between.
+---@param node mermaid_text.railroad.Node
+---@param item mermaid_text.railroad.Node
+---@return boolean
+local function needs_brackets(node, item)
+  if item.kind == "exception" then
+    return node.kind == "sequence" or node.kind == "exception"
+  end
+  return item.kind == "sequence" and node.kind == "exception"
+end
+
 ---@param node mermaid_text.railroad.Node
 ---@param measure mermaid_text.Measure
 ---@return mermaid_text.railroad_layout.Part
@@ -70,9 +88,12 @@ local function size(node, measure)
   local parts = {}
   for index, item in ipairs(node.items) do
     if kind == "exception" and index == 2 then
-      parts[#parts + 1] = { kind = "minus", text = "-", parts = {}, width = 3, up = 0, down = 0 }
+      parts[#parts + 1] = mark("-")
     end
+    local bracketed = needs_brackets(node, item)
+    parts[#parts + 1] = bracketed and mark("(") or nil
     parts[#parts + 1] = size(item, measure)
+    parts[#parts + 1] = bracketed and mark(")") or nil
   end
   local part = { kind = kind, parts = parts, width = 0, up = parts[1].up, down = parts[1].down }
   if kind == "sequence" or kind == "exception" then

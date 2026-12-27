@@ -67,6 +67,17 @@ local EBNF = {
     '\na = (b | c) ? d ("," e) ? ;\nf = b ? | c ? ;\ng = (b ? c) ? ;',
     { 'a = (?(/(b c)) d ?(("," e)))', "f = /(?(b) ?(c))", "g = ?((?(b) c))" },
   },
+  {
+    "signs after white space around quotes, comments and commas",
+    "\na = b ? \"?\" c ? '?' d ? , e ? ;\nf = b ? %% c?\n d ? /* e? */ g ? (* h? *) ;",
+    { 'a = (?(b) "?" ?(c) "?" ?(d) ?(e))', "f = (?(b) ?(d) ?(g))" },
+  },
+  { "a special sequence after an element", "\na = b ? c's (d) ? ;", { "a = (b ?c's (d)?)" } },
+  {
+    "a name that ends in the sign of an exception",
+    '\na = b- "c" | d- e | f-? g ? ;',
+    { 'a = /(-(b "c") -(d e) -(f ?g?))' },
+  },
   { "an exception right after a name", "\na = b-\"c\" d-(e) f--'g' ;", { 'a = (-(b "c") -(d e) f-- "g")' } },
   { "both signs of a definition", "\na ::= b;c=d;", { "a = b", "c = d" } },
   { "a rule on the line of the keyword", " a = b ;", { "a = b" } },
@@ -109,7 +120,11 @@ a = "b 'c' \"d\"" 'e "f" \'g\'' "\\\n\x" ;]],
   { "texts for screen readers", "\naccTitle: b ; c\naccDescr: d\naccDescr {\ne = f ;\n}\na = b ;", { "a = b" } },
   { "texts for screen readers below a rule", "\na = b ;\nacctitle: c\nACCDESCR { d }", { "a = b" } },
   { "a directive that nothing closes", "\n%%{ b\na = b ;\n%%{init: {}}%%\nc = d ;", { "a = b", "c = d" } },
-  { "names that are words of styling", "\na = b\nclass c\nstyle d\nclick ;", { "a = (b class c style d click)" } },
+  {
+    "names that are words of styling",
+    '\na = b\nclass c\nstyle d\nclick e "(" ;',
+    { 'a = (b class c style d click e "(")' },
+  },
   { "two rules of one name", "\na = b ;\na = c ;", { "a = b", "a = c" } },
   {
     "styling",
@@ -233,6 +248,16 @@ railroad-ebnf
 a = '"' "'" "\"'" "" ;]]),
     { [[a ├── '"' ─ "'" ─ ""'" ─ "" ──┤]] }
   )
+end
+
+T["shows"]["what an exception is between"] = function()
+  eq(draw('railroad-ebnf\na = "x" ("y" - "z") ;'), { 'a ├── "x" ─ ( ─ "y" ─ - ─ "z" ─ ) ──┤' })
+  eq(draw('railroad-ebnf\na = ("x" "y") - "z" ;'), { 'a ├── ( ─ "x" ─ "y" ─ ) ─ - ─ "z" ──┤' })
+  eq(
+    draw('railroad-ebnf\na = "x" - ("y" - "z") ;'),
+    { 'a ├── "x" ─ - ─ ( ─ "y" ─ - ─ "z" ─ ) ──┤' }
+  )
+  eq(draw('railroad-ebnf\na = "x" - "y" ;'), { 'a ├── "x" ─ - ─ "y" ──┤' })
 end
 
 T["shows"]["the title of the diagram rather than the one of the front matter"] = function()

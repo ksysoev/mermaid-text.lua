@@ -161,7 +161,12 @@ function Scanner:at_styling()
   if not STYLING[text:match("^%a+", self.pos)] or not text:sub(self.last, self.pos - 1):find("\n", 1, true) then
     return false
   end
-  return Styling.is_statement(Text.strip(text:match("^[^\n]*", self.pos)), self.classes)
+  local line = Text.strip(text:match("^[^\n]*", self.pos))
+  local action = line:match("^click%s+%S+%s+()")
+  if action then
+    return Styling.is_action(line, action)
+  end
+  return Styling.is_statement(line, self.classes)
 end
 
 ---A text in double or single quotes, which may be on several lines.
