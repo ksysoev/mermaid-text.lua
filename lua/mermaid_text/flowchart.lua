@@ -121,6 +121,10 @@ local function read_node(scanner, state)
     end
     return cannot_parse(scanner)
   end
+  -- Right after a `:` or a `,`, Mermaid takes the `o` or `x` before a line as the head of the link: `a:x-->b`.
+  if stop - 2 >= scanner.pos and (text:find("^[:,][ox]%-[%-.]", stop - 2) or text:find("^[:,][ox]==", stop - 2)) then
+    stop = stop - 1
+  end
   local id = text:sub(scanner.pos, stop - 1)
   if RESERVED[id:match("^([%w_]+)[^%w_\128-\255]")] then
     return cannot_parse(scanner)

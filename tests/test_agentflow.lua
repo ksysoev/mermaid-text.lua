@@ -128,6 +128,8 @@ T["nodes"]["may have the signs of links, classes and groups in their id"] = func
     end
   end
   eq(edges(parse("C --> A&B-->D")), { "C>A&B", "A&B>D" })
+  -- No link starts with a head here.
+  eq(edges(parse("a:x-->b")), { "a:x>b" })
   eq(edges(parse("A-->B\nB--xC\nC-.-D")), { "A>B", "B-xC", "C-D dotted" })
 end
 
