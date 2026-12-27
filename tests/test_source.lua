@@ -318,6 +318,7 @@ T["read()"]["keeps the metadata of an agentflow whole, but directives"] = functi
     { "a@{\n%% b\n} --> c@{\n x: 1 %% d\n}; accTitle: e", "a@{\n%% b\n} --> c@{\n x: 1 %% d\n};" },
     { "a@{ x: 1 %%{b}%% y: 2 }", "a@{ x: 1  y: 2 }" },
     { "a@{ x: 1 %%{b\n}}%%\n} %% c", "a@{ x: 1 \n\n}" },
+    { 'a@{ x: 1,\n y: 2 } %%{c\n}%% --> b["%%{c "\n}%%d"]', 'a@{ x: 1,\n\n\n y: 2 }  --> b[" d"]' },
     { "a@{ x: 5 %%{ b\n} %% c", "a@{ x: 5 %%{ b\n}" },
     -- Only double quotes hide a brace.
     { "a@{ x: '} %% b' }", "a@{ x: '}" },
@@ -333,6 +334,9 @@ T["read()"]["keeps the metadata of an agentflow whole, but directives"] = functi
     )
     eq(table.concat(assert(read("agentflow; " .. case[1])).lines, "\n"), "agentflow; " .. case[2])
   end
+  -- What is around a directive of several lines is one line.
+  eq(assert(read('agentflow\na@{ x: "b %%{c\n}%% d" }')).lines, { "agentflow", "", 'a@{ x: "b  d" }' })
+  eq(assert(read('agentflow; a@{ x: "b %%{c\n}%%\nd" }')).lines, { "", 'agentflow; a@{ x: "b ', 'd" }' })
   -- Other types have no such text.
   eq(lines_of('a@{ x: "b\n c %% d" }'), { 'a@{ x: "b', " c" })
 end
@@ -346,7 +350,8 @@ T["read()"]["keeps the texts of the nodes of a mindmap, but comments on a line o
     { 'a[\n"b] %% "', 'a[\n"b]' },
     { "a[b %%{c}%%\n d] ::icon(e) %% f", "a[b \n d] ::icon(e)" },
     -- What is around a directive of several lines is one line.
-    { "a[b %%{c\n}%% %% d]", "a[b \n %% d]" },
+    { "a[b %%{c\n}%% %% d]", "\na[b  %% d]" },
+    { 'a["b\nc %%{d\n}%%\ne"]', 'a["b\n\nc \ne"]' },
     { "a[b\n %%{c\n}%% %% d\n]", "a[b\n\n\n]" },
     { "a %% [b\n c %% d]", "a\n c" },
     { "::icon(a\n b %% c)", "::icon(a\n b" },
@@ -361,10 +366,60 @@ T["read()"]["leaves out directives"] = function()
   eq(lines_of("%%{init: {}}%%\nA"), { "", "A" })
   eq(lines_of(" %%{wrap}%%\194\160"), { "" })
   eq(lines_of("%%{wrap}%% A %%{wrap}%% B"), { " A  B" })
-  eq(lines_of("A %%{init: {\n'a': 1\n}}%% B\nC"), { "A", "", " B", "C" })
   -- One that nothing closes is a comment, also with another one after it.
   eq(lines_of("%%{ a\nA"), { "", "A" })
   eq(lines_of("%%{ a\nA\n%%{init: {}}%%\nB"), { "", "A", "", "B" })
+end
+
+T["read()"]["joins the statement around a directive of several lines on the last of them"] = function()
+  -- { lines, what is left of them }
+  for _, case in ipairs({
+    { "A %%{init: {\n'a': 1\n}}%% B\nC", { "", "", "A  B", "C" } },
+    { "A %%{a\n}%% B %%{a\n}%% C\nD", { "", "", "A  B  C", "D" } },
+    { "A %%{a}%% B %%{a\n}%% C %%{a}%% D", { "", "A  B  C  D" } },
+    -- With nothing after it, the statement stays on its line.
+    { "A %%{a\n}%%\nB", { "A", "", "B" } },
+    { "A %%{a\n}%% %%{a\n}%% %% b\nB", { "A", "", "", "B" } },
+    { "A %%{a\n}%% B %%{a\n}%%\nC", { "", "A  B", "", "C" } },
+    { "A\n%%{a\n}%%\nB", { "A", "", "", "B" } },
+    { "A\n%%{a\n}%% B", { "A", "", " B" } },
+    -- In a quoted text, also when the directive has a quote that seems to close it.
+    { 'A["a %%{a\n}%% b"] --> B["5 %% c"] %% "d"', { "", 'A["a  b"] --> B["5 %% c"]' } },
+    { 'A["a %%{"a":\n"b"}%% b"] --> B["5 %% c"]', { "", 'A["a  b"] --> B["5 %% c"]' } },
+    { 'A["a%%{"a":\n1}%%b %%{a\n}%% %% c"] %% d', { "", "", 'A["a b  %% c"]' } },
+    { "A -- 5 %%{a\n}%% %% off --> B %% c", { "", "A -- 5  %% off --> B" } },
+    -- What follows a text for screen readers is a statement of its own.
+    { "A; accDescr {\na } B", { "A;", " B" } },
+    { "A %%{a\n}%% B; accDescr {\na } C", { "", "A  B;", " C" } },
+    { "A; %%{a\n}%% accDescr {\na } C", { "A;", "", " C" } },
+  }) do
+    eq({ case[1], lines_of(case[1]) }, case)
+  end
+end
+
+T["read()"]["joins what is around a directive of several lines in every kind of diagram"] = function()
+  -- { source, its lines }
+  for _, case in ipairs({
+    { "flowchart %%{a\n}%% LR\nA", { "", "flowchart  LR", "A" } },
+    { "flowchart%%{a\n}%% LR\nA", { "", "flowchart  LR", "A" } },
+    { 'packet\n0-1: %%{a\n}%% "a %% b"', { "packet", "", '0-1:  "a %% b"' } },
+    { 'packet\n0-1: "a %%{"a":\n1}%% %% b" %% c', { "packet", "", '0-1: "a  %% b"' } },
+    { 'packet\n0-1: "a %%{a\n}%%\nb"', { "packet", "", '0-1: "a', 'b"' } },
+    { 'pie %%{a\n}%% showData\n"a": 1', { "", "pie  showData", '"a": 1' } },
+    { "pie\n'a %%{'a':\n1}%% b': 1", { "pie", "", "'a  b': 1" } },
+    { 'treemap\n"a %%{"a":\n1}%% b": 1', { "treemap", "", '"a  b": 1' } },
+    { 'quadrantChart\n"a %%{"a":\n1}%% b": [0, 1]', { "quadrantChart", "", '"a  b": [0, 1]' } },
+    { "cynefin\ncomplex 'a %%{'a':\n1}%% b'", { "cynefin", "", "complex 'a  b'" } },
+    { 'gitGraph\ncommit id: "a %%{"a":\n1}%% b"', { "gitGraph", "", 'commit id: "a  b"' } },
+    { "stateDiagram-v2\na --> %%{a\n}%% b", { "stateDiagram-v2", "", "a -->  b" } },
+    { "classDiagram\nclass A {\n+x %%{a\n}%% y }\nB %% c", { "classDiagram", "class A {", "", "+x  y }", "B" } },
+    { "erDiagram\nA ||--o{ %%{a\n}%% B : c", { "erDiagram", "", "A ||--o{  B : c" } },
+    { "sequenceDiagram\nA->>B: %%{a\n}%% c", { "sequenceDiagram", "", "A->>B:  c" } },
+    { "kanban\na[b %%{a\n}%% c]", { "kanban", "", "a[b  c]" } },
+    { "usecase\nA --> %%{a\n}%% B", { "usecase", "", "A -->  B" } },
+  }) do
+    eq({ case[1], assert(read(case[1])).lines }, case)
+  end
 end
 
 T["read()"]["leaves out the texts for screen readers"] = function()
@@ -458,6 +513,8 @@ T["read()"]["takes a long hostile source at once"] = function()
     "#59;accTitle:",
     "%%{",
     "{ (",
+    "A %%{\n}%% ",
+    '[" %%{ "\n}%% ',
   }) do
     read("x\n" .. piece:rep(50000))
     read("x\nA " .. (piece .. "\n"):rep(20000))
@@ -482,6 +539,7 @@ T["read()"]["takes a long hostile agentflow or mindmap at once"] = function()
     "(b)",
     "%% ",
     "%%{a}%%",
+    "a@{ %%{\n}%% ",
   }) do
     for _, start in ipairs({ "agentflow\n", "agentflow\na@{", "mindmap\n", "mindmap\na[" }) do
       read(start .. piece:rep(5000))
@@ -528,6 +586,37 @@ for keyword, plain in pairs(PLAIN) do
       { lines = expected.lines, chunks = expected.chunks, width = expected.width, height = expected.height + 1 }
     )
   end
+end
+
+T["render()"]["draws a statement around a directive of several lines as without it"] = function()
+  -- { source with a `@` for the directive }
+  for _, source in ipairs({
+    "flowchart LR\nA --> @ B",
+    "flowchart @ LR\nA --> B",
+    'flowchart LR\nA["a @ b"] @ --> @ B["50 %% c"]',
+    "stateDiagram-v2\na --> @ b",
+    'packet\n0-1: @ "a"',
+    'pie @ showData\n"a": 1',
+    "sequenceDiagram\nA->>B: @ hi",
+    "classDiagram\nA --> @ B : x",
+    "erDiagram\nA ||--o{ @ B : has",
+    'agentflow\nA@{ label: "a @ b" } --> B',
+    'mindmap\na["b @ c"]',
+  }) do
+    local plain = assert(mermaid.render((source:gsub("@ ", ""))))
+    local directive = '%%{init: {"theme":\n"dark"}}%% '
+    eq({ source, mermaid.render((source:gsub("@ ", (directive:gsub("%%", "%%%%"))))) }, { source, plain })
+  end
+end
+
+T["render()"]["numbers a joined statement by its last line"] = function()
+  local function line_of_error(source)
+    local _, err = mermaid.render("flowchart LR\n" .. source)
+    return err and err.message:match("^line %d+")
+  end
+  eq(line_of_error("A --> %%{a\n}%% %%{a\n}%% ["), "line 4")
+  eq(line_of_error("A --> %%{a\n}%% B\nC --> ["), "line 4")
+  eq(line_of_error("A --> [ %%{a\n}%%\nC"), "line 2")
 end
 
 T["render()"]["counts the title in the limits of a sequence diagram"] = function()
