@@ -284,7 +284,7 @@ local function find_members(line)
 end
 
 ---Whether white space or a `;` is before `pos`, where a `%%` then starts a comment, or one of the characters that end a
----statement in a C4 diagram.
+---statement in a C4 diagram, or the quote that ends a name in a treeView diagram.
 ---@param line string
 ---@param pos integer
 ---@param place mermaid_text.source.Place
@@ -293,7 +293,19 @@ local function after_statement(line, pos, place)
   if place == "macros" and line:find("^[%){}]", pos - 1) then
     return true
   end
+  if place == "names" and line:find("^[\"']", pos - 1) then
+    return true
+  end
   return line:find("^[%s;]", pos - 1) ~= nil or line:sub(pos - #Text.NBSP, pos - 1) == Text.NBSP
+end
+
+---Whether the `'` at `pos` is an apostrophe: not at the start of a line or a word, nor after a connector (`├──`).
+---@param line string
+---@param pos integer
+---@param start integer where the text of the line starts
+---@return boolean
+local function is_apostrophe(line, pos, start)
+  return pos > start and not line:find("^[%s;]", pos - 1) and not line:find("^\226\148[\128-\191]", pos - 3)
 end
 
 ---The first thing in `line` that draws nothing in any type.
@@ -374,8 +386,7 @@ local function find_skipped(line, place)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
-      local apostrophe = char == "'" and pos > start and not after_statement(line, pos, place)
-      if apostrophe or (place == "quotes" and char ~= '"') then
+      if (char == "'" and is_apostrophe(line, pos, start)) or (place == "quotes" and char ~= '"') then
         opener = nil
       end
       if opener and not unclosed[opener] then

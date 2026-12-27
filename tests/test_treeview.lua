@@ -149,6 +149,10 @@ draws("connectors", {
   { "may be before a root", "├── a\nb\n└── c", { "├── a", "└── b", "    └── c" } },
 })
 
+T["connectors"]["on a line of their own without a branch draw nothing"] = function()
+  eq(lines_of("├── a\n────\n│   ━━━\n└── b"), { "├── a", "└── b" })
+end
+
 T["connectors"]["are text in a name or a description"] = function()
   eq(
     lines_of("  a ── b\n    c ├── d ## └── e"),
@@ -185,8 +189,8 @@ draws("name", {
   },
   {
     "may have %% in quotes after a connector",
-    "├── a\n└── 'b %% c'",
-    { "├── a", "└── b %% c" },
+    "├──'a %% b'\n└── 'b %% c'%% d",
+    { "├── a %% b", "└── b %% c" },
   },
   { "is drawn as written with a <br>", "a<br>b", { "a<br>b" } },
   {
@@ -247,7 +251,7 @@ draws("annotations", {
   },
   {
     "of styling statements draw nothing",
-    'classDef hot fill:#f00,color:#fff\na\n  b :::hot\nstyle a fill:#f00\nclass a,b hot\nclass b highlight\nclick a "https://x.y"\nclick a href "z"\nclick a call b()',
+    'classDef hot fill:#f00,color:#fff\na\n  b :::hot\nstyle a fill:#f00\nclass a,b hot\nclick a "https://x.y"\nclick a href "z"\nclick a call b()',
     { "a", "└── b" },
   },
   {
@@ -257,7 +261,7 @@ draws("annotations", {
   },
   {
     "are not what names that start like a styling statement are",
-    "class action notes\nclassDef a b :::c\nstyle guide a :::highlight\nstyle guide\nstyle guide old\nclick me\nclassDef\nclass 'a' highlight",
+    "class action notes\nclassDef a b :::c\nstyle guide a :::highlight\nstyle guide\nstyle guide old\nclick me\nclassDef\nclass notes highlight",
     {
       "├── class action notes",
       "├── classDef a b",
@@ -266,7 +270,7 @@ draws("annotations", {
       "├── style guide old",
       "├── click me",
       "├── classDef",
-      "└── class 'a' highlight",
+      "└── class notes highlight",
     },
   },
 })

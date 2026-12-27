@@ -297,8 +297,9 @@ The levels are checked, where Mermaid takes any indentation. Each of these is an
 
 Icons (`icon(name)`) and classes (`:::name`) are ignored, so `:::highlight` marks nothing. The styling statements of
 other diagrams are names to Mermaid here. This package ignores them when they are complete: `classDef name fill:#f00`,
-`style name fill:#f00`, `click name "url"` (or `href`, `call`), and `class name other` when `other` is `highlight` or has
-a `classDef`. In quotes, such a text is a name.
+`style name fill:#f00`, `click name "url"` (or `href`, `call`), and `class name other` when `other` has a
+`classDef`. In quotes, such a text is a name. As in the other types, ` %%` ends a name or a description, where to Mermaid
+it is text; in quotes, a name keeps it.
 
 Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), quoted texts of several lines
 and blank names.

@@ -47,8 +47,8 @@ local CONNECTOR_BYTES = 3
 -- The columns between two tab stops, among connectors.
 local TAB_WIDTH = 4
 
--- A class of styles that Mermaid defines itself.
-local BUILT_IN_CLASS = "highlight"
+-- A character of a line without a branch that draws nothing: `─`, `━`, `│` or `┃`.
+local PLAIN_CONNECTOR = "\226\148[\128-\131]"
 
 ---The connector at `pos`.
 ---@param line string
@@ -237,7 +237,7 @@ end
 ---@param lines string[]
 ---@return table<string, boolean>
 local function defined_classes(lines)
-  local classes = { [BUILT_IN_CLASS] = true }
+  local classes = {}
   for _, line in ipairs(lines) do
     for name in (line:match("^%s*classDef%s+([%w_,%-]+)%s+[%a%-]+%s*:[^:]") or ""):gmatch("[^,]+") do
       classes[name] = true
@@ -295,7 +295,8 @@ local function read_connected(lines, from, measure)
   for lnum = from, #lines do
     local line = lines[lnum]
     local column, pos, branched = read_connectors(line)
-    if branched or pos <= #line then
+    -- A line of only `│` and `─` is decoration.
+    if branched or line:gsub(PLAIN_CONNECTOR, ""):find("%S") then
       if pos > #line then
         return nil, errors.at_line(errors.syntax("a connector has no name after it"), lnum)
       elseif not branched and pos > 1 then
