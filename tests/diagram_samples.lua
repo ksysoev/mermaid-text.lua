@@ -1520,6 +1520,184 @@ sequenceDiagram
     │             │
 ]],
   },
+  {
+    name = "self-loops, one in a subgraph, top-down",
+    source = [[
+flowchart TD
+  subgraph S
+    A -->|again| A
+  end
+  A --> B --> B
+]],
+    drawing = [[
+┌─ S ─────────┐
+│             │
+│ ┌───┐       │
+│ │   ├───┐   │
+│ │ A │ again │
+│ │   │◄──┘   │
+│ └─┬─┘       │
+│   │         │
+└───│─────────┘
+    │
+    ▼
+  ┌───┐
+  │   ├──┐
+  │ B │  │
+  │   │◄─┘
+  └───┘
+]],
+  },
+  {
+    name = "three links between two nodes, top-down",
+    source = [[
+flowchart TD
+  A -->|one| B
+  A -.->|two| B
+  B ==>|three| A
+]],
+    drawing = [[
+      ┌─────┐
+      │  A  │
+      └┬─┬──┘
+       │ ┆ ▲
+  ┌────┘ ┆ ┗━━━━━┓
+  │      ┆       ┃
+ one    two    three
+  │      ┆       ┃
+  └────┐ ┆ ┏━━━━━┛
+       ▼ ▼ ┃
+      ┌────┴┐
+      │  B  │
+      └─────┘
+]],
+  },
+  {
+    name = "self-loops, one in a subgraph, bottom-up",
+    source = [[
+flowchart BT
+  subgraph S
+    A -->|again| A
+  end
+  A --> B --> B
+]],
+    drawing = [[
+  ┌───┐
+  │   │◄─┐
+  │ B │  │
+  │   ├──┘
+  └───┘
+    ▲
+    │
+┌───│─ S ─────┐
+│   │         │
+│ ┌─┴─┐       │
+│ │   │◄──┐   │
+│ │ A │ again │
+│ │   ├───┘   │
+│ └───┘       │
+│             │
+└─────────────┘
+]],
+  },
+  {
+    name = "three links between two nodes, bottom-up",
+    source = [[
+flowchart BT
+  A -->|one| B
+  A -.->|two| B
+  B ==>|three| A
+]],
+    drawing = [[
+      ┌─────┐
+      │  B  │
+      └────┬┘
+       ▲ ▲ ┃
+  ┌────┘ ┆ ┗━━━━━┓
+  │      ┆       ┃
+ one    two    three
+  │      ┆       ┃
+  └────┐ ┆ ┏━━━━━┛
+       │ ┆ ▼
+      ┌┴─┴──┐
+      │  A  │
+      └─────┘
+]],
+  },
+  {
+    name = "self-loops, one in a subgraph, left to right",
+    source = [[
+flowchart LR
+  subgraph S
+    A -->|again| A
+  end
+  A --> B --> B
+]],
+    drawing = [[
+┌─ S ─────────┐
+│             │
+│ ┌─────────┐ │   ┌───┐
+│ │    A    ├────►│ B │
+│ └┬────────┘ │   └┬──┘
+│  │       ▲  │    │ ▲
+│  └ again ┘  │    └─┘
+│             │
+└─────────────┘
+]],
+  },
+  {
+    name = "three links between two nodes, left to right",
+    source = [[
+flowchart LR
+  A -->|one| B
+  A -.->|two| B
+  B ==>|three| A
+]],
+    drawing = [[
+┌───┐ ┌── one ──┐ ┌───┐
+│   ├─┘         └►│   │
+│ A ├┄┄┄┄ two ┄┄┄►│ B │
+│   │◄┓         ┏━┤   │
+└───┘ ┗━ three ━┛ └───┘
+]],
+  },
+  {
+    name = "self-loops, one in a subgraph, right to left",
+    source = [[
+flowchart RL
+  subgraph S
+    A -->|again| A
+  end
+  A --> B --> B
+]],
+    drawing = [[
+        ┌─ S ─────────┐
+        │             │
+┌───┐   │ ┌─────────┐ │
+│ B │◄────┤    A    │ │
+└──┬┘   │ └────────┬┘ │
+ ▲ │    │  ▲       │  │
+ └─┘    │  └ again ┘  │
+        │             │
+        └─────────────┘
+]],
+  },
+  {
+    name = "three links between two nodes, right to left",
+    source = [[
+flowchart RL
+  A -->|one| B
+  A -.->|two| B
+  B ==>|three| A
+]],
+    drawing = [[
+┌───┐ ┌── one ──┐ ┌───┐
+│   │◄┘         └─┤   │
+│ B │◄┄┄┄ two ┄┄┄┄┤ A │
+│   ├━┓         ┏►│   │
+└───┘ ┗━ three ━┛ └───┘
+]],
+  },
 }
 
 -- Each text above ends with a line break, so that its closing bracket has a line of its own.

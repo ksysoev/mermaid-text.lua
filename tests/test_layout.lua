@@ -2771,7 +2771,7 @@ T["invariants"]["read the edges from the drawing itself"] = function()
   canvas:line(7, 1, 7, 4, "edge")
   canvas:line(7, 4, 2, 4, "edge")
   canvas:line(2, 4, 2, 2, "edge")
-  eq(vim.tbl_contains(read_edges(canvas, { { id = "A", x = 0, y = 0, width = 5, height = 3 } }), "A-A"), false)
+  eq(read_edges(canvas, { { id = "A", x = 0, y = 0, width = 5, height = 3 } }), { "A>?" })
   -- Nor is one that crosses the border of a frame.
   canvas = Canvas.new(neovim)
   canvas:frame(0, 0, 11, 9, "S", -1)
@@ -2781,7 +2781,7 @@ T["invariants"]["read the edges from the drawing itself"] = function()
   canvas:line(14, 5, 6, 5, "edge", 1)
   local inner, outer =
     { id = "A", x = 2, y = 2, width = 5, height = 5 }, { id = "S", x = 0, y = 0, width = 11, height = 9 }
-  eq(vim.tbl_contains(read_edges(canvas, { inner }, { outer }), "A-A"), false)
+  eq(read_edges(canvas, { inner }, { outer }), { "A>?" })
   -- Nor is one that crosses another line.
   canvas = Canvas.new(neovim)
   canvas:box(0, 0, 5, 5)
@@ -2789,7 +2789,7 @@ T["invariants"]["read the edges from the drawing itself"] = function()
   canvas:line(4, 1, 8, 1, "edge", 1)
   canvas:line(8, 1, 8, 3, "edge", 1)
   canvas:line(8, 3, 4, 3, "edge", 1)
-  eq(vim.tbl_contains(read_edges(canvas, { { id = "A", x = 0, y = 0, width = 5, height = 5 } }), "A-A"), false)
+  eq(read_edges(canvas, { { id = "A", x = 0, y = 0, width = 5, height = 5 } }), { "A>?" })
   -- Two lines to the same box that share their start are not two edges.
   canvas = Canvas.new(neovim)
   canvas:box(0, 0, 9, 3)
