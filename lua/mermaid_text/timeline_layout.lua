@@ -57,15 +57,17 @@ end
 ---@return integer events without a meaning when there are none; the width that is needed when it is too small
 local function share(timeline, measure, width)
   local names, events = 0, 0
+  -- What is beside the texts. Counted for each text that is there: one may take no cells.
+  local point, link = 0, 0
   for _, section in ipairs(timeline.sections) do
     for _, period in ipairs(section.periods) do
-      names = widen(names, period.name, measure)
+      names, point = widen(names, period.name, measure), POINT
       for _, event in ipairs(period.events) do
-        events = widen(events, event, measure)
+        events, link = widen(events, event, measure), LINK
       end
     end
   end
-  local taken = (names > 0 and POINT or 0) + (events > 0 and LINK or 0)
+  local taken = point + link
   local needed = math.max(taken + math.min(names, MIN_TEXT) + math.min(events, MIN_TEXT), MIN_TEXT)
   if width < needed then
     return nil, needed

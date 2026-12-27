@@ -448,7 +448,7 @@ types, ` %%` ends a text, where to Mermaid it is a part of it.
 Ignored: colors, classes (`:::name`), and icons on a line of their own (`::icon(name)`); one such as `fa:fa-car` in a text
 is drawn as written. The styling statements of other diagrams are periods or mistakes to Mermaid here. This package ignores
 them when they are complete, as in a [treeView](#treeview), and `style` and `click` only for a period that the timeline has,
-or when Mermaid could not read the line (`style a fill:#f00`).
+or when Mermaid could not read the line (`style a fill:#f00`, `click a "https://example.com"`).
 
 Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), blank texts, and a title, a section
 or an event whose text is on the line below. The marks of `**bold**` in other texts are drawn as written.

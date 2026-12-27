@@ -65,10 +65,12 @@ local READS = {
   },
   { "carriage returns", "a : b\r\n : c\r", { { false, { "a", "b", "c" } } } },
   { "classes", "section s:::x\na:::x : b:::y : c :::z\n:::x\nd:::x", { { "s", { "a", "b", "c" }, { "d" } } } },
+  { "a class before the `:` of an event", "a:::x: b\nc:::x:::y # d", { { false, { "a", "b" }, { "c" } } } },
+  { "a period with the name of a keyword", "Section : a", { { false, { "Section", "a" } } } },
   { "icons", "a : fa:fa-car b\n::icon(mdi:c)", { { false, { "a", "fa:fa-car b" } } } },
   {
     "styling statements",
-    'a : b\nclassDef x fill:#f00\nclass a x\nstyle a fill:#f00,color: red\nstyle c stroke-width:2px\nclick a "https://d.e" "f" _blank\nclick a call g()',
+    'a : b\nclassDef x fill:#f00\nclass a x\nstyle a fill:#f00,color: red\nstyle c stroke-width:2px\nclick a "https://d.e" "f" _blank\nclick a call g()\nclick Another "https://d.e"',
     { { false, { "a", "b" } } },
   },
   {
@@ -115,6 +117,7 @@ T["fails"] = MiniTest.new_set()
 local FAILS = {
   { "a `:` without white space", "a\nb :c", "syntax", 'line 3: cannot parse ":c"' },
   { "a `:` after a `:`", "a : : b", "syntax", 'line 2: cannot parse ": : b"' },
+  { "text after a class", "a:::x b : c", "syntax", 'line 2: cannot parse ":::x b : c"' },
   { "an event of white space", "a : ", "syntax", 'line 2: cannot parse ": "' },
   { "an event without a text", "a :", "syntax", "line 2: an event has no text" },
   { "an event before the periods", "section a\n : b", "syntax", "line 3: an event has no time period before it" },
@@ -251,6 +254,11 @@ end
 T["the width"]["of short texts needs less"] = function()
   eq(assert(mermaid.render("timeline\na : b", { width = 9 })).lines, { "●─ a ── b" })
   eq(select(2, mermaid.render("timeline\na : b", { width = 8 })).kind, "too_large")
+end
+
+T["the width"]["is not exceeded by texts that take no cells"] = function()
+  eq(select(2, mermaid.render("timeline\nLongname : #8203;", { width = 10 })).kind, "too_large")
+  eq(assert(mermaid.render("timeline\nLongname : #8203;", { width = 11 })).width, 11)
 end
 
 T["the width"]["may be very large"] = function()

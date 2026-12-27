@@ -121,13 +121,15 @@ local function period_end(text, pos)
   end
 end
 
----The position after the class or the icon (`::icon(name)`) at `pos`, or nil when there is none.
+---The position after the class or the icon (`::icon(name)`) at `pos`, or nil when there is none, or when more than an
+---event or a comment is after it.
 ---@param text string
 ---@param pos integer
 ---@return integer|nil
 local function after_decoration(text, pos)
   local after = text:match("^" .. CLASS .. "()", pos) or text:match("^::icon%([^)]*%)()", pos)
-  return after and after_blank(text, after) and after
+  after = after and skip_blanks(text, after)
+  return after and (after > #text or text:find("^[:#]", after)) and after or nil
 end
 
 ---The word that starts a statement at `pos`, in lower case: Mermaid reads it in any case.
@@ -138,7 +140,9 @@ end
 local function keyword_at(text, pos)
   local word, after = text:match("^(%a+)()", pos)
   word = word and word:lower()
-  if (word == "title" or word == "section") and after_blank(text, after) then
+  local text_pos = word and after_blank(text, after)
+  -- `section : a` is a period with that name.
+  if text_pos and (word == "title" or (word == "section" and not text:find("^:", text_pos))) then
     return word, after
   elseif word == "timeline" and not text:find("^[%w_]", after) then
     return word, after
@@ -306,8 +310,8 @@ local function find_names(lines)
   return names
 end
 
----Whether `text`, a line, is a styling statement: one for a period of the diagram, or one that Mermaid cannot read here,
----as its `:` has no white space after it (`style 2002 fill:#f00`).
+---Whether `text`, a line, is a styling statement: one for a period of the diagram, or for anything when Mermaid cannot
+---read the line here, as its first `:` has no white space after it (`style a fill:#f00`, `click a "https://b.c"`).
 ---@param text string without white space around it
 ---@param classes table<string, boolean> the classes that are defined
 ---@param names table<string, boolean> of the periods
@@ -316,8 +320,12 @@ local function is_styling(text, classes, names)
   if Styling.applies(text, classes, names) then
     return true
   end
-  local property = text:match("^style%s+[^%s:]+%s+(%a+)[%a%-]*:[^%s:]")
-  return property ~= nil and util.contains(Styling.PROPERTIES, property)
+  local colon = text:find(":", 1, true)
+  local target = text:match("^%a+%s+([^%s,]+)")
+  return colon ~= nil
+    and target ~= nil
+    and not after_blank(text, colon + 1)
+    and Styling.applies(text, classes, { [target] = true })
 end
 
 ---Read a timeline.
