@@ -326,8 +326,9 @@ end
 ---`opts.measure` without both of its functions throws one. The result, an error included, is cached by
 ---`text`, for the functions that measured it: a host that passes the same ones on every call, not new
 ---closures, gets the cached drawing. The cache is dropped when the widths of characters change in Neovim
----('emoji', setcellwidths()): a drawing is laid out by them. No diagram is drawn while the box-drawing
----characters are not one screen cell wide.
+---('emoji', setcellwidths()): a drawing is laid out by them. No diagram is drawn while the measure
+---gives a box-drawing character another width than one cell. The default measure never does: it does not
+---know Neovim's 'ambiwidth' and setcellwidths().
 ---@param text string the diagram's source, its lines joined by "\n"
 ---@param opts? mermaid_text.Options
 ---@return mermaid_text.Diagram|nil diagram the same table for the same text and measure, while it is cached
