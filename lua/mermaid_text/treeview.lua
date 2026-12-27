@@ -239,7 +239,7 @@ end
 local function defined_classes(lines)
   local classes = { [BUILT_IN_CLASS] = true }
   for _, line in ipairs(lines) do
-    for name in (line:match("^%s*classDef%s+([%w_,%-]+)%s+[%a%-]+%s*:") or ""):gmatch("[^,]+") do
+    for name in (line:match("^%s*classDef%s+([%w_,%-]+)%s+[%a%-]+%s*:[^:]") or ""):gmatch("[^,]+") do
       classes[name] = true
     end
   end
@@ -247,14 +247,15 @@ local function defined_classes(lines)
 end
 
 ---Whether `text`, a line, is a styling statement of the other diagram types. To Mermaid it is a name here, so
----only a line with all the parts of a statement is one: `style guide` and `class notes` are names.
+---only a line with all the parts of a statement is one: `style guide` and `class notes` are names, and the `:::` of a
+---class is no `:` of a style.
 ---@param text string without white space around it
 ---@param classes table<string, boolean> the classes that are defined
 ---@return boolean
 local function is_styling(text, classes)
   local class = text:match("^class%s+[^%s\"']+%s+([%w_%-]+);?$")
-  return text:find("^classDef%s+[%w_,%-]+%s+[%a%-]+%s*:") ~= nil
-    or text:find("^style%s+%S+%s+[%a%-]+%s*:") ~= nil
+  return text:find("^classDef%s+[%w_,%-]+%s+[%a%-]+%s*:[^:]") ~= nil
+    or text:find("^style%s+%S+%s+[%a%-]+%s*:[^:]") ~= nil
     or text:find('^click%s+%S+%s+"') ~= nil
     or text:find("^click%s+%S+%s+href%s") ~= nil
     or text:find("^click%s+%S+%s+call%s") ~= nil

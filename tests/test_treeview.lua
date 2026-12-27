@@ -178,6 +178,16 @@ draws("name", {
   { "keeps its spaces and signs", "My  Docs (old) [1] it's #1/", { "My  Docs (old) [1] it's #1/" } },
   { "may be in quotes", '"a ## b"\n \'icon(c) "d"/\'', { "a ## b", '└── icon(c) "d"/' } },
   { "has the characters of its entity codes", "a#35;b #quot;c#quot;", { 'a#b "c"' } },
+  {
+    "may have %% in quotes",
+    "a\n 'b %% c' %% d\n \"e %% f\"\n it's %% g's",
+    { "a", "├── b %% c", "├── e %% f", "└── it's" },
+  },
+  {
+    "may have %% in quotes after a connector",
+    "├── a\n└── 'b %% c'",
+    { "├── a", "└── b %% c" },
+  },
   { "is drawn as written with a <br>", "a<br>b", { "a<br>b" } },
   {
     "may have marks of annotations without a space",
@@ -247,9 +257,11 @@ draws("annotations", {
   },
   {
     "are not what names that start like a styling statement are",
-    "class action notes\nstyle guide\nstyle guide old\nclick me\nclassDef\nclass 'a' highlight",
+    "class action notes\nclassDef a b :::c\nstyle guide a :::highlight\nstyle guide\nstyle guide old\nclick me\nclassDef\nclass 'a' highlight",
     {
       "├── class action notes",
+      "├── classDef a b",
+      "├── style guide a",
       "├── style guide",
       "├── style guide old",
       "├── click me",
