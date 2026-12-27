@@ -75,7 +75,7 @@ local READS = {
   },
   {
     "periods that only start like a styling statement",
-    'style guide : a\nclass notes\nclick the "Save" button : b\nstyle guide update: c',
+    'style guide : a\nclass notes\nclick the "Save" button : b\nstyle guide update: c\nclassDef syntax added : d',
     {
       {
         false,
@@ -83,6 +83,7 @@ local READS = {
         { "class notes" },
         { 'click the "Save" button', "b" },
         { "style guide update", "c" },
+        { "classDef syntax added", "d" },
       },
     },
   },
@@ -219,6 +220,10 @@ T["draws"]["the title of the timeline rather than that of the front matter"] = f
   local front = "---\ntitle: a\n---\ntimeline\n"
   eq(assert(mermaid.render(front .. "b")).lines, { "a", "●─ b" })
   eq(assert(mermaid.render(front .. "title c\ntitle d<br>e\nb")).lines, { "d", "e", "●─ b" })
+end
+
+T["draws"]["a title with colons"] = function()
+  eq(assert(mermaid.render("timeline\ntitle a: b:::c\nd")).lines, { "a: b:::c", "●─ d" })
 end
 
 T["draws"]["both directions alike"] = function()

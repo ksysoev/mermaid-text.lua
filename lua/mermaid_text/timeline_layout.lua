@@ -152,6 +152,19 @@ function M.draw(timeline, measure, width, limits, title)
   if #rows > limits.rows then
     return nil, errors.too_large(("too large to draw (%d rows)"):format(#rows))
   end
+  -- Before anything is drawn: a line to an event is as long as the widest name.
+  local event_x, columns = POINT + name_width + LINK, 0
+  for _, row in ipairs(rows) do
+    columns = math.max(
+      columns,
+      row.heading and measure.width(row.heading) or 0,
+      row.name and POINT + measure.width(row.name) or 0,
+      row.event and event_x + measure.width(row.event) or 0
+    )
+  end
+  if columns > limits.columns then
+    return nil, errors.too_large(("too large to draw (%d columns)"):format(columns))
+  end
 
   local canvas = require("mermaid_text.canvas").new(measure)
   for index, row in ipairs(rows) do
@@ -170,13 +183,10 @@ function M.draw(timeline, measure, width, limits, title)
     if row.event then
       if row.point then
         local from = POINT + measure.width(row.name or "") + 1
-        canvas:text(from, y, ("─"):rep(POINT + name_width + LINK - 1 - from), "edge")
+        canvas:text(from, y, ("─"):rep(event_x - 1 - from), "edge")
       end
-      canvas:text(POINT + name_width + LINK, y, row.event, "text")
+      canvas:text(event_x, y, row.event, "text")
     end
-  end
-  if canvas:width() > limits.columns then
-    return nil, errors.too_large(("too large to draw (%d columns)"):format(canvas:width()))
   end
   return canvas
 end

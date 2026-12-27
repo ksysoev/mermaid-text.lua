@@ -159,7 +159,7 @@ end
 ---@field sections mermaid_text.timeline.Section[]
 ---@field period? mermaid_text.timeline.Period the last one, which the next event belongs to
 
----The lines of `raw`, one of the texts, without the class after it.
+---The lines of `raw`, one of the texts, without the class after it. A title has none: a `:::` is text there.
 ---@param reader mermaid_text.timeline.Reader
 ---@param raw string
 ---@param what string the text, for an error: "an event"
@@ -167,7 +167,7 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_text(reader, raw, what)
   raw = trim(raw)
-  local class = raw:match("()" .. CLASS .. "$")
+  local class = what ~= "a title" and raw:match("()" .. CLASS .. "$")
   if class then
     raw = trim(raw:sub(1, class - 1))
   end
@@ -317,15 +317,17 @@ end
 ---@param names table<string, boolean> of the periods
 ---@return boolean
 local function is_styling(text, classes, names)
-  if Styling.applies(text, classes, names) then
+  local colon = text:find(":", 1, true)
+  local readable = colon and after_blank(text, colon + 1)
+  -- With a word that is no property, it is a period with an event: `classDef syntax added : in v9`.
+  local property = text:match("^classDef%s+%S+%s+(%a+)")
+  if readable and property and not util.contains(Styling.PROPERTIES, property) then
+    return false
+  elseif Styling.applies(text, classes, names) then
     return true
   end
-  local colon = text:find(":", 1, true)
   local target = text:match("^%a+%s+([^%s,]+)")
-  return colon ~= nil
-    and target ~= nil
-    and not after_blank(text, colon + 1)
-    and Styling.applies(text, classes, { [target] = true })
+  return colon ~= nil and target ~= nil and not readable and Styling.applies(text, classes, { [target] = true })
 end
 
 ---Read a timeline.
