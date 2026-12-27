@@ -19,7 +19,7 @@
 --- In an architecture diagram quotes, `'` too, and brackets hold text, but not its lines (`a:R -- L:b`).
 --- In a use case diagram and a kanban board only comments on a line of their own are taken out: their parsers, which
 --- know where a statement ends and what is a label, a stereotype or metadata, skip those after a statement.
---- In a git graph only quotes hold text, `'` too, with escapes and over several lines.
+--- In a git graph and a packet diagram only quotes hold text, `'` too, with escapes and over several lines.
 --- In an Ishikawa diagram, whose lines are all text, only comments on a line of their own are taken out, or right after
 --- the first word, and `accTitle` and `accDescr` are text too.
 --- In a treeView diagram single quotes hold text too, where a word may start.
@@ -68,8 +68,8 @@ local CLOSERS = {
 ---of an ER diagram, among those of a C4 diagram, among those of a use case diagram or a kanban board, among those of an
 ---architecture diagram, among the names of a treeView diagram, among those of a class diagram, on a line that starts in
 ---the braces of a class, among those of a state diagram, in a note of several lines of one, among the statements of a git
----graph, or among the lines of an Ishikawa diagram.
----@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"causes"
+---graph, among those of a packet diagram, or among the lines of an Ishikawa diagram.
+---@alias mermaid_text.source.Place "header"|"body"|"quotes"|"macros"|"services"|"usecases"|"names"|"classes"|"members"|"states"|"note"|"commits"|"fields"|"causes"
 
 ---The first words of the diagrams whose lines are not read as those of a "body", by their place.
 ---@type table<mermaid_text.source.Place, string[]>
@@ -82,6 +82,7 @@ local PLACE_WORDS = {
   classes = { "classDiagram", "classDiagram-v2" },
   states = { "stateDiagram", "stateDiagram-v2" },
   commits = { "gitGraph", "gitGraph:" },
+  fields = { "packet" },
   causes = { "ishikawa" },
 }
 
@@ -90,7 +91,7 @@ local PLACE_WORDS = {
 local COMMIT_WORDS =
   { commit = true, branch = true, checkout = true, switch = true, merge = true, ["cherry-pick"] = true }
 
----Where the reading of a git graph is, whose quoted texts may be on several lines.
+---Where the reading of a git graph or a packet diagram is, whose quoted texts may be on several lines.
 ---@class mermaid_text.source.Quotes
 ---@field allowed boolean whether a quote opens a text in the statement being read
 ---@field open? string the quote that opened the text being read
@@ -551,32 +552,49 @@ local function find_skipped_in_causes(line, at_start)
   end
 end
 
----Where the first statement may be in `text`, the start of a line of a git graph: after its white space, and after the
----keyword and the direction on the line that has them.
+---Where the first statement may be in `text`, the start of a line of a git graph or a packet diagram: after its white
+---space, and after the keyword and, in a git graph, the direction on the line that has them.
 ---@param text string
+---@param place mermaid_text.source.Place
 ---@return integer
-local function after_header(text)
+local function after_header(text, place)
+  if place == "fields" then
+    local first = Text.skip_blanks(text, 1)
+    local after = text:match("^packet[%w%-]*%s*;()", first) or text:match("^packet[%w%-]*()", first)
+    return (Text.skip_blanks(text, after or first))
+  end
   local start = skip_spaces(text, 1)
   start = text:match("^gitGraph[%w%-]*%s*:?%s*()", start) or start
   return text:match("^[LTB][RBT]%s*:%s*()", start) or start
 end
 
----The first thing in `line` of a git graph that draws nothing in any type. Only quotes hold text there, double or single
----ones, with a `\` before a quote that is part of it.
+---The first thing in `line` of a git graph or a packet diagram that draws nothing in any type. Only quotes hold text
+---there, double or single ones, with a `\` before a quote that is part of it.
 ---@param line string
 ---@param kept string what is kept of what was before `line` on its line
 ---@param quotes mermaid_text.source.Quotes changed in place
+---@param place mermaid_text.source.Place
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after for a directive and a block: the position after its opening part
-local function find_skipped_in_commits(line, kept, quotes)
-  if not quotes.open and after_header(kept) > #kept then
-    local start = skip_spaces(line, 1)
+local function find_skipped_after_quotes(line, kept, quotes, place)
+  if place == "fields" then
+    -- As the parser reads it.
+    line = Text.quote_attributes(line)
+  end
+  if not quotes.open and after_header(kept, place) > #kept then
+    local statement = after_header(line, place)
+    local start = place == "fields" and statement or skip_spaces(line, 1)
     local what, after = accessibility(line, start)
     if what then
       return what, start, after
     end
-    quotes.allowed = COMMIT_WORDS[line:match("^[%w_%-]+", after_header(line))] or false
+    if place == "fields" then
+      -- Those that start with a number have a label. In a title, an apostrophe opens none.
+      quotes.allowed = line:find("^[%d%+]", statement) ~= nil
+    else
+      quotes.allowed = COMMIT_WORDS[line:match("^[%w_%-]+", statement)] or false
+    end
   end
   local pos = 1
   while true do
@@ -727,7 +745,7 @@ end
 ---@param lines string[] gets a line for each line read
 ---@param lnum integer
 ---@param place mermaid_text.source.Place
----@param quotes mermaid_text.source.Quotes of a git graph, changed in place
+---@param quotes mermaid_text.source.Quotes of a git graph or a packet diagram, changed in place
 ---@return integer|nil last the last line read
 ---@return mermaid_text.Error|nil err
 local function read_line(raw, lines, lnum, place, quotes)
@@ -747,14 +765,17 @@ local function read_line(raw, lines, lnum, place, quotes)
     end
     ---@type mermaid_text.source.Skipped|nil, integer|nil, integer|nil
     local what, first, after
-    -- The keyword of a git graph may come after a directive, and a statement after the keyword.
-    if place == "header" and M.is_keyword((kept .. Text.trim(rest)):match("^[^%s;]*"), PLACE_WORDS.commits) then
-      place = "commits"
+    -- The keyword of a git graph or a packet diagram may come after a directive, and a statement after the keyword.
+    if place == "header" then
+      local word = (kept .. Text.trim(rest)):match("^[^%s;]*")
+      place = M.is_keyword(word, PLACE_WORDS.commits) and "commits"
+        or M.is_keyword(word, PLACE_WORDS.fields) and "fields"
+        or place
     end
     if place == "usecases" then
       what, first, after = find_skipped_in_use_cases(rest, kept == "")
-    elseif place == "commits" then
-      what, first, after = find_skipped_in_commits(rest, kept, quotes)
+    elseif place == "commits" or place == "fields" then
+      what, first, after = find_skipped_after_quotes(rest, kept, quotes, place)
     else
       what, first, after = find_skipped(rest, place)
     end

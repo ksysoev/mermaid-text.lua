@@ -56,6 +56,7 @@ M.TYPES = {
   (require("mermaid_text.types.mindmap")),
   (require("mermaid_text.types.kanban")),
   (require("mermaid_text.types.gitgraph")),
+  (require("mermaid_text.types.packet")),
   (require("mermaid_text.types.ishikawa")),
   (require("mermaid_text.types.timeline")),
   (require("mermaid_text.types.journey")),

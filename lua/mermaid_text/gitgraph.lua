@@ -81,10 +81,6 @@ local RESERVED = {
 ---@type table<string, mermaid_text.gitgraph.CommitType>
 local TYPES = { NORMAL = "NORMAL", REVERSE = "REVERSE", HIGHLIGHT = "HIGHLIGHT" }
 
----What the escapes of a quoted text stand for. Any other escaped character stands for itself.
----@type table<string, string>
-local ESCAPES = { b = "", f = "", v = "", ["0"] = "", n = "\n", r = "\n", t = "\t" }
-
 ---The options of a statement.
 ---@class mermaid_text.gitgraph.Options
 ---@field id? string
@@ -182,35 +178,13 @@ end
 ---@return string|nil
 function Parser:take_string()
   self:skip_blanks()
-  local quote = self.text:match("^[\"']", self.pos)
-  if not quote then
+  local quoted, after = Text.read_quoted(self.text, self.pos)
+  if not quoted then
     return nil
   end
-  local stop = quote == '"' and '["\\\n]' or "['\\\n]"
-  ---@type string[]
-  local parts = {}
-  local from, lnum = self.pos + 1, self.lnum
-  local at = from
-  while true do
-    local found = self.text:find(stop, at)
-    if not found then
-      return nil
-    end
-    local char = self.text:sub(found, found)
-    if char == "\n" then
-      lnum, at = lnum + 1, found + 1
-    elseif char == "\\" then
-      local escaped = self.text:sub(found + 1, found + 1)
-      parts[#parts + 1] = self.text:sub(from, found - 1)
-      parts[#parts + 1] = ESCAPES[escaped] or escaped
-      lnum = escaped == "\n" and lnum + 1 or lnum
-      from, at = found + 2, found + 2
-    else
-      parts[#parts + 1] = self.text:sub(from, found - 1)
-      self.pos, self.lnum = found + 1, lnum
-      return table.concat(parts)
-    end
-  end
+  local _, breaks = self.text:sub(self.pos, after - 1):gsub("\n", "")
+  self.pos, self.lnum = after, self.lnum + breaks
+  return quoted
 end
 
 ---Read the end of a statement: classes and icons, which are ignored, and the end of the line.
