@@ -1,0 +1,348 @@
+---@brief The source of a Mermaid diagram as every diagram type gets it: without what is the same in all of
+--- them and draws nothing. `read()` takes out, before a parser sees a line:
+---
+--- - front matter, `---` … `---` at the top; only its `title` is kept;
+--- - directives, `%%{init: …}%%`, on one line or several;
+--- - comments, from `%%` to the end of the line, on a line of their own or after a statement;
+--- - the texts for screen readers: `accTitle: …`, `accDescr: …` and `accDescr { … }`.
+---
+--- What is taken out leaves a blank, so a line keeps its number for the errors. It also finds the word
+--- a diagram starts with, which tells its type.
+---
+--- `%%` may be text too. It starts a comment only at the start of a statement or after white space, and
+--- not in quotes, brackets or bars that are closed after it: `100%%` and `A[50 %% off]` stay whole.
+
+-- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
+if jit and jit.os == "OSX" and jit.arch == "arm64" then
+  jit.off(true, true)
+end
+
+local Text = require("mermaid_text.text")
+local errors = require("mermaid_text.errors")
+local util = require("mermaid_text.util")
+
+local M = {}
+
+---The source of a diagram, read.
+---@class mermaid_text.Source
+---@field lines string[] its lines, as many as were given; what every type skips is blank
+---@field title? string the `title` of its front matter, on one line
+---@field word string the word it starts with, as it is written
+---@field lnum integer the line of that word
+
+---What `find_skipped()` finds: a directive, a comment (or a text for screen readers) that ends with its
+---line, or the start of an `accDescr` block.
+---@alias mermaid_text.source.Skipped "directive"|"line"|"block"
+
+---What closes the text that a character opens.
+---@type table<string, string>
+local CLOSERS = { ['"'] = '"', ["|"] = "|", ["["] = "]", ["("] = ")", ["{"] = "}" }
+
+---YAML's ways to write no value: no title.
+---@type table<string, boolean>
+local NO_TITLE = { ["~"] = true, null = true, ["false"] = true }
+
+---Whether `word`, the first of a diagram, is one of `keywords`. A keyword with `-beta` after it is
+---another name of it, for every type.
+---@param word string
+---@param keywords string[]
+---@return boolean
+function M.is_keyword(word, keywords)
+  return util.contains(keywords, word) or util.contains(keywords, (word:gsub("%-beta$", "")))
+end
+
+---The position of the first character at `pos` or after it that is no white space, no-break spaces
+---included; after the end of `line` when there is none.
+---@param line string
+---@param pos integer
+---@return integer
+local function skip_spaces(line, pos)
+  while true do
+    pos = line:match("^%s*()", pos)
+    if line:sub(pos, pos + #Text.NBSP - 1) ~= Text.NBSP then
+      return pos
+    end
+    pos = pos + #Text.NBSP
+  end
+end
+
+---The position after the text that the character at `pos` opens, or nil when nothing closes it. In
+---brackets, what is quoted closes nothing.
+---@param line string
+---@param pos integer
+---@return integer|nil
+local function after_closed(line, pos)
+  local char = line:sub(pos, pos)
+  local closer = CLOSERS[char]
+  local found = line:find(closer, pos + 1, true)
+  if char == '"' or char == "|" then
+    return found and found + 1
+  end
+  local from = pos + 1
+  while found do
+    local quote = line:find('"', from, true)
+    local close = quote and quote < found and line:find('"', quote + 1, true)
+    if not close then
+      return found + 1
+    end
+    from = close + 1
+    if found < from then
+      found = line:find(closer, from, true)
+    end
+  end
+end
+
+---Whether the `;` at `pos` ends an entity code (`#59;`), not a statement.
+---@param line string
+---@param pos integer
+---@return boolean
+local function ends_entity(line, pos)
+  local start = pos - 1
+  while line:find("^%w", start) and start > 0 do
+    start = start - 1
+  end
+  return start > 0 and start < pos - 1 and line:sub(start, start) == "#"
+end
+
+---The text for screen readers that starts at `pos`, if there is one. Its word is read in any case, as in
+---sequence diagrams.
+---@param line string
+---@param pos integer
+---@return "line"|"block"|nil what
+---@return integer|nil after the position after the `{` of a block
+local function accessibility(line, pos)
+  local word, sign, after = line:match("^(%a+)%s*([:{])()", pos)
+  word = word and word:lower()
+  if sign == ":" and (word == "acctitle" or word == "accdescr") then
+    return "line"
+  elseif sign == "{" and word == "accdescr" then
+    return "block", after
+  end
+end
+
+---The first thing in `line` that draws nothing in any type.
+---@param line string
+---@param in_body boolean whether the diagram's first word is read: a text for screen readers comes after it
+---@return mermaid_text.source.Skipped|nil what
+---@return integer|nil first where it starts
+---@return integer|nil after for a directive and a block: the position after its opening part
+local function find_skipped(line, in_body)
+  local start = skip_spaces(line, 1)
+  if in_body then
+    local what, after = accessibility(line, start)
+    if what then
+      return what, start, after
+    end
+  end
+  -- The characters that nothing closes from here on: not looked for again, so that a long line of them
+  -- does not take quadratic time.
+  ---@type table<string, boolean>
+  local unclosed = {}
+  local pos = line:find('["%%;|%[%({]', start)
+  while pos do
+    local char = line:sub(pos, pos)
+    local next_pos = pos + 1
+    if char == "%" then
+      if line:sub(pos + 1, pos + 1) == "%" then
+        local spaced = line:find("^[%s;]", pos - 1) or line:sub(pos - #Text.NBSP, pos - 1) == Text.NBSP
+        if pos == start or spaced then
+          if line:sub(pos + 2, pos + 2) == "{" then
+            return "directive", pos, pos + 3
+          end
+          return "line", pos
+        end
+        next_pos = pos + 2
+      end
+    elseif char == ";" then
+      local statement = skip_spaces(line, pos + 1)
+      local what, after = accessibility(line, statement)
+      if what and not ends_entity(line, pos) then
+        return what, statement, after
+      end
+    elseif not unclosed[char] then
+      local after = after_closed(line, pos)
+      unclosed[char] = not after
+      next_pos = after or next_pos
+    end
+    pos = line:find('["%%;|%[%({]', next_pos)
+  end
+end
+
+---Where `closer` is, from `pos` on line `lnum` on.
+---@param lines string[]
+---@param lnum integer
+---@param pos integer
+---@param closer string
+---@param barrier? string what ends the search when it comes before `closer`
+---@return integer|nil lnum
+---@return integer|nil after the position after it
+local function find_closer(lines, lnum, pos, closer, barrier)
+  for index = lnum, #lines do
+    local from = index == lnum and pos or 1
+    local first, last = lines[index]:find(closer, from, true)
+    local stop = barrier and lines[index]:find(barrier, from, true)
+    if stop and stop < (first or math.huge) then
+      return nil
+    elseif last then
+      return index, last + 1
+    end
+  end
+end
+
+---The title in `value`, what follows `title:` in the front matter: plain or quoted text. A text on the
+---lines below (`title: |`) is not read.
+---@param value string
+---@return string|nil
+local function read_title(value)
+  value = Text.trim(value)
+  local quote = value:sub(1, 1)
+  ---@type string|nil
+  local quoted
+  -- "\1" and "\2" stand for the escaped characters while the closing quote is looked for.
+  if quote == '"' then
+    quoted = value:gsub("\\\\", "\1"):gsub('\\"', "\2"):match('^"([^"]*)"')
+    quoted = quoted and quoted:gsub("\1", "\\"):gsub("\2", '"')
+  elseif quote == "'" then
+    quoted = value:sub(2):gsub("''", "\1"):match("^([^']*)'")
+    quoted = quoted and quoted:gsub("\1", "'")
+  end
+  if not quoted then
+    -- Without the YAML comment after it.
+    value = util.trim((" " .. value):match("^(.-)%s#") or value)
+    if NO_TITLE[value] or value:find("^[|>][%d%+%-]*$") then
+      return nil
+    end
+  end
+  local title = Text.trim(((quoted or value):gsub("%s+", " ")))
+  return title ~= "" and title or nil
+end
+
+---Read the front matter that line `opener` starts. No YAML is parsed: the title is a line `title: …`
+---that is indented like the first one, so no key of a mapping such as `config`.
+---@param lines string[]
+---@param opener integer
+---@return integer|nil closer the line that ends it, nil when none does
+---@return string|nil title
+local function read_front_matter(lines, opener)
+  local fence = lines[opener]:match("^[^%-]*")
+  ---@type string|nil
+  local indent
+  ---@type string|nil
+  local title
+  for lnum = opener + 1, #lines do
+    local line = lines[lnum]
+    local text = Text.trim(line)
+    local before = line:match("^[^%-]*")
+    -- A `---` indented in another way is part of a text of several lines.
+    if text == "---" and (before == fence or before == "") then
+      return lnum, title
+    end
+    if text ~= "" and text:sub(1, 1) ~= "#" then
+      indent = indent or line:match("^%s*")
+      local spaces, value = line:match("^(%s*)title%s*:%s(.*)$")
+      if spaces == indent and not title then
+        title = read_title(value)
+      end
+    end
+  end
+end
+
+---Read line `lnum` of `raw` into `lines`, and the lines below it that a directive or a block that starts
+---on it goes on over.
+---@param raw string[]
+---@param lines string[] gets a line for each line read
+---@param lnum integer
+---@param in_body boolean whether the diagram's first word is read
+---@return integer|nil last the last line read
+---@return mermaid_text.Error|nil err
+local function read_line(raw, lines, lnum, in_body)
+  -- What is kept of the line, and what of it is still to be read.
+  local kept, rest = "", raw[lnum]
+  while true do
+    local what, first, after = find_skipped(rest, in_body)
+    if not what then
+      lines[lnum] = kept .. rest
+      return lnum
+    end
+    kept = kept .. rest:sub(1, first - 1)
+    ---@type integer|nil, integer|nil
+    local closer, next_pos
+    if what ~= "line" then
+      -- `rest` is the end of the line: `after` counts from its start.
+      local pos = #raw[lnum] - #rest + after
+      if what == "block" then
+        closer, next_pos = find_closer(raw, lnum, pos, "}")
+        if not closer then
+          return nil, errors.at_line(errors.syntax("`accDescr` is not closed"), lnum)
+        end
+      else
+        closer, next_pos = find_closer(raw, lnum, pos, "}%%", "%%{")
+      end
+    end
+    if not closer then
+      -- Also a directive that nothing closes: it is a comment.
+      lines[lnum] = kept
+      return lnum
+    end
+    if closer > lnum then
+      lines[lnum] = kept
+      for index = lnum + 1, closer - 1 do
+        lines[index] = ""
+      end
+      kept, lnum = "", closer
+    end
+    ---@cast next_pos integer
+    rest = raw[closer]:sub(next_pos)
+  end
+end
+
+---Read the source of a diagram.
+---@param text string its lines joined by "\n"
+---@param measure mermaid_text.Measure what cuts the text an error quotes
+---@return mermaid_text.Source|nil
+---@return mermaid_text.Error|nil err
+function M.read(text, measure)
+  local raw = util.split(text, "\n")
+  ---@type string[]
+  local lines = {}
+  ---@type string|nil, string|nil
+  local word, title
+  local word_lnum, front_matter = 0, false
+  local lnum = 1
+  while lnum <= #raw do
+    ---@type integer|nil
+    local last
+    if not word and not front_matter and Text.trim(raw[lnum]) == "---" then
+      front_matter = true
+      last, title = read_front_matter(raw, lnum)
+      if not last then
+        return nil, errors.at_line(errors.syntax("the front matter is not closed"), lnum)
+      end
+      for index = lnum, last do
+        lines[index] = ""
+      end
+    else
+      local err
+      last, err = read_line(raw, lines, lnum, word ~= nil)
+      if not last then
+        return nil, err
+      end
+    end
+    for index = lnum, last do
+      local kept = word and "" or Text.trim(lines[index])
+      if kept ~= "" then
+        word, word_lnum = kept:match("^[^%s;]+"), index
+        if not word then
+          return nil, errors.cannot_parse(kept, measure, index)
+        end
+      end
+    end
+    lnum = last + 1
+  end
+  if not word then
+    return nil, errors.syntax("the diagram is empty")
+  end
+  return { lines = lines, title = title, word = word, lnum = word_lnum }
+end
+
+return M

@@ -32,15 +32,16 @@ Mermaid's own layout.
 ## Structure
 
 ```
-source ─► init ─► types/* ─► parser ─► model ─► layout ─► canvas ─► diagram
-          (type)  (limits)   flowchart graph    layout              lines, chunks
-                             sequence           sequence_layout
+text ─► source ─► init ─► types/* ─► parser ─► model ─► layout ─► canvas ─► diagram
+        (lines,   (type)  (limits)   flowchart graph    layout              lines, chunks
+         title)                      sequence           sequence_layout
 ```
 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
 | `types/flowchart.lua`, `types/sequence.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own) |
 | `graph.lua` | same | Model of a flowchart: nodes, with or without compartments, edges and subgraphs |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
@@ -53,7 +54,8 @@ source ─► init ─► types/* ─► parser ─► model ─► layout ─�
 | `util.lua` | new | The few `vim.*` helpers the code uses |
 
 A diagram type is keywords, limits, a parser and a layout, declared by its module in `types/`. Adding one adds modules
-and a line in the table of types; the rest of `init.lua` and the canvas know no type.
+and a line in the table of types; the rest of `init.lua`, the source's reader and the canvas know no type.
+[CONTRIBUTING](https://github.com/ksysoev/mermaid-text.lua/blob/main/CONTRIBUTING.md#adding-a-diagram-type) has the steps.
 
 ## API
 
@@ -189,5 +191,8 @@ Made on 2026-12-26.
 5. **Lua versions:** 5.1, LuaJIT and 5.4 from 0.1.0. CI runs the package on all three.
 6. **Limits:** per type, declared by the type with their defaults, and overridden per call with `opts.limits`. A name no
    type declares, or a value that is not a positive integer, is raised to the caller.
-7. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
+7. **Front matter:** only its `title` is used, as a line above the drawing. Its `config`, and directives, set options of
+   Mermaid's own layout and look, which do not apply to text. The title is found by its line, without a YAML parser.
+8. **Comments:** `%%` ends a line after white space, except in quotes, brackets or bars, where it may be text.
+9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
    [Text measuring](#text-measuring).

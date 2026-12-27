@@ -6,6 +6,8 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Text = require("mermaid_text.text")
+
 local M = {}
 
 ---`unsupported`: Mermaid knows the diagram type or the syntax, this package does not draw it yet. Also
@@ -59,6 +61,33 @@ end
 ---@return mermaid_text.Error
 function M.at_line(err, lnum)
   return { kind = err.kind, message = ("line %d: %s"):format(lnum, err.message), detail = err.detail }
+end
+
+---The error for a construct that Mermaid draws and this package does not.
+---@param what string the construct, with its verb: "invisible links are"
+---@param lnum integer
+---@return mermaid_text.Error
+function M.not_supported(what, lnum)
+  return M.at_line(M.unsupported(what .. " not supported yet"), lnum)
+end
+
+---The error for text that is no syntax its parser knows.
+---@param text string quoted in the message, cut short when it is long
+---@param measure mermaid_text.Measure what cuts it
+---@param lnum integer
+---@param known? boolean the text is a construct Mermaid draws: `unsupported`, not `syntax`
+---@return mermaid_text.Error
+function M.cannot_parse(text, measure, lnum, known)
+  local message = ('cannot parse "%s"'):format(Text.clip(text, measure))
+  return M.at_line(known and M.unsupported(message) or M.syntax(message), lnum)
+end
+
+---The error for a diagram whose first word is the keyword of no type, or not of the parser's own.
+---@param word string
+---@param measure mermaid_text.Measure what cuts it when it is long
+---@return mermaid_text.Error
+function M.unknown_type(word, measure)
+  return M.unsupported(('"%s" is not supported'):format(Text.clip(word, measure)))
 end
 
 return M

@@ -3,6 +3,14 @@
 What changed for the users of mermaid-text.lua, by version. Versions follow [Semantic Versioning](https://semver.org);
 the [README](README.md#versions) says what that covers before 1.0.0.
 
+## Unreleased
+
+- Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
+- `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
+  `{ ... }` block, are skipped in every diagram type. In the text of a sequence diagram's message, ` %%` now starts a
+  comment, unless it is in quotes, brackets or bars.
+- A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
+
 ## 0.1.0
 
 The first release. The renderer comes from [rubric.nvim](https://github.com/ksysoev/rubric.nvim) and no longer needs

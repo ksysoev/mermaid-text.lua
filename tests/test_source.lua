@@ -1,0 +1,216 @@
+-- The reading of a diagram's source that all types share (lua/mermaid_text/source.lua), and what render() makes of
+-- it. The modules touch no buffer: the cases run in the runner, without a child Neovim.
+
+local MiniTest = require("mini.test")
+
+local Canvas = require("mermaid_text.canvas")
+local Source = require("mermaid_text.source")
+local mermaid = require("mermaid_text")
+local neovim = require("tests.neovim_measure")
+
+local eq = MiniTest.expect.equality
+
+local T = MiniTest.new_set()
+
+local function read(text)
+  return Source.read(text, neovim)
+end
+
+-- The lines left of `body`, the lines below the header `x`.
+local function lines_of(body)
+  local lines = assert(read("x\n" .. body)).lines
+  table.remove(lines, 1)
+  return lines
+end
+
+local function title_of(front_matter)
+  return assert(read("---\n" .. front_matter .. "\n---\nx")).title
+end
+
+T["read()"] = MiniTest.new_set()
+
+T["read()"]["gives the first word and its line"] = function()
+  eq(read("\n  graph TD\nA"), { lines = { "", "  graph TD", "A" }, word = "graph", lnum = 2 })
+  eq(assert(read("graph;A")).word, "graph")
+  eq(assert(read("%%{init: {\n}}%% graph TD")).lnum, 2)
+end
+
+T["read()"]["keeps the number of every line"] = function()
+  local source = "%% a\n---\ntitle: T\n---\n%%{init: {\n}}%%\ngraph TD %% b\naccDescr {\na\n}\nA"
+  eq(read(source), {
+    lines = { "", "", "", "", "", "", "graph TD ", "", "", "", "A" },
+    title = "T",
+    word = "graph",
+    lnum = 7,
+  })
+end
+
+T["read()"]["cuts comments off, but no text"] = function()
+  local cases = {
+    { "%% a", "" },
+    { "%%", "" },
+    { "  %% a", "  " },
+    { "\194\160%% a", "\194\160" },
+    { "A %% b %% c", "A " },
+    { "A\194\160%% b", "A\194\160" },
+    { "A;%% b", "A;" },
+    { "A[a] %% see [b]", "A[a] " },
+    { "A: :( %% sad", "A: :( " },
+    { 'A: 5" %% b', 'A: 5" ' },
+    -- Text.
+    { "A: 100%%", "A: 100%%" },
+    { "A: a%%b", "A: a%%b" },
+    { "A: 1% %b", "A: 1% %b" },
+    { "A[a %% b]", "A[a %% b]" },
+    { 'A["] %% b"] %% c', 'A["] %% b"] ' },
+    { "A(a %% b) %% c", "A(a %% b) " },
+    { "A{a %% b}", "A{a %% b}" },
+    { "A -->|a %% b| B", "A -->|a %% b| B" },
+  }
+  for _, case in ipairs(cases) do
+    eq({ case[1], lines_of(case[1]) }, { case[1], { case[2] } })
+  end
+end
+
+T["read()"]["leaves out directives"] = function()
+  eq(lines_of("%%{init: {}}%%\nA"), { "", "A" })
+  eq(lines_of("%%{wrap}%% A %%{wrap}%% B"), { " A  B" })
+  eq(lines_of("A %%{init: {\n'a': 1\n}}%% B\nC"), { "A ", "", " B", "C" })
+  -- One that nothing closes is a comment, also with another one after it.
+  eq(lines_of("%%{ a\nA"), { "", "A" })
+  eq(lines_of("%%{ a\nA\n%%{init: {}}%%\nB"), { "", "A", "", "B" })
+end
+
+T["read()"]["leaves out the texts for screen readers"] = function()
+  eq(lines_of("accTitle: a; b\naccDescr : c\nA"), { "", "", "A" })
+  eq(lines_of("  ACCTITLE: a"), { "  " })
+  eq(lines_of("A; accTitle: a"), { "A; " })
+  eq(lines_of("accDescr { a } A"), { " A" })
+  eq(lines_of("accDescr{\n  a %% b\n  } A\nB"), { "", "", " A", "B" })
+  -- Text, or a name.
+  for _, line in ipairs({ "accTitle->>A: x", "accTitle --> B", "A: x#59; accTitle: a", 'A["; accTitle: a"]' }) do
+    eq(lines_of(line), { line })
+  end
+end
+
+T["read()"]["reads the title of front matter"] = function()
+  local cases = {
+    { "title: A title", "A title" },
+    { "title:   a \t b  ", "a b" },
+    { "title: a:b # c", "a:b" },
+    { "title: a#b", "a#b" },
+    { 'title: "a # \\"b\\" \\\\" # c', 'a # "b" \\' },
+    { "title: 'it''s'", "it's" },
+    { 'title: "a" b', "a" },
+    { 'title: "a', '"a' },
+    { "  config:\n    title: no\n  title: yes", "yes" },
+    { "# title: no\ntitle: yes\r", "yes" },
+    { "title: a\ntitle: b", "a" },
+    { "title: 日本", "日本" },
+    { "text: |\n  ---\ntitle: a", "a" },
+  }
+  for _, case in ipairs(cases) do
+    eq({ case[1], title_of(case[1]) }, { case[1], case[2] })
+  end
+end
+
+T["read()"]["finds no title in front matter without one"] = function()
+  for _, text in ipairs({
+    "",
+    "title:",
+    "title: ",
+    "title: ~",
+    "title: null",
+    'title: ""',
+    "title: ''",
+    "title: # a",
+    "title: |\n  a",
+    "title: >-\n  a",
+    "config:\n  title: a",
+    "subtitle: a",
+  }) do
+    eq({ text, title_of(text) }, { text, nil })
+  end
+end
+
+T["read()"]["reads front matter that is indented, or has CRLF line ends"] = function()
+  eq(assert(read("  ---\n  title: a\n  ---\n  x")).title, "a")
+  eq(assert(read("---\r\ntitle: a\r\n---\r\nx\r")).title, "a")
+end
+
+T["read()"]["reads front matter once, at the top only"] = function()
+  eq(assert(read("---\n---\n---\nx")).word, "---")
+  eq(lines_of("---\ntitle: a\n---"), { "---", "title: a", "---" })
+end
+
+T["read()"]["takes a long hostile source at once"] = function()
+  local started = vim.uv.hrtime()
+  for _, piece in ipairs({ "[", '["', '"', "|", "a%%", " %", "; ", "#59;accTitle:", "%%{", "{ (" }) do
+    read("x\n" .. piece:rep(50000))
+    read("x\nA " .. (piece .. "\n"):rep(20000))
+  end
+  read("x\n[" .. ('""'):rep(50000) .. "]")
+  read("x\n" .. ("A %%{ a\n"):rep(20000))
+  eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
+end
+
+T["is_keyword()"] = function()
+  eq(Source.is_keyword("pie", { "pie" }), true)
+  eq(Source.is_keyword("pie-beta", { "pie" }), true)
+  eq(Source.is_keyword("c4-beta", { "c4-beta" }), true)
+  eq(Source.is_keyword("c4", { "c4-beta" }), false)
+  eq(Source.is_keyword("pie-beta-beta", { "pie" }), false)
+  eq(Source.is_keyword("-beta", { "pie" }), false)
+end
+
+T["render()"] = MiniTest.new_set()
+
+local PLAIN = {
+  ["flowchart"] = "flowchart LR\n A[Start here] --> B",
+  ["graph"] = "graph TD\n A --> B",
+  ["sequenceDiagram"] = "sequenceDiagram\n A->>B: Hi",
+}
+
+for keyword, plain in pairs(PLAIN) do
+  local extra = plain:gsub("^%w+", "%0-beta", 1):gsub("\n", " %%%% a\n accDescr {\n  A\n }\n accTitle: b\n", 1)
+  extra = "%%{init: {'theme': 'dark'}}%%\n" .. extra .. " %% c"
+
+  T["render()"]["draws a " .. keyword .. " the same with what draws nothing"] = function()
+    eq(mermaid.render(extra), mermaid.render(plain))
+    eq(mermaid.render("---\nconfig:\n  theme: dark\n---\n" .. extra), mermaid.render(plain))
+  end
+
+  T["render()"]["draws the title above a " .. keyword] = function()
+    local expected = assert(mermaid.render(plain))
+    local diagram = assert(mermaid.render("---\ntitle: T\n---\n" .. extra))
+    eq(vim.trim(table.remove(diagram.lines, 1)), "T")
+    eq(table.remove(diagram.chunks, 1)[2], { "T", "text" })
+    eq(
+      diagram,
+      { lines = expected.lines, chunks = expected.chunks, width = expected.width, height = expected.height + 1 }
+    )
+  end
+end
+
+T["Canvas:title()"] = MiniTest.new_set()
+
+-- { width of the box, title, rows }
+local TITLES = {
+  { 5, "abc", { " abc", "┌───┐", "└───┘" } },
+  { 5, "ab", { " ab", "┌───┐", "└───┘" } },
+  { 5, "abcde", { "abcde", "┌───┐", "└───┘" } },
+  { 5, "abcdef", { "abcdef", "┌───┐", "└───┘" } },
+  { 5, "日本語日", { "日本語日", " ┌───┐", " └───┘" } },
+}
+
+for _, case in ipairs(TITLES) do
+  T["Canvas:title()"]["centers " .. case[2]] = function()
+    local canvas = Canvas.new(neovim)
+    canvas:box(0, 0, case[1], 2)
+    canvas:title(case[2])
+    eq(canvas:lines(), case[3])
+    eq({ canvas:width(), canvas:height() }, { math.max(case[1], neovim.width(case[2])), 3 })
+  end
+end
+
+return T

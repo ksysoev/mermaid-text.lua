@@ -69,13 +69,13 @@ local function sequence_rows(sequence)
   return box + 1 + item_rows(sequence.items) + 1
 end
 
----@param lines string[]
+---@param source mermaid_text.Source
 ---@param measure mermaid_text.Measure
 ---@param limits table<string, integer>
 ---@return mermaid_text.Canvas|nil
 ---@return mermaid_text.Error|nil err
-local function draw(lines, measure, limits)
-  local sequence, err = require("mermaid_text.sequence").parse(lines, measure)
+local function draw(source, measure, limits)
+  local sequence, err = require("mermaid_text.sequence").parse(source.lines, measure)
   if not sequence then
     return nil, err
   end
@@ -97,7 +97,11 @@ local function draw(lines, measure, limits)
   if rows > limits.rows then
     return nil, errors.too_large(("too large to draw (%d rows)"):format(rows))
   end
-  return require("mermaid_text.sequence_layout").draw(sequence, measure, limits.columns)
+  local canvas, draw_err = require("mermaid_text.sequence_layout").draw(sequence, measure, limits.columns)
+  if canvas and source.title then
+    canvas:title(source.title)
+  end
+  return canvas, draw_err
 end
 
 ---@type mermaid_text.Type
