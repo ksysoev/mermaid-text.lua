@@ -38,6 +38,11 @@ T["read()"]["knows the quotes of an architecture diagram, and no apostrophe is o
     { "service a[Bob's %% x] %% b's", "service a[Bob's %% x]" },
     { "title Bob's %% it's", "title Bob's" },
     { "service a '50 %% off", "service a '50" },
+    { "service a:::big '50 %% off' %% b", "service a:::big '50 %% off'" },
+    { "service a::: one,two  '50 %% off' %% b's", "service a::: one,two  '50 %% off'" },
+    { "a:R -- L:b %% x -- y", "a:R -- L:b" },
+    { "a:R -- L:b %% x -- y; accDescr { z", "a:R -- L:b" },
+    { "a:R -[50 %% off]- L:b %% x -- y", "a:R -[50 %% off]- L:b" },
   }) do
     for _, keyword in ipairs({ "architecture", "architecture-beta" }) do
       eq({ case[1], assert(read(keyword .. "\n" .. case[1])).lines[2] }, case)

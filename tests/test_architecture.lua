@@ -329,9 +329,33 @@ T["places"]["in a group follow what is said of them across its frame"] = functio
   eq(cells(body .. "align row a c\nalign row b d\nalign column a b"), grid)
   -- The same by edges.
   eq(cells(body .. "a:R -- L:c\nb:R -- L:d\nc:B -- T:d"), grid)
-  -- And by way of a node in no group.
+  -- And by way of a node in no group, which is between them but not in the group.
   body = "group g\nservice b in g\nservice a in g\nservice x\n"
-  eq(cells(body .. "a:R -- L:x\nx:R -- L:b"), { a = { 0, 0 }, x = { 2, 0 }, b = { 1, 0 } })
+  eq(cells(body .. "a:R -- L:x\nx:R -- L:b"), { a = { 0, 0 }, x = { 1, 1 }, b = { 2, 0 } })
+end
+
+T["places"]["may be beside a group, between two of its rows"] = function()
+  local body = "group g\nservice a in g\nservice b in g\nservice c\na:B -- T:b\nc:T -- R:a\nb:T -- L:c"
+  eq(cells(body), { a = { 0, 0 }, c = { 1, 1 }, b = { 0, 2 } })
+  checked_lines(body)
+end
+
+T["places"]["keep the order of all edges that are true of one grid, with groups on it"] = function()
+  local count = 0
+  for seed = 1, RANDOM_DIAGRAMS do
+    local source, orders = architecture_check.consistent(seed)
+    local places = #orders > 0 and cells((source:gsub("^architecture\n", ""))) or {}
+    for _, order in ipairs(orders) do
+      local a, b = places[order[1]], places[order[2]]
+      for axis = 1, 2 do
+        local wanted = order[axis + 2]
+        -- Of the edges at one side of a node only one is straight, so nodes in line may be out of it.
+        eq({ source, order, wanted == 0 or (a[axis] - b[axis]) * wanted > 0 }, { source, order, true })
+        count = count + 1
+      end
+    end
+  end
+  eq(count > RANDOM_DIAGRAMS, true)
 end
 
 T["places"]["leave out only the hints that put two nodes in one cell"] = function()
@@ -340,6 +364,13 @@ T["places"]["leave out only the hints that put two nodes in one cell"] = functio
   eq({ places.a[2], places.b[2] }, { places.c[2], places.c[2] })
   eq(places.a[1], places.d[1])
   eq({ places.e[2], places.f[2] }, { places.d[2], places.d[2] })
+end
+
+T["places"]["follow an alignment rather than an edge across a frame"] = function()
+  local places =
+    cells("group g\nservice a in g\nservice d in g\nservice b\nservice c\na:B -- T:d\nd:T -- B:c\nalign column a b c")
+  eq({ places.b[1], places.c[1] }, { places.a[1], places.a[1] })
+  eq({ places.a[2] < places.b[2], places.b[2] < places.c[2] }, { true, true })
 end
 
 T["places"]["that contradict each other leave the earlier ones"] = function()
@@ -580,6 +611,43 @@ T["drawing"]["of the largest diagram allowed takes no time to speak of"] = funct
   lines_of(table.concat(lines, "\n"))
   -- Under a second on any machine at hand; the rest is for a slow one.
   eq(os.clock() - start < 10, true)
+end
+
+T["drawing"]["of a lot of nodes in few groups, with alignments that contradict each other, is no more work"] = function()
+  local state = 1
+  local function random(count)
+    state = state * 16807 % 2147483647
+    return state % count + 1
+  end
+  local lines = { "group g1", "group g2" }
+  for index = 1, 100 do
+    lines[#lines + 1] = ("service n%d in g%d"):format(index, random(2))
+  end
+  local sides = { "L", "R", "T", "B" }
+  for index = 1, 100 do
+    local from, to = sides[random(4)], sides[random(4)]
+    lines[#lines + 1] = ("n%d:%s -[x]-> %s:n%d"):format(index, from, to, (index + random(98)) % 100 + 1)
+  end
+  for index = 1, 20 do
+    local ids, id = {}, random(100)
+    for step = 1, 10 do
+      id = id + random(9)
+      ids[step] = "n" .. id % 100 + 1
+    end
+    lines[#lines + 1] = ("align %s %s"):format(index % 2 == 0 and "row" or "column", table.concat(ids, " "))
+  end
+  -- Counted in steps of the interpreter, the same on every machine: compiled code runs no hook.
+  local model = parse(table.concat(lines, "\n"))
+  local steps = 0
+  jit.off()
+  debug.sethook(function()
+    steps = steps + 1
+  end, "", 100000)
+  architecture_grid.place(model)
+  debug.sethook(function() end, "")
+  jit.on()
+  -- About 75 when this was written, and 1876 before the hints that follow from others were left out.
+  eq({ steps, steps < 300 }, { steps, true })
 end
 
 return T

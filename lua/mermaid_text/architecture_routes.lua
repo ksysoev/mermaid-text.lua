@@ -22,7 +22,7 @@ local MOST_SHARED = 3
 
 -- The states of all searches together after which the rest of the routes is found without regard to the others. An
 -- editor waits for the drawing, and only the largest diagrams come this far.
-local MOST_STATES = 150000
+local MOST_STATES = 110000
 
 ---The directions a route goes in, by their numbers from 1. Those next to each other are at a right angle.
 ---@type { x: integer, y: integer }[]

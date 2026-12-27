@@ -488,4 +488,61 @@ function M.random(seed)
   return table.concat(maker.lines, "\n")
 end
 
+---The source of a random diagram whose edges are all true of one grid, the same for a seed everywhere: up to two groups
+---that are blocks of cells there, and edges with the sides that the nodes at their ends are at.
+---@param seed integer
+---@return string source
+---@return { [1]: string, [2]: string, [3]: integer, [4]: integer }[] orders the ids of two nodes, and -1, 0 or 1 where the first one is before, in line with or after the second one, along x and y
+function M.consistent(seed)
+  local maker = new_maker(seed)
+  local random = maker.random
+  local columns, rows = random(5) + 1, random(5) + 1
+  local blocks = {}
+  for _ = 1, 8 do
+    local left, top = random(columns), random(rows)
+    local block = {
+      left = left,
+      top = top,
+      right = math.min(columns, left + random(5) - 1),
+      bottom = math.min(rows, top + random(5) - 1),
+    }
+    if #blocks == 0 or (#blocks == 1 and apart(blocks[1], block)) then
+      blocks[#blocks + 1] = block
+      maker.add("group g", #blocks)
+    end
+  end
+  local places = {}
+  for x = 1, columns do
+    for y = 1, rows do
+      if maker.chance(60) then
+        table.insert(places, random(#places + 1), { left = x, right = x, top = y, bottom = y })
+      end
+    end
+  end
+  for index, place in ipairs(places) do
+    local group = ""
+    for number, block in ipairs(blocks) do
+      group = apart(place, block) and group or " in g" .. number
+    end
+    maker.add("service n", index, group)
+  end
+  local orders = {}
+  for _ = 1, #places > 1 and random(#places * 2) or 0 do
+    local from, to = random(#places), random(#places)
+    if from ~= to then
+      local a, b = places[from], places[to]
+      local x = a.left < b.left and -1 or a.left > b.left and 1 or 0
+      local y = a.top < b.top and -1 or a.top > b.top and 1 or 0
+      local side_x, side_y = x < 0 and "R" or "L", y < 0 and "B" or "T"
+      -- From the side towards the other node on one axis, to the side towards this one on the other axis if it can be.
+      local by_x = y == 0 or (x ~= 0 and maker.chance(50))
+      local from_side = by_x and side_x or side_y
+      local to_side = (x == 0 or y == 0) and BACK[from_side] or BACK[by_x and side_y or side_x]
+      maker.add("n", from, ":", from_side, " -- ", to_side, ":n", to)
+      orders[#orders + 1] = { "n" .. from, "n" .. to, x, y }
+    end
+  end
+  return table.concat(maker.lines, "\n"), orders
+end
+
 return M

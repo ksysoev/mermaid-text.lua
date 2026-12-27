@@ -212,8 +212,13 @@ local function find_skipped(line, word)
   local quotes_only = word ~= nil and M.is_keyword(word, QUOTES_ONLY)
   -- The first statement may be on the line of the keyword.
   local both_quotes = M.is_keyword(word or line:match("^[^%s;]*", start), BOTH_QUOTES)
-  local icon = both_quotes
-    and line:match("^%s*service%s+[%w_%-]+%s*()'", line:match("^architecture%S*()", start) or start)
+  -- Where the text in place of an icon starts.
+  ---@type integer|nil
+  local icon
+  if both_quotes then
+    icon = line:match("^%s*service%s+[%w_][%w_%-]*()", line:match("^architecture%S*()", start) or start)
+    icon = icon and skip_spaces(line, line:match("^%s*:::%s*[%w_%-,]+()", icon) or icon)
+  end
   local stops = both_quotes and STOPS_BOTH_QUOTES or STOPS
   local pos = line:find(stops, start)
   while pos do
@@ -248,7 +253,9 @@ local function find_skipped(line, word)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
-      if (quotes_only and char ~= '"') or (char == "'" and pos ~= icon) then
+      -- The lines of an architecture diagram have their texts in brackets.
+      local is_line = char == "-" or char == "="
+      if (quotes_only and char ~= '"') or (char == "'" and pos ~= icon) or (both_quotes and is_line) then
         opener = nil
       end
       if opener and not unclosed[opener] then
