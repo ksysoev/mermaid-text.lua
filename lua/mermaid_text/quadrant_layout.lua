@@ -170,7 +170,8 @@ local function place_title(lines, quadrant, frame, taken, measure)
       local x = left + 1 + math.floor((columns - 2 - width) * align)
       local first, last = x, x + width - 1
       if whole_row then
-        first, last = left, left + columns - 1
+        -- With the line in the middle: beside a point on it, the title would look like its name.
+        first, last = math.min(left, frame.middle_x), math.max(left + columns - 1, frame.middle_x)
       end
       if width > columns - 2 or not is_free(taken, frame, y + index - 1, first, last, whole_row and 0 or FREE_GAP) then
         return nil

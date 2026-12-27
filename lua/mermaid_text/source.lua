@@ -719,6 +719,31 @@ local function find_skipped_after_quotes(line, kept, quotes, place)
   end
 end
 
+---Whether the `;` at `pos` ends an entity code (`#35;`) in a text of a quadrant chart.
+---@param line string
+---@param pos integer
+---@return boolean
+local function ends_code(line, pos)
+  local before = pos - 1
+  while before > 0 and line:find("^[%w_]", before) do
+    before = before - 1
+  end
+  return before > 0 and before < pos - 1 and line:sub(before, before) == "#"
+end
+
+---Where a statement starts in `line` of a quadrant chart, when what is kept of what was before it is no part of one.
+---@param line string
+---@param kept string
+---@return integer|nil
+local function first_statement(line, kept)
+  kept = Text.strip(kept)
+  if kept == "" then
+    return line:match("^quadrantChart[%w%-]*()", (Text.skip_blanks(line, 1))) or 1
+  elseif kept:find("^quadrantChart[%w%-]*$") or (kept:sub(-1) == ";" and not ends_code(kept, #kept)) then
+    return 1
+  end
+end
+
 ---The first thing in `line` of a quadrant chart that draws nothing in any type.
 ---@param line string
 ---@param kept string what is kept of what was before `line` on its line
@@ -730,53 +755,62 @@ local function find_skipped_in_points(line, kept, quotes)
   -- As the parser reads it.
   line = Text.quote_attributes(line)
   local pos = 1
+  ---@type integer|nil
+  local start
   if quotes.open then
     local close = line:find('"', 1, true)
     if not close then
       return nil
     end
     quotes.open, pos = nil, close + 1
+  else
+    start = first_statement(line, kept)
   end
-  -- Where a statement starts, when one does at `pos`.
-  ---@type integer|nil
-  local start
-  if pos == 1 and (kept == "" or kept:find("^%s*quadrantChart[%w%-]*$")) then
-    start = line:match("^%s*quadrantChart[%w%-]*()") or 1
-  end
+  -- Whether this is a `classDef`, in which quotes hold no text, and whether it is among styles, which have colors
+  -- (`#ff0000;`) and no entity codes.
+  local class, styles = false, false
   while true do
+    -- Where the statement starts, when nothing of it is read.
+    ---@type integer|nil
+    local first
     if start then
-      start = Text.skip_blanks(line, start)
-      local what, after = accessibility(line, start)
+      first = Text.skip_blanks(line, start)
+      local what, after = accessibility(line, first)
       if what then
-        return what, start, after
+        return what, first, after
       end
-      quotes.allowed = not line:sub(start, start + 5):lower():find("^title%f[^%w_]")
-      pos = start
+      local head = line:sub(first, first + 8):lower()
+      class = head:find("^classdef%f[^%w_]") ~= nil
+      styles = class
+      -- The parser takes the rest of the line for a title, and for styling that is no point.
+      local styling = not class and Text.STYLING_WORDS[line:match("^%a+%f[%s\194\227]", first)]
+      quotes.allowed = not (head:find("^title%f[^%w_]") or (styling and not line:find(":%s*%[", first)))
+      pos, start = first, nil
     end
-    -- In a title, a quote opens nothing and a `;` ends nothing.
-    local found = line:find(quotes.allowed and '["%%;]' or "%%", pos)
+    local found = line:find(quotes.allowed and '["%%;%]]' or "%%", pos)
     if not found then
       return nil
     end
     local char = line:sub(found, found)
-    local first = start
-    pos, start = found + 1, nil
-    if char == '"' then
+    pos = found + 1
+    if char == "]" then
+      styles = true
+    elseif char == '"' and not class then
       local close = line:find('"', pos, true)
       if not close then
         quotes.open = char
         return nil
       end
       pos = close + 1
-    elseif char == ";" then
-      local before = found - 1
-      while before > 0 and line:find("^[%w_]", before) do
-        before = before - 1
-      end
-      -- Not after an entity code (`#35;`).
-      start = (before < 1 or before == found - 1 or line:sub(before, before) ~= "#") and pos or nil
-    elseif line:sub(pos, pos) == "%" then
-      if found == first or after_statement(line, found, "points") or (found == 1 and kept ~= "") then
+    elseif char == ";" and (styles or not ends_code(line, found)) then
+      start = pos
+    elseif char == "%" and line:sub(pos, pos) == "%" then
+      if
+        found == first
+        or (found == 1 and kept ~= "")
+        or (quotes.allowed and line:find('^["%]]', found - 1))
+        or after_statement(line, found, "points")
+      then
         if line:sub(pos + 1, pos + 1) == "{" then
           return "directive", found, found + 3
         end

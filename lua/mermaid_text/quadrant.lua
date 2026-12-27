@@ -323,8 +323,12 @@ function M.parse(lines, measure)
         chart.points[#chart.points + 1] = point
         after = point and point_end
       elseif Text.STYLING_WORDS[text:match("^%a+%f[%s\194\227]", start)] then
-        -- Not before the name of a point, which may start with such a word: `style guide: [0.1, 0.2]`.
-        after = text:find("\n", start, true) or #text + 1
+        -- Not for the name of a point, which may start with such a word (`style guide: [0.1, 0.2]`): with coordinates on
+        -- the line, it is a point with a mistake.
+        local line = text:match("^[^\n]*", start)
+        if not line:find(":%s*%[") and not line:find("%[%s*[%d%.%-+]+%s*,") then
+          after = start + #line
+        end
       end
     end
     if not after then

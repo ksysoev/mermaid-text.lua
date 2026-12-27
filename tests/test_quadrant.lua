@@ -82,6 +82,15 @@ local READS = {
     'quadrant-1 a#35;; accTitle: "x\nA: [0, 1]; accDescr { b\n} B: [1, 1]',
     { "1: a#", "A @ 0 1", "B @ 1 1" },
   },
+  { "comments right after a point and a quoted text", 'A: [0, 1]%% x\nquadrant-1 "Go"%% y', { "1: Go", "A @ 0 1" } },
+  {
+    "colors before a semicolon",
+    'A: [0, 1] color: #ff3300; accTitle: x\nclassDef a color: #ff0000; title 5" a\nB: [1, 1] %% x',
+    { "A @ 0 1", "B @ 1 1" },
+    '5" a',
+  },
+  { "a quote in styling", 'click A "x\nclassDef a b: "\nA: [0, 1] %% y', { "A @ 0 1" } },
+  { "a directive before a statement", "A: [0, 1]; %%{init: {}}%% accTitle: x\nB: [1, 1]", { "A @ 0 1", "B @ 1 1" } },
   { "no-break and wide spaces", "\194\160A\194\160:\227\128\128[0,\194\1601]\194\160", { "A @ 0 1" } },
   { "a name without a text", '" ": [0, 1]', { " @ 0 1" } },
   { "a title to the end of its line", 'title a; "b": c --> d\nquadrant-1 e', { "1: e" }, 'a; "b": c --> d' },
@@ -121,6 +130,37 @@ T["reads"]["a statement on the line of the keyword"] = function()
   end
 end
 
+T["reads"]["texts that draw nothing on the line of the keyword"] = function()
+  for _, header in ipairs({ "quadrantChart ", "\194\160quadrantChart ", "quadrantChart %%{init: {}}%% " }) do
+    eq(outline(header .. "accTitle: x\nA: [0, 1]"), { "A @ 0 1" })
+    eq({ outline(header .. 'title 5" x\nA: [0, 1] %% y') }, { { "A @ 0 1" }, '5" x' })
+  end
+end
+
+T["reads"]["the same with comments and directives between the statements"] = function()
+  local statements = {
+    'title 5" a',
+    'quadrant-1 "b %% c"',
+    'quadrant-2 "d\ne %% f"',
+    "x-axis g#35; --> h",
+    "A: [0, 1]",
+    'click A "x',
+    "B: [1, 1] color: #ff3300",
+    "classDef i color: #ff0000",
+    "style guide: [0, 0]",
+  }
+  local between =
+    { "\n%% x\n", ' %% x; "\n', "\n%%{init: {}}%% ", '\naccTitle: x "\n', '\naccDescr {\n" }\n', " %%{a\nb}%%\n" }
+  for shift = 0, #between - 1 do
+    local plain, mixed = { "quadrantChart" }, "quadrantChart\n"
+    for index, statement in ipairs(statements) do
+      plain[index + 1] = statement
+      mixed = mixed .. statement .. between[(index + shift) % #between + 1]
+    end
+    eq({ outline(mixed) }, { outline(table.concat(plain, "\n")) })
+  end
+end
+
 T["reads"]["a long source in linear time"] = function()
   local started = os.clock()
   outline("quadrantChart\n" .. ("A#35;b: [0, 1];"):rep(20000))
@@ -144,6 +184,8 @@ local ERRORS = {
     "link a: [0, 7]",
     "line 2: the coordinates of a point must be from 0 to 1, not 7",
   },
+  { "a styling word before a point with a bracket", "click (a): [0, 1]", 'line 2: cannot parse "click (a): [0, 1]"' },
+  { "a styling word before a point without a colon", "link a [0, 1]", 'line 2: cannot parse "link a [0, 1]"' },
   { "an axis without a label", "x-axis\nA: [0, 1]", 'line 2: cannot parse "x-axis"' },
   { "an axis with only its second label", "y-axis --> a", 'line 2: cannot parse "y-axis --> a"' },
   { "an axis with three labels", "x-axis a --> b --> c", 'line 2: cannot parse "x-axis a --> b --> c"' },
@@ -264,6 +306,11 @@ T["draws"]["a title below the points on the first rows of its quadrant"] = funct
     "│         │         │",
     "└─────────┴─────────┘",
   })
+end
+
+T["draws"]["a title not beside a point on the line in the middle"] = function()
+  local lines = assert(draw("quadrantChart\nquadrant-1 abcdefg\nquadrant-2 hijklmn\nA: [0.5, 1]", 22))
+  eq({ lines[2], lines[3] }, { "│         ● A       │", "│ hijklmn │ abcdefg │" })
 end
 
 T["draws"]["a title without room in a list"] = function()
