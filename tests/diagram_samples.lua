@@ -16,10 +16,10 @@
 -- https://mermaid.js.org/syntax/ishikawa.html, https://mermaid.js.org/syntax/timeline.html,
 -- https://mermaid.js.org/syntax/userJourney.html, https://mermaid.js.org/syntax/packet.html,
 -- https://mermaid.js.org/syntax/cynefin.html, https://mermaid.js.org/syntax/json.html,
--- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html and
--- https://mermaid.js.org/syntax/zenuml.html, MIT) that use only syntax this package draws. They are copied as they are
--- on the page, numbered in the page's order, without the indentation of the page's code block. The other diagrams are
--- our own.
+-- https://mermaid.js.org/syntax/eventmodeling.html, https://mermaid.js.org/syntax/railroad.html,
+-- https://mermaid.js.org/syntax/zenuml.html and https://mermaid.js.org/syntax/pie.html, MIT) that use only syntax this
+-- package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of the
+-- page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
 ---@field name string
@@ -12526,6 +12526,73 @@ text ├──┬─┴─ '"' ─┴─┼─┤ 文字 ├─┼─ '"' ─┬
         │           │ └──────┘ │       │
         │           └────◄─────┘       │
         └─ ? end ? ────────────────────┘
+]],
+  },
+  {
+    name = "pie example 1",
+    docs = { type = "pie", example = 1 },
+    source = [[
+pie title Pets adopted by volunteers
+    "Dogs" : 386
+    "Cats" : 85
+    "Rats" : 15
+]],
+    drawing = [[
+ Pets adopted by volunteers
+ Dogs  ███████████████████████████████████████████████████████████████████ 79.4%
+ Cats  ██████████████▊                                                     17.5%
+ Rats  ██▋                                                                  3.1%
+]],
+  },
+  {
+    name = "pie example 2",
+    docs = { type = "pie", example = 2 },
+    source = [[
+---
+config:
+  pie:
+    textPosition: 0.5
+    donutHole: 0.2
+    highlightSlice: Potassium
+  themeVariables:
+    pieOuterStrokeWidth: "5px"
+---
+pie showData
+    title Key elements in Product X
+    "Calcium" : 42.96
+    "Potassium" : 50.05
+    "Magnesium" : 10.01
+    "Iron" :  5
+]],
+    drawing = [[
+ Key elements in Product X
+ Calcium    ███████████████████████████████████████████████▎        39.8%  42.96
+ Potassium  ███████████████████████████████████████████████████████ 46.3%  50.05
+ Magnesium  ███████████                                              9.3%  10.01
+ Iron       █████▌                                                   4.6%      5
+]],
+  },
+  {
+    name = "a narrow pie chart with long labels, a tiny slice and styling",
+    width = 40,
+    source = [[
+---
+title: Where the time of a whole working day goes
+---
+pie showData
+    "Meetings and reviews" : 199.25
+    "名前の長いスライス" : 100 %% wide
+    "Tea" : 1.2
+    classDef red fill:#f00
+    "Rest" : 0.004 :::red
+]],
+    drawing = [[
+ Where the time of a whole working day
+ goes
+ Meetings and…  ██████████ 66.3%  199.25
+ 名前の長いス…  █████      33.3%     100
+ Tea            ▏           0.4%     1.2
+ Rest           ▏          <0.1%   <0.01
 ]],
   },
   {

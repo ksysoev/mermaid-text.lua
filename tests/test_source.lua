@@ -46,6 +46,26 @@ T["read()"]["knows the quotes of a packet diagram, and that a title has none"] =
   eq(assert(read("packet\n" .. body)).lines, { "packet", '0: "a %% b', "%% c", 'accTitle: d"' })
 end
 
+T["read()"]["knows the quotes of a pie chart, and that a title has none"] = function()
+  -- { line, what is left of it }
+  for _, case in ipairs({
+    { "'a %% b': 1 %% c", "'a %% b': 1" },
+    { [["a \" %% b": 1%% c]], [["a \" %% b": 1]] },
+    { "title It's 50 %% it's", "title It's 50" },
+    { "accTitle: a", "" },
+  }) do
+    for _, header in ipairs({ "pie", "pie showData" }) do
+      eq(assert(read(header .. "\n" .. case[1])).lines, { header, case[2] })
+      eq(assert(read(header .. " " .. case[1])).lines, { case[2] == "" and header or header .. " " .. case[2] })
+    end
+  end
+  -- A label goes on over the lines below.
+  local body = '"a %% b\n%% c\naccTitle: d": 1 %% e'
+  eq(assert(read("pie\n" .. body)).lines, { "pie", '"a %% b', "%% c", 'accTitle: d": 1' })
+  eq(assert(read("pie%% a")).lines, { "pie" })
+  eq(assert(read("%%{init: {}}%% pie %%{init: {}}%% showData '%% a': 1")).lines, { " pie  showData '%% a': 1" })
+end
+
 T["read()"]["knows the quotes of a cynefin diagram, and that a title has none"] = function()
   -- { line, what is left of it }
   for _, case in ipairs({
