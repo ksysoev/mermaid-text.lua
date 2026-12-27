@@ -15,7 +15,7 @@ flowchart LR
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
 Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
-architecture, block and treeView diagrams, mindmaps and kanban boards are drawn today. The
+architecture, block and treeView diagrams, mindmaps, kanban boards and git graphs are drawn today. The
 [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
@@ -238,6 +238,9 @@ nil	too_large: too large to draw (more than 100 edges)
 | `kanban` | `tasks` | 200 | tasks |
 | `kanban` | `rows` | 1000 | rows of the drawing |
 | `kanban` | `columns` | 700 | columns of the drawing, not of the board |
+| `gitgraph` | `commits` | 500 | commits, with merges and cherry-picks |
+| `gitgraph` | `rows` | 1000 | rows of the drawing |
+| `gitgraph` | `columns` | 700 | columns of the drawing; in a graph from left to right each commit takes four or more |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

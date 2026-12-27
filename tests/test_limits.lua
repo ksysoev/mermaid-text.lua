@@ -1,7 +1,7 @@
 -- The size limits of render(): the defaults the types declare (lua/mermaid_text/types/), the ones a host
 -- passes as opts.limits, and the mistakes in them. How each limit is counted, and its message at the
--- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua and
--- tests/test_mindmap.lua.
+-- default, are in tests/test_layout.lua, tests/test_sequence.lua, tests/test_state.lua, tests/test_block.lua,
+-- tests/test_mindmap.lua and tests/test_gitgraph.lua.
 
 local MiniTest = require("mini.test")
 
@@ -36,6 +36,7 @@ local DEFAULTS = {
   treeview = { nodes = 500, columns = 700 },
   mindmap = { nodes = 1000, rows = 1000, columns = 700 },
   kanban = { tasks = 200, rows = 1000, columns = 700 },
+  gitgraph = { commits = 500, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -222,6 +223,9 @@ local CASES = {
   { "kanban", "rows", "kanban\na\n b\n c", 8, "8 rows" },
   { "kanban", "rows", "---\ntitle: T\n---\nkanban\na\n b", 6, "6 rows" },
   { "kanban", "columns", "kanban\na\nb", 79, "79 columns" },
+  { "gitgraph", "commits", "gitGraph\ncommit\ncommit", 2, "2 commits" },
+  { "gitgraph", "rows", "gitGraph\ncommit\nbranch b\ncommit", 3, "3 rows" },
+  { "gitgraph", "columns", "gitGraph\ncommit\ncommit", 11, "11 columns" },
 }
 
 for _, case in ipairs(CASES) do

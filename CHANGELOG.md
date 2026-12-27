@@ -46,6 +46,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type fills, 80 by default. Kanban boards are the first
   such type; the others ignore it.
+- Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
+  ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
+  `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's

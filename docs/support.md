@@ -315,7 +315,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | yes | Columns side by side, with a box for each task; they share [`opts.width`](../README.md#width). [Not drawn](#kanban): markdown strings, texts of several lines, links of tickets, icons |
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | no | A list down a vertical line, a point for each period |
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | no | Tasks by section, each with its score as a bar and its actors |
-| [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph` | no | Commits as points on a lane for each branch |
+| [Git graph](https://mermaid.js.org/syntax/gitgraph.html) | `gitGraph`, `gitGraph:` | yes | Commits as points on a lane for each branch, from left to right, down (`TB:`) or up (`BT:`). [Not drawn](#git-graphs): another name of the main branch |
 | [Packet](https://mermaid.js.org/syntax/packet.html) | `packet`, `packet-beta` | no | Rows of 32 bits, split into fields |
 | [Ishikawa](https://mermaid.js.org/syntax/ishikawa.html) | `ishikawa`, `ishikawa-beta` | no | A horizontal spine that ends in the effect, with the causes above and below it |
 | [JSON and YAML](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta`, `yaml`, `yaml-beta` | no | A tree of keys and values |
@@ -419,6 +419,44 @@ that is only an id, where to Mermaid it is text; in brackets it is kept.
 
 Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), texts that go on over several
 lines (a `<br>` works) and blank texts. Mermaid also reads the markdown in other texts; here `**text**` keeps its stars.
+
+### Git graphs
+
+```text
+                                           [v1.0]
+main     ●────┬─────────✖───┬────────────┬─●
+         init │         fix ┆            │
+              │             ╰┄╮          │
+              │               ┆ [fix]    │
+develop       ╰─●─────────────┴─●──────■─╯
+                parser
+```
+
+Each branch has a lane, a row from left to right (`gitGraph` and `gitGraph LR:`) or a column that goes down
+(`gitGraph TB:`) or up (`gitGraph BT:`). The lanes are in the order the branches are made in, or by their `order:`. A
+branch without commits of its own shows only its name.
+
+A commit is a point (`●`), a cross with `type: REVERSE` (`✖`) or a square with `type: HIGHLIGHT` (`■`). A merge and a
+cherry-pick are points too, a merge unless it has a type. The line of a merge comes from the last commit of the branch
+that it merges, and the line of a cherry-pick, which is dotted, from the commit that it copies. A line that crosses
+another passes over it, which shows as a gap; where lines join, they belong together.
+
+Each commit has a place of its own, in the order of the source. Its id is below it, and its tags are above it, in
+brackets; when time goes down or up, both are to its right. A long id wraps, at 24 cells from left to right and at 40
+otherwise. As in Mermaid, a cherry-pick without a `tag:` has the tag `cherry-pick:` with the id of its commit. Unlike in
+Mermaid, a commit without an id shows none, and a commit that repeats an id is drawn beside the first one, not in its
+place.
+
+The messages of commits (`msg:`) are ignored, as in Mermaid, and so is the `gitGraph` part of the `config`:
+`showBranches`, `showCommitLabel`, `rotateCommitLabel`, `parallelCommits`, `mainBranchOrder` and the colors. Mermaid has
+no other styling in git graphs. Here `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored,
+and so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a line.
+
+Not drawn, an error of the kind `unsupported`: another name of the main branch (`mainBranchName`), when the source goes
+to that branch, merges it, or makes a branch `main` beside it. In other graphs the main branch is shown as `main`.
+
+What Mermaid refuses is an error of the kind `syntax`, such as a merge of a branch into itself, a `checkout` of a branch
+that does not exist, or a cherry-pick of a commit that is on the branch already.
 
 ## Charts
 
