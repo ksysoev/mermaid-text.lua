@@ -310,26 +310,24 @@ T["render()"]["leaves out thousands of lanes without nodes at once"] = function(
 end
 
 T["render()"]["draws the largest diagrams it accepts without a long pause"] = function()
-  local cases = {
-    -- A lane for every other node, and a link from each node to one far away.
-    { "TB", 50, 100 },
-    { "LR", 50, 100 },
-    { "TB", 10, 100 },
-    { "LR", 10, 100 },
-  }
+  -- Chains of links across many lanes: with texts, which make 200 ranks, and with a link from each node to
+  -- one far away. The slowest take about 250 ms on a developer's machine.
+  local cases = { { "TB", 50, true }, { "LR", 50, true }, { "TB", 50 }, { "LR", 50 }, { "TB", 10 }, { "LR", 10 } }
   for _, case in ipairs(cases) do
-    local lanes, nodes = case[2], case[3]
+    local lanes, labeled = case[2], case[3]
     local lines = { "swimlane " .. case[1] }
     for lane = 1, lanes do
       lines[#lines + 1] = "subgraph L" .. lane
-      for node = lane, nodes, lanes do
+      for node = lane, 100, lanes do
         lines[#lines + 1] = "N" .. node
       end
       lines[#lines + 1] = "end"
     end
-    for node = 1, nodes / 2 do
-      lines[#lines + 1] = ("N%d --> N%d"):format(node, node + 1)
-      lines[#lines + 1] = ("N%d --> N%d"):format(node, nodes + 1 - node)
+    for node = 1, labeled and 99 or 50 do
+      lines[#lines + 1] = ("N%d -->%s N%d"):format(node, labeled and "|t|" or "", node + 1)
+      if not labeled then
+        lines[#lines + 1] = ("N%d --> N%d"):format(node, 101 - node)
+      end
     end
     local start = vim.uv.hrtime()
     local diagram, err = render(table.concat(lines, "\n"))

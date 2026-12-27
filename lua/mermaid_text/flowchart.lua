@@ -777,12 +777,12 @@ local function resolve_lanes(state)
   for _, edge in ipairs(graph.edges) do
     for _, id in ipairs({ edge.from, edge.to }) do
       local subgraph = graph:subgraph(id)
-      -- A subgraph in a lane without nodes stays, to be refused as an empty one.
       if subgraph and not subgraph.parent then
         return nil, errors.not_supported("links to or from a lane are", state.links[edge.from .. "\0" .. edge.to])
       end
     end
   end
+  -- A lane without nodes stays when a link leads to a subgraph in it, which is refused as an empty one.
   ---@type table<mermaid_text.Subgraph, boolean>
   local linked = {}
   for _, edge in ipairs(graph.edges) do

@@ -813,12 +813,15 @@ local function split_edges(vertices, edges)
   return gaps
 end
 
----Add the border items of every cluster: one on either side in each rank it spans.
+---Add the border items of the lanes, or of all the other clusters: one on either side in each rank a cluster
+---spans. Those of the lanes come later (see place_slots()): nothing needs them to order the ranks, and there
+---are many, as a lane spans every rank.
 ---@param vertices mermaid_text.layout.Vertex[] the new vertices are added to it
 ---@param clusters mermaid_text.layout.Cluster[]
-local function add_borders(vertices, clusters)
+---@param lanes boolean
+local function add_borders(vertices, clusters, lanes)
   for _, cluster in ipairs(clusters) do
-    for rank = cluster.first, cluster.last do
+    for rank = cluster.first, cluster.lane == lanes and cluster.last or 0 do
       for _, side in ipairs({ "left", "right" }) do
         local border = new_vertex(nil, #vertices + 1)
         border.rank = rank
@@ -984,7 +987,7 @@ local function arrange(rank, keys, places)
 end
 
 ---Put the nested blocks of each cluster, and the blocks at the top, in one order in every rank:
----by where they are in the ranks they span, on average. Two clusters that changed places from one
+---by where they are in the ranks they span, on average, and the lanes by their slots. Two clusters that changed places from one
 ---rank to the next would have frames that cross.
 ---@param ranks mermaid_text.layout.Vertex[][]
 ---@param clusters mermaid_text.layout.Cluster[]
@@ -1013,6 +1016,9 @@ local function settle_clusters(ranks, clusters)
   local function order(siblings)
     local sorted = util.copy(siblings)
     table.sort(sorted, function(a, b)
+      if a.slot ~= b.slot then
+        return a.slot < b.slot
+      end
       local mean_a, mean_b = sums[a] / counts[a], sums[b] / counts[b]
       if mean_a ~= mean_b then
         return mean_a < mean_b
@@ -1972,14 +1978,16 @@ end
 
 ---Place the vertices of a graph with lanes along the cross axis: those of each slot on their own, with the
 ---frames in it, by the nets inside the slot, and the slots side by side, as close as the room between their
----vertices allows in every rank.
+---vertices allows in every rank. The lanes get their border items here.
+---@param vertices mermaid_text.layout.Vertex[] the new vertices are added to it
 ---@param ranks mermaid_text.layout.Vertex[][]
 ---@param nets mermaid_text.layout.Net[][]
 ---@param clusters mermaid_text.layout.Cluster[]
 ---@param metrics mermaid_text.layout.Metrics
 ---@return boolean|nil ok nil when the frames do not settle
 ---@return mermaid_text.Error|nil err
-local function place_slots(ranks, nets, clusters, metrics)
+local function place_slots(vertices, ranks, nets, clusters, metrics)
+  add_borders(vertices, clusters, true)
   for _, gap in ipairs(nets) do
     for _, net in ipairs(gap) do
       ---@type table<integer, mermaid_text.layout.Near>
@@ -1996,19 +2004,22 @@ local function place_slots(ranks, nets, clusters, metrics)
   end
   ---@type integer[]
   local slots = {}
-  -- The vertices of each slot, by rank, and its clusters.
-  ---@type table<integer, { ranks: mermaid_text.layout.Vertex[][], clusters: mermaid_text.layout.Cluster[] }>
+  -- The vertices of each slot, by rank, the ranks that have some, and its clusters.
+  ---@type table<integer, { ranks: mermaid_text.layout.Vertex[][], used: mermaid_text.layout.Vertex[][], clusters: mermaid_text.layout.Cluster[] }>
   local parts = {}
   for index, rank in ipairs(ranks) do
     for _, vertex in ipairs(rank) do
       local part = parts[vertex.slot]
       if not part then
-        part = { ranks = {}, clusters = {} }
+        part = { ranks = {}, used = {}, clusters = {} }
         for other = 1, #ranks do
           part.ranks[other] = {}
         end
         parts[vertex.slot] = part
         slots[#slots + 1] = vertex.slot
+      end
+      if #part.ranks[index] == 0 then
+        part.used[#part.used + 1] = part.ranks[index]
       end
       table.insert(part.ranks[index], vertex)
       -- Its position in the slot, until the slots are put together.
@@ -2024,7 +2035,18 @@ local function place_slots(ranks, nets, clusters, metrics)
   local ends = {}
   for _, slot in ipairs(slots) do
     local part = parts[slot]
-    place_cross(part.ranks, metrics, true)
+    place_cross(part.used, metrics, true)
+    for _, cluster in ipairs(part.clusters) do
+      for index, rank in ipairs(cluster.lane and part.ranks or {}) do
+        -- In no frame's way until fit_frames(), which does the inner frames first, gives it its place.
+        cluster.lefts[index].c = -math.huge
+        table.insert(rank, 1, cluster.lefts[index])
+        table.insert(rank, cluster.rights[index])
+        for order, vertex in ipairs(rank) do
+          vertex.order = order
+        end
+      end
+    end
     fit_frames(part.ranks, part.clusters, metrics)
     local ok, err = align_frames(part.ranks, part.clusters, metrics)
     if not ok then
@@ -2045,9 +2067,14 @@ local function place_slots(ranks, nets, clusters, metrics)
       ends[index] = rank[#rank] or ends[index]
     end
   end
-  for _, rank in ipairs(ranks) do
-    for order, vertex in ipairs(rank) do
-      vertex.order = order
+  for index, rank in ipairs(ranks) do
+    local order = 0
+    for _, slot in ipairs(slots) do
+      for _, vertex in ipairs(parts[slot].ranks[index]) do
+        order = order + 1
+        rank[order] = vertex
+        vertex.order = order
+      end
     end
   end
   return true
@@ -2999,7 +3026,7 @@ function M.draw(graph, measure)
   if not segments then
     return nil, err --[[@as mermaid_text.Error]]
   end
-  add_borders(vertices, clusters)
+  add_borders(vertices, clusters, false)
   local ranks = rank_lists(vertices)
   order_ranks(ranks, segments, clusters)
   local nets = build_nets(ranks, segments, measure)
@@ -3007,7 +3034,7 @@ function M.draw(graph, measure)
   find_crossers(ranks, clusters, graph.direction)
   local ok, place_err
   if lanes then
-    ok, place_err = place_slots(ranks, nets, clusters, metrics)
+    ok, place_err = place_slots(vertices, ranks, nets, clusters, metrics)
   else
     place_cross(ranks, metrics)
     fit_frames(ranks, clusters, metrics)

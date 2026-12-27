@@ -8,8 +8,8 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
 end
 
 ---The largest diagram that is laid out: the limits of a flowchart, as every node, link and subgraph is laid
----out as one of a flowchart. A lane has a border item on either side in every rank, but the lanes do not
----nest, so many of them take less time than as many nested frames.
+---out as one of a flowchart. The worst diagrams of this size, 50 lanes over the 200 ranks of a chain of
+---links with text, take about a quarter of a second.
 ---@type table<string, integer>
 local LIMITS = {
   -- Also the most ranks that long links, and links with text, may add
