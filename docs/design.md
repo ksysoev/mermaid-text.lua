@@ -58,7 +58,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
 | `errors.lua` | new | Why a diagram is not drawn: the kinds and their messages |
-| `text.lua` | same | Labels: `<br>`, entity codes, trimming, type parameters |
+| `text.lua` | same | Labels: `<br>`, entity codes, trimming, type parameters, wrapping to a width |
 | `measure.lua` | new | Default character splitting and width |
 | `unicode.lua` | new, generated | The character ranges `measure.lua` reads |
 | `util.lua` | new | The few `vim.*` helpers the code uses |

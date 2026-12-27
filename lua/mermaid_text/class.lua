@@ -532,12 +532,12 @@ local function read_note(state)
   elseif not raw then
     return cannot_parse(state)
   end
-  lines, err = read_lines(state, raw, true)
+  lines, err = read_lines(state, Text.keep_nbsp(raw), true)
   if lines == nil then
     return nil, err
   end
   -- A note may be blank.
-  lines = lines or { " " }
+  lines = Text.wrap(lines or { " " }, Text.NOTE_WIDTH, state.measure)
   count_item(state)
   table.insert(state.notes, { target = target and target.id, text = lines, namespace = current_namespace(state) })
   err = over_limit(state, "notes", #state.notes, "notes")

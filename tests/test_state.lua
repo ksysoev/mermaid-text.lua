@@ -501,6 +501,28 @@ T["draw()"]["notes beside their states"] = function()
   })
 end
 
+T["draw()"]["a long note, wrapped at 40 cells"] = function()
+  local text = ("word "):rep(19) .. "words"
+  eq(#text, 100)
+  local expected = {
+    "       ┌─────────────────────────────────────────┐",
+    "╭───╮  │ word word word word word word word word │",
+    "│ A │┄┄│ word word word word word word word word │",
+    "╰───╯  │ word word word words                    │",
+    "       └─────────────────────────────────────────┘",
+  }
+  eq(draw("A", "note right of A : " .. text), expected)
+  eq(draw("A", "note right of A", text, "end note"), expected)
+  -- As wide as fits, and one cell more.
+  eq(graph_of("A", "note right of A : " .. ("x"):rep(40)):node("A").notes[1].text, { ("x"):rep(40) })
+  eq(graph_of("A", "note right of A : " .. ("x"):rep(41)):node("A").notes[1].text, { ("x"):rep(40), "x" })
+end
+
+T["parse()"]["does not wrap a note at a no-break space"] = function()
+  local graph = graph_of("A", "note right of A : " .. ("x"):rep(35) .. " 100#nbsp;km")
+  eq(graph:node("A").notes[1].text, { ("x"):rep(35), "100\194\160km" })
+end
+
 T["draw()"]["notes beside a state with self-transitions, and beside marks and bars"] = function()
   draw("A --> A : x", "note right of A : one", "note right of A : two", "note left of A : three", "A --> B")
   draw("state f <<fork>>", "[*] --> f", "f --> A", "note right of f : x<br>y", "note left of [*] : z")
@@ -624,6 +646,7 @@ for _, case in ipairs({
   { "regions", "stateDiagram\nstate S {\nx" .. ("\n--"):rep(50) .. "\n}", "more than 50 composite states and regions" },
   { "notes", many(51, "note left of A : n%d"), "more than 50 notes" },
   { "lines of a note", many(1, "note left of A : x" .. ("<br>x"):rep(100)), "101 rows in a note" },
+  { "lines of a note, wrapped", many(1, "note left of A : " .. ("x"):rep(4001)), "101 rows in a note" },
   { "texts of a state", many(102, "A : t%d"), "101 rows in a node" },
 }) do
   T["limits"]["refuse too many " .. case[1]] = function()

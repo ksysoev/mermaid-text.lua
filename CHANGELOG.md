@@ -6,11 +6,12 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 ## Unreleased
 
 - Draws state diagrams (`stateDiagram-v2`, `stateDiagram`): states, transitions, starts and ends, composite states with
-  concurrent regions, choices, forks, joins and notes. The [support matrix](docs/support.md#state-diagrams) says what is
-  not drawn. Their size limits are in `opts.limits.state`.
+  concurrent regions, choices, forks, joins and notes, whose text wraps at 40 cells. The
+  [support matrix](docs/support.md#state-diagrams) says what is not drawn. Their size limits are in `opts.limits.state`.
 - Draws class diagrams (`classDiagram`, `classDiagram-v2`): classes with their attributes, methods, annotations and
-  generics, every relation with its UML ends, multiplicities and label, lollipop interfaces, namespaces and notes. The
-  [support matrix](docs/support.md#class-diagrams) says what is not drawn. Their size limits are in `opts.limits.class`.
+  generics, every relation with its UML ends, multiplicities and label, lollipop interfaces, namespaces and notes, whose
+  text wraps at 40 cells. The [support matrix](docs/support.md#class-diagrams) says what is not drawn. Their size limits
+  are in `opts.limits.class`.
 - Draws entity relationship diagrams (`erDiagram`), with the limits `nodes`, `edges` and `node_rows` in
   `opts.limits.er`.
 - Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in

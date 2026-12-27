@@ -4889,6 +4889,37 @@ stateDiagram-v2
 ]],
   },
   {
+    name = "state diagram with notes that wrap",
+    source = [[
+stateDiagram-v2
+    Draft --> Review
+    note right of Draft : A sentence that is longer than forty cells breaks at its spaces,<br>and after a break
+    note right of Review
+        日本語の文章には空白がないので、どの文字の間でも改行できます。
+        See https://example.com/a/long/path/without/any/spaces/in/it
+        👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻x👩‍💻👩‍💻
+    end note
+]],
+    drawing = [[
+           ┌──────────────────────────────────────┐
+╭───────╮  │ A sentence that is longer than forty │
+│ Draft │┄┄│ cells breaks at its spaces,          │
+╰───┬───╯  │ and after a break                    │
+    │      └──────────────────────────────────────┘
+    │
+    │
+    │       ┌──────────────────────────────────────────┐
+    │       │ 日本語の文章には空白がないので、どの文字 │
+    ▼       │ の間でも改行できます。                   │
+╭────────╮  │ See                                      │
+│ Review │┄┄│ https://example.com/a/long/path/without/ │
+╰────────╯  │ any/spaces/in/it                         │
+            │ 👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻x  │
+            │ 👩‍💻👩‍💻                                     │
+            └──────────────────────────────────────────┘
+]],
+  },
+  {
     name = "class example 1",
     docs = { type = "class", example = 1 },
     source = [[

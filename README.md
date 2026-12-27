@@ -179,12 +179,12 @@ nil	too_large: too large to draw (more than 100 edges)
 | `state` | `edges` | 100 | transitions; one written twice alike is drawn once |
 | `state` | `subgraphs` | 50 | composite states, and the regions of those that have several |
 | `state` | `notes` | 50 | notes |
-| `state` | `node_rows` | 100 | lines of a note, and of a state's descriptions after the first |
+| `state` | `node_rows` | 100 | lines of a note, once wrapped, and of a state's descriptions after the first |
 | `class` | `nodes` | 100 | classes, the interfaces of lollipops and the notes beside no class; also the relations with a label between two different classes |
 | `class` | `edges` | 100 | relations; one written twice alike is drawn once |
 | `class` | `subgraphs` | 50 | namespaces, with those that only a dotted name makes |
 | `class` | `notes` | 50 | notes |
-| `class` | `node_rows` | 100 | rows of the members and annotations in one box, and lines of a note |
+| `class` | `node_rows` | 100 | rows of the members and annotations in one box, and lines of a note, once wrapped |
 | `requirement` | `nodes` | 100 | requirements and elements; also the relations between two different ones |
 | `requirement` | `edges` | 100 | relations; one written twice is drawn once |
 | `requirement` | `node_rows` | 100 | rows of the fields in one box |
