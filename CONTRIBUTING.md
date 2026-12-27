@@ -58,8 +58,8 @@ diagram, the one with the keyword included, and an index in it is the line numbe
 `source.title` is the title of the front matter, or nil. A type that shows it calls `canvas:title(source.title)` last,
 which puts it above the drawing. The title counts in a limit on rows or columns.
 
-**The width**, `opts.width`, is for the scaled types only: those whose drawing has no size of its own, such as columns that
-share a width. Such a drawing fills it and is never wider, its title included, and its texts wrap with `Text.wrap()`.
+**The width**, `opts.width`, is for the scaled types only: those whose drawing can fit in any width, such as columns that
+share it or a table. Such a drawing is never wider, its title included, and its texts wrap with `Text.wrap()`.
 When the width is too small, the error is `errors.too_large()` with the width that is needed. The README lists these types
 under [Width](README.md#width). Any other type leaves the argument out.
 

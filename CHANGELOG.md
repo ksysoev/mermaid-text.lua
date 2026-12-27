@@ -44,11 +44,14 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws kanban boards (`kanban`): columns of equal width side by side, with a box for each task and its ticket, assignee
   and priority. The [support matrix](docs/support.md#kanban) says what is not drawn. The limits are `tasks`, `rows` and
   `columns` in `opts.limits.kanban`.
-- `opts.width` sets the width in cells that the drawing of a scaled type fills, 80 by default. Kanban boards are the first
-  such type; the others ignore it.
+- `opts.width` sets the width in cells that the drawing of a scaled type fills, 80 by default. Kanban boards and
+  user journeys are such types; the others ignore it.
 - Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
   ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
   `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
+- Draws user journeys (`journey`): a table of the tasks by section, each with its score as a bar and its actors, never
+  wider than `opts.width`. The limits are `tasks`, `rows` and `columns` in `opts.limits.journey`. The
+  [support matrix](docs/support.md#user-journeys) says what is not drawn.
 - Front matter is read instead of being an error, and its `title` is drawn above the diagram. Its `config` is ignored.
 - `%%` comments after a statement, `%%{...}%%` directives over several lines, and `accTitle` and `accDescr`, also as a
   `{ ... }` block, are skipped in every diagram type. Unquoted text that ends a line, such as a sequence diagram's

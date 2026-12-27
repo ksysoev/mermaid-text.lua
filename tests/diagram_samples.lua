@@ -12,8 +12,8 @@
 -- https://mermaid.js.org/syntax/usecase.html, https://mermaid.js.org/syntax/agentflow.html,
 -- https://mermaid.js.org/syntax/architecture.html, https://mermaid.js.org/syntax/block.html,
 -- https://mermaid.js.org/syntax/treeView.html, https://mermaid.js.org/syntax/mindmap.html,
--- https://mermaid.js.org/syntax/kanban.html and https://mermaid.js.org/syntax/gitgraph.html, MIT) that use only syntax
--- this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of
+-- https://mermaid.js.org/syntax/kanban.html, https://mermaid.js.org/syntax/gitgraph.html and
+-- https://mermaid.js.org/syntax/userJourney.html, MIT) that use only syntax this package draws. They are copied as they are on the page, numbered in the page's order, without the indentation of
 -- the page's code block. The other diagrams are our own.
 
 ---@class mermaid_text.test.DiagramSample
@@ -10027,6 +10027,67 @@ two          ╰───●─┬───────┆───────�
                    │   ╭┄┄┄╯                         │   │
 three              ╰─●─┴─────────────────────────────┴─●─╯
                      d
+]],
+  },
+  {
+    name = "journey example 1",
+    docs = { type = "journey", example = 1 },
+    source = [[
+journey
+    title My working day
+    section Go to work
+      Make tea: 5: Me
+      Go upstairs: 3: Me
+      Do work: 1: Me, Cat
+    section Go home
+      Go downstairs: 5: Me
+      Sit down: 5: Me
+]],
+    drawing = [[
+ My working day
+ Go to work
+   Make tea        █████ 5  Me
+   Go upstairs     ███   3  Me
+   Do work         █     1  Me, Cat
+ Go home
+   Go downstairs   █████ 5  Me
+   Sit down        █████ 5  Me
+]],
+  },
+  {
+    name = "journey with wide characters and no actors",
+    source = [[
+journey
+  section 仕事に行く
+    お茶を入れる: 5: 私, 猫
+    Go upstairs: 3
+    電車に乗る: 1: 私
+]],
+    drawing = [[
+ 仕事に行く
+   お茶を入れる   █████ 5  私, 猫
+   Go upstairs    ███   3
+   電車に乗る     █     1  私
+]],
+  },
+  {
+    name = "journey in 40 cells",
+    width = 40,
+    source = [[
+journey
+  title A day that starts early and ends late at the office
+  section Get ready
+    Make tea for the whole family: 4: Me, The children
+    Sit down: 2.5: Cat
+]],
+    drawing = [[
+ A day that starts early and ends late
+ at the office
+ Get ready
+   Make tea for   ████  4    Me, The
+   the whole                 children
+   family
+   Sit down       ███   2.5  Cat
 ]],
   },
 }

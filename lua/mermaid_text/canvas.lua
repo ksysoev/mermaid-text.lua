@@ -166,8 +166,11 @@ local SHAPE_GLYPHS = {
 ---@type table<string, string>
 local MARK_GLYPHS = { start = "●", ["end"] = "◉", reverse = "✖", highlight = "■" }
 
+---The glyph of a full cell of a meter.
+local FULL_GLYPH = "█"
+
 ---Whether every glyph a canvas draws lines, corners and the heads of flowcharts and sequence diagrams
----with takes one screen cell. The other heads, and the marks, count only where one is drawn (see Canvas:fits()).
+---with takes one screen cell. The other heads, the marks and the meters count only where one is drawn (see Canvas:fits()).
 ---In Neovim they take two with 'ambiwidth' set to "double", and may with |setcellwidths()|: a
 ---drawing made of them would be torn apart.
 ---@param measure mermaid_text.Measure
@@ -208,7 +211,7 @@ end
 ---@field private ends table<integer, integer> by y: the x of the row's last cell
 ---@field private last_row integer the y of the last row with a cell, -1 when there is none
 ---@field private measure mermaid_text.Measure
----@field private torn boolean whether a head or a mark was drawn with a glyph that is not one cell wide
+---@field private torn boolean whether a head, a mark or a meter was drawn with a glyph that is not one cell wide
 local Canvas = {}
 Canvas.__index = Canvas
 
@@ -449,6 +452,18 @@ function Canvas:box(x, y, width, height, shape)
   end
 end
 
+---Draw a meter: a row of full cells (`█`) from `x`, `y` to the right.
+---@param x integer
+---@param y integer
+---@param length integer in cells
+function Canvas:meter(x, y, length)
+  for at = x, x + length - 1 do
+    local cell = self:cell(at, y, "node")
+    cell.kind, cell.glyph = "node", FULL_GLYPH
+  end
+  self.torn = self.torn or (length > 0 and self.measure.width(FULL_GLYPH) ~= 1)
+end
+
 ---Write `text` from `x`, `y` to the right. A character two cells wide takes two cells.
 ---@param x integer
 ---@param y integer
@@ -507,7 +522,7 @@ function Canvas:mark(x, y, glyph)
   self.torn = self.torn or self.measure.width(glyph) ~= 1
 end
 
----Whether every head and mark drawn takes one screen cell for each of its glyphs. The other glyphs are the ones
+---Whether every head, mark and meter drawn takes one screen cell for each of its glyphs. The other glyphs are the ones
 ---`single_width()` checks.
 ---@return boolean
 function Canvas:fits()

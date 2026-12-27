@@ -1,5 +1,6 @@
 ---@brief The styling statements (`classDef`, `class`, `style`, `click`) in diagrams whose lines are names: treeView
---- diagrams (lua/mermaid_text/treeview.lua) and kanban boards (lua/mermaid_text/kanban.lua). Mindmaps
+--- diagrams (lua/mermaid_text/treeview.lua), kanban boards (lua/mermaid_text/kanban.lua) and user journeys
+--- (lua/mermaid_text/journey.lua). Mindmaps
 --- (lua/mermaid_text/mindmap.lua) have rules of their own, and share the names of the properties. Mermaid has no such
 --- statements there; this package ignores them, as it does in the other types.
 

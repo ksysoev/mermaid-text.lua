@@ -37,6 +37,7 @@ local DEFAULTS = {
   mindmap = { nodes = 1000, rows = 1000, columns = 700 },
   kanban = { tasks = 200, rows = 1000, columns = 700 },
   gitgraph = { commits = 500, rows = 1000, columns = 700 },
+  journey = { tasks = 500, rows = 1000, columns = 700 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -226,6 +227,10 @@ local CASES = {
   { "gitgraph", "commits", "gitGraph\ncommit\ncommit", 2, "2 commits" },
   { "gitgraph", "rows", "gitGraph\ncommit\nbranch b\ncommit", 3, "3 rows" },
   { "gitgraph", "columns", "gitGraph\ncommit\ncommit", 11, "11 columns" },
+  { "journey", "tasks", "journey\na: 1\nsection b\nc: 2", 2, "2 tasks" },
+  { "journey", "rows", "journey\ntitle a\nsection b\nc<br>d: 1\ne: 2", 5, "5 rows" },
+  { "journey", "columns", "journey\na: 1: b", 17, "17 columns" },
+  { "journey", "columns", "journey\ntitle abcdefghijklmnopqrst\na: 1", 21, "21 columns" },
 }
 
 for _, case in ipairs(CASES) do
