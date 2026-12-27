@@ -785,40 +785,62 @@ for _, case in ipairs(SAME_DIRECTION) do
     local graph = parse(case[2])
     eq(graph.err, nil)
     eq(graph, parse((case[2]:gsub("\ndirection [^\n]*", ""))))
+    for _, subgraph in ipairs(assert(flowchart.parse(vim.split(case[2], "\n", { plain = true }), neovim)).subgraphs) do
+      eq(subgraph.direction, nil)
+    end
   end
 end
 
--- { name, source, the line of the error }
+-- { name, source, the direction of each subgraph that has its own }
 local OWN_DIRECTION = {
-  { "without links", "graph TB\nsubgraph one\ndirection LR\na\nend", 3 },
-  { "that replaces the diagram's", "graph LR\nsubgraph one\ndirection LR\na\ndirection TB\nend", 5 },
-  { "with links in the subgraph only", "graph LR\nsubgraph one\ndirection TB\na --> b\nend\nc --> d", 3 },
-  { "with a link to the subgraph itself", "graph LR\nsubgraph one\ndirection TB\na --> b\nend\nc --> one", 3 },
+  { "without links", "graph TB\nsubgraph one\ndirection LR\na\nend", { one = "LR" } },
+  { "that replaces the diagram's", "graph LR\nsubgraph one\ndirection LR\na\ndirection TB\nend", { one = "TB" } },
+  { "by its other name", "graph LR\nsubgraph one\ndirection TD\na\nend", { one = "TB" } },
+  {
+    "with links in the subgraph only",
+    "graph LR\nsubgraph one\ndirection TB\na --> b\nend\nc --> d",
+    { one = "TB" },
+  },
+  {
+    "with a link to the subgraph itself",
+    "graph LR\nsubgraph one\ndirection TB\na --> b\nend\nc --> one",
+    { one = "TB" },
+  },
   {
     "when a link crosses only the subgraph in it",
     "graph LR\nsubgraph one\ndirection TB\nsubgraph two\ndirection LR\na --> b\nend\nc --> a\nend",
-    3,
+    { one = "TB" },
   },
   {
     "in a crossed subgraph",
     "graph LR\nsubgraph one\ndirection TB\nsubgraph two\ndirection TB\na --> b\nend\nc\nend\nd --> c",
-    5,
+    { two = "TB" },
   },
   {
     "of the outer one of two alike",
     "graph TB\nsubgraph one\nsubgraph two\ndirection LR\na\nend\ndirection LR\nend",
-    7,
+    { one = "LR" },
   },
   {
     "of the second subgraph, the first being crossed",
     "graph LR\nsubgraph one\ndirection TB\na\nend\nsubgraph two\ndirection TB\nb\nend\nc --> a",
-    7,
+    { two = "TB" },
+  },
+  {
+    "that is the diagram's, in a subgraph with another one",
+    "graph LR\nsubgraph one\ndirection TB\nsubgraph two\ndirection LR\na\nend\nend",
+    { one = "TB", two = "LR" },
   },
 }
 
 for _, case in ipairs(OWN_DIRECTION) do
-  T["direction in a subgraph"]["is an error: one " .. case[1]] = function()
-    eq(err_of(case[2]), ("line %d: a direction of its own in a subgraph is not supported yet"):format(case[3]))
+  T["direction in a subgraph"]["is kept: one " .. case[1]] = function()
+    local graph = assert(flowchart.parse(vim.split(case[2], "\n", { plain = true }), neovim))
+    local own = {}
+    for _, subgraph in ipairs(graph.subgraphs) do
+      own[subgraph.id] = subgraph.direction
+    end
+    eq(own, case[3])
   end
 end
 

@@ -4,7 +4,7 @@
 --- text and entity codes, ids with a dash or a dot in them (`my-node`), links of each kind (`-->`,
 --- `---`, `-.->`, `==>`, longer ones, with arrowheads, circles or crosses on one end or both, alike or not, and labels), also several between two nodes and
 --- one from a node to itself, chains of them, `&` between nodes,
---- subgraphs (`subgraph` … `end`, nested, with links to and from them) and `;`. What draws
+--- subgraphs (`subgraph` … `end`, nested, with links to and from them and a `direction` of their own) and `;`. What draws
 --- nothing in any type, such as comments, is taken out before (lua/mermaid_text/source.lua).
 --- Styles, classes and click actions are read and left out: this package does not apply them. Anything
 --- else is an error that names the line and the construct, never a guess: a diagram this package cannot
@@ -504,12 +504,14 @@ end
 ---@return mermaid_text.Error|nil err
 local function resolve_subgraphs(state)
   local ok, err = state.subgraphs:assign_members()
-  if ok then
-    -- Mermaid documents a direction only for the whole of a diagram with lanes.
-    ok, err = state.subgraphs:check_directions(not state.graph.lanes)
-  end
   if ok and state.graph.lanes then
-    ok, err = resolve_lanes(state)
+    -- Mermaid documents a direction only for the whole of a diagram with lanes.
+    ok, err = state.subgraphs:check_directions()
+    if ok then
+      ok, err = resolve_lanes(state)
+    end
+  elseif ok then
+    state.subgraphs:apply_directions()
   end
   if not ok then
     return nil, err

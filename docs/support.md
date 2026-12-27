@@ -27,12 +27,13 @@ An id may have letters, digits, `_`, the characters `.`, `+`, `*`, `/`, `!`, `?`
 them: `my-node`, `a.b`. As in Mermaid, a node's id may not start with a keyword and a sign, such as `end-1`.
 The id of a subgraph with a title may be several words: `subgraph one two[Title]`.
 
+A subgraph with a `direction` is drawn in it, whatever the direction around it, and a subgraph without one takes the one
+around it. As in Mermaid, the `direction` of a subgraph is ignored when a link leads from something in it to something
+outside. A link to or from the subgraph itself does not count.
+
 Not drawn, each an error of the kind `unsupported`:
 
 - quoted texts of several lines and markdown strings (``"`**text**`"``), in a node, a link or a title;
-- a `direction` in a subgraph that changes something. One that is the same as the direction around it is accepted, and
-  so is one in a subgraph with a link from something in it to something outside: Mermaid ignores that one, and it is
-  ignored here too. A link to or from the subgraph itself does not count;
 - a `direction` outside of any subgraph, and one that is not alone on its line, of which Mermaid leaves out all else;
 - the shapes written `@{ ... }`, flags, parallelograms, trapezoids, ellipses and double circles;
 - invisible links (`~~~`), ids of links (`e1@-->`), and a link with a head only at its start (`A <--- B`);
@@ -200,8 +201,9 @@ own: `#` starts one there.
 
 Not drawn, each an error of the kind `unsupported`:
 
-- a `direction` in a container that changes something, as in a subgraph of a [flowchart](#flowcharts), one outside of
-  any container, and one that is not alone on its line;
+- a `direction` in a container that changes something, one outside of any container, and one that is not alone on its
+  line. One that is the same as the direction around it is accepted, and so is one in a container with a link from
+  something in it to something outside, which is ignored as in a subgraph of a [flowchart](#flowcharts);
 - shapes of other names, double circles, ellipses, flags and trapezoids;
 - a `flow` without a name;
 - a link from a container to itself or to what is in it, unless the container is collapsed;

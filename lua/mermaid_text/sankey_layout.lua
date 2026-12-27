@@ -28,8 +28,6 @@ local MIN_NAME = 3
 local TOTALS, IN, OUT = "Totals", "in", "out"
 -- The most decimals of a number.
 local MAX_DECIMALS = 3
--- A number that is shown as less than the smallest one. LuaJIT writes wrong digits for some that are far smaller.
-local LITTLE = 1e-9
 -- From here on `Chart.number()` shows a number with an exponent.
 local LARGE = 1e15
 -- A width over any limit, and still one that every Lua counts with exactly.
@@ -56,7 +54,6 @@ end
 ---@param decimals integer
 ---@return string
 local function show(value, decimals)
-  value = value > 0 and math.max(value, LITTLE) or value
   local text = Chart.number(value, math.max(decimals, 1))
   if value >= LARGE or text:find("<", 1, true) then
     return text

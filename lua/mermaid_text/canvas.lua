@@ -346,7 +346,7 @@ end
 ---@param width integer in cells, the border included; at least the title's width and 6
 ---@param height integer in cells, the border included; at least 2
 ---@param title string one line
----@param group integer
+---@param group? integer nil for a frame that a line which ends on it joins, like the border of a box
 ---@param at? integer the x of the space before the title; default `x + 2`
 function Canvas:frame(x, y, width, height, title, group, at)
   local right, bottom = x + width - 1, y + height - 1
@@ -585,6 +585,24 @@ function Canvas:title(title)
     rows[y + count], ends[y + count] = moved, self.ends[y] + by
   end
   self.rows, self.ends, self.last_row = rows, ends, self.last_row + count
+end
+
+---Put the drawing of `other` at `x`, `y`, where nothing may be drawn yet, nor be drawn over it later. It takes the cells
+---of `other`, which must not be used any more.
+---@param x integer
+---@param y integer
+---@param other mermaid_text.Canvas
+function Canvas:put(x, y, other)
+  for from_y, cells in pairs(other.rows) do
+    local row = self.rows[y + from_y] or {}
+    self.rows[y + from_y] = row
+    for from_x, cell in pairs(cells) do
+      row[x + from_x] = cell
+    end
+    self.ends[y + from_y] = math.max(self.ends[y + from_y] or -1, x + other.ends[from_y])
+  end
+  self.last_row = math.max(self.last_row, y + other.last_row)
+  self.torn = self.torn or other.torn
 end
 
 ---Put `glyph` at `x`, `y`: a part of a head, over the line there.
