@@ -22,6 +22,7 @@ local DEFAULTS = {
     activations = 1000,
     columns = 700,
   },
+  requirement = { nodes = 100, edges = 100, node_rows = 100 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -62,6 +63,9 @@ local function nodes(count)
   return table.concat(lines, "\n")
 end
 
+-- Three elements in a line.
+local ELEMENTS = "requirementDiagram\nelement a {\n}\nelement b {\n}\nelement c {\n}\n"
+
 T["opts.limits"] = MiniTest.new_set()
 
 -- { type, limit, a diagram that needs `needs` of it, the message when that is too much }
@@ -85,6 +89,22 @@ local CASES = {
   { "sequence", "rows", "sequenceDiagram\nA->>B: x", 7, "7 rows" },
   { "sequence", "activations", "sequenceDiagram\nA->>B: x\nactivate B\ndeactivate B", 2, "2 activations" },
   { "sequence", "columns", "sequenceDiagram\nA->>B: " .. ("x"):rep(12), 20, "20 columns" },
+  { "requirement", "nodes", ELEMENTS, 3, "3 nodes, 0 edges" },
+  {
+    "requirement",
+    "nodes",
+    ELEMENTS .. "a - traces -> b\na - copies -> b\nb - traces -> c\nb - copies -> c",
+    4,
+    "links 4 ranks longer than the shortest",
+  },
+  { "requirement", "edges", ELEMENTS .. "a - traces -> b\nb - traces -> c", 2, "3 nodes, 2 edges" },
+  {
+    "requirement",
+    "node_rows",
+    'requirementDiagram\nelement a {\ntype: "x<br>y"\ndocref: z\n}',
+    3,
+    "3 rows in a node",
+  },
 }
 
 for _, case in ipairs(CASES) do
