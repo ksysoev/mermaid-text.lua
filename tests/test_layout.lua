@@ -235,11 +235,11 @@ T["edges"]["enter a box apart when they come from different forks"] = function()
     " ┌───┐   ┌───┐",
     " │ A │   │ B │",
     " └─┬─┘   └─┬─┘",
-    "   │ ┌─────┴─────┐",
-    "   ▼ ▼           ▼",
-    "┌─────┐        ┌───┐",
-    "│  C  │        │ D │",
-    "└─────┘        └───┘",
+    "   │ ┌─────┴───┐",
+    "   ▼ ▼         ▼",
+    "┌─────┐      ┌───┐",
+    "│  C  │      │ D │",
+    "└─────┘      └───┘",
   })
 end
 
@@ -256,8 +256,7 @@ T["edges"]["enter a box apart left to right"] = function()
     "      │ └───┘",
     "┌───┐ │",
     "│ B ├─┤",
-    "└───┘ │",
-    "      │ ┌───┐",
+    "└───┘ │ ┌───┐",
     "      └►│ D │",
     "        └───┘",
   })
@@ -275,12 +274,12 @@ T["edges"]["pass over the lines they cross"] = function()
     "         ┌───┐   ┌───┐",
     "         │ A │   │ C │",
     "         └─┬─┘   └─┬─┘",
-    "           │ ┌─────┴─────┐",
-    "  ┌────────┼─│─────────┐ │",
-    "  ▼        ▼ ▼         ▼ ▼",
-    "┌───┐   ┌─────┐     ┌─────┐",
-    "│ E │   │  B  │     │  D  │",
-    "└───┘   └─────┘     └─────┘",
+    "           │ ┌─────┴────┐",
+    "  ┌────────┼─│────────┐ │",
+    "  ▼        ▼ ▼        ▼ ▼",
+    "┌───┐   ┌─────┐    ┌─────┐",
+    "│ E │   │  B  │    │  D  │",
+    "└───┘   └─────┘    └─────┘",
   })
 end
 
@@ -2817,6 +2816,76 @@ T["layout"]["draws the same lines for the same graph"] = function()
   local first = draw(source):lines()
   for _ = 1, 5 do
     eq(draw(source):lines(), first)
+  end
+end
+
+-- Graphs whose boxes moved further apart with each round of placing the ranks, and the most columns each may have.
+local DRIFTING = {
+  dotted = {
+    source = [[
+graph TD
+R1 -.->|a| R2
+R1 -->|b| R3
+R3 -->|b| R4
+R4 -.->|c| R5
+E3 -.->|v| R5
+E -.->|s| R2]],
+    columns = 36,
+  },
+  cycle = {
+    source = [=[
+graph TD
+U[User] -->|Asks| A[API]
+A -->|Answers| U
+U -->|Looks at| E[Spare]]=],
+    columns = 33,
+  },
+  c4 = { columns = 401 },
+  lane = {
+    source = [[
+swimlane TD
+subgraph L
+R1 -.->|a| R2
+R1 -->|b| R3
+R3 -->|b| R4
+R4 -.->|c| R5
+E3 -.->|v| R5
+E -.->|s| R2
+end
+subgraph M
+X --> Y
+end]],
+    columns = 45,
+  },
+}
+for _, sample in ipairs(require("tests.diagram_samples")) do
+  if sample.name == "c4 example 1" then
+    DRIFTING.c4.source = sample.source
+  end
+end
+
+-- The graph of the source of a DRIFTING entry.
+local function drifting_graph(name)
+  local lines = vim.split(DRIFTING[name].source, "\n", { plain = true })
+  if name == "c4" then
+    return assert(require("mermaid_text.c4").parse(lines, neovim, require("mermaid_text.types.c4").limits))
+  elseif name == "lane" then
+    return assert(flowchart.parse(lines, neovim, nil, { keywords = { "swimlane" }, lanes = true }))
+  end
+  return assert(flowchart.parse(lines, neovim))
+end
+
+for name, case in pairs(DRIFTING) do
+  T["layout"]["keeps the boxes together however often the ranks are placed: " .. name] = function()
+    eq(check.problem(drifting_graph(name)), nil)
+    local width = assert(layout.draw(drifting_graph(name), neovim)):width()
+    eq({ width, width <= case.columns }, { width, true })
+    local before = math.huge
+    for rounds = 1, 16 do
+      width = assert(layout.draw(drifting_graph(name), neovim, rounds)):width()
+      eq({ rounds, width, width <= before }, { rounds, width, true })
+      before = width
+    end
   end
 end
 

@@ -2045,12 +2045,33 @@ local function place_rank(rank, wishes, metrics)
   end
 end
 
+---Where each vertex starts on the cross axis.
+---@alias mermaid_text.layout.Places table<mermaid_text.layout.Vertex, integer>
+
+---Where the vertices of `ranks` are now.
+---@param ranks mermaid_text.layout.Vertex[][]
+---@return mermaid_text.layout.Places
+local function places_of(ranks)
+  ---@type mermaid_text.layout.Places
+  local places = {}
+  for _, rank in ipairs(ranks) do
+    for _, vertex in ipairs(rank) do
+      places[vertex] = vertex.c
+    end
+  end
+  return places
+end
+
 ---Place the vertices along the cross axis: packed at first, then pulled towards their neighbours
----in the ranks before and after, in turns.
+---in the ranks before and after, in turns. In some graphs these never settle, and each round moves
+---some vertices a step further, so the places after each round are returned: keep_narrowest()
+---takes the best ones.
 ---@param ranks mermaid_text.layout.Vertex[][]
 ---@param metrics mermaid_text.layout.Metrics
+---@param count integer how many rounds
 ---@param centered? boolean pack the ranks around one middle, not from one start
-local function place_cross(ranks, metrics, centered)
+---@return mermaid_text.layout.Places[] rounds
+local function place_cross(ranks, metrics, count, centered)
   for _, rank in ipairs(ranks) do
     local place = 0
     for index, vertex in ipairs(rank) do
@@ -2061,14 +2082,48 @@ local function place_cross(ranks, metrics, centered)
       vertex.c = vertex.c - math.floor(place / 2)
     end
   end
-  for _ = 1, PLACE_ROUNDS do
+  ---@type mermaid_text.layout.Places[]
+  local rounds = {}
+  for round = 1, count do
     for index = 2, #ranks do
       place_rank(ranks[index], wishes_of(ranks[index], "up"), metrics)
     end
     for index = #ranks - 1, 1, -1 do
       place_rank(ranks[index], wishes_of(ranks[index], "down"), metrics)
     end
+    rounds[round] = places_of(ranks)
   end
+  return rounds
+end
+
+---Give the vertices the places of the round that makes the narrowest drawing, once `finish` has put
+---the frames around them. Of rounds that are equally narrow the last one is taken, as its vertices
+---are best in line.
+---@param rounds mermaid_text.layout.Places[]
+---@param ranks mermaid_text.layout.Vertex[][] all the vertices that `finish` moves
+---@param finish fun(): integer|nil, mermaid_text.Error|nil moves the vertices from where a round left them to where they are drawn, and returns the size of the drawing along the cross axis, or nil when the frames do not settle
+---@return boolean|nil ok nil when the frames do not settle in any round
+---@return mermaid_text.Error|nil err
+local function keep_narrowest(rounds, ranks, finish)
+  ---@type mermaid_text.layout.Places|nil, integer, mermaid_text.Error|nil
+  local best, narrowest, err = nil, math.huge, nil
+  for _, places in ipairs(rounds) do
+    for vertex, c in pairs(places) do
+      vertex.c = c
+    end
+    local size, finish_err = finish()
+    if size and size <= narrowest then
+      best, narrowest = places_of(ranks), size
+    end
+    err = finish_err or err
+  end
+  if not best then
+    return nil, err
+  end
+  for vertex, c in pairs(best) do
+    vertex.c = c
+  end
+  return true
 end
 
 ---Where the title of a frame on its top side starts (the space before it) and the least cross
@@ -2216,110 +2271,6 @@ local function straighten_marks(ranks, metrics)
   end
 end
 
----Place the vertices of a graph with lanes along the cross axis: those of each slot on their own, with the
----frames in it, by the nets inside the slot, and the slots side by side, as close as the room between their
----vertices allows in every rank. The lanes get their border items here.
----@param vertices mermaid_text.layout.Vertex[] the new vertices are added to it
----@param ranks mermaid_text.layout.Vertex[][]
----@param nets mermaid_text.layout.Net[][]
----@param clusters mermaid_text.layout.Cluster[]
----@param metrics mermaid_text.layout.Metrics
----@return boolean|nil ok nil when the frames do not settle
----@return mermaid_text.Error|nil err
-local function place_slots(vertices, ranks, nets, clusters, metrics)
-  add_borders(vertices, clusters, true)
-  for _, gap in ipairs(nets) do
-    for _, net in ipairs(gap) do
-      ---@type table<integer, mermaid_text.layout.Near>
-      local near = {}
-      for _, side in ipairs({ "uppers", "lowers" }) do
-        for _, port in ipairs(net[side]) do
-          local slot = port.vertex.slot
-          near[slot] = near[slot] or { uppers = {}, lowers = {} }
-          table.insert(near[slot][side], port)
-        end
-      end
-      net.near = near
-    end
-  end
-  ---@type integer[]
-  local slots = {}
-  -- The vertices of each slot, by rank, the ranks that have some, and its clusters.
-  ---@type table<integer, { ranks: mermaid_text.layout.Vertex[][], used: mermaid_text.layout.Vertex[][], clusters: mermaid_text.layout.Cluster[] }>
-  local parts = {}
-  for index, rank in ipairs(ranks) do
-    for _, vertex in ipairs(rank) do
-      local part = parts[vertex.slot]
-      if not part then
-        part = { ranks = {}, used = {}, clusters = {} }
-        for other = 1, #ranks do
-          part.ranks[other] = {}
-        end
-        parts[vertex.slot] = part
-        slots[#slots + 1] = vertex.slot
-      end
-      if #part.ranks[index] == 0 then
-        part.used[#part.used + 1] = part.ranks[index]
-      end
-      table.insert(part.ranks[index], vertex)
-      -- Its position in the slot, until the slots are put together.
-      vertex.order = #part.ranks[index]
-    end
-  end
-  for _, cluster in ipairs(clusters) do
-    table.insert(parts[cluster.slot].clusters, cluster)
-  end
-  table.sort(slots)
-  -- The last vertex of each rank in the slots placed so far.
-  ---@type table<integer, mermaid_text.layout.Vertex>
-  local ends = {}
-  for _, slot in ipairs(slots) do
-    local part = parts[slot]
-    place_cross(part.used, metrics, true)
-    for _, cluster in ipairs(part.clusters) do
-      for index, rank in ipairs(cluster.lane and part.ranks or {}) do
-        -- In no frame's way until fit_frames(), which does the inner frames first, gives it its place.
-        cluster.lefts[index].c = -math.huge
-        table.insert(rank, 1, cluster.lefts[index])
-        table.insert(rank, cluster.rights[index])
-        for order, vertex in ipairs(rank) do
-          vertex.order = order
-        end
-      end
-    end
-    fit_frames(part.ranks, part.clusters, metrics)
-    local ok, err = align_frames(part.ranks, part.clusters, metrics)
-    if not ok then
-      return nil, err
-    end
-    local shift = -math.huge
-    for index, rank in ipairs(part.ranks) do
-      local before = ends[index]
-      if rank[1] then
-        local start = before and before.c + before.csize + room(before, rank[1], metrics) or 0
-        shift = math.max(shift, start - rank[1].c)
-      end
-    end
-    for index, rank in ipairs(part.ranks) do
-      for _, vertex in ipairs(rank) do
-        vertex.c = vertex.c + shift
-      end
-      ends[index] = rank[#rank] or ends[index]
-    end
-  end
-  for index, rank in ipairs(ranks) do
-    local order = 0
-    for _, slot in ipairs(slots) do
-      for _, vertex in ipairs(parts[slot].ranks[index]) do
-        order = order + 1
-        rank[order] = vertex
-        vertex.order = order
-      end
-    end
-  end
-  return true
-end
-
 ---The first and the last cross position a part reaches.
 ---@param part mermaid_text.layout.Part
 ---@return integer first
@@ -2345,6 +2296,7 @@ end
 ---@param nets mermaid_text.layout.Net[][]
 ---@param metrics mermaid_text.layout.Metrics
 ---@param clusters mermaid_text.layout.Cluster[] the title of a frame on the cross axis keeps its room
+---@return integer size of the diagram along the cross axis
 local function close_gaps(ranks, nets, metrics, clusters)
   ---@type { [1]: integer, [2]: integer }[]
   local taken = {}
@@ -2390,6 +2342,139 @@ local function close_gaps(ranks, nets, metrics, clusters)
       vertex.c = vertex.c - shift
     end
   end
+  return last - shifts[#shifts] + 1
+end
+
+---Place the vertices of a graph with lanes along the cross axis: those of each slot on their own, with the
+---frames in it, by the nets inside the slot, and the slots side by side, as close as the room between their
+---vertices allows in every rank. The round to keep is the one of the narrowest drawing, the same for all
+---slots, as a line between two of them can keep room in both. The lanes get their border items here.
+---@param vertices mermaid_text.layout.Vertex[] the new vertices are added to it
+---@param ranks mermaid_text.layout.Vertex[][]
+---@param nets mermaid_text.layout.Net[][]
+---@param clusters mermaid_text.layout.Cluster[]
+---@param metrics mermaid_text.layout.Metrics
+---@param count integer how many rounds
+---@return boolean|nil ok nil when the frames do not settle in any round
+---@return mermaid_text.Error|nil err
+local function place_slots(vertices, ranks, nets, clusters, metrics, count)
+  add_borders(vertices, clusters, true)
+  for _, gap in ipairs(nets) do
+    for _, net in ipairs(gap) do
+      ---@type table<integer, mermaid_text.layout.Near>
+      local near = {}
+      for _, side in ipairs({ "uppers", "lowers" }) do
+        for _, port in ipairs(net[side]) do
+          local slot = port.vertex.slot
+          near[slot] = near[slot] or { uppers = {}, lowers = {} }
+          table.insert(near[slot][side], port)
+        end
+      end
+      net.near = near
+    end
+  end
+  ---@type integer[]
+  local slots = {}
+  -- The vertices of each slot, by rank, the ranks that have some, and its clusters.
+  ---@type table<integer, { ranks: mermaid_text.layout.Vertex[][], used: mermaid_text.layout.Vertex[][], clusters: mermaid_text.layout.Cluster[] }>
+  local parts = {}
+  for index, rank in ipairs(ranks) do
+    for _, vertex in ipairs(rank) do
+      local part = parts[vertex.slot]
+      if not part then
+        part = { ranks = {}, used = {}, clusters = {} }
+        for other = 1, #ranks do
+          part.ranks[other] = {}
+        end
+        parts[vertex.slot] = part
+        slots[#slots + 1] = vertex.slot
+      end
+      if #part.ranks[index] == 0 then
+        part.used[#part.used + 1] = part.ranks[index]
+      end
+      table.insert(part.ranks[index], vertex)
+      -- Its position in the slot, until the slots are put together.
+      vertex.order = #part.ranks[index]
+    end
+  end
+  for _, cluster in ipairs(clusters) do
+    table.insert(parts[cluster.slot].clusters, cluster)
+  end
+  table.sort(slots)
+  -- The places of all the slots after each round.
+  ---@type mermaid_text.layout.Places[]
+  local rounds = {}
+  for _, slot in ipairs(slots) do
+    local part = parts[slot]
+    for round, places in ipairs(place_cross(part.used, metrics, count, true)) do
+      rounds[round] = rounds[round] or {}
+      for vertex, c in pairs(places) do
+        rounds[round][vertex] = c
+      end
+    end
+    for _, cluster in ipairs(part.clusters) do
+      for index, rank in ipairs(cluster.lane and part.ranks or {}) do
+        table.insert(rank, 1, cluster.lefts[index])
+        table.insert(rank, cluster.rights[index])
+        for order, vertex in ipairs(rank) do
+          vertex.order = order
+        end
+      end
+    end
+  end
+  for index, rank in ipairs(ranks) do
+    local order = 0
+    for _, slot in ipairs(slots) do
+      for _, vertex in ipairs(parts[slot].ranks[index]) do
+        order = order + 1
+        rank[order] = vertex
+      end
+    end
+  end
+  local ok, err = keep_narrowest(rounds, ranks, function()
+    -- The last vertex of each rank in the slots placed so far.
+    ---@type table<integer, mermaid_text.layout.Vertex>
+    local ends = {}
+    for _, slot in ipairs(slots) do
+      local part = parts[slot]
+      for _, cluster in ipairs(part.clusters) do
+        for _, border in ipairs(cluster.lane and cluster.lefts or {}) do
+          -- In no frame's way until fit_frames(), which does the inner frames first, gives it its place.
+          border.c = -math.huge
+        end
+      end
+      fit_frames(part.ranks, part.clusters, metrics)
+      local settled, frames_err = align_frames(part.ranks, part.clusters, metrics)
+      if not settled then
+        return nil, frames_err
+      end
+      local shift = -math.huge
+      for index, rank in ipairs(part.ranks) do
+        local before = ends[index]
+        if rank[1] then
+          local start = before and before.c + before.csize + room(before, rank[1], metrics) or 0
+          shift = math.max(shift, start - rank[1].c)
+        end
+      end
+      for index, rank in ipairs(part.ranks) do
+        for _, vertex in ipairs(rank) do
+          vertex.c = vertex.c + shift
+        end
+        ends[index] = rank[#rank] or ends[index]
+      end
+    end
+    return close_gaps(ranks, nets, metrics, clusters)
+  end)
+  if not ok then
+    return nil, err
+  end
+  -- The slots are put together: from here on, the position of a vertex is the one in its whole rank.
+  for _, rank in ipairs(ranks) do
+    for order, vertex in ipairs(rank) do
+      vertex.order = order
+    end
+  end
+  return true
 end
 
 ---Cut `part` in two: one that holds its upper stubs and one that holds its lower stubs, joined
@@ -3481,11 +3566,12 @@ end
 ---Draw `graph` as a text diagram.
 ---@param graph mermaid_text.Graph with at least one node
 ---@param measure mermaid_text.Measure
+---@param rounds? integer how many times the ranks are placed, for the specs; PLACE_ROUNDS by default
 ---@return mermaid_text.Canvas|nil canvas nil when the graph cannot be laid out
 ---@return mermaid_text.layout.Box[]|mermaid_text.Error boxes the boxes drawn, in the order of the graph's nodes; the reason when there is no canvas
 ---@return mermaid_text.layout.Frame[]|nil frames the frames of the subgraphs, in the order of the graph's subgraphs, without the regions
 ---@return mermaid_text.layout.NoteBox[]|nil notes the notes drawn, in the order of the graph's nodes
-function M.draw(graph, measure)
+function M.draw(graph, measure, rounds)
   local metrics = (graph.direction == "LR" or graph.direction == "RL") and HORIZONTAL or VERTICAL
   local clusters, by_subgraph = make_clusters(graph, measure)
   local vertices, edges = orient(graph, by_subgraph)
@@ -3507,21 +3593,25 @@ function M.draw(graph, measure)
   find_crossers(ranks, clusters, graph.direction)
   local ok, place_err
   if lanes then
-    ok, place_err = place_slots(vertices, ranks, nets, clusters, metrics)
+    ok, place_err = place_slots(vertices, ranks, nets, clusters, metrics, rounds or PLACE_ROUNDS)
   else
-    place_cross(ranks, metrics)
-    fit_frames(ranks, clusters, metrics)
-    ok, place_err = align_frames(ranks, clusters, metrics)
-    if ok then
-      straighten_marks(ranks, metrics)
-      -- A line that crosses the top of a frame may have moved, and the frame's title with it.
-      ok, place_err = align_frames(ranks, clusters, metrics)
-    end
+    ok, place_err = keep_narrowest(place_cross(ranks, metrics, rounds or PLACE_ROUNDS), ranks, function()
+      fit_frames(ranks, clusters, metrics)
+      local settled, frames_err = align_frames(ranks, clusters, metrics)
+      if settled then
+        straighten_marks(ranks, metrics)
+        -- A line that crosses the top of a frame may have moved, and the frame's title with it.
+        settled, frames_err = align_frames(ranks, clusters, metrics)
+      end
+      if not settled then
+        return nil, frames_err
+      end
+      return close_gaps(ranks, nets, metrics, clusters)
+    end)
   end
   if not ok then
     return nil, place_err --[[@as mermaid_text.Error]]
   end
-  close_gaps(ranks, nets, metrics, clusters)
   local gaps, extent = place_main(ranks, nets, metrics, clusters, graph.direction)
 
   ---@type mermaid_text.layout.Pen
