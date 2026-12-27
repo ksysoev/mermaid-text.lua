@@ -955,7 +955,7 @@ local function build(state)
   end
   for _, note in ipairs(state.notes) do
     if state.by_id[note.target] then
-      -- On the left: a note there is joined to its class also when a relation leads from the class to itself.
+      -- On the left: the relations from a class to itself are on its right.
       graph:add_note(note.target --[[@as string]], "left", note.text)
     end
   end

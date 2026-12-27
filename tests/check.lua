@@ -720,10 +720,10 @@ end
 
 -- `canvas` without the notes and the dotted lines that join them; or nil and what is wrong with them: not the
 -- notes of the graph, a wrong box (see note_problem()), one on another side of its node, or not joined to what is
--- before it on that side: the box, but for the first one after the self-loops of a node, or a note. A line that
--- joins a note meets its border beside its text, not at a corner.
+-- before it on that side: the box or a note. A line that joins a note meets its border beside its text, not at
+-- a corner.
 local function without_notes(graph, canvas, boxes, frames, notes)
-  local expected, drawn, looped, by_id = {}, {}, {}, {}
+  local expected, drawn, by_id = {}, {}, {}
   for _, node in ipairs(graph.nodes) do
     for _, note in ipairs(node.notes or {}) do
       expected[#expected + 1] = { node.id, note.side, note.text }
@@ -734,9 +734,6 @@ local function without_notes(graph, canvas, boxes, frames, notes)
   end
   if not vim.deep_equal(drawn, expected) then
     return nil, ("the notes are %s, not %s"):format(vim.inspect(drawn), vim.inspect(expected))
-  end
-  for _, edge in ipairs(graph.edges) do
-    looped[edge.from] = looped[edge.from] or edge.from == edge.to
   end
   for _, box in ipairs(boxes) do
     by_id[box.id] = box
@@ -758,15 +755,15 @@ local function without_notes(graph, canvas, boxes, frames, notes)
       return nil, ("a note of %s is not on its %s side"):format(note.id, note.side)
     end
     local joined, place = note_join(graph, canvas, first, last)
-    if not joined and (note.side == "left" or before[key] or not looped[note.id]) then
+    if not joined then
       return nil, ("a note of %s is not joined to it"):format(note.id)
     end
-    for _, met in ipairs(joined and { before[key] or note, note } or {}) do
+    for _, met in ipairs({ before[key] or note, note }) do
       if place == met[across] or place == met[across] + met[breadth] - 1 then
         return nil, ("a note of %s is joined at a corner"):format(note.id)
       end
     end
-    for _, cell in ipairs(joined or {}) do
+    for _, cell in ipairs(joined) do
       erased[cell] = true
     end
     for y = note.y, note.y + note.height - 1 do
