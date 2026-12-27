@@ -27,9 +27,9 @@ local GAP = 1
 -- The cells around what has branches or lines past it: a vertical line and one cell of track.
 local RAIL = 2
 
----The characters of a terminal that cannot be shown as they are.
+---The characters of a terminal that cannot be shown as they are, and the one that tells their escapes from text.
 ---@type table<string, string>
-local ESCAPED = { ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
+local ESCAPED = { ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ["\\"] = "\\\\" }
 
 ---An expression with the size of its drawing.
 ---@class mermaid_text.railroad_layout.Part
@@ -46,7 +46,7 @@ local ESCAPED = { ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
 local function shown(node)
   local text = node.text or ""
   if node.kind == "terminal" then
-    text = text:gsub("[\n\r\t]", ESCAPED)
+    text = text:gsub("[\n\r\t\\]", ESCAPED)
     local quote = text:find('"', 1, true) and not text:find("'", 1, true) and "'" or '"'
     return quote .. text .. quote
   end

@@ -72,7 +72,12 @@ local EBNF = {
     "\na = b ? \"?\" c ? '?' d ? , e ? ;\nf = b ? %% c?\n d ? /* e? */ g ? (* h? *) ;",
     { 'a = (?(b) "?" ?(c) "?" ?(d) ?(e))', "f = (?(b) ?(d) ?(g))" },
   },
-  { "a special sequence after an element", "\na = b ? c's (d) ? ;", { "a = (b ?c's (d)?)" } },
+  { "a special sequence after an element", "\na = b ? c's d-e ? ;", { "a = (b ?c's d-e?)" } },
+  {
+    "signs after white space with a sequence between them",
+    "\na = b ? c , d ? | b ? (c d) ? | b ? c* d ? | b ? c - d ? ;",
+    { "a = /((?(b) c ?(d)) (?(b) ?((c d))) (?(b) *(c) ?(d)) (?(b) ?(-(c d))))" },
+  },
   {
     "a name that ends in the sign of an exception",
     '\na = b- "c" | d- e | f-? g ? ;',
@@ -247,6 +252,15 @@ T["shows"]["double quotes in single ones, unless there are both"] = function()
 railroad-ebnf
 a = '"' "'" "\"'" "" ;]]),
     { [[a ├── '"' ─ "'" ─ ""'" ─ "" ──┤]] }
+  )
+end
+
+T["shows"]["a backslash apart from an escape"] = function()
+  eq(
+    draw([[
+railroad-ebnf
+a = "\\n" "\n" "\\" ;]]),
+    { [[a ├── "\\n" ─ "\n" ─ "\\" ──┤]] }
   )
 end
 

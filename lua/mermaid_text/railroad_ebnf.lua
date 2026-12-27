@@ -23,18 +23,17 @@ local BRACKETS = {
   ["{"] = { closer = "^}", kind = "zero_or_more" },
 }
 
----Whether `text`, between two `?` that may be the signs of elements, has more of the syntax than words: a `|`, a text in
----quotes, a comment, a bracket without its partner, or a sign at its start.
+---Whether `text`, between two `?` that may be the signs of elements, has more of the syntax than words: a bracket, a
+---sign, a text in quotes or a comment. A `-` in a word and an apostrophe are none.
 ---@param text string
 ---@return boolean
 local function has_syntax(text)
-  local rest = text:gsub("%b()", ""):gsub("%b[]", ""):gsub("%b{}", "")
-  for _, pattern in ipairs({ '[|"]', "^'", "[%s,%(%[{]'", "^[,%-*+]", "%%%%", "/%*", "%(%*" }) do
+  for _, pattern in ipairs({ '[%(%)%[%]{}|,*+"]', "^'", "%s'", "^%-", "%s%-", "%-%s", "%%%%" }) do
     if text:find(pattern) then
       return true
     end
   end
-  return rest:find("[%(%)%[%]{}]") ~= nil
+  return false
 end
 
 ---The special sequence `? text ?` that is next.

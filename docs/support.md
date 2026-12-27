@@ -717,7 +717,7 @@ a `◄` goes back:
 
 `railroad-ebnf` reads both notations of EBNF, also mixed, and the comments `/* */` and `(* *)`; `railroad`, the
 intermediate form, reads `/* */`. The same grammar gives the same drawing in both. In quotes, `\n`, `\r` and `\t` are
-control characters, which are drawn as they are written; before any other character a `\` goes. A long rule stays on one
+control characters, which are drawn as they are written, and so is `\\`, a backslash; before any other character a `\` goes. A long rule stays on one
 track: the drawing is as wide as it needs, whatever `opts.width` is.
 
 The `title` of the diagram is drawn above it, rather than the one of the front matter. It is a line above the first rule.
