@@ -243,6 +243,7 @@ nil	too_large: too large to draw (more than 100 edges)
 | `swimlane` | `subgraphs` | 50 | lanes that have nodes, and the subgraphs in them |
 | `er` | `nodes` | 100 | entities; also the relationships with a label between two different ones |
 | `er` | `edges` | 100 | relationships; one written twice alike is drawn once |
+| `er` | `subgraphs` | 50 | subgraphs |
 | `er` | `node_rows` | 100 | rows of the attributes in one box |
 | `agentflow` | `nodes` | 100 | as for `flowchart`; a collapsed container is one, and the nodes in it do not count |
 | `agentflow` | `edges` | 100 | as for `flowchart`, with the links in collapsed containers |

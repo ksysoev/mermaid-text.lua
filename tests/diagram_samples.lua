@@ -2778,6 +2778,217 @@ erDiagram
 ]],
   },
   {
+    name = "er example 13",
+    docs = { type = "er", example = 13 },
+    source = [[
+erDiagram
+    subgraph title1
+        CUSTOMER
+        CUSTOMER {
+            string name
+            string custNumber
+            string sector
+        }
+    end
+    subgraph title2
+        CAR ||--o{ NAMED-DRIVER : allows
+        subgraph title3
+            PERSON
+            PERSON {
+                string firstName
+                string lastName
+                int age
+            }
+        end
+    end
+]],
+    drawing = [[
+                             ┌─ title2 ────────────────────────────┐
+                             │                                     │
+┌─ title1 ───────────────┐   │           ┌─ title3 ──────────────┐ │
+│                        │   │           │                       │ │
+│ ┌────────────────────┐ │   │           │ ┌───────────────────┐ │ │
+│ │      CUSTOMER      │ │   │           │ │      PERSON       │ │ │
+│ ├────────────────────┤ │   │ ┌─────┐   │ ├───────────────────┤ │ │
+│ │ string  name       │ │   │ │ CAR │   │ │ string  firstName │ │ │
+│ │ string  custNumber │ │   │ └─────┘   │ │ string  lastName  │ │ │
+│ │ string  sector     │ │   │    ┿      │ │ int     age       │ │ │
+│ └────────────────────┘ │   │    ┿      │ └───────────────────┘ │ │
+│                        │   │    │      │                       │ │
+└────────────────────────┘   │    │      └───────────────────────┘ │
+                             │    │                                │
+                             │    │                                │
+                             │    │                                │
+                             │    │                                │
+                             │  allows                             │
+                             │    │                                │
+                             │    └───┐                            │
+                             │        ○                            │
+                             │        ^                            │
+                             │ ┌──────────────┐                    │
+                             │ │ NAMED-DRIVER │                    │
+                             │ └──────────────┘                    │
+                             │                                     │
+                             └─────────────────────────────────────┘
+]],
+  },
+  {
+    name = "er example 14",
+    docs = { type = "er", example = 14 },
+    source = [[
+erDiagram
+    subgraph title1
+        CUSTOMER
+    end
+]],
+    drawing = [[
+┌─ title1 ─────┐
+│              │
+│ ┌──────────┐ │
+│ │ CUSTOMER │ │
+│ └──────────┘ │
+│              │
+└──────────────┘
+]],
+  },
+  {
+    name = "er example 15",
+    docs = { type = "er", example = 15 },
+    source = [[
+erDiagram
+    subgraph "Customer Domain"
+        CUSTOMER
+    end
+]],
+    drawing = [[
+┌─ Customer Domain ─┐
+│                   │
+│ ┌──────────┐      │
+│ │ CUSTOMER │      │
+│ └──────────┘      │
+│                   │
+└───────────────────┘
+]],
+  },
+  {
+    name = "er example 16",
+    docs = { type = "er", example = 16 },
+    source = [[
+erDiagram
+    subgraph id1 [title 1]
+        CUSTOMER
+    end
+]],
+    drawing = [[
+┌─ title 1 ────┐
+│              │
+│ ┌──────────┐ │
+│ │ CUSTOMER │ │
+│ └──────────┘ │
+│              │
+└──────────────┘
+]],
+  },
+  {
+    name = "er example 17",
+    docs = { type = "er", example = 17 },
+    source = [[
+erDiagram
+    subgraph title1
+        A1 ||--|| A2 : links
+    end
+
+    subgraph title2
+        B1 ||--|| B2 : links
+    end
+
+    subgraph title3
+        C1 ||--|| C2 : links
+    end
+
+    title1 ||--|| title2 : links
+    title2 ||--|| title3 : links
+    title2 ||--|| C2 : links
+]],
+    drawing = [[
+     ┌─ title1 ─┐
+     │          │
+     │  ┌────┐  │
+     │  │ A1 │  │
+     │  └────┘  │
+     │    ┿     │
+     │    ┿     │
+     │    │     │
+     │    │     │
+     │  links   │
+     │    │     │
+     │    │     │
+     │    ┿     │
+     │    ┿     │
+     │  ┌────┐  │
+     │  │ A2 │  │
+     │  └────┘  │
+     │          │
+     └──────────┘
+          ┿
+          ┿
+          │
+          │
+        links
+          │
+          │
+          ┿
+          ┿
+     ┌────── title2 ─┐
+     │               │
+     │  ┌────┐       │
+     │  │ B1 │       │
+     │  └────┘       │
+     │    ┿          │
+     │    ┿          │
+     │    │          │
+     │    │          │
+     │  links        │
+     │    │          │
+     │    │          │
+     │    ┿          │
+     │    ┿          │
+     │  ┌────┐       │
+     │  │ B2 │       │
+     │  └────┘       │
+     │               │
+     └───────────────┘
+          ┿
+          ┿
+     ┌────┴─────┐
+     │          │
+   links        │
+     │          │
+     │          └─────┐
+     ┿                │
+     ┿                │
+┌────── title3 ─┐     │
+│               │     │
+│  ┌────┐       │     │
+│  │ C1 │       │   links
+│  └────┘       │     │
+│    ┿          │     │
+│    ┿          │     │
+│    │          │  ┌──┘
+│    │          │  │
+│  links        │  │
+│    │          │  │
+│    └────┬────────┘
+│         ┿     │
+│         ┿     │
+│       ┌────┐  │
+│       │ C2 │  │
+│       └────┘  │
+│               │
+└───────────────┘
+]],
+  },
+  {
     name = "er example 19",
     docs = { type = "er", example = 19 },
     source = [[

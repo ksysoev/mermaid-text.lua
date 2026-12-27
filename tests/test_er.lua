@@ -251,6 +251,142 @@ T["direction"]["is top to bottom, or the last one written"] = function()
   end
 end
 
+T["subgraph"] = MiniTest.new_set()
+
+-- The groups of a graph as "parent/id=title: entities".
+local function groups(graph)
+  return vim.tbl_map(function(subgraph)
+    local parent = subgraph.parent and subgraph.parent.id .. "/" or ""
+    local title = table.concat(subgraph.title, "|")
+    return ("%s%s=%s: %s"):format(parent, subgraph.id, title, table.concat(subgraph.nodes, " "))
+  end, graph.subgraphs)
+end
+
+T["subgraph"]["has the names and titles of Mermaid's grammar"] = function()
+  -- { what is after the keyword, the group }
+  for _, case in ipairs({
+    { "s", "s=s: A" },
+    { '"Customer Domain"', "Customer Domain=Customer Domain: A" },
+    { '" s "', "s=s: A" },
+    { "名前", "名前=名前: A" },
+    { "2024", "2024=2024: A" },
+    { "s [Title]", "s=Title: A" },
+    { "s[title 1]", "s=title 1: A" },
+    { 's ["Group 1.5: (x)"]', "s=Group 1.5: (x): A" },
+    { 's ["one<br>two" #35;3]', "s=one|two #3: A" },
+    { '"a b" [Title]', "a b=Title: A" },
+  }) do
+    eq({ case[1], groups(parse("subgraph " .. case[1] .. "\nA\nend")) }, { case[1], { case[2] } })
+  end
+  eq(groups(parse("SubGraph s\nA\nEND")), { "s=s: A" })
+end
+
+T["subgraph"]["may share its lines with other statements, but for its end"] = function()
+  local graph = assert(er.parse({ "erDiagram subgraph s", "A end B subgraph t", "C {int x} end D" }, neovim))
+  eq(groups(graph), { "s=s: A", "t=t: C" })
+  eq(#graph.nodes, 4)
+  -- The first two names are words that start an action elsewhere.
+  eq(groups(parse("subgraph s\nlink A end\nclick B subgraph t\nC\nend")), { "s=s: link A", "t=t: C" })
+end
+
+T["subgraph"]["nests, and has the entities that it is the first to close after naming"] = function()
+  local body = "subgraph outer\nA\nB\nsubgraph inner\nB ||--|| C : x\nend\nend\nsubgraph other\nA\nD\nend\nE"
+  eq(groups(parse(body)), { "outer=outer: A", "outer/inner=inner: B C", "other=other: D" })
+end
+
+T["subgraph"]["nests a group that it names"] = function()
+  eq(groups(parse("subgraph s\nA\nend\nsubgraph t\ns\nend")), { "t=t: ", "t/s=s: A" })
+  eq(groups(parse("subgraph t\ns ||--|| B : x\nend\nsubgraph s\nA\nend")), { "t=t: B", "t/s=s: A" })
+end
+
+T["subgraph"]["is no entity, wherever its name is"] = function()
+  local group = 'subgraph "a b" [T]\nA\nend'
+  for _, body in ipairs({ group .. '\n"a b"', '"a b"\n' .. group, group .. '\n"a b":::hot' }) do
+    eq({ body, names(parse(body)) }, { body, { { "A", { "A" } } } })
+  end
+  for _, body in ipairs({ group .. '\n"a b" ||--o{ B : has', '"a b" ||--o{ B : has\n' .. group }) do
+    local graph = parse(body)
+    eq(edges(graph), { "a b one normal zero_or_more B: has" })
+    eq({ graph:node("a b"), #graph.nodes }, { nil, 2 })
+  end
+  -- As in Mermaid, the spaces at the ends of a name are a part of an entity's only.
+  eq(parse('subgraph " s "\nA\nend\n" s " ||--|| B : x').nodes[2].id, " s ")
+  -- Its title names nothing.
+  eq(#parse(group .. "\nT").nodes, 2)
+end
+
+T["subgraph"]["is an end of a relationship, with every cardinality and in every direction"] = function()
+  local s, t = "subgraph s\nA ||--|| B : x\nend\n", "subgraph t\nC ||--|| D : x\nend\n"
+  for _, direction in ipairs({ "TB", "BT", "LR", "RL" }) do
+    for _, first in ipairs(CARDINALITIES) do
+      for _, second in ipairs(CARDINALITIES) do
+        local sign = first[2][1] .. "--" .. second[3][1]
+        -- parse() reads the edges back from the drawing.
+        for _, body in ipairs({ s .. t .. "s %s t : y", s .. "s %s E : y", s .. "E %s s : y", s .. t .. "s %s D : y" }) do
+          parse("direction " .. direction .. "\n" .. body:format(sign))
+        end
+      end
+    end
+  end
+end
+
+T["subgraph"]["has the crow's feet at its frame"] = function()
+  local body = "subgraph s\nA\nend\nsubgraph t\nB\nend\ns ||--o{ t : has"
+  eq(lines_of(body), {
+    "┌─ s ───┐",
+    "│       │",
+    "│ ┌───┐ │",
+    "│ │ A │ │",
+    "│ └───┘ │",
+    "│       │",
+    "└───────┘",
+    "    ┿",
+    "    ┿",
+    "    │",
+    "    │",
+    "   has",
+    "    │",
+    "    │",
+    "    ○",
+    "    ^",
+    "┌───── t ─┐",
+    "│         │",
+    "│ ┌───┐   │",
+    "│ │ B │   │",
+    "│ └───┘   │",
+    "│         │",
+    "└─────────┘",
+  })
+  eq(lines_of("direction LR\n" .. body), {
+    "┌─ s ───┐             ┌─ t ───┐",
+    "│       │             │       │",
+    "│ ┌───┐ │             │ ┌───┐ │",
+    "│ │ A │ │╂╂── has ──○<│ │ B │ │",
+    "│ └───┘ │             │ └───┘ │",
+    "│       │             │       │",
+    "└───────┘             └───────┘",
+  })
+end
+
+T["subgraph"]["may have the direction of the diagram"] = function()
+  local group = "subgraph s\nA ||--|| B : x\nend"
+  local inside = "subgraph s\ndirection LR\nA ||--|| B : x\nend"
+  local expected = lines_of("direction LR\n" .. group)
+  eq(lines_of("direction LR\n" .. inside), expected)
+  eq(lines_of(inside .. "\ndirection LR"), expected)
+  eq(parse("subgraph s\ndirection TB\nA\nend").direction, "TB")
+end
+
+T["subgraph"]["is drawn without its styles and classes"] = function()
+  local group = "subgraph s\nA\nend"
+  local expected = lines_of(group)
+  for _, line in ipairs({ "style s fill:#f9f", "class s hot", "classDef hot fill:#f96", "s:::hot" }) do
+    eq({ line, lines_of(group .. "\n" .. line) }, { line, expected })
+    eq({ line, lines_of(line .. "\n" .. group) }, { line, expected })
+  end
+  eq(lines_of("subgraph s\nA\nstyle s fill:#f9f\nclassDef hot fill:#f96\nclass s hot\nend"), expected)
+end
+
 T["ignored"] = MiniTest.new_set()
 
 for _, line in ipairs({
@@ -318,9 +454,63 @@ local ATTRIBUTE_LINES = "line 3: attributes of several lines are not supported y
 for _, case in ipairs({
   { "nothing", "", "syntax", "the diagram has no entities" },
   { "styles alone", "classDef a fill:#fff", "syntax", "the diagram has no entities" },
-  { "a subgraph", "subgraph s\nA\nend", "unsupported", "line 2: subgraphs are not supported yet" },
-  { "a quoted subgraph", 'subgraph "a b"\nA\nend', "unsupported", "line 2: subgraphs are not supported yet" },
-  { "an end alone", "A\nend", "syntax", 'line 3: cannot parse "end"' },
+  { "a subgraph without a name", "subgraph\nA\nend", "syntax", "line 2: a subgraph has no name" },
+  { "a subgraph with only a title", "subgraph [s]\nA\nend", "syntax", 'line 2: cannot parse "[s]"' },
+  { "a subgraph named by a keyword", "subgraph one\nA\nend", "syntax", 'line 2: cannot parse "one"' },
+  { "a subgraph without an end", "subgraph s\nsubgraph t\nA\nend", "syntax", "line 2: a subgraph is not closed" },
+  { "an end alone", "A\nend", "syntax", "line 3: `end` without a subgraph" },
+  { "text after a subgraph's name", "subgraph s A\nend", "syntax", 'line 2: cannot parse "A"' },
+  { "text after a subgraph's title", "subgraph s [t] A\nend", "syntax", 'line 2: cannot parse "A"' },
+  { "a title that is not closed", "subgraph s [t\nA\nend", "syntax", 'line 2: cannot parse "subgraph s [t"' },
+  { "a title without a text", "subgraph s []\nA\nend", "syntax", 'line 2: cannot parse "]"' },
+  { "a blank title", 'subgraph s [" "]\nA\nend', "unsupported", "line 2: a subgraph has an empty title" },
+  { "a blank subgraph name", 'subgraph " "\nA\nend', "unsupported", "line 2: a name is blank" },
+  { "a markdown subgraph name", 'subgraph "`s`"\nA\nend', "unsupported", MARKDOWN },
+  { "a markdown title", 'subgraph s ["`t`"]\nA\nend', "unsupported", MARKDOWN },
+  { "an empty subgraph", "A\nsubgraph s\nend", "unsupported", "line 3: a subgraph is empty" },
+  { "an empty subgraph alone", "subgraph s\nend", "unsupported", "line 2: a subgraph is empty" },
+  {
+    "two subgraphs of one name",
+    "subgraph s\nA\nend\nsubgraph s\nB\nend",
+    "unsupported",
+    'line 5: two subgraphs are named "s"',
+  },
+  {
+    "a relationship from a subgraph to itself",
+    "subgraph s\nA\nend\ns ||--|| s : x",
+    "unsupported",
+    "line 5: links from a subgraph to itself are not supported yet",
+  },
+  {
+    "a relationship from a subgraph to an entity in it",
+    "subgraph s\nsubgraph t\nA\nend\nend\ns ||--|| A : x",
+    "unsupported",
+    "line 7: links between a subgraph and its own nodes are not supported yet",
+  },
+  {
+    "a relationship to a subgraph from one in it",
+    "subgraph s\nsubgraph t\nA\nend\nend\nt ||--|| s : x",
+    "unsupported",
+    "line 7: links between a subgraph and its own nodes are not supported yet",
+  },
+  {
+    "another direction in a subgraph",
+    "subgraph s\ndirection LR\nA\nend",
+    "unsupported",
+    "line 3: a direction of its own in a subgraph is not supported yet",
+  },
+  {
+    "a subgraph of an entity with an alias",
+    "s[Alias]\nsubgraph s\nA\nend",
+    "unsupported",
+    'line 3: "s" names an entity and a subgraph',
+  },
+  {
+    "an entity with attributes of a subgraph's name",
+    "subgraph s\nA\nend\ns {\nint x\n}",
+    "unsupported",
+    'line 5: "s" names an entity and a subgraph',
+  },
   { "a markdown name", '"`**a**`"', "unsupported", MARKDOWN },
   { "a markdown alias", 'a["`b`"]', "unsupported", MARKDOWN },
   { "a markdown label", 'A ||--|| B : "`b`"', "unsupported", MARKDOWN },

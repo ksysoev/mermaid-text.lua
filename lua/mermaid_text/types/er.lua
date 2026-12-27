@@ -16,6 +16,7 @@ local LIMITS = {
   -- (lua/mermaid_text/graph_limits.lua).
   nodes = 100,
   edges = 100,
+  subgraphs = 50,
   node_rows = graph_limits.NODE_ROWS,
 }
 
@@ -25,7 +26,7 @@ local LIMITS = {
 ---@return mermaid_text.Canvas|nil
 ---@return mermaid_text.Error|nil err
 local function draw(source, measure, limits)
-  local graph, err = require("mermaid_text.er").parse(source.lines, measure, limits.edges)
+  local graph, err = require("mermaid_text.er").parse(source.lines, measure, limits.edges, limits.subgraphs)
   if not graph then
     return nil, err
   end

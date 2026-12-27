@@ -15,8 +15,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws architecture diagrams (`architecture`): services are placed by the sides their edges leave from, groups are
   frames and junctions are where lines cross. The limits in `opts.limits.architecture` are `nodes`, `edges`, `groups`,
   `aligned` and `node_rows`. The [support matrix](docs/support.md#architecture) says what is not drawn.
-- Draws entity relationship diagrams (`erDiagram`), with the limits `nodes`, `edges` and `node_rows` in
-  `opts.limits.er`.
+- Draws entity relationship diagrams (`erDiagram`): entities with their attributes, relationships with crow's feet, and
+  subgraphs as frames. The limits are `nodes`, `edges`, `subgraphs` and `node_rows` in `opts.limits.er`.
 - Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in
   `opts.limits.requirement`.
 - Draws swimlane diagrams (`swimlane`): flowcharts whose subgraphs at the top are lanes, bands across the whole drawing,
