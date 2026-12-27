@@ -29,6 +29,10 @@
 --- right), which no other edge uses. The box is long enough for the loop's two ends, and its place in
 --- the rank has room for the loop and its label after the box.
 ---
+--- A note is a box beside its node on the cross axis, also in the node's place in the rank: a left one
+--- before the box, a right one after the box and its loops. No line of an edge is there. A dotted line joins
+--- the two, unless the node has loops on that side.
+---
 --- A subgraph is a cluster: its vertices are next to each other in every rank it spans, inside
 --- those of the cluster it is nested in, and the clusters nested in one parent keep one order
 --- across the ranks. A cluster has a border item at either end of its vertices in each of its
@@ -39,6 +43,10 @@
 --- subgraph is laid out as one to or from a node in it, and its line is cut where it meets the
 --- frame, so it ends at the frame; one whose other end is in a rank the subgraph spans, beside the
 --- frame, is not drawn.
+---
+--- A region of a subgraph is a cluster too, one without a frame. It spans every rank of the subgraph, so the
+--- regions are side by side, in their order, and the left border items of each but the first are
+--- where the dashed rule before it runs. The other border items of regions take no room.
 
 -- On macOS arm64, run this module in LuaJIT's interpreter, not compiled. The layout branches so
 -- much that LuaJIT compiles, drops and recompiles its code without end, and there that code is now
@@ -75,6 +83,9 @@ local M = {}
 ---@field msize integer its size along the main axis
 ---@field loops? mermaid_text.layout.Loop[] the self-loops of a node; nil for none
 ---@field loop_csize integer the part of `csize` the self-loops take, after the box
+---@field box_offset integer where its box starts on the cross axis, from `c`: after the notes on its left
+---@field box_csize integer the size of its box along the cross axis
+---@field notes? mermaid_text.layout.Note[] the notes of a node; nil for none
 ---@field c integer where it starts on the cross axis
 ---@field m integer where it starts on the main axis
 ---@field cluster? mermaid_text.layout.Cluster the cluster a node is a member of, or a point is inside; nil at the top
@@ -98,10 +109,22 @@ local M = {}
 ---@field label_c integer where its label starts on the cross axis, counted as `turn` is
 ---@field label_width integer the cells of the widest line of its label, 0 without one
 
+---A note beside a node.
+---@class mermaid_text.layout.Note
+---@field side "left"|"right"
+---@field text string[]
+---@field offset integer where it starts on the cross axis, from the `c` of its vertex
+---@field csize integer its size along the cross axis, the border included
+---@field msize integer its size along the main axis, the border included
+---@field m integer where it starts on the main axis
+---@field joined boolean whether a dotted line joins it to the box or the note before it
+
 ---A subgraph as it is laid out.
 ---@class mermaid_text.layout.Cluster
 ---@field subgraph mermaid_text.Subgraph
 ---@field index integer its position in the graph's list of subgraphs
+---@field region boolean whether it is a region of its parent, without a frame
+---@field ruled boolean whether a rule runs before it: a region that is not the first
 ---@field parent? mermaid_text.layout.Cluster
 ---@field children mermaid_text.layout.Cluster[]
 ---@field depth integer 1 for a cluster at the top, one more for each level of nesting
@@ -130,6 +153,7 @@ local M = {}
 ---@field upper_clip? mermaid_text.layout.Cluster the cluster `from` stands for, when the edge's end there is a subgraph
 ---@field lower_clip? mermaid_text.layout.Cluster the cluster `to` stands for
 ---@field lane integer 1, or one more for each edge before it with the same ends, line and heads
+---@field lnum? integer the line of the source it is written on
 
 ---The part of an edge between two neighbouring ranks.
 ---@class mermaid_text.layout.Segment
@@ -199,6 +223,16 @@ local M = {}
 ---@field width integer
 ---@field height integer
 
+---A note as it was drawn.
+---@class mermaid_text.layout.NoteBox
+---@field id string the id of its node
+---@field side "left"|"right"
+---@field text string[]
+---@field x integer
+---@field y integer
+---@field width integer
+---@field height integer
+
 -- How many times the ranks are ordered and placed again, down and up.
 local ORDER_ROUNDS = 6
 local PLACE_ROUNDS = 8
@@ -211,6 +245,10 @@ local ALIGN_ROUNDS_PER_FRAME = 4
 local FRAME_PAD = 1
 -- The blank cells between two self-loops of a box, along its side.
 local LOOP_GAP = 1
+-- The dotted line between a box and its note, by whether the ranks follow each other along x: the note is then
+-- above or below the box, else beside it. The room between the two is its length.
+local NOTE_JOINS = { [true] = "┆", [false] = "┄┄" }
+local NOTE_GAP = { [true] = 1, [false] = 2 }
 -- The blank cells between two columns of a compartment.
 local COLUMN_GAP = 2
 
@@ -222,6 +260,7 @@ local COLUMN_GAP = 2
 ---@field height integer
 ---@field across integer the margin on the top and the bottom side
 ---@field down integer the margin on the left and the right side
+---@field bare? { across: integer, down: integer } of a shape without a border or a label, a single row or column: its least width in a row, its least height in a column
 
 ---@type table<mermaid_text.Shape, mermaid_text.layout.ShapeMetrics>
 local SHAPES = {
@@ -235,6 +274,10 @@ local SHAPES = {
   -- The corners are inset by a cell.
   circle = { width = 0, height = 0, across = 2, down = 1 },
   hexagon = { width = 0, height = 0, across = 2, down = 1 },
+  start = { width = 0, height = 0, across = 0, down = 0, bare = { across = 1, down = 1 } },
+  ["end"] = { width = 0, height = 0, across = 0, down = 0, bare = { across = 1, down = 1 } },
+  -- A bar goes on past the lines at its ends.
+  bar = { width = 0, height = 0, across = 1, down = 1, bare = { across = 7, down = 3 } },
 }
 
 ---@type mermaid_text.layout.Metrics
@@ -256,6 +299,8 @@ local function new_vertex(node, id)
     csize = 1,
     msize = 0,
     loop_csize = 0,
+    box_offset = 0,
+    box_csize = 1,
     c = 0,
     m = 0,
   }
@@ -277,6 +322,8 @@ local function make_clusters(graph, measure)
     local cluster = {
       subgraph = subgraph,
       index = index,
+      region = subgraph.region == true,
+      ruled = false,
       children = {},
       depth = 1,
       title = title,
@@ -299,6 +346,7 @@ local function make_clusters(graph, measure)
     if parent then
       cluster.parent = parent
       cluster.depth = parent.depth + 1
+      cluster.ruled = cluster.region and #parent.children > 0
       parent.children[#parent.children + 1] = cluster
     end
   end
@@ -432,6 +480,7 @@ local function orient(graph, by_subgraph)
       upper_clip = from_subgraph and by_subgraph[from_subgraph],
       lower_clip = to_subgraph and by_subgraph[to_subgraph],
       lane = lanes[alike],
+      lnum = edge.lnum,
     }
     edges[#edges + 1] = laid_out
     leaving[from] = leaving[from] or {}
@@ -603,15 +652,22 @@ local function assign_ranks(vertices, edges)
   end
 end
 
----Give every cluster the ranks it spans: those of its nodes and of the nodes nested in it.
+---Give every cluster the ranks it spans: those of its nodes and of the nodes nested in it, and for a
+---region those of the cluster it is a region of.
 ---@param vertices mermaid_text.layout.Vertex[] the vertices of the nodes, ranked
-local function span_clusters(vertices)
+---@param clusters mermaid_text.layout.Cluster[]
+local function span_clusters(vertices, clusters)
   for _, vertex in ipairs(vertices) do
     local cluster = vertex.cluster
     while cluster do
       cluster.first = math.min(cluster.first, vertex.rank)
       cluster.last = math.max(cluster.last, vertex.rank)
       cluster = cluster.parent
+    end
+  end
+  for _, cluster in ipairs(clusters) do
+    if cluster.region then
+      cluster.first, cluster.last = cluster.parent.first, cluster.parent.last
     end
   end
 end
@@ -673,7 +729,8 @@ local function split_edges(vertices, edges)
     local bottom = lower_clip and lower_clip.first or last.rank
     -- The ranking keeps a rank between the two for a label when it can (see assign_ranks()).
     if top >= bottom or (edge.label and bottom - top < 2) then
-      return nil, errors.unsupported("a link to a subgraph would not end at its frame")
+      local unfit = errors.unsupported("a link to a subgraph would not end at its frame")
+      return nil, edge.lnum and errors.at_line(unfit, edge.lnum) or unfit
     end
     local middle = math.floor((top + bottom) / 2)
     local head, tail = first, last
@@ -723,6 +780,9 @@ local function add_borders(vertices, clusters)
         border.rank = rank
         border.border = cluster
         border.side = side
+        if cluster.region and not (side == "left" and cluster.ruled) then
+          border.csize = 0
+        end
         vertices[#vertices + 1] = border
         table.insert(side == "left" and cluster.lefts or cluster.rights, border)
       end
@@ -878,8 +938,8 @@ local function arrange(rank, keys, places)
 end
 
 ---Put the nested blocks of each cluster, and the blocks at the top, in one order in every rank:
----by where they are in the ranks they span, on average. Two clusters that changed places from one
----rank to the next would have frames that cross.
+---by where they are in the ranks they span, on average, and regions as they are in the graph. Two
+---clusters that changed places from one rank to the next would have frames that cross.
 ---@param ranks mermaid_text.layout.Vertex[][]
 ---@param clusters mermaid_text.layout.Cluster[]
 local function settle_clusters(ranks, clusters)
@@ -907,6 +967,9 @@ local function settle_clusters(ranks, clusters)
   local function order(siblings)
     local sorted = util.copy(siblings)
     table.sort(sorted, function(a, b)
+      if a.region then
+        return a.index < b.index
+      end
       local mean_a, mean_b = sums[a] / counts[a], sums[b] / counts[b]
       if mean_a ~= mean_b then
         return mean_a < mean_b
@@ -1264,9 +1327,63 @@ local function size_sections(node, measure)
   return sections, width, height
 end
 
+---Give the notes of `vertex`, whose box and loops have their sizes, their sizes and their places: the left
+---ones before the box, the right ones after it and its loops, the first of a side next to the box. The ports of
+---the vertex move with its box.
+---@param vertex mermaid_text.layout.Vertex
+---@param metrics mermaid_text.layout.Metrics
+---@param measure mermaid_text.Measure
+local function size_notes(vertex, metrics, measure)
+  if not (vertex.node and vertex.node.notes) then
+    return
+  end
+  local gap = NOTE_GAP[metrics.horizontal]
+  ---@type mermaid_text.layout.Note[]
+  local notes = {}
+  for index, note in ipairs(vertex.node.notes) do
+    local width, height = 0, #note.text + 2
+    for _, line in ipairs(note.text) do
+      width = math.max(width, measure.width(line) + 4)
+    end
+    notes[index] = {
+      side = note.side,
+      text = note.text,
+      offset = 0,
+      csize = metrics.horizontal and height or width,
+      msize = metrics.horizontal and width or height,
+      m = 0,
+      joined = true,
+    }
+    if note.side == "left" then
+      vertex.box_offset = vertex.box_offset + notes[index].csize + gap
+    end
+  end
+  local before, after = vertex.box_offset, vertex.box_offset + vertex.csize
+  -- The loops are between the box and the first note on the right.
+  local apart = vertex.loops ~= nil
+  for _, note in ipairs(notes) do
+    if note.side == "left" then
+      before = before - gap - note.csize
+      note.offset = before
+    else
+      note.offset = after + gap
+      after = note.offset + note.csize
+      note.joined, apart = not apart, false
+    end
+  end
+  vertex.csize = after
+  vertex.notes = notes
+  for _, side in ipairs({ vertex.up, vertex.down }) do
+    for _, port in ipairs(side) do
+      port.offset = port.offset + vertex.box_offset
+    end
+  end
+end
+
 ---Give every vertex its size and its ports their place. A box is its label, and its compartments
 ---under it, with a space on either side and a border, and the extra lines of its shape; it grows when its ports need more
----room than that, or its self-loops do, whose room comes after the box. The label of an edge is its
+---room than that, or its self-loops do, whose room comes after the box; its notes have theirs before and
+---after that. A mark and a bar have no label: they only grow for their ports. The label of an edge is its
 ---text with a space on either side, the line passing through its middle.
 ---@param vertices mermaid_text.layout.Vertex[]
 ---@param metrics mermaid_text.layout.Metrics
@@ -1285,6 +1402,10 @@ local function size_vertices(vertices, metrics, measure)
       local height = #vertex.node.label + sections_height + 2 + shape.height
       vertex.csize = metrics.horizontal and height or width
       vertex.msize = metrics.horizontal and width or height
+      if shape.bare then
+        vertex.csize = metrics.horizontal and shape.bare.down or shape.bare.across
+        vertex.msize = 1
+      end
       -- No port on a corner, or on a part of the border that is no straight line.
       local margin = metrics.horizontal and shape.down or shape.across
       while count > 0 do
@@ -1312,7 +1433,9 @@ local function size_vertices(vertices, metrics, measure)
       end
     end
     -- Only now: the ports are around the middle of the box.
+    vertex.box_csize = vertex.csize
     vertex.csize = vertex.csize + vertex.loop_csize
+    size_notes(vertex, metrics, measure)
   end
 end
 
@@ -1324,10 +1447,15 @@ end
 ---@return integer
 local function room(a, b, metrics)
   if a.border or b.border then
+    if a.csize == 0 and a.border and b.border and b.border.ruled and a.border.parent == b.border.parent then
+      -- Between two regions: the blank cell before the rule.
+      return a.border == b.border and 0 or FRAME_PAD
+    end
     local opens = a.side == "left" and inside(home(b), a.border)
     local closes = b.side == "right" and inside(home(a), b.border)
     if opens or closes then
-      return FRAME_PAD
+      -- The side of a region that is not drawn keeps no room of its own.
+      return ((opens and a.csize == 0) or (closes and b.csize == 0)) and 0 or FRAME_PAD
     end
     return (a.node or a.border) and (b.node or b.border) and metrics.node_gap or metrics.line_gap
   end
@@ -1732,7 +1860,7 @@ local function align_frames(ranks, clusters, metrics)
       for index, border in ipairs(cluster.lefts) do
         left, right = math.max(left, border.c), math.max(right, cluster.rights[index].c)
       end
-      if not metrics.horizontal then
+      if not metrics.horizontal and not cluster.region then
         right = math.max(right, select(2, title_place(cluster, left)))
       end
       for index, border in ipairs(cluster.lefts) do
@@ -1752,6 +1880,34 @@ local function align_frames(ranks, clusters, metrics)
   end
   local detail = debug.traceback(("the frames did not settle in %d rounds"):format(rounds))
   return nil, errors.internal("cannot draw the frames of the subgraphs", detail)
+end
+
+---Put each mark of a start and an end back in line with what its edges lead to, as far as its neighbours in
+---the rank allow: aligning the frames moves the nodes in them, but not a mark, which is so small that
+---nothing pushes it. An edge to a frame may lead to a mark in it, so that one is moved first.
+---@param ranks mermaid_text.layout.Vertex[][]
+---@param metrics mermaid_text.layout.Metrics
+local function straighten_marks(ranks, metrics)
+  ---@param rank mermaid_text.layout.Vertex[]
+  ---@param mark "start"|"end"
+  ---@param side "up"|"down"
+  local function straighten(rank, mark, side)
+    for index, vertex in ipairs(rank) do
+      local places = vertex.node and vertex.node.shape == mark and asked_places(vertex, side, {}) or {}
+      if #places > 0 then
+        local before, after = rank[index - 1], rank[index + 1]
+        local low = before and before.c + before.csize + room(before, vertex, metrics) or -math.huge
+        local high = after and after.c - room(vertex, after, metrics) - vertex.csize or math.huge
+        vertex.c = math.max(math.min((middle_place(places)), high), low)
+      end
+    end
+  end
+  for index = #ranks, 1, -1 do
+    straighten(ranks[index], "start", "down")
+  end
+  for _, rank in ipairs(ranks) do
+    straighten(rank, "end", "up")
+  end
 end
 
 ---The first and the last cross position a part reaches.
@@ -1784,9 +1940,11 @@ local function close_gaps(ranks, nets, metrics, clusters)
   local taken = {}
   if not metrics.horizontal then
     for _, cluster in ipairs(clusters) do
-      local at = title_place(cluster, cluster.lefts[1].c)
-      -- The title, the spaces around it and a line of the border on either side.
-      taken[#taken + 1] = { at - 1, at + cluster.title_width + 2 }
+      if not cluster.region then
+        local at = title_place(cluster, cluster.lefts[1].c)
+        -- The title, the spaces around it and a line of the border on either side.
+        taken[#taken + 1] = { at - 1, at + cluster.title_width + 2 }
+      end
     end
   end
   for _, rank in ipairs(ranks) do
@@ -2051,13 +2209,28 @@ end
 ---@field parts mermaid_text.layout.Part[]
 ---@field first_track integer main position of its first track
 
+---The clusters with a frame that are directly in `cluster`, or in a region of it.
+---@param cluster mermaid_text.layout.Cluster
+---@return mermaid_text.layout.Cluster[]
+local function framed_children(cluster)
+  local framed = {}
+  for _, child in ipairs(cluster.children) do
+    if child.region then
+      util.extend(framed, child.children)
+    else
+      framed[#framed + 1] = child
+    end
+  end
+  return framed
+end
+
 ---How many frames start in `rank` one inside the other, `cluster` the outermost of them.
 ---@param cluster mermaid_text.layout.Cluster
 ---@param rank integer
 ---@return integer
 local function opening_depth(cluster, rank)
   local depth = 0
-  for _, child in ipairs(cluster.children) do
+  for _, child in ipairs(framed_children(cluster)) do
     if child.first == rank then
       depth = math.max(depth, opening_depth(child, rank))
     end
@@ -2065,7 +2238,7 @@ local function opening_depth(cluster, rank)
   return depth + 1
 end
 
----The cross positions of the sides of the frames the gap after `rank` passes.
+---The cross positions of the sides of the frames and of the rules between regions the gap after `rank` passes.
 ---@param clusters mermaid_text.layout.Cluster[]
 ---@param rank integer
 ---@return integer[]
@@ -2074,8 +2247,12 @@ local function blocked_columns(clusters, rank)
   local blocked = {}
   for _, cluster in ipairs(clusters) do
     if cluster.first <= rank and cluster.last > rank then
-      blocked[#blocked + 1] = cluster.lefts[1].c
-      blocked[#blocked + 1] = cluster.rights[1].c
+      if not cluster.region or cluster.ruled then
+        blocked[#blocked + 1] = cluster.lefts[1].c
+      end
+      if not cluster.region then
+        blocked[#blocked + 1] = cluster.rights[1].c
+      end
     end
   end
   return blocked
@@ -2092,7 +2269,8 @@ local function crossed_frames(parts, clusters, rank)
   local crossed = {}
   for _, cluster in ipairs(clusters) do
     local left = cluster.lefts[1].c
-    for _, part in ipairs(cluster.first <= rank and cluster.last > rank and parts or {}) do
+    local passed = not cluster.region and cluster.first <= rank and cluster.last > rank
+    for _, part in ipairs(passed and parts or {}) do
       local first, last = span(part)
       if part.track and first < left and last > left then
         crossed[#crossed + 1] = cluster
@@ -2131,7 +2309,7 @@ end
 ---@return integer bottom
 local function close_frame(cluster, rank, after, direction)
   local bottom = after + 1
-  for _, child in ipairs(cluster.children) do
+  for _, child in ipairs(framed_children(cluster)) do
     if child.last == rank then
       bottom = math.max(bottom, child.bottom + 2)
     end
@@ -2147,7 +2325,7 @@ local function close_frame(cluster, rank, after, direction)
 end
 
 ---Place the ranks and the gaps between them along the main axis. A rank is as long as its
----longest box or label, and a shorter one sits in its middle; a gap has a row for each of its
+---longest box, note or label, and a shorter one sits in its middle; a gap has a row for each of its
 ---tracks, and one after them for the arrowheads. A rank where frames start has a band before its
 ---boxes for their tops, two rows for each frame nested in the next (its border and a blank row);
 ---one where frames end has a band after them for their bottoms. Left to right and right to left,
@@ -2165,10 +2343,12 @@ local function place_main(ranks, nets, metrics, clusters, direction)
   ---@type table<integer, mermaid_text.layout.Cluster[]>
   local opening, closing = {}, {}
   for _, cluster in ipairs(clusters) do
-    opening[cluster.first] = opening[cluster.first] or {}
-    table.insert(opening[cluster.first], cluster)
-    closing[cluster.last] = closing[cluster.last] or {}
-    table.insert(closing[cluster.last], cluster)
+    if not cluster.region then
+      opening[cluster.first] = opening[cluster.first] or {}
+      table.insert(opening[cluster.first], cluster)
+      closing[cluster.last] = closing[cluster.last] or {}
+      table.insert(closing[cluster.last], cluster)
+    end
   end
   for _, list in pairs(closing) do
     -- The inner frames first: an outer one ends after them.
@@ -2194,6 +2374,9 @@ local function place_main(ranks, nets, metrics, clusters, direction)
     local size = 0
     for _, vertex in ipairs(rank) do
       size = math.max(size, vertex.msize)
+      for _, note in ipairs(vertex.notes or {}) do
+        size = math.max(size, note.msize)
+      end
     end
     -- A rank that only long edges pass, which a longer link makes: a cell of each of their lines.
     size = math.max(size, 1)
@@ -2214,6 +2397,9 @@ local function place_main(ranks, nets, metrics, clusters, direction)
       -- The point of a long edge is a line through the whole rank, under its label if it has one.
       if vertex.node then
         vertex.m = boxes + math.floor((size - vertex.msize) / 2)
+        for _, note in ipairs(vertex.notes or {}) do
+          note.m = boxes + math.floor((size - note.msize) / 2)
+        end
       else
         vertex.msize = finish - start
         vertex.m = start
@@ -2301,8 +2487,9 @@ end
 ---@param vertex mermaid_text.layout.Vertex
 ---@return mermaid_text.layout.Box
 function Pen:box(vertex)
-  local x1, y1 = self:cell(vertex.m, vertex.c)
-  local x2, y2 = self:cell(vertex.m + vertex.msize - 1, vertex.c + vertex.csize - vertex.loop_csize - 1)
+  local first = vertex.c + vertex.box_offset
+  local x1, y1 = self:cell(vertex.m, first)
+  local x2, y2 = self:cell(vertex.m + vertex.msize - 1, first + vertex.box_csize - 1)
   local x, y = math.min(x1, x2), math.min(y1, y2)
   local width, height = math.abs(x2 - x1) + 1, math.abs(y2 - y1) + 1
   local shape = vertex.node.shape
@@ -2311,7 +2498,8 @@ function Pen:box(vertex)
   -- The extra lines of a shape are on its top and on its sides.
   local inner_x, inner_y = x + 1 + math.floor(extra.width / 2), y + 1 + extra.height
   local inner_width, inner_height = width - 2 - extra.width, height - 2 - extra.height
-  local label, sections = vertex.node.label, vertex.sections or {}
+  -- A mark and a bar have no room for one.
+  local label, sections = extra.bare and {} or vertex.node.label, vertex.sections or {}
   local label_height = #sections > 0 and #label or inner_height
   local top = inner_y + math.floor((label_height - #label) / 2)
   for index, line in ipairs(label) do
@@ -2339,7 +2527,7 @@ end
 function Pen:loops(vertex)
   local horizontal = self.direction == "LR" or self.direction == "RL"
   -- The last cell of the box on the cross axis, where the loops start.
-  local side = vertex.c + vertex.csize - vertex.loop_csize - 1
+  local side = vertex.c + vertex.box_offset + vertex.box_csize - 1
   for _, loop in ipairs(vertex.loops) do
     local edge, first, along = loop.edge, vertex.m + loop.m, side + loop.turn
     local last = first + loop.msize - 1
@@ -2372,6 +2560,36 @@ function Pen:loops(vertex)
       end
     end
   end
+end
+
+---Draw the notes of `vertex`, each joined to what is before it on its side by a dotted line in the middle of
+---the rank.
+---@param vertex mermaid_text.layout.Vertex with notes
+---@return mermaid_text.layout.NoteBox[]
+function Pen:notes(vertex)
+  local horizontal = self.direction == "LR" or self.direction == "RL"
+  local middle = vertex.m + math.floor((vertex.msize - 1) / 2)
+  ---@type mermaid_text.layout.NoteBox[]
+  local drawn = {}
+  for _, note in ipairs(vertex.notes) do
+    local first = vertex.c + note.offset
+    local x1, y1 = self:cell(note.m, first)
+    local x2, y2 = self:cell(note.m + note.msize - 1, first + note.csize - 1)
+    local x, y = math.min(x1, x2), math.min(y1, y2)
+    local width, height = math.abs(x2 - x1) + 1, math.abs(y2 - y1) + 1
+    self.canvas:box(x, y, width, height)
+    for index, line in ipairs(note.text) do
+      self.canvas:text(x + 2, y + index, line, "text")
+    end
+    if note.joined then
+      local from = note.side == "left" and first + note.csize or first - NOTE_GAP[horizontal]
+      local left, top = self:cell(middle, from)
+      self.canvas:text(left, top, NOTE_JOINS[horizontal], "edge")
+    end
+    drawn[#drawn + 1] =
+      { id = vertex.node.id, side = note.side, text = note.text, x = x, y = y, width = width, height = height }
+  end
+  return drawn
 end
 
 ---Write the label of `vertex` over the line through it, each line of text in the middle of the
@@ -2496,6 +2714,16 @@ function Pen:frame(cluster)
   return { id = cluster.subgraph.id, x = x, y = y, width = width, height = height }
 end
 
+---Draw the rule before a region: a dashed line of its own canvas group, from one side of the frame around the
+---regions to the other.
+---@param cluster mermaid_text.layout.Cluster a region that is not the first
+function Pen:rule(cluster)
+  local c = cluster.lefts[1].c
+  local x1, y1 = self:cell(cluster.parent.top + 1, c)
+  local x2, y2 = self:cell(cluster.parent.bottom - 1, c)
+  self.canvas:line(x1, y1, x2, y2, "edge", -cluster.index, "dotted")
+end
+
 ---Draw the heads of a net: next to the boxes and the frames at its ends that have one.
 ---@param net mermaid_text.layout.Net
 function Pen:arrows(net)
@@ -2533,13 +2761,14 @@ end
 ---@param measure mermaid_text.Measure
 ---@return mermaid_text.Canvas|nil canvas nil when the graph cannot be laid out
 ---@return mermaid_text.layout.Box[]|mermaid_text.Error boxes the boxes drawn, in the order of the graph's nodes; the reason when there is no canvas
----@return mermaid_text.layout.Frame[]|nil frames the frames of the subgraphs, in the order of the graph's subgraphs
+---@return mermaid_text.layout.Frame[]|nil frames the frames of the subgraphs, in the order of the graph's subgraphs, without the regions
+---@return mermaid_text.layout.NoteBox[]|nil notes the notes drawn, in the order of the graph's nodes
 function M.draw(graph, measure)
   local metrics = (graph.direction == "LR" or graph.direction == "RL") and HORIZONTAL or VERTICAL
   local clusters, by_subgraph = make_clusters(graph, measure)
   local vertices, edges = orient(graph, by_subgraph)
   assign_ranks(vertices, edges)
-  span_clusters(vertices)
+  span_clusters(vertices, clusters)
   local segments, err = split_edges(vertices, edges)
   if not segments then
     return nil, err --[[@as mermaid_text.Error]]
@@ -2554,6 +2783,11 @@ function M.draw(graph, measure)
     find_crossers(ranks, clusters, graph.direction)
     fit_frames(ranks, clusters, metrics)
     local ok, align_err = align_frames(ranks, clusters, metrics)
+    if ok then
+      straighten_marks(ranks, metrics)
+      -- A line that crosses the top of a frame may have moved, and the frame's title with it.
+      ok, align_err = align_frames(ranks, clusters, metrics)
+    end
     if not ok then
       return nil, align_err --[[@as mermaid_text.Error]]
     end
@@ -2567,6 +2801,8 @@ function M.draw(graph, measure)
   -- The frames first, the outer ones before the ones nested in them: the lines pass over them.
   ---@type mermaid_text.layout.Frame[]
   local frames = {}
+  ---@type table<integer, mermaid_text.layout.Frame>
+  local frame_by_index = {}
   local outer_first = util.copy(clusters)
   table.sort(outer_first, function(a, b)
     if a.depth ~= b.depth then
@@ -2575,13 +2811,25 @@ function M.draw(graph, measure)
     return a.index < b.index
   end)
   for _, cluster in ipairs(outer_first) do
-    frames[cluster.index] = pen:frame(cluster)
+    if not cluster.region then
+      frame_by_index[cluster.index] = pen:frame(cluster)
+    elseif cluster.ruled then
+      pen:rule(cluster)
+    end
+  end
+  for index = 1, #clusters do
+    frames[#frames + 1] = frame_by_index[index]
   end
   ---@type mermaid_text.layout.Box[]
   local boxes = {}
+  ---@type mermaid_text.layout.NoteBox[]
+  local notes = {}
   for _, vertex in ipairs(vertices) do
     if vertex.node then
       boxes[#boxes + 1] = pen:box(vertex)
+      if vertex.notes then
+        util.extend(notes, pen:notes(vertex))
+      end
       if vertex.loops then
         pen:loops(vertex)
       end
@@ -2611,7 +2859,7 @@ function M.draw(graph, measure)
       pen:label(vertex)
     end
   end
-  return pen.canvas, boxes, frames
+  return pen.canvas, boxes, frames, notes
 end
 
 return M

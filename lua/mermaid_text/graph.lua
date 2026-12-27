@@ -19,8 +19,9 @@ local M = {}
 
 ---The outline of a node: a rectangle, one with rounded corners, a stadium (round ends), a
 ---subroutine (double sides), a cylinder (a database), a circle, a rhombus (a decision) or a
----hexagon.
----@alias mermaid_text.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"
+---hexagon. Three have no outline and show no label: the marks of a start and an end, and a bar across the
+---edges, where they fork or join.
+---@alias mermaid_text.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"bar"
 
 ---How the line of an edge is drawn.
 ---@alias mermaid_text.Line "normal"|"dotted"|"thick"
@@ -33,11 +34,18 @@ local M = {}
 ---@field rows string[][] the cells of each row, one line of text each; the cells of a column are aligned, and a row may have fewer cells than others
 ---@field keep_empty? boolean draw the section also when it has no rows, as a blank row; default false
 
+---A note on a node, drawn in a box of its own beside it. Left to right and right to left, where the edges use
+---those sides, a left one is above the node and a right one below it.
+---@class mermaid_text.Note
+---@field side "left"|"right"
+---@field text string[] its lines
+
 ---@class mermaid_text.Node
 ---@field id string
 ---@field label string[] the lines of the node's text; its id until it gets a label
 ---@field shape mermaid_text.Shape "rect" until it gets another one
 ---@field sections? mermaid_text.Section[] the compartments under the label, which is then their title; nil for a plain node
+---@field notes? mermaid_text.Note[] nil for none; of several on a side, the first is next to the node
 
 ---@class mermaid_text.Edge
 ---@field from string id of the node the edge leaves, or of a subgraph
@@ -47,6 +55,7 @@ local M = {}
 ---@field tail? mermaid_text.Head what the end at `from` has; nil for none
 ---@field length integer the least number of ranks the edge spans, from 1
 ---@field label? string[] the lines of the edge's text
+---@field lnum? integer the line of the source it is written on, for the error when it cannot be laid out
 
 ---What an edge looks like, for `add_edge()`. A field left out is the one of a `-->` link,
 ---except the heads: with options, an end without a head has none.
@@ -56,15 +65,19 @@ local M = {}
 ---@field tail? mermaid_text.Head
 ---@field length? integer default 1
 ---@field label? string[]
+---@field lnum? integer
 
 ---A group of nodes drawn in a frame with a title. Its own nodes are its direct members; the nodes
----of the subgraphs nested in it are inside its frame too.
+---of the subgraphs nested in it are inside its frame too. A region is a part of the subgraph it is in, drawn
+---beside the other regions with a dashed rule between them, without a frame or a title: a subgraph
+---with regions has at least two of them, and holds nothing else.
 ---@class mermaid_text.Subgraph
 ---@field id string
 ---@field title string[] the lines of its title; its id until it gets one
 ---@field parent? mermaid_text.Subgraph the subgraph it is nested in; nil for one at the top
 ---@field children mermaid_text.Subgraph[] the subgraphs nested directly in it, in the order they were added
 ---@field nodes string[] the ids of its direct members, in the order they were added
+---@field region? boolean whether it is a region; no edge has one as its end
 
 ---@class mermaid_text.Graph
 ---@field direction mermaid_text.Direction where the edges point: top to bottom, left to right, or the reverse of either
@@ -120,6 +133,16 @@ function Graph:add_node(id, label, shape, sections)
   return node
 end
 
+---Put a note beside the node `id`, which the graph must have, after the ones on that side.
+---@param id string
+---@param side "left"|"right"
+---@param text string[] its lines
+function Graph:add_note(id, side, text)
+  local node = self.by_id[id]
+  node.notes = node.notes or {}
+  table.insert(node.notes, { side = side, text = text })
+end
+
 ---The node `id`, if the graph has it.
 ---@param id string
 ---@return mermaid_text.Node|nil
@@ -164,6 +187,7 @@ function Graph:add_edge(from, to, opts)
       tail = opts.tail,
       length = opts.length or 1,
       label = opts.label,
+      lnum = opts.lnum,
     }
   else
     edge = { from = from, to = to, line = "normal", head = "arrow", length = 1 }
@@ -229,6 +253,19 @@ function Graph:add_subgraph(id, title, parent)
     parent.children[#parent.children + 1] = subgraph
   end
   return subgraph
+end
+
+---Add a region to `parent`, after the ones it has.
+---@param id string
+---@param parent mermaid_text.Subgraph
+---@return mermaid_text.Subgraph|nil region nil when the graph has a subgraph or a node of that id
+---@return mermaid_text.Error|nil err
+function Graph:add_region(id, parent)
+  local region, err = self:add_subgraph(id, {}, parent)
+  if region then
+    region.region = true
+  end
+  return region, err
 end
 
 ---Nest `subgraph`, which is at the top, in `parent`, with the subgraphs in it: a parser that

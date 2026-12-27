@@ -29,7 +29,7 @@ local M = {}
 ---@alias mermaid_text.canvas.Head "arrow"|"circle"|"cross"|"open"
 
 ---The outline of a box (see mermaid_text.Shape).
----@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"
+---@alias mermaid_text.canvas.Shape "rect"|"round"|"stadium"|"subroutine"|"cylinder"|"circle"|"rhombus"|"hexagon"|"start"|"end"|"bar"
 
 ---A side of a cell, as the bit that stands for it in a cell's mask.
 ---@alias mermaid_text.canvas.Side 1|2|4|8
@@ -103,7 +103,8 @@ local OPEN_GLYPHS = { up = "^", down = "v", left = "<", right = ">" }
 ---@type table<mermaid_text.canvas.Head, string>
 local HEAD_GLYPHS = { circle = "○", cross = "×" }
 
----The fixed glyphs of the shapes of boxes: rounded corners, round and pointed sides, slants.
+---The fixed glyphs of the shapes of boxes: rounded corners, round and pointed sides, slants, the marks of a
+---start and an end, and the cells of a bar.
 ---@type table<string, string>
 local SHAPE_GLYPHS = {
   top_left = "╭",
@@ -116,6 +117,10 @@ local SHAPE_GLYPHS = {
   point_right = ">",
   rise = "╱",
   fall = "╲",
+  start = "●",
+  ["end"] = "◉",
+  bar_across = "━",
+  bar_down = "┃",
 }
 
 ---Whether every glyph a canvas draws lines, corners and arrowheads with takes one screen cell.
@@ -289,14 +294,30 @@ end
 ---
 ---A circle and a hexagon leave their four corner cells blank. A rhombus and a hexagon have their
 ---points on the middle row, or the two middle rows, and straight sides above and below them.
+---
+---A start (`●`) and an end (`◉`) are one cell. A longer one, a single row or column, has a line through it
+---for the edges that meet it: `──◉──`. A bar is a single row or column of thick line, which stays whole
+---where a line ends on it.
 ---@param x integer
 ---@param y integer
----@param width integer in cells, the border included; at least 2, at least 5 for a circle or a hexagon
----@param height integer in cells, the border included; at least 2, at least 3 for a cylinder
+---@param width integer in cells, the border included; at least 2, at least 5 for a circle or a hexagon, at least 1 for a mark or a bar
+---@param height integer in cells, the border included; at least 2, at least 3 for a cylinder, at least 1 for a mark or a bar
 ---@param shape? mermaid_text.canvas.Shape default "rect"
 function Canvas:box(x, y, width, height, shape)
   local right, bottom = x + width - 1, y + height - 1
   shape = shape or "rect"
+  if shape == "start" or shape == "end" then
+    self:line(x, y, right, bottom, "node")
+    self:fixed(x + math.floor((width - 1) / 2), y + math.floor((height - 1) / 2), shape)
+    return
+  elseif shape == "bar" then
+    for row = y, bottom do
+      for column = x, right do
+        self:fixed(column, row, width >= height and "bar_across" or "bar_down")
+      end
+    end
+    return
+  end
   if shape == "rect" or shape == "subroutine" then
     self:line(x, y, right, y, "node")
     self:line(x, bottom, right, bottom, "node")
