@@ -108,6 +108,12 @@ T["a legend"]["cuts a name that is wider than its room"] = function()
   eq(legend({ "a", "bcdefgh", "名前名前" }, 8), { "█ a", "▓ bcdef…", "▒ 名前…" })
 end
 
+T["a legend"]["has the series and the marks it is given"] = function()
+  local drawn = canvas.new(neovim)
+  chart.draw_legend(drawn, 0, 0, chart.legend({ "a", "b" }, 80, neovim, { 4, "milestone" }))
+  eq(drawn:lines(drawn:chunks()), { "░ a   ◆ b" })
+end
+
 T["a legend"]["is drawn where it is told, its names as text"] = function()
   local drawn = canvas.new(neovim)
   chart.draw_legend(drawn, 1, 1, chart.legend({ "a", "b" }, 80, neovim))

@@ -20,6 +20,9 @@ local json = require("mermaid_text.json")
 local json_tree = require("mermaid_text.json_tree")
 local kanban = require("mermaid_text.kanban")
 local kanban_layout = require("mermaid_text.kanban_layout")
+local gantt = require("mermaid_text.gantt")
+local gantt_layout = require("mermaid_text.gantt_layout")
+local gantt_schedule = require("mermaid_text.gantt_schedule")
 local gitgraph = require("mermaid_text.gitgraph")
 local gitgraph_layout = require("mermaid_text.gitgraph_layout")
 local journey = require("mermaid_text.journey")
@@ -252,6 +255,15 @@ local KINDS = {
   { "a pie chart with a block of YAML in it", 'pie\n---\na: b\n---\n"a": 1', "unsupported" },
   { "a pie chart with a value too large for a number", 'pie\n"a": ' .. ("9"):rep(400), "too_large" },
   { "a pie chart of too many rows", "pie\ntitle " .. ("a "):rep(40000) .. '\n"a": 1', "too_large" },
+  { "a gantt chart that does not parse", "gantt\na", "syntax" },
+  { "a gantt chart with a date that does not match its format", "gantt\na :1.1.2024, 1d", "syntax" },
+  { "a gantt chart with an unknown id", "gantt\na :after b, 1d", "syntax" },
+  { "a gantt chart without tasks", "gantt", "syntax" },
+  { "a gantt chart with a vertical marker", "gantt\na :vert, 2024-01-01, 1d", "unsupported" },
+  { "a gantt chart with timestamps", "gantt\ndateFormat X\na :0, 1d", "unsupported" },
+  { "a gantt chart of too many tasks", "gantt\na :2024-01-01, 1d" .. ("\nb :1d"):rep(500), "too_large" },
+  { "a gantt chart of too many days", "gantt\nexcludes sunday\na :2024-01-01, 150y\nb :150y", "too_large" },
+  { "a gantt chart of too many rows", "gantt\na :2024-01-01, 1d\ntitle " .. ("a "):rep(80000), "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
@@ -339,6 +351,9 @@ local THROWS = {
   { "the cynefin layout", cynefin_layout, "draw", "cynefin" },
   { "the pie parser", pie, "parse", 'pie\n"a": 1' },
   { "the pie layout", pie_layout, "draw", 'pie\n"a": 1' },
+  { "the gantt parser", gantt, "parse", "gantt\na :2024-01-01, 1d" },
+  { "the gantt schedule", gantt_schedule, "spans", "gantt\na :2024-01-01, 1d" },
+  { "the gantt layout", gantt_layout, "draw", "gantt\na :2024-01-01, 1d" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
@@ -435,6 +450,7 @@ for _, case in ipairs(UNTYPED) do
       packet,
       cynefin,
       pie,
+      gantt,
       journey,
       eventmodeling,
       railroad,

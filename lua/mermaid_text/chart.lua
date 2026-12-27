@@ -16,11 +16,14 @@ local FILL, ENTRY_GAP = 2, 3
 -- From here on a number is shown with an exponent. Every Lua counts with exactly those below it.
 local LARGE = 1e15
 
+---The number of a series, which chooses its fill, or the mark that stands for it.
+---@alias mermaid_text.chart.Series integer|"milestone"
+
 ---The place of a series in a legend.
 ---@class mermaid_text.chart.Entry
 ---@field x integer of its fill, from the left of the legend
 ---@field y integer from its top
----@field series integer
+---@field series mermaid_text.chart.Series
 ---@field name string cut to the width of the legend
 
 ---@class mermaid_text.chart.Legend
@@ -59,18 +62,19 @@ end
 ---@param names string[] one line each
 ---@param width integer the cells it may take, at least 3
 ---@param measure mermaid_text.Measure
+---@param shown? mermaid_text.chart.Series[] the series each name is of; default the first, the second and so on
 ---@return mermaid_text.chart.Legend
-function M.legend(names, width, measure)
+function M.legend(names, width, measure, shown)
   ---@type mermaid_text.chart.Legend
   local legend = { entries = {}, columns = 0, rows = #names > 0 and 1 or 0 }
   local x = 0
-  for series, name in ipairs(names) do
+  for index, name in ipairs(names) do
     name = Text.cut(name, width - FILL, measure)
     local cells = FILL + measure.width(name)
     if x > 0 and x + cells > width then
       x, legend.rows = 0, legend.rows + 1
     end
-    legend.entries[series] = { x = x, y = legend.rows - 1, series = series, name = name }
+    legend.entries[index] = { x = x, y = legend.rows - 1, series = shown and shown[index] or index, name = name }
     legend.columns = math.max(legend.columns, x + cells)
     x = x + cells + ENTRY_GAP
   end
@@ -84,7 +88,13 @@ end
 ---@param legend mermaid_text.chart.Legend
 function M.draw_legend(canvas, x, y, legend)
   for _, entry in ipairs(legend.entries) do
-    canvas:meter(x + entry.x, y + entry.y, 1, entry.series)
+    local series = entry.series
+    if type(series) == "number" then
+      canvas:meter(x + entry.x, y + entry.y, 1, series)
+    else
+      ---@cast series "milestone"
+      canvas:box(x + entry.x, y + entry.y, 1, 1, series)
+    end
     canvas:text(x + entry.x + FILL, y + entry.y, entry.name, "text")
   end
 end
