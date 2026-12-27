@@ -14,9 +14,9 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case and block
-diagrams and mindmaps are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and
-what is planned for each.
+Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case, block
+and treeView diagrams and mindmaps are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of
+Mermaid and what is planned for each.
 
 ## Install
 
@@ -212,6 +212,8 @@ nil	too_large: too large to draw (more than 100 edges)
 | `block` | `block_depth` | 8 | blocks nested in each other |
 | `block` | `rows` | 1000 | rows of the drawing |
 | `block` | `columns` | 700 | columns of the drawing |
+| `treeview` | `nodes` | 500 | entries |
+| `treeview` | `columns` | 700 | columns of the drawing; each level of the tree takes four |
 | `mindmap` | `nodes` | 1000 | nodes, with the root |
 | `mindmap` | `rows` | 1000 | rows of the drawing |
 | `mindmap` | `columns` | 700 | columns of the drawing |

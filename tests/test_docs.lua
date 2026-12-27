@@ -18,6 +18,7 @@ local read = require("mermaid_text.source").read
 local requirement = require("mermaid_text.requirement")
 local samples = require("tests.diagram_samples")
 local state = require("mermaid_text.state")
+local treeview = require("mermaid_text.treeview")
 local usecase = require("mermaid_text.usecase")
 
 local eq = MiniTest.expect.equality
@@ -57,6 +58,15 @@ local CHECKS = {
   requirement = function(source)
     local graph = assert(requirement.parse(assert(read(source, neovim)).lines, neovim))
     eq(check.problem(graph), nil)
+  end,
+  -- The drawing, but for its descriptions, is a diagram of the same tree.
+  treeview = function(source)
+    local tree = assert(treeview.parse(assert(read(source, neovim)).lines, neovim))
+    for _, entry in ipairs(tree.entries) do
+      entry.description = nil
+    end
+    local drawing = assert(require("mermaid_text.tree").draw(tree.entries, neovim, 1000)):lines()
+    eq(assert(treeview.parse({ "treeView", unpack(drawing) }, neovim)).entries, tree.entries)
   end,
   usecase = function(source)
     local graph = assert(usecase.parse(assert(read(source, neovim)).lines, neovim))

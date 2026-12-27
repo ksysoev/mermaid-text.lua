@@ -287,7 +287,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | Type | Keywords | Drawn | Shape of the drawing |
 | --- | --- | --- | --- |
 | [Mindmap](https://mermaid.js.org/syntax/mindmap.html) | `mindmap` | yes | A tree that grows to the right from its root, not around it as in Mermaid; [colors and icons](#mindmaps) are not drawn |
-| [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | no | A tree of lines downwards, like a listing of folders |
+| [TreeView](https://mermaid.js.org/syntax/treeView.html) | `treeView`, `treeView-beta` | yes | A tree of lines downwards, like a listing of folders, with the descriptions in a column. [Not drawn](#treeview): icons, highlights, markdown strings, quoted texts of several lines |
 | [Kanban](https://mermaid.js.org/syntax/kanban.html) | `kanban` | no | Columns side by side, with a box for each task |
 | [Timeline](https://mermaid.js.org/syntax/timeline.html) | `timeline` | no | A list down a vertical line, a point for each period |
 | [User journey](https://mermaid.js.org/syntax/userJourney.html) | `journey` | no | Tasks by section, each with its score as a bar and its actors |
@@ -308,8 +308,8 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
  ╰───────╯  └─ Tools     └─ On automatic creation
 ```
 
-The root is on the left, and the nodes of one depth start in one column. Children are below each other in the order of the
-source. A branch meets a node at its middle row, the upper one of two. A bang and a cloud are rounded boxes, like
+The root is on the left, and the nodes of one depth start in one column. Children are below each other in the order of
+the source. A branch meets a node at its middle row, the upper one of two. A bang and a cloud are rounded boxes, like
 `(text)`.
 
 As in Mermaid, the parent of a node is the nearest one above it that is indented less, whatever the number of spaces; a
@@ -321,10 +321,10 @@ drawn as written.
 
 Icons (`::icon(...)`) and classes (`:::name`) are ignored, and so are the colors and the layout that the `config` of the
 front matter chooses. Mermaid has no other styling in mindmaps and takes a line such as `classDef a fill:#f96` for a
-node. Here these are ignored: `classDef`, `style` and `linkStyle` with a common property (`classDef a fill:#f96`), and `click`
-with a link or a `call` (`click a "https://example.com"`). `class a b` and any other `click` may be text, and are ignored
-only when they are not indented more than the root. Any other line that starts with one of these words, such as
-`style guide`, is a node.
+node. Here these are ignored: `classDef`, `style` and `linkStyle` with a common property (`classDef a fill:#f96`), and
+`click` with a link or a `call` (`click a "https://example.com"`). `class a b` and any other `click` may be text, and
+are ignored only when they are not indented more than the root. Any other line that starts with one of these words, such
+as `style guide`, is a node.
 
 As in Mermaid, an icon or a class has a line of its own: `Status:::done` is text, and `Status ::icon(done)` is a node
 `done` with a rounded border. After a shape (`id[text]:::done`) they are ignored. Unlike in Mermaid, a `%%` after a space
@@ -332,6 +332,38 @@ starts a comment also in a text without a shape: write `["50 %% more"]` for the 
 
 All shapes and texts of nodes are drawn: none is an error of the kind `unsupported`. The keyword needs a space or a line
 break after it, so `mindmap((root))` is not read as a mindmap.
+
+### TreeView
+
+```text
+├── src/
+│   ├── index.ts  entry point
+│   └── utils.ts
+└── README.md     read me first
+```
+
+The levels are given by indentation, or by connectors: `├──`, `└──` and `│`, or the heavy `┣━━`, `┗━━` and `┃`. A
+diagram with a connector at the start of any line is read the second way. A single root has no connector, several have
+one each. A description (`## text`) is drawn in a column beside all names, and a `title` statement before the first
+entry above the tree. Names are drawn as they are written, with their spaces and the `/` of a directory; a `<br>` in one
+is text.
+
+The levels are checked, where Mermaid takes any indentation. Each of these is an error of the kind `syntax`:
+
+- tabs and spaces mixed in the indentation, on one line or in the diagram (among connectors, a tab goes to the next
+  multiple of four columns);
+- an entry further below its parent than the first step to the right in the diagram, which skips a level;
+- an entry to the left of the one above it that is in line with no level above;
+- in a diagram with connectors, an indented name without one.
+
+Icons (`icon(name)`) and classes (`:::name`) are ignored, so `:::highlight` marks nothing. The styling statements of
+other diagrams are names to Mermaid here. This package ignores them when they are complete: `classDef name fill:#f00`,
+`style name fill:#f00`, `click name "url"` (or `href`, `call`), and `class name other` when `other` has a
+`classDef`. In quotes, such a text is a name. As in the other types, ` %%` ends a name or a description, where to Mermaid
+it is text; in quotes, a name keeps it.
+
+Not drawn, each an error of the kind `unsupported`: markdown strings (``"`**text**`"``), quoted texts of several lines
+and blank names.
 
 ## Charts
 
