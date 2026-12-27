@@ -10,6 +10,8 @@ local block = require("mermaid_text.block")
 local block_layout = require("mermaid_text.block_layout")
 local c4 = require("mermaid_text.c4")
 local class = require("mermaid_text.class")
+local cynefin = require("mermaid_text.cynefin")
+local cynefin_layout = require("mermaid_text.cynefin_layout")
 local er = require("mermaid_text.er")
 local flowchart = require("mermaid_text.flowchart")
 local ishikawa = require("mermaid_text.ishikawa")
@@ -220,6 +222,12 @@ local KINDS = {
   { "a packet without fields", "packet", "syntax" },
   { "a packet of too many fields", "packet" .. ('\n+1: "a"'):rep(501), "too_large" },
   { "a packet of too many rows", 'packet\n+99999: "a"', "too_large" },
+  { "a cynefin diagram that does not parse", "cynefin\ncomplex a", "syntax" },
+  { "a cynefin diagram with a block of YAML in it", "cynefin\n---\na: b\n---\nclear", "unsupported" },
+  { "a cynefin diagram with an item of no domain", 'cynefin\n"a"', "syntax" },
+  { "a cynefin diagram of too many items", "cynefin\nclear" .. (' "a"'):rep(201), "too_large" },
+  { "a cynefin diagram of too many transitions", "cynefin" .. ("\nclear --> complex"):rep(101), "too_large" },
+  { "a cynefin diagram of too many rows", 'cynefin\nclear "' .. ("a "):rep(20000) .. '"', "too_large" },
   { "a journey with a markdown title", 'journey\ntitle "`a`"\nb: 1', "unsupported" },
   { "a journey with a score over 5", "journey\na: 6: b", "syntax" },
   { "a journey without tasks", "journey", "syntax" },
@@ -295,6 +303,8 @@ local THROWS = {
   { "the Ishikawa layout", ishikawa_layout, "draw", "ishikawa\na" },
   { "the packet parser", packet, "parse", 'packet\n0: "a"' },
   { "the packet layout", packet_layout, "draw", 'packet\n0: "a"' },
+  { "the cynefin parser", cynefin, "parse", "cynefin" },
+  { "the cynefin layout", cynefin_layout, "draw", "cynefin" },
   { "the journey parser", journey, "parse", "journey\na: 1" },
   { "the journey layout", journey_layout, "draw", "journey\na: 1" },
   { "the event modeling parser", eventmodeling, "parse", "eventmodeling\ntf 1 ui A" },
@@ -384,6 +394,7 @@ for _, case in ipairs(UNTYPED) do
       gitgraph,
       ishikawa,
       packet,
+      cynefin,
       journey,
       eventmodeling,
     }) do

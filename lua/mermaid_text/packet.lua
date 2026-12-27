@@ -31,43 +31,8 @@ local M = {}
 ---@field last? string
 ---@field count? string
 
----The first words of the statements that style a diagram.
----@type table<string, boolean>
-local STYLING =
-  { classDef = true, class = true, style = true, linkStyle = true, click = true, link = true, links = true }
-
 -- The most digits of a number that every Lua counts with exactly.
 local MAX_DIGITS = 15
-
----`raw`, a text of the source, as one line to show.
----@param raw string
----@return string
-local function shown(raw)
-  -- As in Mermaid, only a text that is a markdown string as a whole is read as one.
-  local markdown = raw:match("^`(.*)`$")
-  local lines = {}
-  for _, line in ipairs(Text.label_lines(markdown and Text.strip_markers(markdown) or raw) or {}) do
-    if line ~= "" then
-      lines[#lines + 1] = line
-    end
-  end
-  return table.concat(lines, " ")
-end
-
----The position after the classes (`:::name`) and icons (`::icon(name)`) at `pos` of `line`, and the white space there.
----@param line string
----@param pos integer
----@return integer
-local function skip_decorations(line, pos)
-  while true do
-    pos = Text.skip_blanks(line, pos)
-    local after = line:match("^:::[%w_%-]+()", pos) or line:match("^::icon%([^)]*%)()", pos)
-    if not after then
-      return pos
-    end
-    pos = after
-  end
-end
 
 ---Read `pattern` after the white space at `pos` of `line`.
 ---@param line string
@@ -191,8 +156,8 @@ function M.parse(lines, measure)
     local after = pos + #line
     if word == "title" then
       local value = Text.strip(line:sub(word_end))
-      title = shown(value:match('^"(`.*`)"$') or value)
-    elseif skip_decorations(line, from) <= #line and not STYLING[word] then
+      title = Text.quoted_line(value:match('^"(`.*`)"$') or value)
+    elseif Text.skip_decorations(line, from) <= #line and not Text.STYLING_WORDS[word] then
       local bits, label_pos = read_bits(line, from)
       ---@type string|nil
       local label
@@ -200,14 +165,14 @@ function M.parse(lines, measure)
         label, after = Text.read_quoted(text, pos + label_pos - 1)
       end
       local rest = text:match("^[^\n]*", after)
-      if not bits or not label or skip_decorations(rest, 1) <= #rest then
+      if not bits or not label or Text.skip_decorations(rest, 1) <= #rest then
         return nil, errors.cannot_parse(Text.strip(line), measure, lnum)
       end
       local first, last, bits_err = resolve(bits, start, measure)
       if not first or not last then
         return nil, bits_err and errors.at_line(bits_err, lnum)
       end
-      fields[#fields + 1] = { first = first, last = last, label = shown(label) }
+      fields[#fields + 1] = { first = first, last = last, label = Text.quoted_line(label) }
       start, after = last + 1, after + #rest
     end
     _, breaks = text:sub(pos, after):gsub("\n", "")

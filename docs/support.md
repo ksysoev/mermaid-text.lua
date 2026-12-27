@@ -323,7 +323,7 @@ A text without double quotes, in brackets or on a link, is an error of the kind 
 | [JSON](https://mermaid.js.org/syntax/json.html) | `json`, `json-beta` | yes | A tree of keys and values downwards, not linked cards as in Mermaid. [Not drawn](#json): colors, the direction, the end of long strings |
 | [YAML](https://mermaid.js.org/syntax/json.html) | `yaml`, `yaml-beta` | yes | The same tree as for JSON. [Not drawn](#yaml): tags, complex keys, several documents, the links of aliases, and what is not drawn for JSON |
 | [Event modeling](https://mermaid.js.org/syntax/eventmodeling.html) | `eventmodeling` | yes | A grid with a column for each frame, from left to right, and a lane for each kind and namespace, joined by arrows; it goes on in another band below when it is wider than [`opts.width`](../README.md#width). [Not drawn](#event-modeling): frames that come from themselves, notes, specifications, colors, the `swimlane` layout |
-| [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta` | no | Four frames in a 2x2 grid, with confusion between them; items as lists |
+| [Cynefin](https://mermaid.js.org/syntax/cynefin.html) | `cynefin`, `cynefin-beta`, `cynefin:`, `cynefin-beta:` | yes | Four frames in a 2x2 grid, with confusion between them, items as lists and transitions as arrows, as wide as [`opts.width`](../README.md#width). [Not drawn](#cynefin): the subtitles of the domains, wavy boundaries; diagonal transitions are in a list |
 | [Railroad](https://mermaid.js.org/syntax/railroad.html) | `railroad`, `railroad-beta`, `railroad-ebnf`, `railroad-ebnf-beta`, `railroad-abnf`, `railroad-abnf-beta`, `railroad-peg`, `railroad-peg-beta` | no | A track from left to right for each rule, with branches and loops |
 | [ZenUML](https://mermaid.js.org/syntax/zenuml.html) | `zenuml` | no | As a sequence diagram |
 
@@ -535,6 +535,53 @@ Ignored: the `packet` part of the `config`. The rows always have 32 bits (`bitsP
 ascending order (`bitOrder`). Mermaid has no styling in packet diagrams. Here `classDef`, `class`, `style`, `linkStyle`,
 `click`, `link` and `links` are ignored, and so are a class (`:::name`) and an icon (`::icon(...)`) at the end of a line.
 All the syntax of Mermaid 13 is read, so nothing is an error of the kind `unsupported`.
+
+### Cynefin
+
+```text
+┌─ Complex ──────────────────┐                    ┌─ Complicated ──────────────┐
+│ - Market research          │ Pattern identified │ - Competitive analysis     │
+│                            ├───────────────────►│                            │
+└────────────────────────────┘                    └───────────────────────────┬┘
+ ▲                        ┌─────── Confusion ────────┐                        │
+ │ Stabilized             │                          │ Best practice codified │
+ │                        └──────────────────────────┘                        ▼
+┌┴ Chaotic ──────────────────┐                    ┌─ Clear ────────────────────┐
+│ - Crisis management        │    Complacency     │ - Standard pricing         │
+│                            │◄───────────────────┤                            │
+└────────────────────────────┘                    └────────────────────────────┘
+
+Complex ──► Clear: Shortcut
+```
+
+The five domains are always drawn, at their places in Mermaid and whatever their order in the source; one without items is
+an empty frame. The four frames at the corners have one size. The drawing is as wide as [`opts.width`](../README.md#width),
+36 cells at least, and the items wrap to their frames. All items of confusion are drawn, not only the first three.
+
+A transition is an arrow between two frames beside each other or above each other, or between confusion and a corner, with
+its label beside it. These are in a list below the grid, in the order of the source:
+
+- a transition from corner to corner across the grid (complex and clear, complicated and chaotic);
+- one with a label that does not fit beside its arrow: a word is too wide, or it takes more than four lines. In a wider
+  drawing it may fit;
+- one of two opposite ones above each other, when both labels together do not fit beside confusion;
+- one that repeats an arrow, from and to the same domains;
+- a second one between confusion and the same corner;
+- between frames beside each other, any transition when the drawing is narrower than 39 cells.
+
+As in Mermaid, a domain that is there twice has the items of the last one, and a transition from a domain to itself is not
+drawn. An item before the first domain, or after a transition or a title, is an error of the kind `syntax`.
+
+The last `title` of the diagram is drawn above it, rather than the one of the front matter. In a markdown string
+(``"`**text**`"``) the marks of bold and italic text are left out; in other texts they are drawn as written.
+
+Not drawn: the subtitles of the domains ("Probe → Sense → Respond", "Emergent Practices"), the wavy boundaries and the
+cliff between clear and chaotic. The `cynefin` part of the `config` is ignored: `width`, `height`, `padding`,
+`showDomainDescriptions`, `boundaryAmplitude` and `seed`. Mermaid has no styling in cynefin diagrams. Here `classDef`,
+`class`, `style`, `linkStyle`, `click`, `link` and `links` at the start of a line are ignored, and so are a class
+(`:::name`) and an icon (`::icon(...)`) after a domain, an item or a transition.
+
+A block between two lines `---` below the keyword, which Mermaid skips, is an error of the kind `unsupported`.
 
 ### Timelines
 
