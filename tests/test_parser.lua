@@ -161,11 +161,38 @@ T["nodes"]["have ids with dashes, dots and other signs"] = function()
   end
 end
 
+-- The ids that Mermaid reads and that a link, a class or an `&` between nodes could be taken for.
+local SIGN_IDS =
+  { "a:b", "a::b", "A,B", "A#b", "A%b", "A%%b", "A\\b", "A`b", "A-", "-A", "A&B", "&B", "B&", ":a", "-", "a:b-c&d" }
+
+T["nodes"]["have ids with the signs of links, classes and groups in them"] = function()
+  for _, id in ipairs(SIGN_IDS) do
+    local nodes = { id .. "=" .. id, "C=C" }
+    eq(parse("graph TD\n" .. id .. " --> C"), { direction = "TB", nodes = nodes, edges = { id .. ">C" } })
+    eq(parse("graph TD\nC --> " .. id).nodes, { "C=C", id .. "=" .. id })
+    eq(parse("graph TD\n" .. id .. "[Text]:::hot & C").nodes, { id .. "=Text", "C=C" })
+    eq(parse("graph TD\n" .. id .. ":::cls --> C").nodes, nodes)
+    for _, link in ipairs({ "-->", "---", "-.->", "==>", "--o", "--x", "<-->", "-- yes -->" }) do
+      eq(parse("graph TD\n" .. id .. " " .. link .. "C").nodes, nodes)
+      if not id:find("%-$") then
+        eq(parse("graph TD\n" .. id .. link .. "C").nodes, nodes)
+      end
+    end
+  end
+end
+
+T["nodes"]["end their id at a semicolon or a comment after a blank"] = function()
+  eq(parse("graph TD\nA#b;C").nodes, { "A#b=A#b", "C=C" })
+  eq(parse("graph TD\nA%b %% c").nodes, { "A%b=A%b" })
+end
+
 T["nodes"]["may have an id that starts like a keyword or a head"] = function()
   eq(parse("graph TD\nendpoint-1 --> my-end --> click.b").edges, { "endpoint-1>my-end", "my-end>click.b" })
   -- Mermaid ends the subgraph at `end-1`.
   eq(err_of("graph TD\nsubgraph s\na\nend-1 --> b\nend"), 'line 4: cannot parse "end-1 --> b"')
+  eq(err_of("graph TD\nsubgraph s\na\nend:1\nend"), 'line 4: cannot parse "end:1"')
   eq(err_of("graph TD\nA --> style.a"), 'line 2: cannot parse "style.a"')
+  eq(err_of("graph TD\nclass&a --> b"), 'line 2: cannot parse "class&a --> b"')
   eq(parse("graph TD\nx-a --- o-b --> x.c").edges, { "x-a>o-b head=none", "o-b>x.c" })
 end
 
@@ -361,6 +388,7 @@ end
 T["edges"]["are no other dashes or signs"] = function()
   eq(err_of("graph TD\nA - B"), 'line 2: cannot parse "- B"')
   eq(err_of("graph TD\nA -> B"), 'line 2: cannot parse "-> B"')
+  eq(err_of("graph TD\nA->B"), 'line 2: cannot parse "->B"')
   eq(err_of("graph TD\nA => B"), 'line 2: cannot parse "=> B"')
   eq(err_of("graph TD\nA -.. B"), 'line 2: cannot parse "-.. B"')
 end
@@ -377,6 +405,19 @@ T["edges"]["join every node of a group with & to every node of the next"] = func
   eq(err_of("graph LR\nA & --> B"), 'line 2: cannot parse "--> B"')
   eq(err_of("graph LR\nA --> B &"), "line 2: `&` has no node after it")
   eq(parse("graph LR\nA & B --> B").edges, { "A>B", "B>B" })
+end
+
+T["edges"]["join groups only with a blank on both sides of the &"] = function()
+  eq(parse("graph LR\nA[x] & B --> C"), {
+    direction = "LR",
+    nodes = { "A=x", "B=B", "C=C" },
+    edges = { "A>C", "B>C" },
+  })
+  eq(parse("graph LR\nA&B & C&D --> E").edges, { "A&B>E", "C&D>E" })
+  eq(err_of("graph LR\nA& B --> C"), 'line 2: cannot parse "B --> C"')
+  eq(err_of("graph LR\nA &B --> C"), 'line 2: cannot parse "&B --> C"')
+  eq(err_of("graph LR\nA[x]&B --> C"), 'line 2: cannot parse "&B --> C"')
+  eq(err_of("graph LR\nA[x]& B --> C"), 'line 2: cannot parse "& B --> C"')
 end
 
 T["edges"]["are kept once between two nodes when they look the same, else each"] = function()
@@ -499,6 +540,13 @@ T["styles"]["are for ids with a dash or a dot too"] = function()
   eq(parse("graph TD\nsubgraph my-sub\n  a\nend\nstyle my-sub fill:#f00").nodes, { "a=a" })
 end
 
+T["styles"]["are for ids with other signs too"] = function()
+  for _, id in ipairs(SIGN_IDS) do
+    local source = ('graph TD\n%s\nstyle %s fill:#fff\nclass %s x\nclick %s "https://a.b"'):format(id, id, id, id)
+    eq(parse(source).nodes, { id .. "=" .. id })
+  end
+end
+
 T["subgraphs"] = MiniTest.new_set()
 
 T["subgraphs"]["are named by an id, an id and a title, a quoted title or words"] = function()
@@ -550,6 +598,28 @@ T["subgraphs"]["may have an id with dashes or of several words before the title"
   end
   eq(parse("graph TB\nsubgraph my-sub[Title]\na\nend\nb --> my-sub").edges, { "b>my-sub" })
   eq(parse("graph TB\nsubgraph o-one\na\nend\nb --> o-one").edges, { "b>o-one" })
+end
+
+T["subgraphs"]["may have an id with other signs, before a title or alone"] = function()
+  for _, id in ipairs({ "a:b", "a::b", "A,B", "A#b", "A%b", "A&B", "A-", "-A", "&A" }) do
+    eq(parse(("graph TB\nsubgraph %s[Title]\na\nend\nb --> %s"):format(id, id)), {
+      direction = "TB",
+      nodes = { "a=a", "b=b" },
+      edges = { "b>" .. id },
+      subgraphs = { id .. "=Title: a" },
+    })
+    eq(parse("graph TB\nsubgraph " .. id .. "\na\nend").subgraphs, { ("%s=%s: a"):format(id, id) })
+  end
+end
+
+T["subgraphs"]["may have a quoted id before the title"] = function()
+  for _, header in ipairs({ '"q r"[Title]', '"q r" [Title]', '"q r"["Title"]', '" q r "[Title];' }) do
+    eq(parse("graph TB\nsubgraph " .. header .. "\na\nend").subgraphs, { "q r=Title: a" })
+  end
+  eq(parse('graph TB\nsubgraph "q"[Title]\na\nend\nb --> q').edges, { "b>q" })
+  eq(err_of('graph TB\nsubgraph "q r"[Title] b\na\nend'), 'line 2: cannot parse "b"')
+  eq(err_of('graph TB\nsubgraph "q r"[]\na\nend'), "line 2: a subgraph has an empty title")
+  eq(err_of('graph TB\nsubgraph ""[Title]\na\nend'), "line 2: a subgraph has no name")
 end
 
 T["subgraphs"]["end their header at a semicolon, and statements may follow it"] = function()
@@ -825,6 +895,7 @@ end
 T["unsupported syntax"] = MiniTest.new_set()
 
 local SEVERAL_LINES = "line 2: quoted texts of several lines are not supported yet"
+local UNQUOTED_LINES = "line 2: texts of several lines are not supported yet"
 
 -- Every construct this package does not draw yet is an error that names its line, never a guess.
 local UNSUPPORTED = {
@@ -861,7 +932,33 @@ local UNSUPPORTED = {
   { "a quoted label that nothing closes", 'A["first\nB', 'line 2: cannot parse "["first"' },
   { "a quoted label in bars that nothing closes", 'A -->|"first| B\nC', 'line 2: cannot parse "-->|"first| B"' },
   { "a quoted label in a link that nothing closes", 'A -- "first --> B\nC', 'line 2: cannot parse "-- "first --> B"' },
+  { "an unquoted title of several lines", "subgraph a[first\nsecond]\nb\nend", UNQUOTED_LINES },
+  { "an unquoted title of several lines after a quoted id", 'subgraph "a"[first\nsecond]\nb\nend', UNQUOTED_LINES },
+  { "an unquoted label of three lines", "A[first\n\nthird] --> B", UNQUOTED_LINES },
+  { "an unquoted label that starts on the line below", "A[\nfirst]", UNQUOTED_LINES },
+  { "an unquoted label of several lines in bars", "A -->|first\nsecond| B", UNQUOTED_LINES },
+  { "an unquoted label of several lines in a link", "A -- first\nsecond --> B", UNQUOTED_LINES },
+  { "one with a bracket", "A -- first\nB[x] --- C", UNQUOTED_LINES },
+  { "an unquoted label of several lines in a dotted link", "A -. first\nsecond .-> B", UNQUOTED_LINES },
+  { "an unquoted label of several lines in a thick link", "A == first\nsecond ==> B", UNQUOTED_LINES },
+  { "an unquoted label that nothing closes", "A[first\nB", 'line 2: cannot parse "[first"' },
+  { "an unquoted label before another bracket", "A[first\nB[second]", 'line 2: cannot parse "[first"' },
+  { "an unquoted label with another closer", "A[first\nsecond)", 'line 2: cannot parse "[first"' },
+  { "an unquoted label before a quote", 'A[first\n"second"]', 'line 2: cannot parse "[first"' },
+  { "an unquoted title that nothing closes", "subgraph a[first\nb\nend", 'line 2: cannot parse "[first"' },
+  { "an unquoted label in bars that nothing closes", "A -->|first\nB", 'line 2: cannot parse "-->|first"' },
+  { "one before a bracket", "A -->|first\nB[x] -->|y| C", 'line 2: cannot parse "-->|first"' },
+  { "an unquoted label in a link that nothing closes", "A -- first\nB", 'line 2: cannot parse "-- first"' },
+  { "one before another link with a label", "A -- first\nB -- y --> C", 'line 2: cannot parse "-- first"' },
+  { "one before a quoted label", 'A -- first\nB -- "y" --> C', 'line 2: cannot parse "-- first"' },
 }
+
+-- Every shape that is drawn.
+for _, brackets in ipairs({ "[ ]", "( )", "{ }", "([ ])", "[[ ]]", "[( )]", "(( ))", "{{ }}" }) do
+  local opener, closer = brackets:match("^(%S+) (%S+)$")
+  local source = ("A%sfirst\nsecond%s"):format(opener, closer)
+  UNSUPPORTED[#UNSUPPORTED + 1] = { "an unquoted label of several lines in " .. brackets, source, UNQUOTED_LINES }
+end
 
 for _, case in ipairs(UNSUPPORTED) do
   T["unsupported syntax"]["rejects " .. case[1]] = function()

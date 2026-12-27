@@ -320,7 +320,7 @@ local function read_link(scanner, state)
     local opened = text:match("^%-%-%s*()", pos)
     if opened then
       scanner.pos = opened
-      local err = Scan.quote_error(scanner, "%-%-")
+      local err = Scan.inner_text_error(scanner, "%-%-", "%-%-", "%-%-+[x>]")
       if err then
         return nil, err
       end
@@ -508,7 +508,8 @@ local function read_statement(scanner, state)
     open.direction = { direction = direction, lnum = scanner.lnum }
     return true
   end
-  if word == "end" and not text:find("^%-", after) then
+  -- A sign after it that starts an id would otherwise be a node: `end:1`.
+  if word == "end" and not text:find("^[%-:,#%%&\\`]", after) then
     scanner.pos = after
     return close_block(scanner, state)
   end

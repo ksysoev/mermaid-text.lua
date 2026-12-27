@@ -160,6 +160,12 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   the same as the direction around the subgraph. In flowcharts, agentflow and state diagrams so is one in a subgraph with a
   link from something in it to something outside, where it is ignored, as in Mermaid. Any other one is still
   `unsupported`.
+- `A&B` is now one node in flowcharts, swimlane and agentflow diagrams, as in Mermaid. It was drawn as two, `A` and `B`:
+  write `A & B`, with a blank on both sides of the `&`, for these. `A& B`, `A &B` and `A[x]&B` are `syntax` errors.
+- The ids in these three types may also have `:`, `,`, `#`, `%`, `\`, `` ` `` and `&` in them, and a dash at the start or
+  the end, such as `a:b` and `A-`. A quoted id of a subgraph may have a title: `subgraph "q r"[Title]`.
+- Unquoted texts of several lines in these three types are `unsupported` errors that name them, as quoted ones are, no
+  longer `syntax` errors.
 
 ## 0.1.0
 
