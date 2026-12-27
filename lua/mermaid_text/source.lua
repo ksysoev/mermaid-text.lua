@@ -204,7 +204,7 @@ local TAGGED_PLACES = { "fields", "domains", "slices", "points", "tiles" }
 ---Where the reading of a git graph, a packet or a cynefin diagram, a pie or a quadrant chart or a treemap is, whose quoted
 ---texts may be on several lines.
 ---@class mermaid_text.source.Quotes
----@field wide boolean whether the source has a blank that Lua's `%s` does not find: without one, all types read it alike
+---@field wide boolean whether the source may have a blank that Lua's `%s` does not find: without one, all types read it alike
 ---@field blanks boolean whether it has, and its type has all the white space of lua/mermaid_text/blanks.lua
 ---@field allowed boolean whether a quote opens a text in what is being read: a statement, or in a cynefin diagram a line
 ---@field open? string the quote that opened the text being read, or in a treemap the `;` that ends it, or in a kanban
@@ -297,6 +297,11 @@ end
 ---@param pos integer
 ---@return integer
 local function skip_spaces(line, pos)
+  -- Most often none is there: told by one byte.
+  local byte = line:byte(pos)
+  if byte and byte > 32 and byte < 128 then
+    return pos
+  end
   while true do
     pos = line:match("^%s*()", pos)
     if line:sub(pos, pos + #Text.NBSP - 1) ~= Text.NBSP then
@@ -1783,10 +1788,11 @@ end
 ---text, since a tag may go on over lines.
 ---@param lines string[]
 ---@param word string
+---@param wide boolean see mermaid_text.source.Quotes
 ---@return string[]
-local function with_plain_breaks(lines, word)
+local function with_plain_breaks(lines, word, wide)
   -- The data of an event modeling diagram is shown as it is written.
-  if not M.is_keyword(word, BLANK_WORDS) or M.is_keyword(word, { "eventmodeling" }) then
+  if not has_blanks(word, wide) or M.is_keyword(word, { "eventmodeling" }) then
     return lines
   end
   local text = table.concat(lines, "\n")
@@ -1807,7 +1813,7 @@ function M.read(text, measure)
   local given = util.split(text, "\n")
   -- A copy, as what is before the first word changes in it.
   local raw = util.copy(given)
-  local wide = Blanks.mask(text) ~= text
+  local wide = Blanks.may_have_wide(text)
   local function same(lnum)
     return lnum
   end
@@ -1831,7 +1837,7 @@ function M.read(text, measure)
     if not reading then
       return nil, err
     end
-    local lines = with_plain_breaks(reading.lines, head.word)
+    local lines = with_plain_breaks(reading.lines, head.word, wide)
     return { lines = lines, raw = given, title = head.title, word = head.word, lnum = head.lnum }
   end
   local ends, last = {}, 0
@@ -1849,7 +1855,7 @@ function M.read(text, measure)
     return nil, errors.syntax("the diagram is empty")
   end
   local lines, numbers = place_lines(reading.lines, spans, reading.inside, blanks)
-  lines = with_plain_breaks(lines, reading.word)
+  lines = with_plain_breaks(lines, reading.word, wide)
   return { lines = lines, raw = given, title = head.title, word = reading.word, lnum = numbers[reading.lnum] }
 end
 

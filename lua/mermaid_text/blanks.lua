@@ -33,6 +33,7 @@ local WIDE = {
 local TWO_BYTES = "\194[\128-\191]"
 local THREE_BYTES = "[\225-\227\239][\128-\191][\128-\191]"
 local LEAD_BYTES = "[\194\225-\227\239]"
+local LEADS = { "\194", "\225", "\226", "\227", "\239" }
 
 ---Each of these blanks in UTF-8, with a plain space, and with as many as it has bytes.
 ---@type table<string, string>, table<string, string>
@@ -53,6 +54,19 @@ local function replaced(text, spaces)
     return text
   end
   return (text:gsub(TWO_BYTES, spaces):gsub(THREE_BYTES, spaces))
+end
+
+---Whether `text`, a whole source, may have a blank that `%s` does not find: a byte that starts one is in it. Looked for
+---one after the other, as Lua finds a plain byte in a long text much faster than one of a set.
+---@param text string
+---@return boolean
+function M.may_have_wide(text)
+  for _, lead in ipairs(LEADS) do
+    if text:find(lead, 1, true) then
+      return true
+    end
+  end
+  return false
 end
 
 ---`text` with plain spaces for the blanks that `%s` does not find, as many as each has bytes: a position in it is the
@@ -92,6 +106,10 @@ end
 ---@param before? boolean whether `pos` is the last byte of the blank, not the first
 ---@return integer|nil
 local function wide_at(text, pos, before)
+  local byte = text:byte(pos)
+  if not byte or byte < 128 then
+    return nil
+  end
   for size = 2, 3 do
     local first = before and pos - size + 1 or pos
     if first > 0 and SPACE[text:sub(first, first + size - 1)] then
@@ -116,14 +134,17 @@ end
 ---@return integer pos
 ---@return integer count the blanks before it, in characters
 function M.skip(text, pos, in_line)
+  -- Most often none is there: told by one byte, as this is asked for every part of a line.
+  local byte = text:byte(pos)
+  if not byte or (byte > 32 and byte < 128) then
+    return pos, 0
+  end
   local count = 0
   local ascii = in_line and "^[ \t\r\v\f]*()" or "^%s*()"
   while true do
     -- LuaJIT would start before a position after the end.
     local after = pos <= #text and text:match(ascii, pos) or pos
-    -- Most often none is there: told without a call, as this is asked for every part of a line.
-    local byte = text:byte(after)
-    local size = byte and byte >= 128 and wide_at(text, after) or nil
+    local size = wide_at(text, after)
     count = count + after - pos + (size and 1 or 0)
     if not size then
       return after, count
