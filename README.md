@@ -16,9 +16,9 @@ The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that
 
 Flowcharts, sequence, ZenUML, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
 architecture, block, treeView, Ishikawa (fishbone), packet and cynefin diagrams, mindmaps, kanban boards, git graphs,
-timelines, user journeys, JSON and YAML documents, event models, railroad diagrams of grammars, pie charts, quadrant
-charts and XY charts are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what
-is planned for each.
+timelines, user journeys, JSON and YAML documents, event models, railroad diagrams of grammars, pie charts, gantt
+charts, quadrant charts and XY charts are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of
+Mermaid and what is planned for each.
 
 ## Install
 
@@ -135,6 +135,7 @@ are:
 - `eventmodeling`: the frames that do not fit beside each other go on in another band below. The texts in a frame wrap at
   30 cells, or less when the width is smaller.
 - `pie`: the longest bar takes the room that the texts leave. A label is cut to a third of the width.
+- `gantt`: the names of the tasks get up to two fifths of the width and wrap there. The axis takes the rest.
 - `quadrant`: the frame takes the width that the labels of the y-axis leave, which get up to a quarter of it, and is half
   as high as it is wide. A name of a point that does not fit beside it is in a list below.
 - `xychart`: the categories share the width, each as wide as the others, so a few cells may be left. The label of one is cut
@@ -145,8 +146,8 @@ Every other type is as wide as its diagram needs and ignores the option.
 A scaled type cannot be drawn in any width: a kanban board needs 11 cells for each column, less one, a packet diagram 33,
 a cynefin diagram 36, a timeline 15, and a user journey 23, or a few more when a score has a fraction. The last two need
 less when their texts are short. An event model needs up to 28, by the names of its lanes, a pie chart up to 19, or
-more with `showData`, by its longest value, and a quadrant chart 15, or up to 21 with labels of the y-axis. An XY chart
-needs 3 cells for each category, or 2 for each value without categories, or one for each of its bars and one more, and
+more with `showData`, by its longest value, a gantt chart up to 19, and a quadrant chart 15, or up to 21 with labels of
+the y-axis. An XY chart needs 3 cells for each category, or 2 for each value without categories, or one for each of its bars and one more, and
 those of the numbers on its left. A horizontal one needs 8 beside its labels, or more by the numbers below it. Below that
 the error is of the kind `"too_large"`, and its message has the width that is needed.
 
@@ -306,6 +307,10 @@ nil	too_large: too large to draw (more than 100 edges)
 | `pie` | `slices` | 500 | slices; one whose label is there again does not count |
 | `pie` | `rows` | 1000 | rows of the drawing |
 | `pie` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
+| `gantt` | `tasks` | 500 | tasks, milestones included |
+| `gantt` | `days` | 100000 | days of all tasks that are compared with `excludes`; none without it |
+| `gantt` | `rows` | 1000 | rows of the drawing |
+| `gantt` | `columns` | 700 | columns of the drawing: as many as `opts.width` |
 | `quadrant` | `points` | 500 | points |
 | `quadrant` | `rows` | 1000 | rows of the drawing, with the list below the chart |
 | `quadrant` | `columns` | 700 | columns of the drawing: as many as `opts.width` |

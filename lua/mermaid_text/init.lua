@@ -67,6 +67,7 @@ M.TYPES = {
   (require("mermaid_text.types.railroad")),
   (require("mermaid_text.types.zenuml")),
   (require("mermaid_text.types.pie")),
+  (require("mermaid_text.types.gantt")),
   (require("mermaid_text.types.quadrant")),
   (require("mermaid_text.types.xychart")),
 }
