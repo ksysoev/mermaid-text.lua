@@ -25,12 +25,18 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
 end
 
 local Graph = require("mermaid_text.graph")
-local Source = require("mermaid_text.source")
+local Scan = require("mermaid_text.flow_scanner")
 local errors = require("mermaid_text.errors")
 local Text = require("mermaid_text.text")
 local util = require("mermaid_text.util")
 
 local clip, label_lines = Text.clip, Text.label_lines
+local fail, unsupported, no_text, cannot_parse = Scan.fail, Scan.unsupported, Scan.no_text, Scan.cannot_parse
+local skip_spaces, read_text, read_shape, skip_class =
+  Scan.skip_spaces, Scan.read_text, Scan.read_shape, Scan.skip_class
+local is_keyword, statement_end, read_header = Scan.is_keyword, Scan.statement_end, Scan.read_header
+local read_chain, read_statements = Scan.read_chain, Scan.read_statements
+local IGNORED, NODE_TEXT, BAR_TEXT = Scan.IGNORED, Scan.NODE_TEXT, Scan.BAR_TEXT
 
 local M = {}
 
@@ -46,14 +52,6 @@ M.KEYWORDS = { "flowchart", "graph" }
 ---@type mermaid_text.flowchart.Dialect
 local FLOWCHART = { keywords = M.KEYWORDS }
 
----The directions of the header, and what the graph calls them (`TD` is another name of `TB`).
----@type table<string, mermaid_text.Direction>
-local DIRECTIONS = { TD = "TB", TB = "TB", BT = "BT", LR = "LR", RL = "RL" }
-
----Mermaid's other names of the directions, which this package does not read.
----@type table<string, boolean>
-local OTHER_DIRECTIONS = { [">"] = true, ["<"] = true, ["^"] = true, v = true, BR = true }
-
 ---Statements that are not nodes and links and that this package does not read, and what to call them in
 ---an error.
 ---@type table<string, string>
@@ -61,14 +59,9 @@ local STATEMENTS = {
   direction = "direction statements are",
 }
 
----Statements that only style the diagram or make it clickable: skipped to the `;` or the end of
----the line that ends them, as they may hold `:`, `,` and quoted text of their own.
----@type table<string, boolean>
-local IGNORED = { style = true, classDef = true, class = true, linkStyle = true, click = true }
-
 ---The shapes of a node, by the brackets around its text. The longer opener of two that start
 ---alike comes first.
----@type { [1]: string, [2]: string, [3]: mermaid_text.Shape }[]
+---@type mermaid_text.flowchart.Brackets[]
 local SHAPES = {
   { "([", "])", "stadium" },
   { "[[", "]]", "subroutine" },
@@ -95,18 +88,6 @@ local TAILS = { ["<"] = "arrow", o = "circle", x = "cross" }
 -- The bytes of a node id: letters, digits, `_`, and the bytes of any non-ASCII character.
 local ID = "^([%w_\128-\255]+)()"
 
--- The characters unquoted text in a node's brackets may not have: Mermaid reads them as brackets.
-local NODE_TEXT = '^[^%[%]%(%){}"]*()'
--- The characters unquoted text between the bars of a link may not have.
-local BAR_TEXT = '^[^|"]*()'
-
----The line being read, and how far it is read.
----@class mermaid_text.flowchart.Scanner
----@field text string the line, trimmed
----@field pos integer byte index of the next character to read
----@field lnum integer the line's number in the diagram, from 1
----@field measure mermaid_text.Measure what cuts the text an error quotes
-
 ---A subgraph whose `end` is not read yet.
 ---@class mermaid_text.flowchart.Open
 ---@field subgraph mermaid_text.Subgraph
@@ -115,47 +96,10 @@ local BAR_TEXT = '^[^|"]*()'
 ---@field seen table<string, boolean>
 
 ---What the parser keeps while it reads, besides the graph.
----@class mermaid_text.flowchart.State
----@field graph mermaid_text.Graph
+---@class mermaid_text.flowchart.State: mermaid_text.flowchart.Chains
 ---@field open mermaid_text.flowchart.Open[] the subgraphs being read, the innermost last
 ---@field closed mermaid_text.flowchart.Open[] the subgraphs read, in the order of their `end`
 ---@field outlined table<string, integer> the ids given a text or a shape, with the line of the first time
----@field links table<string, integer> the line of each link between a subgraph and another end, by "from\0to"
----@field max_edges? integer the most edges the graph may have; nil for no limit
-
----A link as it is read, before it joins its nodes.
----@class mermaid_text.flowchart.Link: mermaid_text.EdgeOptions
----@field line mermaid_text.Line
----@field length integer
-
----A syntax error on the scanner's line.
----@param scanner mermaid_text.flowchart.Scanner
----@param message string
----@return nil
----@return mermaid_text.Error
-local function fail(scanner, message)
-  return nil, errors.at_line(errors.syntax(message), scanner.lnum)
-end
-
----@param scanner mermaid_text.flowchart.Scanner
----@param what string the construct, with its verb: "invisible links are"
----@return nil
----@return mermaid_text.Error
-local function unsupported(scanner, what)
-  return nil, errors.not_supported(what, scanner.lnum)
-end
-
----The error for `raw`, the text of a node or a title, that has no line to draw. Mermaid draws a blank
----one (`A[ ]`), but does not parse one without any character (`A[]`).
----@param scanner mermaid_text.flowchart.Scanner
----@param raw string
----@param message string
----@return nil
----@return mermaid_text.Error
-local function no_text(scanner, raw, message)
-  local err = raw == "" and errors.syntax(message) or errors.unsupported(message)
-  return nil, errors.at_line(err, scanner.lnum)
-end
 
 ---The error for an id that names a node and a subgraph, which Mermaid draws.
 ---@param scanner mermaid_text.flowchart.Scanner
@@ -165,87 +109,6 @@ end
 local function names_both(scanner, id)
   local err = errors.unsupported(('"%s" names a node and a subgraph'):format(clip(id, scanner.measure)))
   return nil, errors.at_line(err, scanner.lnum)
-end
-
----The error for text that is no flowchart syntax this package knows, from the scanner's position on.
----@param scanner mermaid_text.flowchart.Scanner
----@param known? boolean the text is a construct Mermaid draws: `unsupported`, not `syntax`
----@return nil
----@return mermaid_text.Error
-local function cannot_parse(scanner, known)
-  return nil, errors.cannot_parse(scanner.text:sub(scanner.pos), scanner.measure, scanner.lnum, known)
-end
-
----@param scanner mermaid_text.flowchart.Scanner
-local function skip_spaces(scanner)
-  scanner.pos = scanner.text:match("^%s*()", scanner.pos)
-end
-
----Read text and the `closer` after it, from the scanner's position: `"quoted"`, which may hold
----any character but `"`, or unquoted text of the characters `chars` allows.
----@param scanner mermaid_text.flowchart.Scanner
----@param closer string
----@param chars string a pattern that matches the allowed characters from its start and gives the position after them
----@return string|nil raw the text, without the quotes; nil when there is no such text or on an error
----@return mermaid_text.Error|nil err
-local function read_text(scanner, closer, chars)
-  local text, pos = scanner.text, scanner.pos
-  if text:sub(pos, pos + 1) == '"`' then
-    return unsupported(scanner, "markdown strings are")
-  end
-  local raw, stop
-  if text:sub(pos, pos) == '"' then
-    local quote = text:find('"', pos + 1, true)
-    if quote then
-      raw, stop = text:sub(pos + 1, quote - 1), quote + 1
-    end
-  else
-    stop = text:match(chars, pos)
-    raw = text:sub(pos, stop - 1)
-  end
-  if not raw or text:sub(stop, stop + #closer - 1) ~= closer then
-    return nil
-  end
-  scanner.pos = stop + #closer
-  return raw
-end
-
----The shape and text of a node, as they are read.
----@class mermaid_text.flowchart.Outline
----@field shape mermaid_text.Shape
----@field label string[]
-
----Read the shape and text of a node at the scanner's position, if it has them.
----@param scanner mermaid_text.flowchart.Scanner
----@return mermaid_text.flowchart.Outline|false|nil outline false when the node has no brackets, nil on an error
----@return mermaid_text.Error|nil err
-local function read_shape(scanner)
-  local text, pos = scanner.text, scanner.pos
-  for _, opener in ipairs(OTHER_SHAPES) do
-    if text:sub(pos, pos + #opener - 1) == opener then
-      return unsupported(scanner, "node shapes are")
-    end
-  end
-  for _, shape in ipairs(SHAPES) do
-    local opener, closer, name = shape[1], shape[2], shape[3]
-    if text:sub(pos, pos + #opener - 1) == opener then
-      scanner.pos = pos + #opener
-      local raw, err = read_text(scanner, closer, NODE_TEXT)
-      if err then
-        return nil, err
-      end
-      if not raw then
-        scanner.pos = pos
-        return cannot_parse(scanner)
-      end
-      local label = label_lines(raw)
-      if not label then
-        return no_text(scanner, raw, "a node has an empty label")
-      end
-      return { shape = name, label = label }
-    end
-  end
-  return false
 end
 
 ---Read a node at the scanner's position and add it to the graph, and to what the innermost open
@@ -266,19 +129,11 @@ local function read_node(scanner, state)
     return cannot_parse(scanner)
   end
   scanner.pos = stop
-  local outline, err = read_shape(scanner)
+  local outline, err = read_shape(scanner, SHAPES, OTHER_SHAPES)
   if outline == nil then
     return nil, err
   end
-  local class_end = text:match("^:::[%w_]+()", scanner.pos)
-  if class_end then
-    -- A class name may have dashes between its words, but not the dashes of a link right after
-    -- it: `A:::foo-->B`, `A:::my-class-.->B`.
-    while text:match("^%-[%w_]", class_end) do
-      class_end = text:match("^%-[%w_]+()", class_end)
-    end
-    scanner.pos = class_end
-  end
+  skip_class(scanner)
   if outline then
     if graph:subgraph(id) then
       return names_both(scanner, id)
@@ -294,36 +149,6 @@ local function read_node(scanner, state)
     open.mentioned[#open.mentioned + 1] = id
   end
   return id
-end
-
----Read nodes joined by `&` (`A & B`), or a single node.
----@param scanner mermaid_text.flowchart.Scanner
----@param state mermaid_text.flowchart.State
----@return string[]|nil ids
----@return mermaid_text.Error|nil err
-local function read_group(scanner, state)
-  local ids = {}
-  local seen = {}
-  while true do
-    local id, err = read_node(scanner, state)
-    if not id then
-      return nil, err
-    end
-    -- A node named twice in a group is linked once: the edges of a link are then as many as
-    -- its pairs of ends, which bounds the work of a long group.
-    if not seen[id] then
-      seen[id] = true
-      ids[#ids + 1] = id
-    end
-    local after = scanner.text:match("^%s*&%s*()", scanner.pos)
-    if not after then
-      return ids
-    end
-    scanner.pos = after
-    if scanner.pos > #scanner.text then
-      return fail(scanner, "`&` has no node after it")
-    end
-  end
 end
 
 ---Read the line of a link from `pos`: `-->` and `---` (normal), `-.->` and `-.-` (dotted), `==>`
@@ -511,38 +336,6 @@ local function is_link(text, after)
   return text:match("^%s*[%-=~<&]", after) ~= nil or text:match("^%s*[ox][%-=]", after) ~= nil
 end
 
----Whether the word of `text` that ends before `after` is the keyword of a statement, not the
----id of a node: the statement ends there, or a space and something other than a link follow.
----@param text string
----@param after integer
----@return boolean
-local function is_keyword(text, after)
-  local following = text:match("^%s*(.?)", after)
-  if following == "" or following == ";" then
-    return true
-  end
-  return text:match("^%s", after) ~= nil and not following:match("[%-=~<&]")
-end
-
----The position of the `;` that ends the statement in which `pos` is, or after the end of `text`:
----a `;` in a quoted string is part of the statement.
----@param text string
----@param pos integer
----@return integer
-local function statement_end(text, pos)
-  while true do
-    local found = text:find('[;"]', pos)
-    if not found or text:sub(found, found) == ";" then
-      return found or #text + 1
-    end
-    local close = text:find('"', found + 1, true)
-    if not close then
-      return #text + 1
-    end
-    pos = close + 1
-  end
-end
-
 ---Read the rest of a `subgraph` statement, from the scanner's position after the keyword: an id
 ---(`one`), an id and a title in brackets (`one [Title]`, `one["Title"]`), a quoted title
 ---(`"Title"`), or a title of words (`Title with spaces`), which is then the id too.
@@ -674,82 +467,7 @@ local function read_statement(scanner, state)
     scanner.pos = after
     return true
   end
-  local froms, err = read_group(scanner, state)
-  while froms do
-    local link
-    link, err = read_link(scanner)
-    if not link then
-      -- The end of the statement, or an error.
-      return link == false or nil, err
-    end
-    local tos
-    tos, err = read_group(scanner, state)
-    if not tos then
-      return nil, err
-    end
-    for _, from in ipairs(froms) do
-      for _, to in ipairs(tos) do
-        graph:add_edge(from, to, link)
-        local key = from .. "\0" .. to
-        state.links[key] = state.links[key] or scanner.lnum
-        -- Stop at once: groups joined by `&` multiply into edges, `A & … --> B & …` of a
-        -- thousand nodes on each side into a million.
-        if state.max_edges and #graph.edges > state.max_edges then
-          return nil, errors.too_large(("too large to draw (more than %d edges)"):format(state.max_edges))
-        end
-      end
-    end
-    froms = tos
-  end
-  return nil, err
-end
-
----Read the statements from the scanner's position to the end of its line.
----@param scanner mermaid_text.flowchart.Scanner
----@param state mermaid_text.flowchart.State
----@return boolean|nil ok
----@return mermaid_text.Error|nil err
-local function read_statements(scanner, state)
-  while true do
-    scanner.pos = scanner.text:match("^[%s;]*()", scanner.pos)
-    if scanner.pos > #scanner.text then
-      return true
-    end
-    local ok, err = read_statement(scanner, state)
-    if not ok then
-      return nil, err
-    end
-  end
-end
-
----Read the header: the diagram's keyword and its direction.
----@param scanner mermaid_text.flowchart.Scanner
----@param keywords string[]
----@return mermaid_text.Direction|nil
----@return mermaid_text.Error|nil err
-local function read_header(scanner, keywords)
-  local word, stop = scanner.text:match("^([^%s;]+)()")
-  if not Source.is_keyword(word, keywords) then
-    return nil, errors.unknown_type(word, scanner.measure)
-  end
-  scanner.pos = stop
-  skip_spaces(scanner)
-  local direction, after = scanner.text:match("^([^%s;]+)()", scanner.pos)
-  if not direction then
-    -- Mermaid draws a diagram without a direction top-down.
-    return "TB"
-  end
-  if not DIRECTIONS[direction] then
-    local message = ('unknown direction "%s"'):format(clip(direction, scanner.measure))
-    local err = OTHER_DIRECTIONS[direction] and errors.unsupported(message) or errors.syntax(message)
-    return nil, errors.at_line(err, scanner.lnum)
-  end
-  scanner.pos = after
-  skip_spaces(scanner)
-  if scanner.pos <= #scanner.text and scanner.text:sub(scanner.pos, scanner.pos) ~= ";" then
-    return cannot_parse(scanner)
-  end
-  return DIRECTIONS[direction]
+  return read_chain(scanner, state, read_node, read_link)
 end
 
 ---Whether a node is in `subgraph`, at any depth.
@@ -882,7 +600,7 @@ function M.parse(lines, measure, max_edges, dialect)
         }
         state.graph.lanes = dialect.lanes
       end
-      local ok, err = read_statements(scanner, state)
+      local ok, err = read_statements(scanner, state, read_statement)
       if not ok then
         return nil, err
       end

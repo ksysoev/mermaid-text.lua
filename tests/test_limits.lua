@@ -25,6 +25,7 @@ local DEFAULTS = {
   requirement = { nodes = 100, edges = 100, node_rows = 100 },
   swimlane = { nodes = 100, edges = 100, subgraphs = 50 },
   er = { nodes = 100, edges = 100, node_rows = 100 },
+  agentflow = { nodes = 100, edges = 100, subgraphs = 50 },
 }
 
 T["the defaults"] = MiniTest.new_set()
@@ -124,6 +125,16 @@ local CASES = {
   { "er", "nodes", ER_PAIR, 3, "links 3 ranks longer than the shortest" },
   { "er", "edges", ER_PAIR, 3, "more than 2 edges" },
   { "er", "node_rows", 'erDiagram\na {\nint x\nint y "1<br>2"\n}', 3, "3 rows in a node" },
+  -- The nodes in a collapsed container do not count, its links and the containers in it do.
+  { "agentflow", "nodes", "agentflow\nflow f@{ view: collapsed }\na\nb\nend\nc", 2, "2 nodes, 0 edges" },
+  { "agentflow", "edges", "agentflow\nflow f@{ view: collapsed }\na --> b --> c\nend", 2, "more than 1 edges" },
+  {
+    "agentflow",
+    "subgraphs",
+    "agentflow\nflow f@{ view: collapsed }\nflow g\na\nend\nend",
+    2,
+    "more than 1 containers",
+  },
 }
 
 for _, case in ipairs(CASES) do
