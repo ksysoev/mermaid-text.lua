@@ -29,6 +29,31 @@ end
 
 T["read()"] = MiniTest.new_set()
 
+T["read()"]["knows the quotes of an architecture diagram, and no apostrophe is one"] = function()
+  -- { line, what is left of it }
+  for _, case in ipairs({
+    { "service a '50 %% off' %% b", "service a '50 %% off'" },
+    { "service a['x] %% y'] %% b", "service a['x] %% y']" },
+    { "service a['it\\'s] %% y'] %% b", "service a['it\\'s] %% y']" },
+    { "service a[Bob's %% x] %% b's", "service a[Bob's %% x]" },
+    { "title Bob's %% it's", "title Bob's" },
+    { "service a '50 %% off", "service a '50" },
+    { "service a:::big '50 %% off' %% b", "service a:::big '50 %% off'" },
+    { "service a::: one,two  '50 %% off' %% b's", "service a::: one,two  '50 %% off'" },
+    { "service\194\160a '50 %% off' %% b", "service\194\160a '50 %% off'" },
+    { "\194\160service a\194\160:::x\194\160'50 %% off'", "\194\160service a\194\160:::x\194\160'50 %% off'" },
+    { "a:R -- L:b %% x -- y", "a:R -- L:b" },
+    { "a:R -- L:b %% x -- y; accDescr { z", "a:R -- L:b" },
+    { "a:R -[50 %% off]- L:b %% x -- y", "a:R -[50 %% off]- L:b" },
+  }) do
+    for _, keyword in ipairs({ "architecture", "architecture-beta" }) do
+      eq({ case[1], assert(read(keyword .. "\n" .. case[1])).lines[2] }, case)
+    end
+  end
+  -- In any other diagram an apostrophe quotes nothing.
+  eq(assert(read("graph TD\nA '50 %% off'")).lines[2], "A '50")
+end
+
 T["read()"]["gives the first word and its line"] = function()
   local lines = { "", "  graph TD", "A" }
   eq(read("\n  graph TD\nA"), { lines = lines, raw = lines, word = "graph", lnum = 2 })
