@@ -11,7 +11,9 @@
 ---
 --- `%%` may be text too. It starts a comment only at the start of a statement or after white space, and
 --- not in quotes, brackets, bars or the text of a link (`A -- 50 %% off --> B`) that are closed after it:
---- `100%%` and `A[50 %% off]` stay whole.
+--- `100%%` and `A[50 %% off]` stay whole. In a state diagram, whose `{` and `--` are statements and open no text,
+--- it starts one anywhere but in quotes and in the text after a `:`; in a note of several lines, whose lines are
+--- all text, only at the start of a line.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -48,12 +50,18 @@ local CLOSERS = {
   ["=="] = "==",
 }
 
----The first words of the diagrams in which a `{` opens a block of statements.
----@type table<string, boolean>
-local BLOCK_WORDS = { ["stateDiagram"] = true, ["stateDiagram-v2"] = true }
+---Where a line is: before the first word of the diagram or on its line, among the statements of a diagram, among those
+---of a state diagram, or in a note of several lines of one.
+---@alias mermaid_text.source.Place "header"|"body"|"states"|"note"
+
+---The first words of state diagrams.
+---@type string[]
+local STATE_WORDS = { "stateDiagram", "stateDiagram-v2" }
 
 -- The characters `find_skipped()` stops at.
 local STOPS = '["%%;#|%[%({%-=]'
+-- Those before the text of a statement in a state diagram.
+local STATE_STOPS = '["%%;#:]'
 
 ---YAML's ways to write no value: no title.
 ---@type table<string, boolean>
@@ -161,25 +169,52 @@ local function accessibility(line, pos)
   end
 end
 
----Whether the `{` at `pos` of a line of a state diagram opens a composite state, whose statements may have a
----comment before them, and not a text.
+---The first comment or directive in `line` of a note.
 ---@param line string
----@param pos integer
+---@return mermaid_text.source.Skipped|nil what
+---@return integer|nil first
+---@return integer|nil after for a directive: the position after its opening part
+local function find_skipped_in_note(line)
+  local start = skip_spaces(line, 1)
+  if line:find("^%%%%[^{]", start) or line:sub(start) == "%%" then
+    return "line", start
+  end
+  local pos, last = line:find("%%{", start, true)
+  if pos and last then
+    return "directive", pos, last + 1
+  end
+end
+
+---Whether a line of a state diagram, without its comment, starts a note that goes on over the lines below: one
+---without a text after a `:` on the line.
+---@param line string
 ---@return boolean
-local function opens_block(line, pos)
-  local before = line:sub(1, pos - 1):gsub(Text.NBSP, " ")
-  return before:find("^%s*$") ~= nil or before:lower():find("^%s*state%s") ~= nil
+local function opens_note(line)
+  local text = line:gsub(Text.NBSP, " "):lower()
+  local from = 1
+  while from do
+    local after = text:match('^%s*note%s+left%s+of%s+[^%s:%-{};"]+()', from)
+      or text:match('^%s*note%s+right%s+of%s+[^%s:%-{};"]+()', from)
+    if after then
+      return not text:find("^%s*:%s*%S", after)
+    end
+    from = text:match("[;{}]()", from)
+  end
+  return false
 end
 
 ---The first thing in `line` that draws nothing in any type.
 ---@param line string
----@param word string|nil the diagram's first word when it is read: a text for screen readers comes after it
+---@param place mermaid_text.source.Place a text for screen readers comes after the first word
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first where it starts
 ---@return integer|nil after for a directive and a block: the position after its opening part
-local function find_skipped(line, word)
+local function find_skipped(line, place)
+  if place == "note" then
+    return find_skipped_in_note(line)
+  end
   local start = skip_spaces(line, 1)
-  if word then
+  if place ~= "header" then
     local what, after = accessibility(line, start)
     if what then
       return what, start, after
@@ -192,14 +227,16 @@ local function find_skipped(line, word)
   -- Whether a `#` that starts no entity code and no color was seen: in sequence diagrams it starts a comment,
   -- in which no statement does.
   local hashed = false
-  local pos = line:find(STOPS, start)
+  -- Whether this is before the text of a statement in a state diagram, where any `%%` starts a comment.
+  local bare = place == "states"
+  local pos = line:find(bare and STATE_STOPS or STOPS, start)
   while pos do
     local char = line:sub(pos, pos)
     local next_pos = pos + 1
     if char == "%" then
       if line:sub(pos + 1, pos + 1) == "%" then
         local spaced = line:find("^[%s;]", pos - 1) or line:sub(pos - #Text.NBSP, pos - 1) == Text.NBSP
-        if pos == start or spaced then
+        if pos == start or spaced or bare then
           if line:sub(pos + 2, pos + 2) == "{" then
             return "directive", pos, pos + 3
           end
@@ -209,7 +246,12 @@ local function find_skipped(line, word)
       end
     elseif char == "#" then
       hashed = hashed or not (line:find("^#%w+;", pos) or line:find("^[:,]#%x", pos - 1))
+    elseif char == ":" then
+      -- `:::` gives a class, a `:` a text.
+      local class = line:sub(pos, pos + 2) == ":::"
+      bare, next_pos = class, class and pos + 3 or next_pos
     elseif char == ";" then
+      bare = place == "states" and (bare or not ends_entity(line, pos))
       local statement = skip_spaces(line, pos + 1)
       local what, after = accessibility(line, statement)
       if what and not hashed and not ends_entity(line, pos) then
@@ -225,16 +267,13 @@ local function find_skipped(line, word)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
-      if char == "{" and BLOCK_WORDS[word] and line:find("^{%s+%%%%", pos) and opens_block(line, pos) then
-        opener = nil
-      end
       if opener and not unclosed[opener] then
         local after = after_closed(line, pos, opener)
         unclosed[opener] = not after
         next_pos = after or next_pos
       end
     end
-    pos = line:find(STOPS, next_pos)
+    pos = line:find(bare and STATE_STOPS or STOPS, next_pos)
   end
 end
 
@@ -322,14 +361,14 @@ end
 ---@param raw string[]
 ---@param lines string[] gets a line for each line read
 ---@param lnum integer
----@param word string|nil the diagram's first word when it is read
+---@param place mermaid_text.source.Place
 ---@return integer|nil last the last line read
 ---@return mermaid_text.Error|nil err
-local function read_line(raw, lines, lnum, word)
+local function read_line(raw, lines, lnum, place)
   -- What is kept of the line, and what of it is still to be read.
   local kept, rest = "", raw[lnum]
   while true do
-    local what, first, after = find_skipped(rest, word)
+    local what, first, after = find_skipped(rest, place)
     if not what then
       lines[lnum] = kept .. (rest == raw[lnum] and rest or trim_end(rest))
       return lnum
@@ -382,6 +421,8 @@ function M.read(text, measure)
   ---@type string|nil, string|nil
   local word, title
   local word_lnum, front_matter = 0, false
+  ---@type mermaid_text.source.Place
+  local place = "header"
   local lnum = 1
   while lnum <= #raw do
     ---@type integer|nil
@@ -397,9 +438,15 @@ function M.read(text, measure)
       end
     else
       local err
-      last, err = read_line(raw, lines, lnum, word)
+      if place == "note" and Text.trim(raw[lnum]):lower():find("^end%s+note%f[^%w_]") then
+        place = "states"
+      end
+      last, err = read_line(raw, lines, lnum, place)
       if not last then
         return nil, err
+      end
+      if place == "states" and opens_note(lines[last]) then
+        place = "note"
       end
     end
     for index = lnum, last do
@@ -410,6 +457,9 @@ function M.read(text, measure)
           return nil, errors.cannot_parse(kept, measure, index)
         end
       end
+    end
+    if word and place == "header" then
+      place = M.is_keyword(word, STATE_WORDS) and "states" or "body"
     end
     lnum = last + 1
   end

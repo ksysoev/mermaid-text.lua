@@ -197,6 +197,48 @@ T["parse()"]["reads comments after the brace of a composite state"] = function()
   eq(nodes_of(graph), { "A/x round x", "B/y round y" })
 end
 
+T["parse()"]["reads comments right after a name, a brace and a rule"] = function()
+  local graph = graph_of(
+    "state A {%% uses {id}",
+    "x --> y%% comment",
+    "-- %% x -- y",
+    "z %% has }",
+    "}%% the end",
+    "state B { b %% has }",
+    "} state C { %% c }",
+    "c : 100%% sure {%% x}",
+    "}"
+  )
+  eq(
+    nodes_of(graph),
+    { "A:1/x round x", "A:1/y round y", "A:2/z round z", "B/b round b", "C/c round 100%% sure {%% x}" }
+  )
+end
+
+T["parse()"]["reads the same comments after `stateDiagram-v2-beta`"] = function()
+  local source = assert(read("stateDiagram-v2-beta\nstate A { x %% has }\ny\n}", neovim))
+  eq(nodes_of(assert(state.parse(source.lines, neovim))), { "A/x round x", "A/y round y" })
+end
+
+T["parse()"]["keeps all lines of a note but comments"] = function()
+  local graph = graph_of(
+    "state S { note right of A",
+    "accTitle: hi",
+    "accDescr {",
+    "50 %% off",
+    "end note",
+    "accTitle: hidden",
+    "note left of A : one",
+    "accDescr: hidden",
+    "}"
+  )
+  eq(graph:node("A").notes, {
+    { side = "right", text = { "accTitle: hi", "accDescr {", "50 %% off" } },
+    { side = "left", text = { "one" } },
+  })
+  eq(#graph.nodes, 1)
+end
+
 T["parse()"]["reads no-break spaces as spaces"] = function()
   local space = "\194\160"
   local graph = graph_of("A" .. space .. "--> B", "state" .. space .. "C" .. space .. "{", "A --> x", "}")
@@ -335,6 +377,11 @@ local SYNTAX = {
   { "a brace that closes nothing", { "A", "}" }, "line 3: `}` without a composite state" },
   { "a region outside of a composite state", { "A", "--", "B" }, "line 3: `--` is not in a composite state" },
   { "a note that is not closed", { "A", "note left of A", "text" }, "line 3: a note has no `end note`" },
+  {
+    "an end of a note of one line",
+    { "note right of A : first", "end note" },
+    "line 3: `end note` without a note of several lines",
+  },
   { "a note without a side", { "note A" }, 'line 2: cannot parse "A"' },
   { "an unknown direction", { "direction XY" }, 'line 2: cannot parse "direction XY"' },
 }
