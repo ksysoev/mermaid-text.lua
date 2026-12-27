@@ -178,6 +178,17 @@ T["the parser"]["reads the direction and a statement after the keyword"] = funct
   end
 end
 
+T["the parser"]["reads quoted texts and comments on the line of the keyword"] = function()
+  for _, header in ipairs({ "gitGraph", "gitGraph:", "gitGraph :", " gitGraph TB:", "gitGraph-beta BT :" }) do
+    eq(
+      outline(header .. ' commit id: "a \\" %% b\nc %% d" %% e\ncommit'),
+      { 'main N a " %% b|c %% d', 'main N #2 < a " %% b|c %% d' }
+    )
+    eq(outline(header .. " title Don't %% x\ncommit %% y\n"), { "main N #1" })
+  end
+  eq(outline("gitGraph %% x\ncommit"), { "main N #1" })
+end
+
 T["the parser"]["sorts the branches by their order, then as they are made"] = function()
   local diagram = parse("gitGraph\nbranch a order: 2\nbranch b\nbranch c order:1\nbranch d order: 0\nbranch e order: 1")
   eq(

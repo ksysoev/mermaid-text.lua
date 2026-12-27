@@ -447,6 +447,9 @@ local function find_skipped_in_commits(line, at_start, quotes)
     if what then
       return what, start, after
     end
+    -- The first statement may be on the line of the keyword, after the direction.
+    start = line:match("^gitGraph[%w%-]*%s*:?%s*()", start) or start
+    start = line:match("^[LTB][RBT]%s*:%s*()", start) or start
     quotes.allowed = COMMIT_WORDS[line:match("^[%w_%-]+", start) or ""] or false
   end
   local pos = 1
@@ -650,6 +653,9 @@ function M.read(text, measure)
       end
     else
       local err
+      if place == "header" and M.is_keyword(Text.trim(raw[lnum]):match("^[^%s;]*"), PLACE_WORDS.commits) then
+        place = "commits"
+      end
       if place == "note" and Text.trim(raw[lnum]):lower():find("^end%s+note%f[^%w_]") then
         place = "states"
       end
