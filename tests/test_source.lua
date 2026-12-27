@@ -55,7 +55,8 @@ T["read()"]["knows the quotes of an architecture diagram, and no apostrophe is o
 end
 
 T["read()"]["gives the first word and its line"] = function()
-  eq(read("\n  graph TD\nA"), { lines = { "", "  graph TD", "A" }, word = "graph", lnum = 2 })
+  local lines = { "", "  graph TD", "A" }
+  eq(read("\n  graph TD\nA"), { lines = lines, raw = lines, word = "graph", lnum = 2 })
   eq(assert(read("graph;A")).word, "graph")
   eq(assert(read("%%{init: {\n}}%% graph TD")).lnum, 2)
 end
@@ -64,6 +65,7 @@ T["read()"]["keeps the number of every line"] = function()
   local source = "%% a\n---\ntitle: T\n---\n%%{init: {\n}}%%\ngraph TD %% b\naccDescr {\na\n}\nA"
   eq(read(source), {
     lines = { "", "", "", "", "", "", "graph TD", "", "", "", "A" },
+    raw = vim.split(source, "\n"),
     title = "T",
     word = "graph",
     lnum = 7,

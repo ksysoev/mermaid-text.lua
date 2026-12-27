@@ -16,6 +16,8 @@ local ishikawa = require("mermaid_text.ishikawa")
 local ishikawa_layout = require("mermaid_text.ishikawa_layout")
 local kanban = require("mermaid_text.kanban")
 local kanban_layout = require("mermaid_text.kanban_layout")
+local gitgraph = require("mermaid_text.gitgraph")
+local gitgraph_layout = require("mermaid_text.gitgraph_layout")
 local layout = require("mermaid_text.layout")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
@@ -173,6 +175,14 @@ local KINDS = {
   { "a mindmap with two roots", "mindmap\na\nb", "syntax" },
   { "a mindmap without nodes", "mindmap", "syntax" },
   { "a mindmap of too many rows", "mindmap\na" .. ("\n b"):rep(999) .. "\n c<br>d", "too_large" },
+  { "a git graph that does not parse", "gitGraph\ncommit x", "syntax" },
+  { "a git graph with an unknown branch", "gitGraph\ncheckout b", "syntax" },
+  {
+    "a git graph with another main branch",
+    "%%{init: {'mainBranchName': 'b'}}%%\ngitGraph\ncheckout b",
+    "unsupported",
+  },
+  { "a git graph of too many commits", "gitGraph" .. ("\ncommit"):rep(501), "too_large" },
   { "an Ishikawa diagram that does not parse", "ishikawa\na\nishikawa b", "syntax" },
   { "an Ishikawa diagram without an effect", "ishikawa", "syntax" },
   { "an Ishikawa diagram of too many columns", "ishikawa\na" .. ("\n b"):rep(999), "too_large" },
@@ -227,6 +237,8 @@ local THROWS = {
   { "the block layout", block_layout, "draw", "block\na" },
   { "the mindmap parser", mindmap, "parse", "mindmap\na" },
   { "the mindmap layout", mindmap_layout, "draw", "mindmap\na" },
+  { "the git graph parser", gitgraph, "parse", "gitGraph\ncommit" },
+  { "the git graph layout", gitgraph_layout, "draw", "gitGraph\ncommit" },
   { "the Ishikawa parser", ishikawa, "parse", "ishikawa\na" },
   { "the Ishikawa layout", ishikawa_layout, "draw", "ishikawa\na" },
   { "the sequence layout", sequence_layout, "draw", "sequenceDiagram\nA->>B: x" },
@@ -311,6 +323,7 @@ for _, case in ipairs(UNTYPED) do
       architecture,
       block,
       mindmap,
+      gitgraph,
       ishikawa,
     }) do
       replace(parser, "parse", function()

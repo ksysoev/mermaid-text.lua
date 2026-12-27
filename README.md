@@ -15,7 +15,7 @@ flowchart LR
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
 Flowcharts, sequence, state, class, entity relationship (ER), requirement, swimlane, agentflow, C4, use case,
-architecture, block, treeView and Ishikawa (fishbone) diagrams, mindmaps and kanban boards are drawn today. The
+architecture, block, treeView and Ishikawa (fishbone) diagrams, mindmaps, kanban boards and git graphs are drawn today. The
 [support matrix](docs/support.md) lists all 34 diagram types of Mermaid and what is planned for each.
 
 ## Install
@@ -238,6 +238,9 @@ nil	too_large: too large to draw (more than 100 edges)
 | `kanban` | `tasks` | 200 | tasks |
 | `kanban` | `rows` | 1000 | rows of the drawing |
 | `kanban` | `columns` | 700 | columns of the drawing, not of the board |
+| `gitgraph` | `commits` | 500 | commits, with merges and cherry-picks |
+| `gitgraph` | `rows` | 1000 | rows of the drawing |
+| `gitgraph` | `columns` | 700 | columns of the drawing; in a graph from left to right each commit takes four or more |
 | `ishikawa` | `nodes` | 1000 | causes, and the effect |
 | `ishikawa` | `rows` | 1000 | rows of the drawing |
 | `ishikawa` | `columns` | 700 | columns of the drawing |

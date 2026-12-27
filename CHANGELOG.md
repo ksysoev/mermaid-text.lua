@@ -46,6 +46,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   `columns` in `opts.limits.kanban`.
 - `opts.width` sets the width in cells that the drawing of a scaled type fills, 80 by default. Kanban boards are the first
   such type; the others ignore it.
+- Draws git graphs (`gitGraph`): commits as points on a lane for each branch, from left to right, down or up, with their
+  ids and tags, merges, and cherry-picks as dotted lines. The limits are `commits`, `rows` and `columns` in
+  `opts.limits.gitgraph`. The [support matrix](docs/support.md#git-graphs) says what is not drawn.
 - Draws Ishikawa (fishbone) diagrams (`ishikawa`): a horizontal spine that ends in the effect, with the causes above and
   below it and their sub-causes listed along them. The limits are `nodes`, `rows` and `columns` in
   `opts.limits.ishikawa`. The [support matrix](docs/support.md#ishikawa) says what is ignored.
