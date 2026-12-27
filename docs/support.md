@@ -1218,7 +1218,7 @@ A block between two lines `---` below the keyword, which Mermaid skips, is an er
 
 A list of the regions in one frame: the sets, then the unions, each in the order of the source. The title of a set is its
 label, or its id when it has none. That of a union is the titles of its sets with `∩` between them, and its label after a `:`.
-A size (`:12`) follows in brackets, as it is written; without one, nothing is shown. The texts of a region are below its title,
+A size (`:12`) follows in brackets, without a `+` and zeros before it; without one, nothing is shown. The texts of a region are below its title,
 with commas between them. Titles and texts wrap to [`opts.width`](../README.md#width), a title on the rows below the line it
 starts on. The frame is as wide as they need.
 
@@ -1229,11 +1229,13 @@ several times, is one region, with the last label and the last size.
 
 A union of sets that are not declared above it is an error of the kind `syntax`, and so are a union of one set and a diagram
 without sets. Ids are ASCII letters, digits, `_` and `-`, or any text in double quotes, and in upper and lower case they are
-different ones. A bare id may not start with a digit or a `-`, nor be a keyword. As in Mermaid, a title ends at a `;` or a `#`,
+different ones. A bare id may not start with a digit or a `-`, nor be a keyword, alone or with a `-`
+after it (`text-editor`). As in Mermaid, a title ends at a `;` or a `#`,
 and `title` alone on its line takes the next line. The last `title` of the diagram is drawn above it, rather than the one of
 the front matter.
 
 Not drawn: the circles, how large they are and how they overlap, the overlaps that the source does not name, and the colors.
-`style` is ignored, and so is the `config`. Mermaid has no other styling in Venn diagrams. Here `classDef`, `class`,
+`style` is ignored, and so is the `config`. As another statement may follow a `style` on its line, a value with a keyword in it
+needs quotes, in Mermaid too (`font-family:"Open Text Sans"`). Mermaid has no other styling in Venn diagrams. Here `classDef`, `class`,
 `linkStyle`, `click`, `link` and `links` are ignored too, and so are a class (`:::name`) and an icon (`::icon(...)`) after an
 id, a label or a size.

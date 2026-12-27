@@ -56,6 +56,7 @@ local M = {}
 ---@field above? mermaid_text.venn.Id[] the sets that a text on an indented line is in
 ---@field title? string
 ---@field first integer where the statement being read starts
+---@field last integer where the one before it, or the keyword of the diagram, ends
 
 ---The words that start a statement in any case (`Set`), and that are no ids.
 ---@type table<string, boolean>
@@ -345,6 +346,20 @@ local function read_title(reader, pos)
   return pos
 end
 
+---Whether a statement starts at `pos`, among the values of a style: a keyword with something after it.
+---@param text string
+---@param pos integer
+---@return boolean
+local function starts_statement(text, pos)
+  local keyword = keyword_at(text, pos)
+  if not keyword then
+    return false
+  end
+  local after = pos + #keyword
+  local next_pos = skip(text, after, false)
+  return next_pos > after and text:find(keyword == "title" and "^[^\n]" or '^[%w_"]', next_pos) ~= nil
+end
+
 ---The position after the styling statement at `pos`: the end of its line, or of a `style` the next statement on it.
 ---@param text string
 ---@param pos integer
@@ -352,35 +367,39 @@ end
 ---@return integer
 local function after_styling(text, pos, style)
   while true do
-    local found = text:find('[%s"%%]', pos)
-    local char = found and text:sub(found, found)
-    if not found or char == "\n" then
+    -- The first bytes of no-break and wide spaces too.
+    local found = text:find('[%s"%%\194\227]', pos)
+    if not found or text:sub(found, found) == "\n" then
       return found or #text + 1
     end
-    pos = found + 1
-    if char == '"' then
-      pos = text:match('^[^"\n]*"()', pos) or pos
-    elseif char == "%" then
-      pos = skip(text, found, false)
-      pos = pos > found and pos or found + 1
-    elseif style and keyword_at(text, pos) and text:find('^%a+[ \t]+[%w_"]', pos) then
+    pos = skip(text, found, false)
+    if pos == found then
+      pos = text:match('^"[^"\n]*"()', found) or found + 1
+    elseif style and starts_statement(text, pos) then
       return pos
     end
   end
 end
 
----Whether `pos` is on a line with nothing but white space before it, and whether there is any.
----@param text string
----@param pos integer
----@return boolean starts
----@return boolean indented
-local function place_on_line(text, pos)
-  local before = pos - 1
-  -- The bytes of no-break and wide spaces too.
-  while before > 0 and text:find("^[ \t\r\v\f\128\160\194\227]", before) do
-    before = before - 1
+---Where the statement at `reader.first` is on its line. As in Mermaid, a directive before it is not there.
+---@param reader mermaid_text.venn.Reader
+---@return boolean starts whether no other statement is before it
+---@return boolean indented whether white space is
+local function place_on_line(reader)
+  local text, pos = reader.text, reader.last
+  local starts, indented = false, false
+  while pos < reader.first do
+    if text:sub(pos, pos) == "\n" then
+      starts, indented, pos = true, false, pos + 1
+    else
+      indented = indented or text:find("^[%s\194\227]", pos) ~= nil
+      -- Past a directive one step at a time, to see the white space after it.
+      local after = text:match("^%s()", pos) or skip_after(text, pos)
+      indented = indented or text:find("^%s", after - 1) ~= nil
+      pos = after > pos and after or reader.first
+    end
   end
-  return before == 0 or text:sub(before, before) == "\n", before < pos - 1
+  return starts, indented
 end
 
 ---Read the statement at `reader.first`.
@@ -390,7 +409,7 @@ end
 local function read_statement(reader)
   local text, pos = reader.text, reader.first
   local keyword = keyword_at(text, pos)
-  local starts, indented = place_on_line(text, pos)
+  local starts, indented = place_on_line(reader)
   local above = starts and indented and keyword == "text" and reader.above or nil
   if starts then
     -- Any other line ends the texts below a set.
@@ -433,7 +452,7 @@ local function read_header(reader)
   if not word or not Source.is_keyword(word, { "venn" }) then
     return nil, cannot_parse(reader, pos)
   end
-  return Text.next_statement(text, pos + #word)
+  return pos + #word
 end
 
 ---The regions of what is read, each text in its own. An area that only texts name comes last.
@@ -493,20 +512,23 @@ function M.parse(lines, measure, limits)
     areas = {},
     notes = {},
     first = 1,
+    last = 1,
   }
   local pos, err = read_header(reader)
-  while pos and pos <= #reader.text do
-    reader.first = pos
+  while pos do
+    reader.last, reader.first = pos, Text.next_statement(reader.text, pos)
+    if reader.first > #reader.text then
+      break
+    end
     pos, err = read_statement(reader)
-    pos = pos and Text.next_statement(reader.text, pos)
   end
   if err then
     return nil, err
+  elseif #reader.sets == 0 then
+    return nil, errors.syntax("the diagram has no sets")
   end
   local regions = regions_of(reader)
-  if #regions == 0 then
-    return nil, errors.syntax("the diagram has no sets")
-  elseif #regions > limits.regions then
+  if #regions > limits.regions then
     return nil, errors.too_large(("too large to draw (%d regions)"):format(#regions))
   elseif #reader.notes > limits.texts then
     return nil, errors.too_large(("too large to draw (%d texts)"):format(#reader.notes))

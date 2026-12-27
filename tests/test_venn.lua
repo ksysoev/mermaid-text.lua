@@ -130,6 +130,18 @@ local READS = {
     { "A", "B", "D", "A ∩ B" },
   },
   {
+    "statements after a style on its line",
+    "set A\nstyle A fill:red %%{x}%% set D\nstyle A fill:red\194\160set\194\160E\nstyle A font:a%b set F style A x:y title É",
+    { "A", "D", "E", "F" },
+    "É",
+  },
+  { "words of a statement in a quoted value", 'set A\nstyle A font-family:"Open Text Sans"', { "A" } },
+  {
+    "indented texts beside a directive",
+    "set A\n  %%{x}%% text a\n%%{x}%% text b\n  %%{x}%%text c\n %%{x\n}%% text d\n%%{x}%%text A e",
+    { "A = a | b | c | d | e" },
+  },
+  {
     "other styling",
     'classDef r fill:#f00;\nset A:::r["a"]:::r:5:::r ::icon(fa:x)\nset B:::r\n  text b:::r["x"]:::r\n'
       .. 'class A r\nunion A:::r,B:::r["ab"]\nclick A "https://x.y" "set C"\nlinkStyle 0 stroke:red\n'
@@ -169,6 +181,8 @@ local REFUSES = {
   { "a set in another case", "set A\nset B\nunion a,B", 'line 4: the union has an unknown set "a"' },
   { "a union of one set", "set A\nunion A", "line 3: a union needs two sets or more" },
   { "nothing", "", "the diagram has no sets" },
+  { "texts without sets", "text Q q", "the diagram has no sets" },
+  { "a keyword and a dash as an id", "set text-a", 'line 2: cannot parse "text-a"' },
   { "only a title", "title T", "the diagram has no sets" },
   { "an unknown statement", "set A\nfoo b", 'line 3: cannot parse "foo b"' },
   { "a second keyword", "venn\nset A", 'line 2: cannot parse "venn"' },
