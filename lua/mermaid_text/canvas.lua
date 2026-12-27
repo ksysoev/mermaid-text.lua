@@ -119,6 +119,8 @@ local SHAPE_GLYPHS = {
   fall = "╲",
   start = "●",
   ["end"] = "◉",
+  line_across = "─",
+  line_down = "│",
   bar_across = "━",
   bar_down = "┃",
 }
@@ -199,9 +201,10 @@ end
 function Canvas:connect(x, y, side, kind, group, style)
   local cell = self:cell(x, y, kind)
   if group and cell.group and cell.group ~= group then
-    -- A line of another group is there: this one passes over it.
+    -- A line of another group is there: this one passes over it. A part of a shape stays one, also where
+    -- lines end on it from both sides.
     cell.mask = 0
-    cell.kind = kind
+    cell.kind = (cell.glyph and cell.kind == "node") and "node" or kind
   end
   cell.group = group or cell.group
   cell.style = style ~= "normal" and style or nil
@@ -282,6 +285,23 @@ function Canvas:fixed(x, y, name)
   cell.kind, cell.glyph = "node", SHAPE_GLYPHS[name]
 end
 
+---Fill the cells between two corners, both included, with the fixed glyphs of a line or a bar, along the
+---longer side.
+---@private
+---@param x1 integer
+---@param y1 integer
+---@param x2 integer
+---@param y2 integer
+---@param name "line"|"bar"
+function Canvas:strip(x1, y1, x2, y2, name)
+  local glyph = name .. (x2 - x1 >= y2 - y1 and "_across" or "_down")
+  for y = y1, y2 do
+    for x = x1, x2 do
+      self:fixed(x, y, glyph)
+    end
+  end
+end
+
 ---Draw the border of a box whose top left corner is at `x`, `y`. Its straight sides are lines, so
 ---a line that starts or ends on one joins it (`┬`); its corners and its sides that are not
 ---straight are fixed glyphs, which a line that ends on them leaves as they are:
@@ -296,8 +316,8 @@ end
 ---points on the middle row, or the two middle rows, and straight sides above and below them.
 ---
 ---A start (`●`) and an end (`◉`) are one cell. A longer one, a single row or column, has a line through it
----for the edges that meet it: `──◉──`. A bar is a single row or column of thick line, which stays whole
----where a line ends on it.
+---for the edges that meet it: `──◉──`. A bar is a single row or column of thick line. Both stay whole where a
+---line ends on them.
 ---@param x integer
 ---@param y integer
 ---@param width integer in cells, the border included; at least 2, at least 5 for a circle or a hexagon, at least 1 for a mark or a bar
@@ -307,15 +327,11 @@ function Canvas:box(x, y, width, height, shape)
   local right, bottom = x + width - 1, y + height - 1
   shape = shape or "rect"
   if shape == "start" or shape == "end" then
-    self:line(x, y, right, bottom, "node")
+    self:strip(x, y, right, bottom, "line")
     self:fixed(x + math.floor((width - 1) / 2), y + math.floor((height - 1) / 2), shape)
     return
   elseif shape == "bar" then
-    for row = y, bottom do
-      for column = x, right do
-        self:fixed(column, row, width >= height and "bar_across" or "bar_down")
-      end
-    end
+    self:strip(x, y, right, bottom, "bar")
     return
   end
   if shape == "rect" or shape == "subroutine" then

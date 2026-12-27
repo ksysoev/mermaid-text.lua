@@ -174,10 +174,11 @@ end
 ---The lines of `raw`, in which a written `\n` breaks a line too.
 ---@param state mermaid_text.state.State
 ---@param raw string
+---@param quoted? boolean whether `raw` was in quotes, which are left out
 ---@return string[]|false|nil lines false for a text without any, nil for one that is not drawn
 ---@return mermaid_text.Error|nil err
-local function read_lines(state, raw)
-  if raw:find('^"?`[^`]*`"?$') then
+local function read_lines(state, raw, quoted)
+  if raw:find(quoted and "^`[^`]*`$" or '^"`[^`]*`"$') then
     return unsupported(state, "markdown strings are")
   end
   return Text.label_lines((raw:gsub("\\n", "<br>"))) or false
@@ -358,7 +359,7 @@ local function read_declaration(state)
   local err
   local quoted, after = text:match('^"([^"]*)"()', state.pos)
   if quoted then
-    title, err = read_lines(state, quoted)
+    title, err = read_lines(state, quoted, true)
     if title == nil then
       return nil, err
     end
@@ -380,12 +381,13 @@ local function read_declaration(state)
   state.pos = after
   skip_class(state)
   local stereotype
-  stereotype, after = state.lower:match("^%s*<<%s*([^<>]-)%s*>>()", state.pos)
+  stereotype, after = state.lower:match("^%s*<<([^<>]*)>>()", state.pos)
   if not stereotype then
-    stereotype, after = state.lower:match("^%s*%[%[%s*([^%[%]]-)%s*%]%]()", state.pos)
+    stereotype, after = state.lower:match("^%s*%[%[([^%[%]]*)%]%]()", state.pos)
   end
   local lines
   if stereotype then
+    stereotype = util.trim(stereotype)
     local kind = STEREOTYPES[stereotype]
     if not kind then
       return unsupported(state, ("`<<%s>>` states are"):format(Text.clip(stereotype, state.measure)))
@@ -452,12 +454,14 @@ local function read_note(state)
   if limit_err then
     return nil, limit_err
   end
-  local lines
-  lines, err = read_text(state)
-  if lines == nil then
-    return nil, err
-  elseif lines then
-    table.insert(record.notes, { side = side, text = lines, lnum = state.lnum })
+  if state.text:find("^%s*:", state.pos) then
+    local lines
+    lines, err = read_text(state)
+    if lines == nil then
+      return nil, err
+    end
+    -- A note may be blank.
+    table.insert(record.notes, { side = side, text = lines or { "" }, lnum = state.lnum })
     return true
   end
   state.note = { record = record, side = side, text = {}, lnum = state.lnum }
@@ -526,9 +530,6 @@ local function read_transition(state)
   if lines == nil then
     return nil, err
   end
-  if from == to and from.kind == "bar" then
-    return unsupported(state, "transitions from a fork or a join to itself are")
-  end
   state.transitions[#state.transitions + 1] = { from = from, to = to, label = lines or nil, lnum = state.lnum }
   return true
 end
@@ -561,7 +562,7 @@ local function read_keyword(state, word)
       state.direction = DIRECTIONS[name]
     end
     return true
-  elseif word == "mermaid" and state.text:find("{$") then
+  elseif word == "mermaid" and state.text:sub(-1) == "{" then
     return unsupported(state, "embedded diagrams are")
   elseif word == "hide" and accept(state, "empty%s+description") then
     return true
@@ -759,6 +760,9 @@ local function build(state)
         return nil, errors.not_supported(what, transition.lnum)
       end
     end
+    if from == to and from.kind == "bar" then
+      return nil, errors.not_supported("transitions from a fork or a join to itself are", transition.lnum)
+    end
     graph:add_edge(from.id, to.id, { head = "arrow", label = transition.label, lnum = transition.lnum })
     -- Looked at for each: the graph compares an edge with the others between its states.
     local err = over_limit(state, "edges", #graph.edges, "transitions")
@@ -780,7 +784,8 @@ function M.parse(lines, measure, limits)
   ---@type mermaid_text.state.State|nil
   local state
   for lnum, line in ipairs(lines) do
-    local text = Text.trim(line)
+    -- A no-break space is white space to Mermaid.
+    local text = util.trim((line:gsub(Text.NBSP, " ")))
     if not state and text ~= "" then
       local word = text:match("^[^%s;]+") or text
       if not Source.is_keyword(word, M.KEYWORDS) then

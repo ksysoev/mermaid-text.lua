@@ -178,6 +178,28 @@ T["parse()"]["reads notes"] = function()
   eq(graph:node("B").notes, { { side = "right", text = { "x" } } })
 end
 
+T["parse()"]["reads a note without a text as a blank one"] = function()
+  local graph = graph_of("note left of A : <br>", "A --> B")
+  eq(graph:node("A").notes, { { side = "left", text = { "" } } })
+  eq(edges_of(graph), { "A>B" })
+end
+
+T["parse()"]["reads comments after the brace of a composite state"] = function()
+  local graph = graph_of("state A { %% for {id}", "x", "}", "state B { %% closes with }", "y", "}")
+  eq(nodes_of(graph), { "A/x round x", "B/y round y" })
+end
+
+T["parse()"]["reads no-break spaces as spaces"] = function()
+  local space = "\194\160"
+  local graph = graph_of("A" .. space .. "--> B", "state" .. space .. "C" .. space .. "{", "A --> x", "}")
+  eq(edges_of(graph), { "A>B", "A>x" })
+  eq(frames_of(graph), { "C C" })
+end
+
+T["parse()"]["keeps backticks in a text without quotes"] = function()
+  eq(edges_of(graph_of("A --> B : `x`")), { 'A>B "`x`"' })
+end
+
 T["parse()"]["reads the direction"] = function()
   eq(graph_of("A").direction, "TB")
   for _, direction in ipairs(DIRECTIONS) do
@@ -249,8 +271,8 @@ local UNSUPPORTED = {
   },
   {
     "a fork to itself",
-    { "state f <<fork>>", "f --> f" },
-    "line 3: transitions from a fork or a join to itself are not supported yet",
+    { "f --> f", "state f <<fork>>" },
+    "line 2: transitions from a fork or a join to itself are not supported yet",
   },
   {
     "a note on a composite state",
@@ -542,6 +564,18 @@ for _, case in ipairs({
   end
 end
 
+T["draw()"]["a bar whole where lines without heads end on both sides"] = function()
+  draw(
+    "s1 --> s1",
+    "s2 --> s3",
+    "state s3 <<join>>",
+    "s3 --> [*]",
+    "note right of [*] : marknote",
+    "s1 --> s3",
+    "s3 --> s1"
+  )
+end
+
 T["limits"]["stop the reading of a long diagram"] = function()
   local started = vim.uv.hrtime()
   for _, source in ipairs({
@@ -549,6 +583,9 @@ T["limits"]["stop the reading of a long diagram"] = function()
     many(20000, "A --> A : t%d"),
     "stateDiagram\nA : " .. ("#amp;"):rep(20000),
     "stateDiagram\n" .. ("A "):rep(20000),
+    "stateDiagram\n" .. ("mermaid "):rep(20000),
+    "stateDiagram\nstate A <<" .. (" "):rep(20000) .. "x",
+    "stateDiagram\nstate A [[" .. (" "):rep(20000) .. "x",
   }) do
     mermaid.render(source)
   end

@@ -211,6 +211,10 @@ local function find_skipped(line, in_body)
         next_pos = pos + #run
         opener = CLOSERS[run] and line:find("^[^>)ox%.%-=]", next_pos) and run or nil
       end
+      if char == "{" and line:find("^%s{%s+%%%%", pos - 1) then
+        -- The `{` of a block of statements, with a comment after it. The one of a text follows a name.
+        opener = nil
+      end
       if opener and not unclosed[opener] then
         local after = after_closed(line, pos, opener)
         unclosed[opener] = not after
