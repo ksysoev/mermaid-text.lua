@@ -416,12 +416,10 @@ local function read_relation(reader, step)
   if not label or not techn then
     return nil, err
   end
-  if arrow == "<--" then
-    from, to = to, from
-  end
   reader.relations[#reader.relations + 1] = {
     from = from,
     to = to,
+    back = arrow == "<--",
     head = arrow ~= "---" and "arrow" or nil,
     tail = arrow == "<-->" and "arrow" or nil,
     number = reader.dynamic and step and step:gsub("^0+(%d)", "%1") or nil,
@@ -507,6 +505,11 @@ local function read_reserved(reader, word)
       return cannot_parse(reader)
     end
     advance(reader)
+    return true
+  end
+  local colon = token_at(reader.text, reader.token.after)
+  if colon.kind == "sign" and colon.value == ":" then
+    skip_line(reader, colon.after)
     return true
   end
   local after, unclosed = Text.after_accessibility(reader.text, reader.first)

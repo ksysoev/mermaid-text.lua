@@ -431,6 +431,7 @@ local ERRORS = {
     "unsupported",
   },
   { "Person(a, b)\nRel(a, c, x)", 'line 3: no element or boundary is named "c"' },
+  { "Person(a, b)\nRel_Back(c, d, x)", 'line 3: no element or boundary is named "c"' },
   {
     "Boundary(a, b) {\nPerson(c, d)\n}\nRel(a, a, x)",
     "line 5: relations of a boundary with itself are not supported yet",

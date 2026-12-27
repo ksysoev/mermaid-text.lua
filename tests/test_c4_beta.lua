@@ -257,6 +257,12 @@ a %%{ x
   eq(edges(graph), { { "a", {}, "c", "->" }, { "a", { "50 %% off" }, "b", "->" } })
 end
 
+T["comments"]["may be directives of several lines after a text"] = function()
+  for _, statement in ipairs({ "title x", "accTitle: x", "accDescr: x" }) do
+    eq(#parse(statement .. ' %%{\n}%%\nperson p "P"').nodes, 1)
+  end
+end
+
 T["comments"]["keep the numbers of the lines"] = function()
   local _, err = render('%%{init: {\n}}%%\naccDescr {\n\n}\nperson p "P" %%{\n\n}%%\n?')
   eq(err, { kind = "syntax", message = 'line 10: cannot parse "?"' })

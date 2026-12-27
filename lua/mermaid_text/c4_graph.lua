@@ -29,8 +29,9 @@ local TEXT_WIDTH = 40
 ---@field parent? mermaid_text.c4.Element the one it is in
 
 ---@class mermaid_text.c4.Relation
----@field from string the alias of what it leaves
+---@field from string the alias written first
 ---@field to string
+---@field back? boolean drawn from `to` to `from`
 ---@field head? mermaid_text.Head
 ---@field tail? mermaid_text.Head
 ---@field line? mermaid_text.Line
@@ -150,6 +151,9 @@ local function add_relations(graph, content, measure, limits)
       local what = from == to and "relations of a boundary with itself are"
         or "relations between a boundary and what is in it are"
       return errors.not_supported(what, relation.lnum)
+    end
+    if relation.back then
+      from, to = to, from
     end
     local texts = relation.label
     if relation.number then

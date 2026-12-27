@@ -348,13 +348,10 @@ local function read_macro(state, macro)
   end
   -- As in Mermaid, a relation is left out when it has no argument for its label. An empty one will do.
   if count >= (macro.slots[1] == "index" and 4 or 3) then
-    local from, to = values.from or "", values.to or ""
-    if macro.back then
-      from, to = to, from
-    end
     state.relations[#state.relations + 1] = {
-      from = from,
-      to = to,
+      from = values.from or "",
+      to = values.to or "",
+      back = macro.back,
       head = "arrow",
       tail = macro.both and "arrow" or nil,
       number = state.numbered and tostring(#state.relations + 1) or nil,
