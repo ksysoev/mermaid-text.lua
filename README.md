@@ -14,8 +14,8 @@ flowchart LR
 
 The [documentation site](https://ksysoev.github.io/mermaid-text.lua/) draws that diagram with this package, as text.
 
-Flowcharts and sequence diagrams are drawn today. The [support matrix](docs/support.md) lists all 34 diagram types of
-Mermaid and what is planned for each.
+Flowcharts, sequence diagrams and state diagrams are drawn today. The [support matrix](docs/support.md) lists all 34
+diagram types of Mermaid and what is planned for each.
 
 ## Install
 
@@ -175,6 +175,11 @@ nil	too_large: too large to draw (more than 100 edges)
 | `sequence` | `rows` | 1000 | rows of the drawing |
 | `sequence` | `activations` | 1000 | `activate` and `deactivate` statements |
 | `sequence` | `columns` | 700 | columns of the drawing |
+| `state` | `nodes` | 100 | states, with choices, forks, joins, and the starts and ends of each scope; also the transitions with text, but for those from a state to itself |
+| `state` | `edges` | 100 | transitions; one written twice alike is drawn once |
+| `state` | `subgraphs` | 50 | composite states, and the regions of those that have several |
+| `state` | `notes` | 50 | notes |
+| `state` | `node_rows` | 100 | lines of a note, and of a state's descriptions after the first |
 
 The time a drawing takes grows faster than its size: at a few times the defaults it can take seconds. An unknown type or
 limit, or a value that is not a positive integer, is a mistake in the host's code, and `render` throws an error.

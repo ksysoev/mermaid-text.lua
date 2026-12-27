@@ -35,15 +35,17 @@ Mermaid's own layout.
 text ─► source ─► init ─► types/* ─► parser ─► model ─► layout ─► canvas ─► diagram
         (lines,   (type)  (limits)   flowchart graph    layout              lines, chunks
          title)                      sequence           sequence_layout
+                                     state
 ```
 
 | Module (`lua/mermaid_text/`) | In rubric | Job |
 | --- | --- | --- |
 | `init.lua` | `init.lua`, in part | Public API, table of types |
-| `types/flowchart.lua`, `types/sequence.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
+| `types/flowchart.lua`, `types/sequence.lua`, `types/state.lua` | `init.lua`, in part | A diagram type: its name, keywords, limits with defaults, and how it is drawn |
 | `source.lua` | new | Reads what is the same in every type: front matter, directives, comments, accessibility texts, the first word |
 | `flowchart.lua`, `sequence.lua` | same | Parsers: source lines to a model (of a sequence diagram, `sequence.lua`'s own) |
-| `graph.lua` | same | Model of a flowchart: nodes, with or without compartments, edges and subgraphs |
+| `state.lua` | new | Parser of state diagrams, to the model of `graph.lua` |
+| `graph.lua` | same | Model of a flowchart or a state diagram: nodes, with or without compartments and notes, edges and subgraphs, with or without regions |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `canvas.lua` | same | Grid of cells, line joins, glyphs |
