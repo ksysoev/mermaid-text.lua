@@ -15,8 +15,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Draws architecture diagrams (`architecture`): services are placed by the sides their edges leave from, groups are
   frames and junctions are where lines cross. The limits in `opts.limits.architecture` are `nodes`, `edges`, `groups`,
   `aligned` and `node_rows`. The [support matrix](docs/support.md#architecture) says what is not drawn.
-- Draws entity relationship diagrams (`erDiagram`), with the limits `nodes`, `edges` and `node_rows` in
-  `opts.limits.er`.
+- Draws entity relationship diagrams (`erDiagram`): entities with their attributes, relationships with crow's feet, and
+  subgraphs as frames. The limits are `nodes`, `edges`, `subgraphs` and `node_rows` in `opts.limits.er`.
 - Draws requirement diagrams (`requirementDiagram`), with the limits `nodes`, `edges` and `node_rows` in
   `opts.limits.requirement`.
 - Draws swimlane diagrams (`swimlane`): flowcharts whose subgraphs at the top are lanes, bands across the whole drawing,
@@ -128,6 +128,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   where text after `%%` was lost.
 - A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
+- Some graphs, such as flowcharts with solid and dotted links between the same boxes or with a cycle, are drawn much
+  narrower: their boxes no longer move apart for nothing. This goes for every type made of nodes and edges.
 - The ids of a flowchart may have dashes, dots and some other signs in them, such as `my-node` and `a.b`, and a subgraph
   with a title may have an id of several words: `subgraph one two[Title]`.
 - Quoted texts of several lines in flowcharts and half arrows (`A-|\B: text`) in sequence diagrams are `unsupported`

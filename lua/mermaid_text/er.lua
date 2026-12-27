@@ -10,6 +10,9 @@
 ---
 --- As in Mermaid, the first alias of an entity is kept, and the attributes of all its blocks are drawn.
 ---
+--- A group, `subgraph name [title]` … `end`, is a subgraph. What is in it is up to lua/mermaid_text/subgraphs.lua, as in
+--- a flowchart. A name that is a group is no entity, wherever it is used.
+---
 --- Styles, classes and click actions are read and left out. Errors are returned, not thrown.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
@@ -19,6 +22,7 @@ end
 
 local Graph = require("mermaid_text.graph")
 local Source = require("mermaid_text.source")
+local Subgraphs = require("mermaid_text.subgraphs")
 local Text = require("mermaid_text.text")
 local errors = require("mermaid_text.errors")
 local util = require("mermaid_text.util")
@@ -126,12 +130,18 @@ local DIRECTIONS = { tb = "TB", bt = "BT", lr = "LR", rl = "RL" }
 ---@field name string
 ---@field alias? string[] the lines of its alias
 ---@field attributes string[][][] the lines of the four cells of each attribute: type, name, keys, comment
+---@field described? integer the line of its first alias or attributes: a group has none
 
 ---What the parser keeps while it reads.
 ---@class mermaid_text.er.State
 ---@field graph mermaid_text.Graph
----@field entities table<string, mermaid_text.er.Entity> by name
+---@field subgraphs mermaid_text.Subgraphs
+---@field entities table<string, mermaid_text.er.Entity> by name, also the groups that a statement names
+---@field groups { name: string, lnum: integer }[]
+---@field directions { direction: mermaid_text.Direction, lnum: integer }[] those in groups
+---@field measure mermaid_text.Measure
 ---@field max_edges? integer
+---@field max_subgraphs? integer
 ---@field open? mermaid_text.er.Entity the entity whose attributes are being read
 ---@field open_lnum integer the line of the `{` of `open`
 
@@ -324,13 +334,14 @@ local function skip_classes(scanner)
   return true
 end
 
----The entity `token` names, added when it is new.
+---The entity `token` names, added when it is new. It is no node when it is the name of a group.
 ---@param scanner mermaid_text.er.Scanner
 ---@param state mermaid_text.er.State
 ---@param token mermaid_text.er.Token
 ---@return mermaid_text.er.Entity|nil entity nil on an error
 ---@return mermaid_text.Error|nil err
 local function entity_of(scanner, state, token)
+  state.subgraphs:mention(token.text)
   local entity = state.entities[token.text]
   if entity then
     return entity
@@ -341,7 +352,9 @@ local function entity_of(scanner, state, token)
   end
   entity = { name = token.text, attributes = {} }
   state.entities[token.text] = entity
-  state.graph:add_node(token.text, lines)
+  if not state.graph:subgraph(token.text) then
+    state.graph:add_node(token.text, lines)
+  end
   return entity
 end
 
@@ -426,6 +439,7 @@ local function read_relationship(scanner, state, from)
     head = head,
     tail = tail,
     label = #label > 0 and label or nil,
+    lnum = scanner.lnum,
   })
   -- Stop at once: each edge is compared with the others between its two ends.
   if state.max_edges and #state.graph.edges > state.max_edges then
@@ -476,8 +490,10 @@ local function read_entity(scanner, state, name)
       return nil, err
     end
     entity.alias = entity.alias or lines
+    entity.described = entity.described or scanner.lnum
   end
   if accept(scanner, "{") then
+    entity.described = entity.described or scanner.lnum
     state.open = entity
     state.open_lnum = scanner.lnum
   end
@@ -624,7 +640,8 @@ local function is_styling(scanner, keyword)
 end
 
 ---Whether the statement that starts with `name` makes something clickable or styles a link: `click A "url"`. Two entities
----on a line are none when the second one has a relationship, attributes, an alias or a class: `link B ||--o{ C : has`.
+---on a line are none when the second one has a relationship, attributes, an alias or a class: `link B ||--o{ C : has`. Nor are they before the
+---start or the end of a group.
 ---@param scanner mermaid_text.er.Scanner its position is after `name`, and stays there
 ---@param name mermaid_text.er.Token
 ---@return boolean
@@ -644,7 +661,70 @@ local function is_action(scanner, name)
   end
   local sign = following.kind == "sign" and following.text
   local of_entity = sign == "{" or sign == "[" or sign == ":::"
+  if following.kind == "keyword" and (following.text == "end" or following.text == "subgraph") then
+    return false
+  end
   return not of_entity and following.kind ~= "cardinality" and following.kind ~= "parent"
+end
+
+---Read the title of a group after its `[`: names, which a space parts, up to the `]`.
+---@param scanner mermaid_text.er.Scanner
+---@return string[]|nil lines nil on an error
+---@return mermaid_text.Error|nil err
+local function read_title(scanner)
+  ---@type string[]
+  local words = {}
+  local in_quotes
+  repeat
+    local word, err = expect(scanner, "name")
+    if not word then
+      return nil, err
+    end
+    words[#words + 1] = word.text
+    -- As in Mermaid, a title of several names is no markdown string.
+    in_quotes = #words == 1 and word.in_quotes
+  until accept(scanner, "]")
+  local lines, err = text_lines(scanner, table.concat(words, " "), in_quotes)
+  if lines and #lines == 0 then
+    -- Mermaid draws it.
+    return nil, errors.at_line(errors.unsupported("a subgraph has an empty title"), scanner.lnum)
+  end
+  return lines, err
+end
+
+---Read a group from its name on: `name` or `name [title]`, to the end of the line.
+---@param scanner mermaid_text.er.Scanner
+---@param state mermaid_text.er.State
+---@return boolean|nil ok
+---@return mermaid_text.Error|nil err
+local function open_group(scanner, state)
+  if scanner.pos > #scanner.text then
+    return nil, errors.at_line(errors.syntax("a subgraph has no name"), scanner.lnum)
+  end
+  local name, title, line_end, err
+  name, err = expect(scanner, "name")
+  if not name then
+    return nil, err
+  end
+  title, err = name_lines(scanner, name)
+  if title and accept(scanner, "[") then
+    title, err = read_title(scanner)
+  end
+  if not title then
+    return nil, err
+  end
+  line_end, err = expect(scanner, "end")
+  if not line_end then
+    return nil, err
+  end
+  -- Mermaid trims the name of a group, but not the one of an entity: `" s "` elsewhere is an entity, not the group `s`.
+  local id = util.trim(name.text)
+  state.groups[#state.groups + 1] = { name = id, lnum = scanner.lnum }
+  -- Stop at once: the time to nest groups that others name grows faster than their number.
+  if state.max_subgraphs and #state.groups > state.max_subgraphs then
+    return nil, errors.too_large(("too large to draw (more than %d subgraphs)"):format(state.max_subgraphs))
+  end
+  return state.subgraphs:start(id, title, scanner.lnum)
 end
 
 ---Read one statement outside the attributes of an entity.
@@ -656,7 +736,11 @@ local function read_statement(scanner, state)
   local direction = scanner.text:match("^[dD][iI][rR][eE][cC][tT][iI][oO][nN]%s+(%a%a)", scanner.pos)
   if direction and DIRECTIONS[direction:lower()] then
     -- Mermaid reads no further on the line.
-    state.graph.direction = DIRECTIONS[direction:lower()]
+    if state.subgraphs:is_open() then
+      table.insert(state.directions, { direction = DIRECTIONS[direction:lower()], lnum = scanner.lnum })
+    else
+      state.graph.direction = DIRECTIONS[direction:lower()]
+    end
     scanner.pos = #scanner.text + 1
     return true
   end
@@ -667,11 +751,10 @@ local function read_statement(scanner, state)
   scanner.pos = token.after
   if token.kind == "keyword" then
     if token.text == "subgraph" then
-      local name = peek(scanner)
-      if name and name.kind == "name" then
-        return nil, errors.not_supported("subgraphs are", scanner.lnum)
-      end
-    elseif token.text ~= "end" and token.text ~= "erdiagram" and is_styling(scanner, token.text) then
+      return open_group(scanner, state)
+    elseif token.text == "end" then
+      return state.subgraphs:finish(scanner.lnum)
+    elseif token.text ~= "erdiagram" and is_styling(scanner, token.text) then
       scanner.pos = #scanner.text + 1
       return true
     end
@@ -753,14 +836,43 @@ local function finish_entities(state)
   end
 end
 
+---Give the groups what is in them, now that every statement is read, and check that they can be drawn.
+---@param state mermaid_text.er.State
+---@return boolean|nil ok
+---@return mermaid_text.Error|nil err
+local function finish_groups(state)
+  local ok, err = state.subgraphs:assign_members()
+  if not ok then
+    return nil, err
+  end
+  for _, inner in ipairs(state.directions) do
+    if inner.direction ~= state.graph.direction then
+      return nil, errors.not_supported("a direction of its own in a subgraph is", inner.lnum)
+    end
+  end
+  for _, group in ipairs(state.groups) do
+    local entity = state.entities[group.name]
+    local described = entity and entity.described
+    if described then
+      -- Mermaid leaves out the alias and the attributes.
+      local what = ('"%s" names an entity and a subgraph'):format(Text.clip(group.name, state.measure))
+      return nil, errors.at_line(errors.unsupported(what), math.max(described, group.lnum))
+    end
+  end
+  return state.subgraphs:check(function(edge)
+    return edge.lnum
+  end)
+end
+
 ---Parse an ER diagram.
 ---@param lines string[] the lines of the diagram, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure
 ---@param max_edges? integer the most relationships to read: the parse stops at one more, with the reason
 ---"too large to draw (more than … edges)"; nil for no limit
+---@param max_subgraphs? integer the same for the groups
 ---@return mermaid_text.Graph|nil graph
 ---@return mermaid_text.Error|nil err a short reason, with the line it is about when there is one
-function M.parse(lines, measure, max_edges)
+function M.parse(lines, measure, max_edges, max_subgraphs)
   ---@type mermaid_text.er.State|nil
   local state
   for lnum, line in ipairs(lines) do
@@ -774,7 +886,18 @@ function M.parse(lines, measure, max_edges)
         return nil, errors.unknown_type(word or text, measure)
       end
       scanner.pos = after
-      state = { graph = Graph.new(), entities = {}, open_lnum = 0, max_edges = max_edges }
+      local graph = Graph.new()
+      state = {
+        graph = graph,
+        subgraphs = Subgraphs.new(graph),
+        entities = {},
+        groups = {},
+        directions = {},
+        open_lnum = 0,
+        measure = measure,
+        max_edges = max_edges,
+        max_subgraphs = max_subgraphs,
+      }
     end
     if state then
       local ok, err = read_line(scanner, state)
@@ -788,6 +911,10 @@ function M.parse(lines, measure, max_edges)
   end
   if state.open then
     return nil, errors.at_line(errors.syntax("the attributes of an entity are not closed"), state.open_lnum)
+  end
+  local ok, err = finish_groups(state)
+  if not ok then
+    return nil, err
   end
   if #state.graph.nodes == 0 then
     return nil, errors.syntax("the diagram has no entities")

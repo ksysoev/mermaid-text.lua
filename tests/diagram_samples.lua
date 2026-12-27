@@ -2060,84 +2060,84 @@ test_entity3 - verifies -> test_req5
 test_req <- copies - test_entity2
 ]],
     drawing = [[
-                          ┌───────────────────────────┐
-                          │         «element»         │
-                          │       test_entity2        │
-                          ├───────────────────────────┤
-                          │ Type: word doc            │
-                          │ Doc Ref: reqs/test_entity │
-                          └─────────────┬─────────────┘
-                                        │
-                                        │
-                                      copies
-                                        │
-                                        ▼
-                             ┌──────────────────────┐
-                             │    «requirement»     │                             ┌──────────────────┐
-                             │       test_req       │                             │    «element»     │
-                             ├──────────────────────┤                             │   test_entity    │
-                             │ ID: 1                │                             ├──────────────────┤
-                             │ Text: the test text. │                             │ Type: simulation │
-                             │ Risk: High           │                             └────────┬─────────┘
-                             │ Verification: Test   │                                      │
-                             └──────────┬───────────┘                                      │
-   ┌────────────────────────────────────┴─────────────────────────────────────┐            │
-   │                                                                          │            │
- traces                                                                    contains    satisfies
-   └──────────────────────────────────────────┬───────────────────────────────│────────────┘
-                                              │                               └─┐
-                                              ▼                                 ▼
-                               ┌─────────────────────────────┐   ┌─────────────────────────────┐
-                               │   «functionalRequirement»   │   │  «performanceRequirement»   │
-                               │          test_req2          │   │          test_req3          │
-                               ├─────────────────────────────┤   ├─────────────────────────────┤
-                               │ ID: 1.1                     │   │ ID: 1.2                     │
-                               │ Text: the second test text. │   │ Text: the third test text.  │
-                               │ Risk: Low                   │   │ Risk: Medium                │
-                               │ Verification: Inspection    │   │ Verification: Demonstration │
-                               └─────────────────────────────┘   └──────────────┬──────────────┘
-                                                                                │
-                                                                                │
-                                                                             contains
-                                                                                │
-                                                                                ▼
-                                                                 ┌─────────────────────────────┐
-                                                                 │   «interfaceRequirement»    │              ┌───────────────────────────────────┐
-                                                                 │          test_req4          │              │             «element»             │
-                                                                 ├─────────────────────────────┤              │           test_entity3            │
-                                                                 │ ID: 1.2.1                   │              ├───────────────────────────────────┤
-                                                                 │ Text: the fourth test text. │              │ Type: test suite                  │
-                                                                 │ Risk: Medium                │              │ Doc Ref: github.com/all_the_tests │
-                                                                 │ Verification: Analysis      │              └─────────────────┬─────────────────┘
-                                                                 └──────────────┬──────────────┘                                │
-                                                                                │                                               │
-                                                                                │                                               │
-                                                                             derives                                         verifies
-                                                                                └───────────────────────┬───────────────────────┘
-                                                                                                        ▼
-                                                                                          ┌────────────────────────────┐
-                                                                                          │   «physicalRequirement»    │
-                                                                                          │         test_req5          │
-                                                                                          ├────────────────────────────┤
-                                                                                          │ ID: 1.2.2                  │
-                                                                                          │ Text: the fifth test text. │
-                                                                                          │ Risk: Medium               │
-                                                                                          │ Verification: Analysis     │
-                                                                                          └─────────────┬──────────────┘
-                                                                                                        │
-                                                                                                        │
-                                                                                                     refines
-                                                                                                        │
-                                                                                                        ▼
-                                                                                          ┌────────────────────────────┐
-                                                                                          │     «designConstraint»     │
-                                                                                          │         test_req6          │
-                                                                                          ├────────────────────────────┤
-                                                                                          │ ID: 1.2.3                  │
-                                                                                          │ Text: the sixth test text. │
-                                                                                          │ Risk: Medium               │
-                                                                                          │ Verification: Analysis     │
-                                                                                          └────────────────────────────┘
+     ┌───────────────────────────┐
+     │         «element»         │
+     │       test_entity2        │
+     ├───────────────────────────┤
+     │ Type: word doc            │
+     │ Doc Ref: reqs/test_entity │
+     └─────────────┬─────────────┘
+                   │
+                   │
+                 copies
+                   │
+                   ▼
+        ┌──────────────────────┐
+        │    «requirement»     │        ┌──────────────────┐
+        │       test_req       │        │    «element»     │
+        ├──────────────────────┤        │   test_entity    │
+        │ ID: 1                │        ├──────────────────┤
+        │ Text: the test text. │        │ Type: simulation │
+        │ Risk: High           │        └────────┬─────────┘
+        │ Verification: Test   │                 │
+        └──────────┬───────────┘                 │
+   ┌───────────────┴────────────────┐            │
+   │                                │            │
+ traces                          contains    satisfies
+   └──────────────┬─────────────────│────────────┘
+                  │                 └───────────────┐
+                  ▼                                 ▼
+   ┌─────────────────────────────┐   ┌─────────────────────────────┐
+   │   «functionalRequirement»   │   │  «performanceRequirement»   │
+   │          test_req2          │   │          test_req3          │
+   ├─────────────────────────────┤   ├─────────────────────────────┤
+   │ ID: 1.1                     │   │ ID: 1.2                     │
+   │ Text: the second test text. │   │ Text: the third test text.  │
+   │ Risk: Low                   │   │ Risk: Medium                │
+   │ Verification: Inspection    │   │ Verification: Demonstration │
+   └─────────────────────────────┘   └──────────────┬──────────────┘
+                                                    │
+                                                    │
+                                                 contains
+                                                    │
+                                                    ▼
+                                     ┌─────────────────────────────┐
+                                     │   «interfaceRequirement»    │   ┌───────────────────────────────────┐
+                                     │          test_req4          │   │             «element»             │
+                                     ├─────────────────────────────┤   │           test_entity3            │
+                                     │ ID: 1.2.1                   │   ├───────────────────────────────────┤
+                                     │ Text: the fourth test text. │   │ Type: test suite                  │
+                                     │ Risk: Medium                │   │ Doc Ref: github.com/all_the_tests │
+                                     │ Verification: Analysis      │   └─────────────────┬─────────────────┘
+                                     └──────────────┬──────────────┘                     │
+                                                    │                                    │
+                                                    │                                    │
+                                                 derives                              verifies
+                                                    └─────────────────┬──────────────────┘
+                                                                      ▼
+                                                        ┌────────────────────────────┐
+                                                        │   «physicalRequirement»    │
+                                                        │         test_req5          │
+                                                        ├────────────────────────────┤
+                                                        │ ID: 1.2.2                  │
+                                                        │ Text: the fifth test text. │
+                                                        │ Risk: Medium               │
+                                                        │ Verification: Analysis     │
+                                                        └─────────────┬──────────────┘
+                                                                      │
+                                                                      │
+                                                                   refines
+                                                                      │
+                                                                      ▼
+                                                        ┌────────────────────────────┐
+                                                        │     «designConstraint»     │
+                                                        │         test_req6          │
+                                                        ├────────────────────────────┤
+                                                        │ ID: 1.2.3                  │
+                                                        │ Text: the sixth test text. │
+                                                        │ Risk: Medium               │
+                                                        │ Verification: Analysis     │
+                                                        └────────────────────────────┘
 ]],
   },
   {
@@ -2775,6 +2775,217 @@ erDiagram
 │ string  custNumber │                │ int     orderNumber     │                  │ int     quantity     │
 │ string  sector     │                │ string  deliveryAddress │                  │ float   pricePerUnit │
 └────────────────────┘                └─────────────────────────┘                  └──────────────────────┘
+]],
+  },
+  {
+    name = "er example 13",
+    docs = { type = "er", example = 13 },
+    source = [[
+erDiagram
+    subgraph title1
+        CUSTOMER
+        CUSTOMER {
+            string name
+            string custNumber
+            string sector
+        }
+    end
+    subgraph title2
+        CAR ||--o{ NAMED-DRIVER : allows
+        subgraph title3
+            PERSON
+            PERSON {
+                string firstName
+                string lastName
+                int age
+            }
+        end
+    end
+]],
+    drawing = [[
+                             ┌─ title2 ────────────────────────────┐
+                             │                                     │
+┌─ title1 ───────────────┐   │           ┌─ title3 ──────────────┐ │
+│                        │   │           │                       │ │
+│ ┌────────────────────┐ │   │           │ ┌───────────────────┐ │ │
+│ │      CUSTOMER      │ │   │           │ │      PERSON       │ │ │
+│ ├────────────────────┤ │   │ ┌─────┐   │ ├───────────────────┤ │ │
+│ │ string  name       │ │   │ │ CAR │   │ │ string  firstName │ │ │
+│ │ string  custNumber │ │   │ └─────┘   │ │ string  lastName  │ │ │
+│ │ string  sector     │ │   │    ┿      │ │ int     age       │ │ │
+│ └────────────────────┘ │   │    ┿      │ └───────────────────┘ │ │
+│                        │   │    │      │                       │ │
+└────────────────────────┘   │    │      └───────────────────────┘ │
+                             │    │                                │
+                             │    │                                │
+                             │    │                                │
+                             │    │                                │
+                             │  allows                             │
+                             │    │                                │
+                             │    └───┐                            │
+                             │        ○                            │
+                             │        ^                            │
+                             │ ┌──────────────┐                    │
+                             │ │ NAMED-DRIVER │                    │
+                             │ └──────────────┘                    │
+                             │                                     │
+                             └─────────────────────────────────────┘
+]],
+  },
+  {
+    name = "er example 14",
+    docs = { type = "er", example = 14 },
+    source = [[
+erDiagram
+    subgraph title1
+        CUSTOMER
+    end
+]],
+    drawing = [[
+┌─ title1 ─────┐
+│              │
+│ ┌──────────┐ │
+│ │ CUSTOMER │ │
+│ └──────────┘ │
+│              │
+└──────────────┘
+]],
+  },
+  {
+    name = "er example 15",
+    docs = { type = "er", example = 15 },
+    source = [[
+erDiagram
+    subgraph "Customer Domain"
+        CUSTOMER
+    end
+]],
+    drawing = [[
+┌─ Customer Domain ─┐
+│                   │
+│ ┌──────────┐      │
+│ │ CUSTOMER │      │
+│ └──────────┘      │
+│                   │
+└───────────────────┘
+]],
+  },
+  {
+    name = "er example 16",
+    docs = { type = "er", example = 16 },
+    source = [[
+erDiagram
+    subgraph id1 [title 1]
+        CUSTOMER
+    end
+]],
+    drawing = [[
+┌─ title 1 ────┐
+│              │
+│ ┌──────────┐ │
+│ │ CUSTOMER │ │
+│ └──────────┘ │
+│              │
+└──────────────┘
+]],
+  },
+  {
+    name = "er example 17",
+    docs = { type = "er", example = 17 },
+    source = [[
+erDiagram
+    subgraph title1
+        A1 ||--|| A2 : links
+    end
+
+    subgraph title2
+        B1 ||--|| B2 : links
+    end
+
+    subgraph title3
+        C1 ||--|| C2 : links
+    end
+
+    title1 ||--|| title2 : links
+    title2 ||--|| title3 : links
+    title2 ||--|| C2 : links
+]],
+    drawing = [[
+     ┌─ title1 ─┐
+     │          │
+     │  ┌────┐  │
+     │  │ A1 │  │
+     │  └────┘  │
+     │    ┿     │
+     │    ┿     │
+     │    │     │
+     │    │     │
+     │  links   │
+     │    │     │
+     │    │     │
+     │    ┿     │
+     │    ┿     │
+     │  ┌────┐  │
+     │  │ A2 │  │
+     │  └────┘  │
+     │          │
+     └──────────┘
+          ┿
+          ┿
+          │
+          │
+        links
+          │
+          │
+          ┿
+          ┿
+     ┌────── title2 ─┐
+     │               │
+     │  ┌────┐       │
+     │  │ B1 │       │
+     │  └────┘       │
+     │    ┿          │
+     │    ┿          │
+     │    │          │
+     │    │          │
+     │  links        │
+     │    │          │
+     │    │          │
+     │    ┿          │
+     │    ┿          │
+     │  ┌────┐       │
+     │  │ B2 │       │
+     │  └────┘       │
+     │               │
+     └───────────────┘
+          ┿
+          ┿
+     ┌────┴─────┐
+     │          │
+   links        │
+     │          │
+     │          └─────┐
+     ┿                │
+     ┿                │
+┌────── title3 ─┐     │
+│               │     │
+│  ┌────┐       │     │
+│  │ C1 │       │   links
+│  └────┘       │     │
+│    ┿          │     │
+│    ┿          │     │
+│    │          │  ┌──┘
+│    │          │  │
+│  links        │  │
+│    │          │  │
+│    └────┬────────┘
+│         ┿     │
+│         ┿     │
+│       ┌────┐  │
+│       │ C2 │  │
+│       └────┘  │
+│               │
+└───────────────┘
 ]],
   },
   {
@@ -6008,9 +6219,9 @@ classDiagram
     drawing = [[
             ┌────────────────────┐
             │     «abstract»     │
-            │     Any party      │            ┌─────────────────────┐
-            ├────────────────────┤            │ All prices in cents │
-            │ #String name       │            └─────────────────────┘
+            │     Any party      │       ┌─────────────────────┐
+            ├────────────────────┤       │ All prices in cents │
+            │ #String name       │       └─────────────────────┘
             ├────────────────────┤
             │ +contact()* String │
             └────────────────────┘
@@ -6119,62 +6330,62 @@ C4Context
   UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 ]],
     drawing = [[
-                                                                                                                                                                                                                                                                                                                                                                                                               System Context diagram for Internet Banking System
-┌─ BankBoundary0 [ENTERPRISE] ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   ┌─ BankBoundary [ENTERPRISE] ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │                                                                                                                                                                                                         │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ ┌─ BankBoundary2 [SYSTEM] ─────────────────────────────────────────────┐                                                  ┌─ BankBoundary3 [boundary] ────────────────────────────────────────────────┐ │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │                                                                      │                                                  │                                                                           │ │ │
-│ ┌───────────────────────────────────────┐                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      ┌──────────────────────────────┐   │ │                         ┌──────────────────────────────────────────┐ │   ╭──────────────────────────────────────────╮   │ ┌────────────────────────┐   ┌──────────────────────────────────────────┐ │ │ │
-│ │               «person»                │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ┌─────────────────────┐   │           «person»           │   │ │                         │             Banking System B             │ │   ├──────────────────────────────────────────┤   │ │        «queue»         │   │            «external» «queue»            │ │ │ │
-│ │          Banking Customer A           │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   ┌────────────────────┐   │ «external» «person» │   │      Banking Customer D      │   │ │ ┌───────────────────┐   │            [Software System]             │ │   │        Banking System D Database         │   │ │ Banking System F Queue │   │          Banking System G Queue          │ │ │ │
-│ ├───────────────────────────────────────┤                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │      «person»      │   │ Banking Customer C  │   ├──────────────────────────────┤   │ │ │ Banking System A  │   ├──────────────────────────────────────────┤ │   │            [Software System]             │   │ │   [Software System]    │   │            [Software System]             │ │ │ │
-│ │ A customer of the bank, with personal │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ Banking Customer B │   ├─────────────────────┤   │ A customer of the bank,      │   │ │ │ [Software System] │   │ A system of the bank, with personal bank │ │   ├──────────────────────────────────────────┤   │ ├────────────────────────┤   ├──────────────────────────────────────────┤ │ │ │
-│ │ bank accounts.                        │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   └────────────────────┘   │ desc                │   │ with personal bank accounts. │   │ │ └───────────────────┘   │ accounts. next line.                     │ │   │ A system of the bank, with personal bank │   │ │ A system of the bank.  │   │ A system of the bank, with personal bank │ │ │ │
-│ └───────────────────────────────────────┘                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            └─────────────────────┘   └──────────────────────────────┘   │ │                         └──────────────────────────────────────────┘ │   │ accounts.                                │   │ └────────────────────────┘   │ accounts.                                │ │ │ │
-│                     ▲ ▲                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           │ │                                                                      │   ╰──────────────────────────────────────────╯   │                              └──────────────────────────────────────────┘ │ │ │
-│                     │ │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           │ │                                                                      │                                                  │                                                                           │ │ │
-│                     │ │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           │ └──────────────────────────────────────────────────────────────────────┘                                                  └───────────────────────────────────────────────────────────────────────────┘ │ │
-│                     │ │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           │                                                                                                                                                                                                         │ │
-│                     │ └────────────────────────────────────────────────┐                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                     │                                                  │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                    Uses                                                │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                     │                                                  │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                     │                                                  │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                     ▼                                                  │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│  ┌──────────────────────────────────────┐                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│  │       Internet Banking System        │                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│  │          [Software System]           │                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│  ├──────────────────────────────────────┤                       Sends e-mails to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  │                                                                                                                                                                                                         │ │
-│  │ Allows customers to view information │                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│  │ about their bank accounts, and make  │                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│  │ payments.                            │                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│  └────────────────────┬─────────────────┘                              │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                     ▲ │                                                │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                     │ └──────────────────────────────────────┐         │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                     │                                        │         │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                    Uses                                Sends e-mails   │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                     │                                     [SMTP]       │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                     │                                        │         │                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          │                                                                                                                                                                                                         │ │
-│                     │                                        │         └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐                                                                                                                                    │ │
-│                     │                                        └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ │                                                                                                                                    │ │
-│                     └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐                                            │ │                                                                                                                                    │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │                     ▼                                            │ │                                                                                                                                    │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ ╭────────────────────────────────────────╮                       ▼ │                                                                                                                                    │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ ├────────────────────────────────────────┤   ┌─────────────────────┴──────────────────┐                                                                                                                 │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │               «external»               │   │               «external»               │                                                                                                                 │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │        Mainframe Banking System        │   │             E-mail system              │                                                                                                                 │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │           [Software System]            │   │           [Software System]            │                                                                                                                 │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ ├────────────────────────────────────────┤   ├────────────────────────────────────────┤                                                                                                                 │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │ Stores all of the core banking         │   │ The internal Microsoft Exchange e-mail │                                                                                                                 │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │ information about customers, accounts, │   │ system.                                │                                                                                                                 │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ │ transactions, etc.                     │   └────────────────────────────────────────┘                                                                                                                 │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │ ╰────────────────────────────────────────╯                                                                                                                                                              │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   │                                                                                                                                                                                                         │ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   └─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ │
-│                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               │
-└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+                                                                                                                                                                               System Context diagram for Internet Banking System
+┌─ BankBoundary0 [ENTERPRISE] ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                                                                                                                                                                                                                                                                                                                               │
+│                                                                                                                                                                                                   ┌─ BankBoundary [ENTERPRISE] ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│                                                                                                                                                                                                   │                                                                                                                                                                                                         │ │
+│                                                                                                                                                                                                   │ ┌─ BankBoundary2 [SYSTEM] ─────────────────────────────────────────────┐                                                  ┌─ BankBoundary3 [boundary] ────────────────────────────────────────────────┐ │ │
+│                                                                                                                                                                                                   │ │                                                                      │                                                  │                                                                           │ │ │
+│ ┌───────────────────────────────────────┐                                                                                                                      ┌──────────────────────────────┐   │ │                         ┌──────────────────────────────────────────┐ │   ╭──────────────────────────────────────────╮   │ ┌────────────────────────┐   ┌──────────────────────────────────────────┐ │ │ │
+│ │               «person»                │                                                                                            ┌─────────────────────┐   │           «person»           │   │ │                         │             Banking System B             │ │   ├──────────────────────────────────────────┤   │ │        «queue»         │   │            «external» «queue»            │ │ │ │
+│ │          Banking Customer A           │                                                                   ┌────────────────────┐   │ «external» «person» │   │      Banking Customer D      │   │ │ ┌───────────────────┐   │            [Software System]             │ │   │        Banking System D Database         │   │ │ Banking System F Queue │   │          Banking System G Queue          │ │ │ │
+│ ├───────────────────────────────────────┤                                                                   │      «person»      │   │ Banking Customer C  │   ├──────────────────────────────┤   │ │ │ Banking System A  │   ├──────────────────────────────────────────┤ │   │            [Software System]             │   │ │   [Software System]    │   │            [Software System]             │ │ │ │
+│ │ A customer of the bank, with personal │                                                                   │ Banking Customer B │   ├─────────────────────┤   │ A customer of the bank,      │   │ │ │ [Software System] │   │ A system of the bank, with personal bank │ │   ├──────────────────────────────────────────┤   │ ├────────────────────────┤   ├──────────────────────────────────────────┤ │ │ │
+│ │ bank accounts.                        │                                                                   └────────────────────┘   │ desc                │   │ with personal bank accounts. │   │ │ └───────────────────┘   │ accounts. next line.                     │ │   │ A system of the bank, with personal bank │   │ │ A system of the bank.  │   │ A system of the bank, with personal bank │ │ │ │
+│ └───────────────────────────────────────┘                                                                                            └─────────────────────┘   └──────────────────────────────┘   │ │                         └──────────────────────────────────────────┘ │   │ accounts.                                │   │ └────────────────────────┘   │ accounts.                                │ │ │ │
+│                     ▲ ▲                                                                                                                                                                           │ │                                                                      │   ╰──────────────────────────────────────────╯   │                              └──────────────────────────────────────────┘ │ │ │
+│                     │ │                                                                                                                                                                           │ │                                                                      │                                                  │                                                                           │ │ │
+│                     │ │                                                                                                                                                                           │ └──────────────────────────────────────────────────────────────────────┘                                                  └───────────────────────────────────────────────────────────────────────────┘ │ │
+│                     │ │                                                                                                                                                                           │                                                                                                                                                                                                         │ │
+│                     │ └────────────────────────────────────────────────┐                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                                  │                                                                                                                          │                                                                                                                                                                                                         │ │
+│                    Uses                                                │                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                                  │                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                                  │                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     ▼                                                  │                                                                                                                          │                                                                                                                                                                                                         │ │
+│  ┌──────────────────────────────────────┐                              │                                                                                                                          │                                                                                                                                                                                                         │ │
+│  │       Internet Banking System        │                              │                                                                                                                          │                                                                                                                                                                                                         │ │
+│  │          [Software System]           │                              │                                                                                                                          │                                                                                                                                                                                                         │ │
+│  ├──────────────────────────────────────┤                       Sends e-mails to                                                                                                                  │                                                                                                                                                                                                         │ │
+│  │ Allows customers to view information │                              │                                                                                                                          │                                                                                                                                                                                                         │ │
+│  │ about their bank accounts, and make  │                              │                                                                                                                          │                                                                                                                                                                                                         │ │
+│  │ payments.                            │                              │                                                                                                                          │                                                                                                                                                                                                         │ │
+│  └────────────────────┬─────────────────┘                              │                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     ▲ │                                                │                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │ └──────────────────────────────────────┐         │                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                        │         │                                                                                                                          │                                                                                                                                                                                                         │ │
+│                    Uses                                Sends e-mails   │                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                     [SMTP]       │                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                        │         │                                                                                                                          │                                                                                                                                                                                                         │ │
+│                     │                                        │         └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐                                                                                                                                    │ │
+│                     │                                        └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ │                                                                                                                                    │ │
+│                     └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐                                            │ │                                                                                                                                    │ │
+│                                                                                                                                                                                                   │                     ▼                                            │ │                                                                                                                                    │ │
+│                                                                                                                                                                                                   │ ╭────────────────────────────────────────╮                       ▼ │                                                                                                                                    │ │
+│                                                                                                                                                                                                   │ ├────────────────────────────────────────┤   ┌─────────────────────┴──────────────────┐                                                                                                                 │ │
+│                                                                                                                                                                                                   │ │               «external»               │   │               «external»               │                                                                                                                 │ │
+│                                                                                                                                                                                                   │ │        Mainframe Banking System        │   │             E-mail system              │                                                                                                                 │ │
+│                                                                                                                                                                                                   │ │           [Software System]            │   │           [Software System]            │                                                                                                                 │ │
+│                                                                                                                                                                                                   │ ├────────────────────────────────────────┤   ├────────────────────────────────────────┤                                                                                                                 │ │
+│                                                                                                                                                                                                   │ │ Stores all of the core banking         │   │ The internal Microsoft Exchange e-mail │                                                                                                                 │ │
+│                                                                                                                                                                                                   │ │ information about customers, accounts, │   │ system.                                │                                                                                                                 │ │
+│                                                                                                                                                                                                   │ │ transactions, etc.                     │   └────────────────────────────────────────┘                                                                                                                 │ │
+│                                                                                                                                                                                                   │ ╰────────────────────────────────────────╯                                                                                                                                                              │ │
+│                                                                                                                                                                                                   │                                                                                                                                                                                                         │ │
+│                                                                                                                                                                                                   └─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│                                                                                                                                                                                                                                                                                                                                                                                                               │
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ]],
   },
   {
@@ -6773,28 +6984,28 @@ C4Dynamic
     Rel(user, empty, "Looks at")
 ]],
     drawing = [[
-                             ┌─────────────────────┐
-                             │ «external» «person» │
-                             │        User         │
-                             └──────────┬──────────┘
-                                        │ ▲
-      ┌─────────────────────────────────┴─│────────────────────────────────┐
-      │           ┌───────────────────────┘                                │
-      │           │                                                        │
-   1: Asks    2: Answers                                              3: Looks at
-      │           │                                                        │
-      └────┐ ┌────┘                                                        │
-           │ │                                                             │
-┌──────────│─│─────────────────────────────────────────────────────────────│─ Server [Debian] ─┐
-│          │ │                                                             ▼                   │
-│          ▼ │                                                   ┌───────────────────┐         │
-│ ┌──────────┴───────┐                                           │       Spare       │         │
-│ │       API        │                                           │     [Debian]      │         │
-│ │ [Component: Lua] │                                           ├───────────────────┤         │
-│ └──────────────────┘                                           │ Does nothing yet. │         │
-│                                                                └───────────────────┘         │
-│                                                                                              │
-└──────────────────────────────────────────────────────────────────────────────────────────────┘
+            ┌─────────────────────┐
+            │ «external» «person» │
+            │        User         │
+            └──────────┬──────────┘
+                       │ ▲
+      ┌────────────────┴─│──────────────┐
+      │           ┌──────┘              │
+      │           │                     │
+   1: Asks    2: Answers           3: Looks at
+      │           │                     │
+      └────┐ ┌────┘                     │
+           │ │                          │
+┌──────────│─│──────────────────────────│─ Server [Debian] ─┐
+│          │ │                          ▼                   │
+│          ▼ │                ┌───────────────────┐         │
+│ ┌──────────┴───────┐        │       Spare       │         │
+│ │       API        │        │     [Debian]      │         │
+│ │ [Component: Lua] │        ├───────────────────┤         │
+│ └──────────────────┘        │ Does nothing yet. │         │
+│                             └───────────────────┘         │
+│                                                           │
+└───────────────────────────────────────────────────────────┘
 ]],
   },
   {

@@ -84,6 +84,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `agentflow.lua` | new | Parser of agentflow diagrams, to the model of a flowchart |
 | `c4.lua` | new | Parser of C4 diagrams, to the model of a flowchart |
 | `usecase.lua` | new | Parser of use case diagrams, to the model of a flowchart |
+| `subgraphs.lua` | `flowchart.lua`, in part | What the parsers of flowcharts and ER diagrams share: which nodes and subgraphs are in a subgraph, and which of these are not drawn |
 | `flow_scanner.lua` | `flowchart.lua`, in part | What the parsers of flowcharts, agentflow diagrams and block diagrams share: header, texts in brackets, chains of links, styling |
 | `architecture.lua` | new | Parser of architecture diagrams, to a model of its own: groups, nodes, and edges between sides of nodes |
 | `block.lua` | new | Parser of block diagrams, to a model of its own: a tree of blocks, and links |
