@@ -20,6 +20,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Directions = require("mermaid_text.directions")
 local Graph = require("mermaid_text.graph")
 local Source = require("mermaid_text.source")
 local Text = require("mermaid_text.text")
@@ -92,9 +93,9 @@ local DECLARED_ID = '^([^%s:{};"<%[]+)()'
 ---@field by_id table<string, mermaid_text.state.Record>
 ---@field transitions mermaid_text.state.Transition[]
 ---@field scope mermaid_text.state.Scope the one being read
----@field open { scope: mermaid_text.state.Scope, id: string, lnum: integer }[] the composite states being read, each with the scope around it
+---@field open { scope: mermaid_text.state.Scope, id: string, lnum: integer, direction?: mermaid_text.directions.Statement }[] the composite states being read, each with the scope around it and the last `direction` in it
 ---@field pending? string the id of a `state id` that ended its line: a `{` may follow
----@field directions { direction: mermaid_text.Direction, lnum: integer }[] those in composite states
+---@field directions mermaid_text.directions.Statement[] those in composite states: the last one of each region, and of each part of a state that is opened again
 ---@field direction mermaid_text.Direction the diagram's
 ---@field note? { record: mermaid_text.state.Record, side: "left"|"right", text: string[], lnum: integer } the note whose lines are being read
 ---@field frames integer the composite states and regions read
@@ -548,6 +549,21 @@ local function read_transition(state)
   return true
 end
 
+---Keep the `direction` of a composite state, in place of the one before it in the region.
+---@param state mermaid_text.state.State
+---@param direction mermaid_text.Direction
+local function read_direction(state, direction)
+  local open = state.open[#state.open]
+  local last = open.direction
+  if last and last.scope == state.scope then
+    last.direction, last.lnum = direction, state.lnum
+    return
+  end
+  -- One for each part of a state that is opened again: Mermaid takes the one of the first part, so all must do.
+  open.direction = { scope = state.scope, direction = direction, lnum = state.lnum }
+  table.insert(state.directions, open.direction)
+end
+
 ---Read the statement of the keyword `word` before the position, if it is one.
 ---@param state mermaid_text.state.State
 ---@param word string in lower case
@@ -571,7 +587,7 @@ local function read_keyword(state, word)
     end
     state.pos = after
     if state.scope.owner then
-      table.insert(state.directions, { direction = DIRECTIONS[name], lnum = state.lnum })
+      read_direction(state, DIRECTIONS[name])
     else
       state.direction = DIRECTIONS[name]
     end
@@ -733,15 +749,34 @@ local function texts_of(record)
   return record.descriptions[1], { { rows = rows } }
 end
 
+---Check that no `direction` in a composite state changes anything. The line to a note is a link too, but it crosses
+---no frame: a note is in the scope of its state, also when it is written elsewhere.
+---@param state mermaid_text.state.State
+---@return boolean|nil ok
+---@return mermaid_text.Error|nil err
+local function check_directions(state)
+  ---@type mermaid_text.directions.Link[]
+  local links = {}
+  for index, transition in ipairs(state.transitions) do
+    links[index] = { from = transition.from.scope, to = transition.to.scope }
+  end
+  local lnum = Directions.first_change(state.directions, state.direction, links, function(scope)
+    return scope.owner and scope.owner.scope
+  end)
+  if lnum then
+    return nil, errors.not_supported("a direction of its own in a composite state is", lnum)
+  end
+  return true
+end
+
 ---The graph of what was read.
 ---@param state mermaid_text.state.State
 ---@return mermaid_text.Graph|nil
 ---@return mermaid_text.Error|nil err
 local function build(state)
-  for _, inner in ipairs(state.directions) do
-    if inner.direction ~= state.direction then
-      return nil, errors.not_supported("a direction of its own in a composite state is", inner.lnum)
-    end
+  local ok, err = check_directions(state)
+  if not ok then
+    return nil, err
   end
   for _, record in ipairs(state.records) do
     record.scope.states = record.scope.states + 1
@@ -781,7 +816,7 @@ local function build(state)
     end
     graph:add_edge(from.id, to.id, { head = "arrow", label = transition.label, lnum = transition.lnum })
     -- Looked at for each: the graph compares an edge with the others between its states.
-    local err = over_limit(state, "edges", #graph.edges, "transitions")
+    err = over_limit(state, "edges", #graph.edges, "transitions")
     if err then
       return nil, err
     end

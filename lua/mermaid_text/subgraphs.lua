@@ -12,6 +12,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Directions = require("mermaid_text.directions")
 local Graph = require("mermaid_text.graph")
 local errors = require("mermaid_text.errors")
 
@@ -23,6 +24,7 @@ local M = {}
 ---@field lnum integer the line of its `subgraph` statement
 ---@field mentioned string[] the ids its statements name, in order, once each
 ---@field seen table<string, boolean>
+---@field direction? mermaid_text.directions.Statement the last `direction` in it, for those of a flowchart
 
 ---@class mermaid_text.Subgraphs
 ---@field private graph mermaid_text.Graph
@@ -80,6 +82,14 @@ function Subgraphs:finish(lnum)
   return true
 end
 
+---Note a `direction` statement of the innermost open subgraph, in place of the one before it.
+---@param direction mermaid_text.Direction
+---@param lnum integer
+function Subgraphs:direct(direction, lnum)
+  local body = self.open[#self.open]
+  body.direction = { scope = body.subgraph, direction = direction, lnum = lnum }
+end
+
 ---Whether a subgraph is open.
 ---@return boolean
 function Subgraphs:is_open()
@@ -125,6 +135,40 @@ function Subgraphs:assign_members()
         graph:nest(named, body.subgraph)
       end
     end
+  end
+  return true
+end
+
+---Check that no `direction` statement changes anything, once the subgraphs have their members.
+---@param ignore_crossed boolean whether a subgraph that a link crosses ignores its direction
+---@return boolean|nil ok
+---@return mermaid_text.Error|nil err
+function Subgraphs:check_directions(ignore_crossed)
+  local graph = self.graph
+  ---@type mermaid_text.directions.Statement[]
+  local statements = {}
+  for _, body in ipairs(self.closed) do
+    statements[#statements + 1] = body.direction
+  end
+  ---@param id string an end of an edge
+  ---@return mermaid_text.Subgraph|nil
+  local function around(id)
+    local subgraph = graph:subgraph(id)
+    if subgraph then
+      return subgraph.parent
+    end
+    return graph:subgraph_of(id)
+  end
+  ---@type mermaid_text.directions.Link[]
+  local links = {}
+  for index, edge in ipairs(ignore_crossed and graph.edges or {}) do
+    links[index] = { from = around(edge.from), to = around(edge.to) }
+  end
+  local lnum = Directions.first_change(statements, graph.direction, links, function(subgraph)
+    return subgraph.parent
+  end)
+  if lnum then
+    return nil, errors.not_supported("a direction of its own in a subgraph is", lnum)
   end
   return true
 end

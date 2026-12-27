@@ -294,7 +294,25 @@ local ERRORS = {
     "a direction in a lane",
     "swimlane\nsubgraph L\ndirection LR\na\nend",
     "unsupported",
-    "line 3: direction statements are not supported yet",
+    "line 3: a direction of its own in a subgraph is not supported yet",
+  },
+  {
+    "a direction in a lane that a link crosses",
+    "swimlane\nsubgraph L\ndirection LR\na\nend\nb --> a",
+    "unsupported",
+    "line 3: a direction of its own in a subgraph is not supported yet",
+  },
+  {
+    "a direction in a subgraph of a lane that a link crosses",
+    "swimlane\nsubgraph L\nsubgraph inner\ndirection LR\na\nend\nb --> a\nend",
+    "unsupported",
+    "line 4: a direction of its own in a subgraph is not supported yet",
+  },
+  {
+    "a direction of the whole diagram in a statement",
+    "swimlane\ndirection TB\na",
+    "unsupported",
+    "line 2: direction statements are not supported yet",
   },
   { "another shape", "swimlane\nsubgraph L\na>Flag]\nend", "unsupported", "line 3: node shapes are not supported yet" },
   {
@@ -313,6 +331,12 @@ for _, case in ipairs(ERRORS) do
   T["render()"]["gives the reason for " .. case[1]] = function()
     eq({ render(case[2]) }, { nil, { kind = case[3], message = case[4] } })
   end
+end
+
+T["render()"]["accepts the direction of the diagram in a lane and in a subgraph of it"] = function()
+  local lines = { "swimlane LR", "subgraph L", "direction LR", "a", "subgraph S", "direction LR", "b", "end", "end" }
+  local plain = { "swimlane LR", "subgraph L", "a", "subgraph S", "b", "end", "end" }
+  eq(assert(render(table.concat(lines, "\n"))).lines, assert(render(table.concat(plain, "\n"))).lines)
 end
 
 T["render()"]["leaves out thousands of lanes without nodes at once"] = function()

@@ -24,6 +24,7 @@ if jit and jit.os == "OSX" and jit.arch == "arm64" then
   jit.off(true, true)
 end
 
+local Directions = require("mermaid_text.directions")
 local Graph = require("mermaid_text.graph")
 local Metadata = require("mermaid_text.metadata")
 local Scan = require("mermaid_text.flow_scanner")
@@ -126,6 +127,7 @@ local HEADS = { [">"] = "arrow", x = "cross" }
 ---@field members string[] the ids of the nodes and the containers in it, not those of the containers in it
 ---@field parent? mermaid_text.agentflow.Container
 ---@field filled? boolean whether something is drawn in it
+---@field direction? mermaid_text.directions.Statement the last `direction` in it
 
 ---A `flow` or a `global` whose `end` is not read yet.
 ---@class mermaid_text.agentflow.Open
@@ -133,6 +135,7 @@ local HEADS = { [">"] = "arrow", x = "cross" }
 ---@field mentioned string[] the ids its statements name, in order, once each
 ---@field seen table<string, boolean>
 ---@field declared? mermaid_text.agentflow.Declaration of a container; nil for `global`
+---@field direction? { direction: mermaid_text.Direction, lnum: integer } the last `direction` in it
 
 ---What follows `flow` or `connector`.
 ---@class mermaid_text.agentflow.Declaration
@@ -460,6 +463,10 @@ local function close_block(scanner, state)
   if declared.view ~= nil then
     container.collapsed = declared.view == "collapsed"
   end
+  local own = open.direction
+  if own then
+    container.direction = { scope = container, direction = own.direction, lnum = own.lnum }
+  end
   for _, member in ipairs(open.mentioned) do
     if member ~= id and not state.member_of[member] then
       state.member_of[member] = container
@@ -493,7 +500,13 @@ local function read_statement(scanner, state)
   end
   local sided = word == "direction" and text:match("^%s+(%u%u)%f[^%w_]", after)
   if sided and (sided:find("^[TB][BTD]$") or sided == "LR" or sided == "RL") then
-    return unsupported(scanner, "direction statements are")
+    local open = state.open[#state.open]
+    local direction = open and open.declared and Scan.read_direction(scanner, after)
+    if not direction then
+      return unsupported(scanner, "direction statements are")
+    end
+    open.direction = { direction = direction, lnum = scanner.lnum }
+    return true
   end
   if word == "end" and not text:find("^%-", after) then
     scanner.pos = after
@@ -550,6 +563,40 @@ local function nest_containers(state)
   end
 end
 
+---Check that no `direction` statement changes anything, once the containers are nested. The links are those of the
+---source: one that ends in a collapsed container crosses its frame too.
+---@param state mermaid_text.agentflow.State
+---@return boolean|nil ok
+---@return mermaid_text.Error|nil err
+local function check_directions(state)
+  ---@type mermaid_text.directions.Statement[]
+  local statements = {}
+  for _, container in ipairs(state.containers) do
+    statements[#statements + 1] = container.direction
+  end
+  ---@param id string an end of a link
+  ---@return mermaid_text.agentflow.Container|nil
+  local function around(id)
+    local container = state.by_id[id]
+    if container then
+      return container.parent
+    end
+    return not state.globals[id] and state.member_of[id] or nil
+  end
+  ---@type mermaid_text.directions.Link[]
+  local links = {}
+  for index, edge in ipairs(state.graph.edges) do
+    links[index] = { from = around(edge.from), to = around(edge.to) }
+  end
+  local lnum = Directions.first_change(statements, state.graph.direction, links, function(container)
+    return container.parent
+  end)
+  if lnum then
+    return nil, errors.not_supported("a direction of its own in a container is", lnum)
+  end
+  return true
+end
+
 ---The outermost collapsed container of `container` and those it is in.
 ---@param container mermaid_text.agentflow.Container|nil
 ---@return mermaid_text.agentflow.Container|nil
@@ -570,6 +617,10 @@ end
 ---@return mermaid_text.Error|nil err
 local function build(state)
   nest_containers(state)
+  local ok, err = check_directions(state)
+  if not ok then
+    return nil, err
+  end
   local graph = Graph.new(state.graph.direction)
 
   ---Add the frame of `container`, after the ones it is in.

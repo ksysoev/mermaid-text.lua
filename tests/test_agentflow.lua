@@ -442,14 +442,40 @@ T["header"]["may come after front matter, whose title is drawn"] = function()
   eq(diagram.lines[1], "Team")
 end
 
+-- { name, the lines after the keyword }: each is drawn as if it had no `direction`, as in Mermaid 13.
+local SAME_DIRECTION = {
+  { "that is the diagram's", "flow f\ndirection TB\na --> b\nend" },
+  { "by its other name", "flow f\ndirection TD\na --> b\nend" },
+  { "that a link crosses", "flow f\ndirection LR\na --> b\nend\nc --> a" },
+  { "that a link before it crosses", "b --> c\nflow f\ndirection LR\na --> b\nend" },
+  { "of two containers that a link crosses", "flow f\ndirection LR\nflow g\ndirection RL\na --> b\nend\nend\nc --> a" },
+  { "in a crossed container with another one", "flow f\ndirection LR\nflow g\ndirection TB\na\nend\nb\nend\nc --> b" },
+  { "that a second part of the container replaces", "flow f\ndirection LR\na\nend\nflow f\ndirection TB\nb\nend" },
+  { "of a collapsed container that a link crosses", "flow f@{ view: collapsed }\ndirection LR\na\nend\na --> b" },
+}
+
+T["direction in a container"] = MiniTest.new_set()
+
+for _, case in ipairs(SAME_DIRECTION) do
+  T["direction in a container"]["is accepted: one " .. case[1]] = function()
+    eq(lines_of(case[2]), lines_of((case[2]:gsub("\ndirection [^\n]*", ""))))
+  end
+end
+
 T["errors"] = MiniTest.new_set()
 
 -- { the lines after the keyword, kind, message }
+local OWN_DIRECTION = "line 3: a direction of its own in a container is not supported yet"
 local SEVERAL_LINES = "line 2: quoted texts of several lines are not supported yet"
 
 local ERRORS = {
   { "a\ndirection LR", "unsupported", "line 3: direction statements are not supported yet" },
-  { "flow f\ndirection TB\na\nend", "unsupported", "line 3: direction statements are not supported yet" },
+  { "global\ndirection TB\na\nend", "unsupported", "line 3: direction statements are not supported yet" },
+  { "flow f\ndirection LR\na\nend", "unsupported", OWN_DIRECTION },
+  { "flow f\ndirection LR\na --> b\nend\nc --> f", "unsupported", OWN_DIRECTION },
+  { "flow f\ndirection LR\nflow g\na\nend\nb --> a\nend", "unsupported", OWN_DIRECTION },
+  { "flow f\ndirection LR\na\nend\nflow f\nb\nend", "unsupported", OWN_DIRECTION },
+  { "flow f\ndirection LR\na\nend\nglobal\na\nend\na --> b", "unsupported", OWN_DIRECTION },
   { "a>flag]", "unsupported", "line 2: node shapes are not supported yet" },
   { "a[/x\\]", "unsupported", "line 2: node shapes are not supported yet" },
   { "a(((x)))", "unsupported", "line 2: node shapes are not supported yet" },

@@ -686,8 +686,8 @@ local SUBGRAPH_ERRORS = {
     'line 5: "one" names a node and a subgraph',
   },
   {
-    "a direction in a subgraph",
-    "subgraph one\ndirection LR\na\nend",
+    "an unknown direction in a subgraph",
+    "subgraph one\ndirection XY\na\nend",
     "line 3: direction statements are not supported yet",
   },
   {
@@ -737,6 +737,79 @@ T["comments"]["do not start in the text of a node or a link"] = function()
   local source = 'graph TD\nA[50 %% off] -->|a %% b| B("a %% b") -- "a %% b" --> C{100%%}'
   eq(parse(source).nodes, { "A=50 %% off", "B=a %% b (round)", "C=100%% (rhombus)" })
   eq(parse(source).edges, { "A>B label=a %% b", "B>C label=a %% b" })
+end
+
+T["direction in a subgraph"] = MiniTest.new_set()
+
+-- { name, source }: each is read as if it had no `direction`. Mermaid 13 draws each one in the direction of the header.
+local SAME_DIRECTION = {
+  { "that is the diagram's", "graph LR\nsubgraph one\ndirection LR\na --> b\nend" },
+  { "by its other name", "graph TB\nsubgraph one\ndirection TD\na --> b\nend" },
+  { "that a later one replaces", "graph LR\nsubgraph one\ndirection TB\na --> b\ndirection LR\nend" },
+  { "with text after it on its line", "graph LR\nsubgraph one\ndirection LR; x --> y\na --> b\nend" },
+  { "of nested subgraphs", "graph LR\nsubgraph one\ndirection LR\nsubgraph two\ndirection LR\na\nend\nend" },
+  { "that a link into it crosses", "graph LR\nsubgraph one\ndirection TB\na --> b\nend\nc --> a" },
+  { "that a link out of it crosses", "graph LR\nsubgraph one\ndirection TB\na --> b\nend\nb --> c" },
+  { "that a link before it crosses", "graph LR\nc --> a\nsubgraph one\ndirection TB\na --> b\nend" },
+  { "that a link in it crosses", "graph LR\nx\nsubgraph two\nc\nend\nsubgraph one\ndirection TB\na --> c\nend" },
+  {
+    "that a link to another subgraph crosses",
+    "graph LR\nsubgraph one\ndirection TB\na --> b\nend\nsubgraph two\nc\nend\na --> two",
+  },
+  {
+    "of two subgraphs that a link crosses",
+    "graph LR\nsubgraph one\ndirection TB\nsubgraph two\ndirection BT\na --> b\nend\nend\nc --> a",
+  },
+  {
+    "that is the diagram's, in a crossed subgraph with another one",
+    "graph LR\nsubgraph one\ndirection TB\nsubgraph two\ndirection LR\na --> b\nend\nc\nend\nd --> c",
+  },
+  {
+    "of a subgraph that another one names later",
+    "graph LR\nsubgraph one\ndirection TB\na\nend\nsubgraph two\none\nb\nend\na --> b",
+  },
+}
+
+for _, case in ipairs(SAME_DIRECTION) do
+  T["direction in a subgraph"]["is accepted: one " .. case[1]] = function()
+    local graph = parse(case[2])
+    eq(graph.err, nil)
+    eq(graph, parse((case[2]:gsub("\ndirection [^\n]*", ""))))
+  end
+end
+
+-- { name, source, the line of the error }
+local OWN_DIRECTION = {
+  { "without links", "graph TB\nsubgraph one\ndirection LR\na\nend", 3 },
+  { "that replaces the diagram's", "graph LR\nsubgraph one\ndirection LR\na\ndirection TB\nend", 5 },
+  { "with links in the subgraph only", "graph LR\nsubgraph one\ndirection TB\na --> b\nend\nc --> d", 3 },
+  { "with a link to the subgraph itself", "graph LR\nsubgraph one\ndirection TB\na --> b\nend\nc --> one", 3 },
+  {
+    "when a link crosses only the subgraph in it",
+    "graph LR\nsubgraph one\ndirection TB\nsubgraph two\ndirection LR\na --> b\nend\nc --> a\nend",
+    3,
+  },
+  {
+    "in a crossed subgraph",
+    "graph LR\nsubgraph one\ndirection TB\nsubgraph two\ndirection TB\na --> b\nend\nc\nend\nd --> c",
+    5,
+  },
+  {
+    "of the outer one of two alike",
+    "graph TB\nsubgraph one\nsubgraph two\ndirection LR\na\nend\ndirection LR\nend",
+    7,
+  },
+  {
+    "of the second subgraph, the first being crossed",
+    "graph LR\nsubgraph one\ndirection TB\na\nend\nsubgraph two\ndirection TB\nb\nend\nc --> a",
+    7,
+  },
+}
+
+for _, case in ipairs(OWN_DIRECTION) do
+  T["direction in a subgraph"]["is an error: one " .. case[1]] = function()
+    eq(err_of(case[2]), ("line %d: a direction of its own in a subgraph is not supported yet"):format(case[3]))
+  end
 end
 
 T["unsupported syntax"] = MiniTest.new_set()

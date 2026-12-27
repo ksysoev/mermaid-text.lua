@@ -154,6 +154,10 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - A comment or an `accTitle` below a label of a packet diagram is skipped also when the label has an HTML tag over several
   lines with an apostrophe in an attribute. In packet, cynefin and quadrant diagrams, pie charts and treemaps, such a
   label may start on the line of the keyword.
+- A `direction` in a subgraph that changes nothing is accepted in flowcharts, swimlane and agentflow diagrams: one that is
+  the same as the direction around the subgraph. In flowcharts, agentflow and state diagrams so is one in a subgraph with a
+  link from something in it to something outside, where it is ignored, as in Mermaid. Any other one is still
+  `unsupported`.
 
 ## 0.1.0
 
