@@ -203,6 +203,9 @@ end
 local function is_styling(text)
   -- A name in quotes stands for any other, and a comment may follow.
   text = Text.trim(text):gsub('^(%a+%s+)"[^"]*"', "%1x"):gsub("%s+//.*$", "")
+  if text:find("^class%s") then
+    text = text:gsub('"[^"]*"', "x"):gsub("%s*,%s*", ",")
+  end
   if
     Styling.is_statement(text, {})
     or text:find("^linkStyle%s+[%d,]+%s")

@@ -880,6 +880,7 @@ A call (`A.method()`) is a message with a filled arrowhead (`►`), and an async
 - A call with a block `{ ... }` activates its receiver, and a reply ends that: the `return` that ends the block, or one
   without a text, which Mermaid does not draw. A call without a block has no activation, unless its value is assigned:
   `x = A.method()` has the reply `x`, after that of a `return` in its block, as in Mermaid.
+  A call of its own (`check()`) has neither.
 - `new A(x)` is a message `«create» (x)`. `A` is at the top like every participant, not at the row of the message.
   As in Mermaid, the participant of `a = new A()` is `a:A`, and `a.run()` is a call of another one, `a`.
 - `while`, `for`, `forEach` and `loop` are frames titled `loop`, and `if` is one titled `alt`. `opt`, `par`, `critical`,
@@ -891,14 +892,14 @@ A call (`A.method()`) is a message with a filled arrowhead (`►`), and an async
   ignored, as in Mermaid.
 
 Ignored: colors and widths of participants, icons before a name (`[rocket]Web`; in the text of a message, a reply or a
-block they stay as they are written), the numbers of messages, `/* ... */` comments, and the statements `classDef`,
+block they stay as they are written), `/* ... */` comments, and the statements `classDef`,
 `class`, `style`, `linkStyle`, `click`, `link`, `links` and `:::name`, each at the start of a line and with all its
 parts. Mermaid has no such statements in ZenUML, so `style.apply()` is a call. As in Mermaid, comments in the brackets
 of a call or a condition are drawn with it, and `%%` starts a comment there too.
 
 Not drawn, each an error of the kind `unsupported`: participant groups (`group`), references (`ref`) and dividers (`==
 text ==`). A `{`, a `(`, a `/*` or a quote that nothing closes is an error of the kind `syntax`, where Mermaid draws
-what there is.
+what there is. The numbers that Mermaid gives the messages are not drawn either.
 
 ## Charts
 

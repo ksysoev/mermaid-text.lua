@@ -664,9 +664,15 @@ function Parser:read_return(context)
   while not ENDS[self:kind()] do
     if self:kind() == "unclosed" then
       return self:unexpected()
+    elseif self:kind() == "(" then
+      -- What ends a statement is part of the value in here.
+      if not self:read_brackets() then
+        return false
+      end
+    else
+      self.pos = self.pos + 1
     end
-    last = self:token().last
-    self.pos = self.pos + 1
+    last = self.tokens[self.pos - 1].last
   end
   local value = self.source:sub(first.first, last)
   if first.kind == "string" and first.last == last then

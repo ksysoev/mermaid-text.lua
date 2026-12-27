@@ -154,6 +154,11 @@ local MESSAGES = {
     "A.m() { try { B.n() } finally { return 1 } }",
     { "*->>+A: m()", "try", "  A->>B: n()", "finally", "  A-->>*: 1", "deactivate A" },
   },
+  {
+    "a return of a value with brackets, also on several lines",
+    "A.m() { return f({a: 1},\n  b); }",
+    { "*->>+A: m()", "A-->>-*: f({a: 1}, b)" },
+  },
   { "a return of a text after an icon", "A.m() { return [200] OK }", { "*->>+A: m()", "A-->>-*: [200] OK" } },
   {
     "a return of a text in quotes after an icon",
@@ -338,6 +343,7 @@ T["what draws nothing"]["is styling, links and icons"] = function()
     "linkStyle default stroke:red,fill:none",
     'style "My A" fill:#fff // x',
     'class "My A" hot // x',
+    'class A, "My A",B hot',
     'click "My A" callback',
     'link "My A": Docs @ https://example.com',
     'click A "https://example.com" "tip"',
@@ -383,6 +389,7 @@ local ERRORS = {
   { "group G { A }", "unsupported: line 2: participant groups are not supported yet" },
   { "", "syntax: the diagram is empty" },
   { "title x\nif(x) {}", "syntax: the diagram is empty" },
+  { "A.m() {\nreturn (x\n}\nA->B: x", "syntax: line 3: a bracket is not closed" },
   { "A.m() {\nB.n()", "syntax: line 2: a block is not closed" },
   { "A->B\n}", "syntax: line 3: `}` without a block" },
   { "A.m(x\nA->B", "syntax: line 2: a bracket is not closed" },
