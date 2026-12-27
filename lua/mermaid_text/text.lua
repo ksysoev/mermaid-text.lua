@@ -136,6 +136,78 @@ function M.strip(text)
   return text:sub(first, last), indent
 end
 
+---The end of the line that `pos` is on.
+---@param text string
+---@param pos integer
+---@return integer
+function M.line_end(text, pos)
+  return text:find("\n", pos, true) or #text + 1
+end
+
+---The position after the directive at `pos`. One that is not closed before the next one starts is a comment.
+---@param text string
+---@param pos integer
+---@return integer|nil
+local function after_directive(text, pos)
+  if text:sub(pos, pos + 2) ~= "%%{" then
+    return nil
+  end
+  -- What ends the search is looked for at once, so that many that are not closed take no longer.
+  local from = pos + 3
+  while true do
+    local found = text:find("[}%%]%%[%%{]", from)
+    local sign = found and text:sub(found, found + 2)
+    if sign == "}%%" then
+      return found + 3
+    elseif not found or sign == "%%{" then
+      return nil
+    end
+    from = found + 1
+  end
+end
+
+---The position after the white space, the comments and the directives at `pos`.
+---@param text string
+---@param pos integer
+---@param over_lines boolean whether line breaks are white space
+---@return integer
+function M.skip_comments(text, pos, over_lines)
+  local blank = over_lines and "^%s+()" or "^[ \t\r\v\f]+()"
+  while true do
+    local after = text:match(blank, pos)
+    if not after then
+      if text:sub(pos, pos + 1) == "%%" then
+        after = after_directive(text, pos) or M.line_end(text, pos)
+      elseif text:sub(pos, pos + #M.NBSP - 1) == M.NBSP then
+        after = pos + #M.NBSP
+      elseif text:sub(pos, pos + #M.WIDE_SPACE - 1) == M.WIDE_SPACE then
+        after = pos + #M.WIDE_SPACE
+      else
+        return pos
+      end
+    end
+    pos = after
+  end
+end
+
+---The number of the line that `pos` is on.
+---@param text string
+---@param pos integer
+---@return integer
+function M.line_of(text, pos)
+  local _, breaks = text:sub(1, pos - 1):gsub("\n", "")
+  return breaks + 1
+end
+
+---Whether a block between two lines `---` starts at `pos` of `text`. Mermaid skips it.
+---@param text string
+---@param pos integer
+---@return boolean
+function M.opens_block(text, pos)
+  local after = text:match("^%-%-%-[ \t\r]*()\n", pos)
+  return after ~= nil and text:find("\n%-%-%-%f[%z%s]", after) ~= nil
+end
+
 ---The text in double or single quotes at `pos`, which may be on several lines, in the types where `\` escapes a
 ---character in it: git graphs, packet, cynefin and railroad diagrams and pie charts.
 ---@param text string

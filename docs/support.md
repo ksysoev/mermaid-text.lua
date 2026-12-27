@@ -933,7 +933,7 @@ faithful shape in text, so a substitute shows their data, or will: pie, radar, v
 | [Treemap](https://mermaid.js.org/syntax/treemap.html) | `treemap`, `treemap-beta` | no | Nested boxes with areas proportional to their values |
 | [Wardley](https://mermaid.js.org/syntax/wardley.html) | `wardley`, `wardley-beta` | no | Components at their places in a frame: visibility up, evolution to the right |
 | [Pie](https://mermaid.js.org/syntax/pie.html) | `pie`, `pie-beta` | yes | Substitute: a bar for each slice, with its percentage, as wide as [`opts.width`](../README.md#width). [Not drawn](#pie): the circle and its hole, the colors, a highlighted slice |
-| [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | no | Substitute: a group of bars for each axis, one bar for each curve |
+| [Radar](https://mermaid.js.org/syntax/radar.html) | `radar`, `radar-beta` | yes | Substitute: a group of bars for each axis, one bar with its value for each curve, as wide as [`opts.width`](../README.md#width). [Not drawn](#radar): the axes around a point, the graticule and its ticks, the colors |
 | [Venn](https://mermaid.js.org/syntax/venn.html) | `venn`, `venn-beta` | no | Substitute: a list of the regions, each with its sets and its text |
 | [Sankey](https://mermaid.js.org/syntax/sankey.html) | `sankey`, `sankey-beta` | no | Substitute: a list of the flows by source, with bars proportional to their values |
 
@@ -1160,5 +1160,45 @@ Not drawn: the circle and the hole of a donut (`donutHole`), the colors, and a h
 rest of the `pie` part of the `config`, `textPosition` and `legendPosition`, is ignored too. Mermaid has no styling in pie
 charts. Here `classDef`, `class`, `style`, `linkStyle`, `click`, `link` and `links` are ignored, and so are a class
 (`:::name`) and an icon (`::icon(...)`) at the end of a line.
+
+A block between two lines `---` below the keyword, which Mermaid skips, is an error of the kind `unsupported`.
+
+### Radar
+
+```text
+ Grades            █ Alice   ▓ Bob
+ Math     █████████████████▉    85
+          ▓▓▓▓▓▓▓▓▓▓▓▓▓▋        65
+ Science  ██████████████████▉   90
+          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▊      75
+```
+
+A group of bars for each axis, in the order of the source, with a bar and its value for every curve. The drawing is as wide
+as [`opts.width`](../README.md#width). The label of an axis wraps at a third of it, and may take more rows than there are
+curves.
+
+All bars are on one scale, exact to an eighth of a cell. It goes from `min`, or 0, to `max`, or the largest value of all
+curves, and a bar that ends there takes all the room that the texts leave. A value at `min` or below it has no bar, and one
+above `max` has the longest one; the numbers show the values themselves. When `max` is not more than `min`, there are no
+bars. Values have at most two decimals; one that would be rounded to 0 is shown as `<0.01`, and one from 10^15 on with an
+exponent.
+
+The bars of an axis are in the order of the curves, with the fills `█ ▓ ▒ ░`; the fifth curve starts again with the first
+one. The legend has the curves in the same order, so that those with the same fill can be told apart. It is beside the title
+when both fit in a row, and below it otherwise. A chart with one curve has none. `showLegend false` is ignored, as
+the drawing could not be read without it.
+
+As in Mermaid, the values of a curve are in the order of the axes (`{85, 90}`) or name them (`{science: 90, math: 85}`). Of
+several values for an axis the first one counts, and one for an axis that is not there is left out. A curve with another
+number of values than there are axes, which Mermaid leaves out of its chart, is an error of the kind `syntax`, as is one
+without a value for an axis. So is a chart without axes or curves. Names are ASCII letters, digits, `_` and `-`. They may not
+be a keyword, nor start with a digit or with `circle`, `polygon`, `true`, `false` or `title`. Values have no sign and no
+exponent. One too large for a number (from about 1.8 * 10^308 on) is an error of the kind `too_large`.
+
+The last `title` of the diagram is drawn above it, rather than the one of the front matter.
+
+Not drawn: the axes around a point and the shapes of the curves, the rings (`graticule`, `ticks`), and the colors. The
+`config` is ignored. Mermaid has no styling in radar charts. Here `classDef`, `class`, `style`, `linkStyle`, `click`, `link`
+and `links` are ignored, and so are a class (`:::name`) and an icon (`::icon(...)`) after an axis, a curve or an option.
 
 A block between two lines `---` below the keyword, which Mermaid skips, is an error of the kind `unsupported`.
