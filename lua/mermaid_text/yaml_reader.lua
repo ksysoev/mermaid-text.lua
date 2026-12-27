@@ -859,13 +859,14 @@ function read_block(reader, min_indent, level, after_key)
   return read_rest(reader, indent + column, min_indent - 1, level, after_key)
 end
 
----The indentation that the lines of a block scalar are to have, when `line` ends with the start of one.
----@param line string
----@return integer|nil width nil when it starts none
----@return boolean|nil exact whether the lines may not have less, else the first one says how much it is
-local function block_scalar_width(line)
-  local indent = -1
-  local column = #line:match("^ *")
+---What a line of blocks ends with, after its dashes and its key.
+---@param line string not one that goes on with the value of another
+---@param parent integer the indentation of the block that a value on a line of its own is in
+---@return integer indent that of the block which the value on this line, or below it, is in
+---@return string value without an anchor and a comment
+local function split_line(line, parent)
+  local indent = parent
+  local column = #line:match("^[ \t]*")
   local text = line:sub(column + 1)
   while is_item(text) do
     indent = column
@@ -878,12 +879,7 @@ local function block_scalar_width(line)
     indent = column
     text = text:sub(after --[[@as integer]])
   end
-  local marks = cut_comment((text:gsub("^&[^ \t]+[ \t]+", ""))):match("^[|>]([%d%+%-]*)$")
-  if not marks then
-    return nil
-  end
-  local digit = marks:match("%d")
-  return indent + (digit and tonumber(digit) or 1), digit ~= nil
+  return indent, (cut_comment((text:gsub("^&[^ \t]+[ \t]*", ""))))
 end
 
 ---The position after the block scalar whose lines start at `pos`.
@@ -925,9 +921,15 @@ function M.without_directives(lines)
   local pieces, length = {}, 0
   -- Whether a value or a key may start here, whether a comment may, whether this is one, and in how many brackets it is.
   local fresh, spaced, commented, depth = true, true, false, 0
-  -- What the last part was that is no white space: a colon, after which a blank starts a value, or a quoted text in
-  -- brackets, where the colon after it needs no blank.
-  local after_colon, after_quotes = false, false
+  -- What the last part was that is no white space: a colon or a dash, after which a blank starts a value, a quoted text
+  -- in brackets, where the colon after it needs no blank, or an anchor, whose name goes on until a blank.
+  local before_value, after_quotes, in_anchor = false, false, false
+  -- Whether the line has a part yet, and whether it is one of blocks, not of a value that started above it.
+  local started, structural = false, true
+  -- The indentation of the block that a value on the next line is in, and the same of the plain scalar that may go on.
+  local parent = -1
+  ---@type integer|nil
+  local plain
   ---@type table<string, boolean> the quotes that nothing closes from here on
   local unclosed = {}
 
@@ -945,6 +947,7 @@ function M.without_directives(lines)
     for index, line in ipairs(util.split(part, "\n")) do
       if index > 1 then
         keep_line()
+        structural = false
       end
       keep(line)
     end
@@ -962,46 +965,67 @@ function M.without_directives(lines)
     elseif char == "\n" then
       after = pos + 1
       keep_line()
-      local width, exact
-      if depth == 0 then
-        width, exact = block_scalar_width(kept[#kept])
-      end
-      if width then
-        local stop = after_block_scalar(text, after, width, exact)
-        if stop > after then
-          keep_lines(text:sub(after, stop - 1))
-          after = stop
-          if stop <= #text then
-            keep_line()
-            after = stop + 1
+      local line = kept[#kept]
+      if depth == 0 and started and structural then
+        local value
+        parent, value = split_line(line, parent)
+        local marks = value:match("^[|>]([%d%+%-]*)$")
+        if line:find("^[ \t]*%-%-%-$") then
+          parent = -1
+        elseif marks then
+          local digit = marks:match("%d")
+          local width = parent + (digit and tonumber(digit) or 1)
+          local stop = after_block_scalar(text, after, width, digit ~= nil)
+          if stop > after then
+            keep_lines(text:sub(after, stop - 1))
+            after = stop
+            if stop <= #text then
+              keep_line()
+              after = stop + 1
+            end
           end
+        elseif value ~= "" and not value:find("^[\"'%[{*]") then
+          plain = parent
         end
       end
-      fresh, spaced, commented = true, true, false
+      fresh = depth == 0 or fresh or before_value
+      spaced, commented, before_value, in_anchor = true, false, false, false
+      started, structural = false, depth == 0
     elseif char == " " or char == "\t" then
       after = text:match("^[ \t]+()", pos) --[[@as integer]]
       keep(text:sub(pos, after - 1))
-      fresh, spaced = fresh or after_colon, true
+      fresh, spaced, in_anchor = fresh or before_value, true, false
     elseif commented or char == "#" and spaced then
       commented = true
       after = text:match("^[^%%\n]+()", pos) or pos + 1
       keep(text:sub(pos, after - 1))
     else
-      local quoted = fresh and (char == '"' or char == "'")
+      if not started and depth == 0 and structural then
+        -- What is indented more than the block of a plain scalar goes on with it, whatever it starts with.
+        if plain and length > plain then
+          fresh, structural = false, false
+        else
+          plain = nil
+        end
+      end
+      started = true
+      in_anchor = fresh and (char == "&" or in_anchor and not char:find("[,%[%]{}]"))
+      local quoted = fresh and not in_anchor and (char == '"' or char == "'")
       if quoted and not unclosed[char] then
         after = after_quoted(text, pos)
         unclosed[char] = not after
       end
       if quoted and after then
         keep_lines(text:sub(pos, after - 1))
-        fresh, after_colon, after_quotes = false, false, depth > 0
-      elseif fresh and char == "&" then
-        after = text:match("^&[^ \t\n,%[%]{}%%]*()", pos) --[[@as integer]]
+        fresh, before_value, after_quotes = false, false, depth > 0
+      elseif in_anchor then
+        after = text:match("^[^ \t\n,%[%]{}%%]+()", pos) or pos + 1
         keep(text:sub(pos, after - 1))
       else
         after = text:match("^[^ \t\n%%\"',:%[%]{}]+()", pos) or pos + 1
         local piece = text:sub(pos, after - 1)
         keep(piece)
+        before_value = char == ":" or fresh and depth == 0 and piece == "-"
         if char == "[" or char == "{" then
           depth = (fresh or depth > 0) and depth + 1 or 0
           fresh = depth > 0
@@ -1012,9 +1036,9 @@ function M.without_directives(lines)
         elseif char == ":" then
           fresh = after_quotes
         else
-          fresh = fresh and depth == 0 and piece == "-"
+          fresh = false
         end
-        after_colon, after_quotes = char == ":", false
+        after_quotes = false
       end
       spaced = false
     end

@@ -531,6 +531,28 @@ reads("directive", {
   },
   { "before a block scalar at the end keeps its line breaks", "%%{a}%%a: %%{a}%% |+\n  b\n\n", '{a: "b\n\n"}' },
   { "before a block scalar at the end adds no line break", "a: %%{a}%% |+\n  b", '{a: "b\n"}' },
+  {
+    "after a block scalar on a line of its own is skipped",
+    "a:\n  |\nb: %%{a}%% 1\nc:\n  |1\n  %%{b}%%\nd: %%{a}%% 2",
+    '{a: "", b: 1, c: " %%{b}%%\n", d: 2}',
+  },
+  {
+    "after a plain scalar that goes on with a quote is skipped",
+    "a: rock\n  'n roll\nb: 1\nc: %%{a}%% 2\nd: '%%{b}%%'",
+    [[{a: "rock 'n roll", b: 1, c: 2, d: "%%{b}%%"}]],
+  },
+  {
+    "is text in what is below a plain scalar that goes on with a bracket or a `|`",
+    "a: b\n  [1\nc: |\n  %%{a}%%\nd: e\n  |\nf: %%{b}%% 1",
+    '{a: "b [1", c: "%%{a}%%\n", d: "e |", f: 1}',
+  },
+  { "in quotes after an anchor with a `%` is text", 'a: &b%c%%{d}%%e "%%{a}%%"', '{a: "%%{a}%%"}' },
+  {
+    "after a plain scalar of a dash and a quote is skipped",
+    "a: -'tis\nb: %%{a}%% 1\nc: '%%{b}%%'",
+    [[{a: "-'tis", b: 1, c: "%%{b}%%"}]],
+  },
+  { "in quotes below the marker is text", "%%{a}%%---\n'%%{b}%%'", '"%%{b}%%"' },
   { "that nothing closes is text", "a: 1 %%{b\nc: 2", '{a: "1 %%{b", c: 2}' },
 })
 
