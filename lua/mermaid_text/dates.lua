@@ -207,8 +207,9 @@ end
 ---@param text string
 ---@return mermaid_text.dates.Duration|nil
 function M.duration(text)
-  local digits, unit = text:match("^(%d+%.?%d*)(%a+)$")
-  if not digits or digits:sub(-1) == "." or not LENGTHS[unit] then
+  -- The number is checked on its own: in one pattern, `%d+%.?%d*` would try every way to split its digits.
+  local digits, unit = text:match("^([%d%.]+)(%a+)$")
+  if not digits or not LENGTHS[unit] or not (digits:find("^%d+$") or digits:find("^%d+%.%d+$")) then
     return nil
   end
   return { amount = tonumber(digits) or 0, unit = unit }

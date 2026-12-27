@@ -135,8 +135,7 @@ end
 ---@return boolean
 local function is_task(text)
   local name, data = text:match("^([^:]*):([^#;]*)")
-  -- What may have a duration in a style: `animation:3s`, `transition:1s`.
-  if not name or name:find("%sanimation[%a%-]*$") or name:find("%stransition[%a%-]*$") then
+  if not name then
     return false
   end
   local word, property = name:match("^(%a+)%s+%S+%s+([%a%-]+)%s*$")
@@ -145,6 +144,10 @@ local function is_task(text)
   end
   local fields = split_fields(data)
   local last = fields[#fields]
+  -- What may have a duration in a style: `animation:3s`, `transition:1s`.
+  if last:find("^[%d%.]+m?s$") and property and (property:find("^animation") or property:find("^transition")) then
+    return false
+  end
   -- A date has the same sign twice, a time a `:`. A style may have `1.5`, `16/9` and `12/1.5`.
   if Dates.duration(last) or last:find("^until%s") or last:find("^%d+([%-/%.])%d+%1%d") or last:find("^%d+:%d") then
     return true
@@ -172,7 +175,8 @@ local function is_styling(text, classes)
       or lower:find("^call%s+[^%s%(]+%s*%(", action)
     )
   then
-    return true
+    -- What comes after the action may make it a task: `Click to call sales (EU) :3d`.
+    return not is_task((text:gsub('"[^"]*"', ""):gsub("%([^()]*%)", "")))
   end
   return not is_task((text:gsub(ENTITY, HIDDEN_ENTITY)))
     and (
@@ -232,19 +236,20 @@ local SETTINGS = {
   end,
 }
 
----Read the setting without a value of its own, or with a word from a few, that `text` starts with.
+---Read the setting without a value of its own, or with a word from a few, that is at `pos` of `text`.
 ---@param chart mermaid_text.gantt.Draft changed in place
 ---@param text string
----@return string|nil rest what comes after it on its line; nil when there is none
-local function read_switch(chart, text)
-  local word, after = text:match("^(%a+)%f[^%w_]()")
+---@param pos integer
+---@return integer|nil after the position after it; nil when there is none
+local function read_switch(chart, text, pos)
+  local word, after = text:match("^(%a+)%f[^%w_]()", pos)
   word = word and word:lower()
   if word == "inclusiveenddates" then
     chart.inclusive = true
-    return text:sub(after)
+    return after
   elseif word == "topaxis" then
     -- The dates are below the bars in any case.
-    return text:sub(after)
+    return after
   elseif word ~= "weekday" and word ~= "weekend" then
     return nil
   end
@@ -259,7 +264,21 @@ local function read_switch(chart, text)
   else
     return nil
   end
-  return text:sub(last)
+  return last
+end
+
+---Read all such settings that `text` starts with. As in Mermaid, another statement may follow on their line.
+---@param chart mermaid_text.gantt.Draft changed in place
+---@param text string
+---@return string|nil rest what comes after them; nil when there are none
+local function read_switches(chart, text)
+  local pos = 1
+  local after = read_switch(chart, text, pos)
+  while after do
+    pos = Text.skip_blanks(text, after)
+    after = read_switch(chart, text, pos)
+  end
+  return pos > 1 and text:sub(pos) or nil
 end
 
 ---Read a task into the last section.
@@ -356,7 +375,7 @@ local function read_statement(chart, text, measure, lnum)
     return mistake("`gantt` may only start the diagram", lnum)
   end
 
-  local after = read_switch(chart, plain(text))
+  local after = read_switches(chart, plain(text))
   if after then
     after = Text.strip(after)
     if after:find("^[#;]") then

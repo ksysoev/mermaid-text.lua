@@ -178,6 +178,20 @@ local READS = {
     },
   },
   {
+    "tasks that end like one after what may be an action or an animation",
+    "Click to call sales (EU) :3d\nstyle hero animation: 3d\nstyle hero transition: a1, 2024-01-02, 5d",
+    {
+      "Click to call sales (EU) [] task1, -, 3d",
+      "style hero animation [] task2, -, 3d",
+      "style hero transition [] a1, 2024-01-02, 5d",
+    },
+  },
+  {
+    "several settings on a line, and a task after them",
+    "topAxis weekday monday inclusiveEndDates weekend friday a :1d\ntopAxis",
+    { "a [] task1, -, 1d" },
+  },
+  {
     "styling with numbers",
     "classDef late stroke-width:1.5px\nstyle a opacity:0.5\nstyle a font-family:Arial, sans\n"
       .. "classDef x font:12/1.5 Arial\nclassDef x accent-color:rgb(1,2,3)\nstyle a font:12/1.5\n"
@@ -361,6 +375,16 @@ T["dates"]["are days counted from 1970 and back"] = function()
     eq({ year, month, date, follows }, { year, month, date, true })
     expected = { year, month, date + 1 }
   end
+end
+
+T["reads"]["long lines in a time that grows with their length"] = function()
+  local started = vim.uv.hrtime()
+  local digits = ("9"):rep(100000)
+  eq(select(2, draw("gantt\na :2024-01-01, " .. digits)).kind, "syntax")
+  eq(select(2, draw("gantt\na :2024-01-01, " .. digits .. ".d")).kind, "syntax")
+  eq(outline("gantt\n" .. ("topAxis "):rep(20000) .. "a :1d"), { "a [] task1, -, 1d" })
+  -- It took minutes when every way to split the digits was tried.
+  eq((vim.uv.hrtime() - started) / 1e9 < 10, true)
 end
 
 T["dates"]["are read by a format"] = function()
