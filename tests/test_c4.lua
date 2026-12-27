@@ -1,5 +1,6 @@
 -- The C4 diagrams: the parser (lua/mermaid_text/c4.lua) and what render() draws of it. The examples of Mermaid's
--- documentation are in tests/diagram_samples.lua.
+-- documentation are in tests/diagram_samples.lua. Diagrams in the syntax of `c4-beta` have specs of their own,
+-- tests/test_c4_beta.lua.
 
 local MiniTest = require("mini.test")
 
@@ -385,8 +386,12 @@ T["keyword"]["is one of five, and each draws every macro"] = function()
     eq(#parse(body, keyword).nodes, 2)
     eq(mermaid.render(keyword .. "\n" .. body) ~= nil, true)
   end
-  local _, err = mermaid.render("c4-beta\nperson a")
-  eq(err, { kind = "unsupported", message = '"c4-beta" is not supported' })
+  -- `c4-beta` has a syntax of its own (tests/test_c4_beta.lua), and no other name.
+  eq(mermaid.render('c4-beta\nperson p "P"') ~= nil, true)
+  for _, keyword in ipairs({ "c4", "c4-beta-beta", "C4-beta" }) do
+    local _, err = mermaid.render(keyword .. "\n" .. body)
+    eq(err, { kind = "unsupported", message = ('"%s" is not supported'):format(keyword) })
+  end
 end
 
 T["errors"] = MiniTest.new_set()
@@ -426,6 +431,7 @@ local ERRORS = {
     "unsupported",
   },
   { "Person(a, b)\nRel(a, c, x)", 'line 3: no element or boundary is named "c"' },
+  { "Person(a, b)\nRel_Back(c, d, x)", 'line 3: no element or boundary is named "c"' },
   {
     "Boundary(a, b) {\nPerson(c, d)\n}\nRel(a, a, x)",
     "line 5: relations of a boundary with itself are not supported yet",

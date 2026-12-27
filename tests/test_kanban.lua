@@ -166,7 +166,7 @@ local TEXTS = {
  }
  c@{ label: 'x <b c="d
  e">y</b>' }]],
-    { { "a", 'x <b class="k">y</b>', 'x <b c="d<br> e">y</b>' } },
+    { { "a", 'x <b class="k">y</b>', 'x <b c="d|e">y</b>' } },
   },
   {
     "tags over lines in quoted texts",

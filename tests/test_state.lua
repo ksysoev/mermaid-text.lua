@@ -548,12 +548,118 @@ T["draw()"]["two notes after a self-transition joined at their texts"] = functio
   local lines = { "A : a1<br>a2", "A --> A", "B : 1<br>2<br>3<br>4<br>5" }
   eq(draw("note right of A : n", "note right of A : o", unpack(lines)), {
     "╭────╮                    ╭───╮",
-    "│    ├──┐  ┌───┐  ┌───┐   │ 1 │",
-    "│ a1 │  │  │ n │┄┄│ o │   │ 2 │",
-    "│ a2 │◄─┘  └───┘  └───┘   │ 3 │",
-    "│    │                    │ 4 │",
-    "╰────╯                    │ 5 │",
+    "│    ├──┐                 │ 1 │",
+    "│ a1 │  │                 │ 2 │",
+    "│ a2 │◄─┘  ┌───┐  ┌───┐   │ 3 │",
+    "│    │┄┄┄┄┄│ n │┄┄│ o │   │ 4 │",
+    "╰────╯     └───┘  └───┘   │ 5 │",
     "                          ╰───╯",
+  })
+end
+
+T["draw()"]["a note joined past a self-transition, in every direction"] = function()
+  local lines = { "X --> X", "note right of X : n" }
+  eq(draw("direction TB", unpack(lines)), {
+    "╭───╮",
+    "│   ├──┐",
+    "│ X │  │",
+    "│   │◄─┘  ┌───┐",
+    "│   │┄┄┄┄┄│ n │",
+    "╰───╯     └───┘",
+  })
+  eq(draw("direction BT", unpack(lines)), {
+    "╭───╮     ┌───┐",
+    "│   │┄┄┄┄┄│ n │",
+    "│ X │◄─┐  └───┘",
+    "│   │  │",
+    "│   ├──┘",
+    "╰───╯",
+  })
+  eq(draw("direction LR", unpack(lines)), {
+    "╭────╮",
+    "│ X  │",
+    "╰┬───╯",
+    " │ ▲┆",
+    " └─┘┆",
+    "    ┆",
+    " ┌───┐",
+    " │ n │",
+    " └───┘",
+  })
+  eq(draw("direction RL", unpack(lines)), {
+    "╭────╮",
+    "│ X  │",
+    "╰───┬╯",
+    " ┆▲ │",
+    " ┆└─┘",
+    " ┆",
+    "┌───┐",
+    "│ n │",
+    "└───┘",
+  })
+end
+
+T["draw()"]["notes joined past several self-transitions, some with labels"] = function()
+  local lines =
+    { "X --> X : again", "X --> X", "X --> X : a<br>b", "note right of X : 1<br>2<br>3", "note right of X : m" }
+  eq(draw(unpack(lines)), {
+    "╭───╮",
+    "│   ├───┐",
+    "│   │ again",
+    "│   │◄──┘",
+    "│   │",
+    "│   ├──┐",
+    "│   │  │",
+    "│ X │◄─┘",
+    "│   │",
+    "│   ├──┐",
+    "│   │  a     ┌───┐",
+    "│   │  b     │ 1 │",
+    "│   │◄─┘     │ 2 │  ┌───┐",
+    "│   │┄┄┄┄┄┄┄┄│ 3 │┄┄│ m │",
+    "╰───╯        └───┘  └───┘",
+  })
+  eq(draw("direction LR", unpack(lines)), {
+    "╭────────────────────╮",
+    "│         X          │",
+    "╰┬─────────┬───┬─────╯",
+    " │       ▲ │ ▲ │   ▲┆",
+    " └ again ┘ └─┘ └ a ┘┆",
+    "                 b  ┆",
+    "                    ┆",
+    "                 ┌───┐",
+    "                 │ 1 │",
+    "                 │ 2 │",
+    "                 │ 3 │",
+    "                 └───┘",
+    "                    ┆",
+    "                 ┌───┐",
+    "                 │ m │",
+    "                 └───┘",
+  })
+end
+
+T["draw()"]["a note joined in the room a state has past its self-transition"] = function()
+  eq(draw("A : 1<br>2<br>3<br>4<br>5<br>6", "A --> A", "note right of A : n"), {
+    "╭───╮",
+    "│ 1 │",
+    "│ 2 ├──┐",
+    "│ 3 │  │",
+    "│ 4 │◄─┘",
+    "│ 5 │     ┌───┐",
+    "│ 6 │┄┄┄┄┄│ n │",
+    "╰───╯     └───┘",
+  })
+  eq(draw("direction LR", "LongerName --> LongerName", "note right of LongerName : n"), {
+    "╭────────────╮",
+    "│ LongerName │",
+    "╰────┬───────╯",
+    "     │ ▲ ┆",
+    "     └─┘ ┆",
+    "         ┆",
+    "      ┌───┐",
+    "      │ n │",
+    "      └───┘",
   })
 end
 

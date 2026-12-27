@@ -38,7 +38,8 @@
 ---
 --- A note is a box beside its node on the cross axis, also in the node's place in the rank: a left one
 --- before the box, a right one after the box and its loops. No line of an edge is there. A dotted line joins
---- the two, unless the node has loops on that side.
+--- the two, in the middle of the box, or past its loops when they are between the two: the box is long enough
+--- for both.
 ---
 --- A subgraph is a cluster: its vertices are next to each other in every rank it spans, inside
 --- those of the cluster it is nested in, and the clusters nested in one parent keep one order
@@ -100,6 +101,7 @@ local M = {}
 ---@field box_offset integer where its box starts on the cross axis, from `c`: after the notes on its left
 ---@field box_csize integer the size of its box along the cross axis
 ---@field notes? mermaid_text.layout.Note[] the notes of a node; nil for none
+---@field past_loops? integer where the dotted line of its notes on the right is on the main axis, from the start of its box; nil for one in the middle, without loops
 ---@field c integer where it starts on the cross axis
 ---@field m integer where it starts on the main axis
 ---@field slot integer its place among the lanes and what is between them, the same for all of a lane; 0 in a graph without lanes
@@ -142,8 +144,6 @@ local M = {}
 ---@field csize integer its size along the cross axis, the border included
 ---@field msize integer its size along the main axis, the border included
 ---@field m integer where it starts on the main axis
----@field joined boolean whether a dotted line joins it to the box or the note before it
----@field met boolean whether a dotted line meets it: that one, or the one to the note after it
 
 ---A subgraph as it is laid out.
 ---@class mermaid_text.layout.Cluster
@@ -293,8 +293,8 @@ local TEXT_STEP = 2
 -- The blank cells between two self-loops of a box, along its side.
 local LOOP_GAP = 1
 -- The dotted line between a box and its note, by whether the ranks follow each other along x: the note is then
--- above or below the box, else beside it. The room between the two is its length.
-local NOTE_JOINS = { [true] = "┆", [false] = "┄┄" }
+-- above or below the box, else beside it. The room between the two is its length, but for the loops there.
+local NOTE_JOINS = { [true] = "┆", [false] = "┄" }
 local NOTE_GAP = { [true] = 1, [false] = 2 }
 -- The rows of the stick figure of an actor, and its cells across.
 local FIGURE_SIZE = 3
@@ -1433,7 +1433,8 @@ end
 ---Give the self-loops of `vertex`, whose box has its size, their sizes and their places: one after the
 ---other along the box, which grows along the main axis when they need more room. The line of a loop
 ---leaves the box, runs along it through the middle of the label, and comes back. The text of an end is on
----its line when that runs along x, and else to the right of it, as those of the other edges are.
+---its line when that runs along x, and else to the right of it, as those of the other edges are. With a note
+---behind the loops, the box has a cell more after the last one, for the dotted line of the note.
 ---@param vertex mermaid_text.layout.Vertex a box
 ---@param metrics mermaid_text.layout.Metrics
 ---@param measure mermaid_text.Measure
@@ -1503,10 +1504,20 @@ local function size_loops(vertex, metrics, measure, direction)
   local missing = math.max(total + 2 * margin - vertex.msize, 0)
   -- Two cells at a time, so the label stays in the middle.
   vertex.msize = vertex.msize + missing + missing % 2
+  local noted = #util.filter(vertex.node.notes or {}, function(note)
+    return note.side == "right"
+  end) > 0
+  if noted and vertex.msize - total < 2 * margin + 1 then
+    vertex.msize = vertex.msize + 1
+  end
   local m = math.floor((vertex.msize - total) / 2)
   for index, loop in ipairs(loops) do
     loop.m = m + (direction == "RL" and after[index] or 0)
     m = m + loop.msize + after[index] + LOOP_GAP
+  end
+  if noted then
+    -- As far from the last loop as the loops are from each other, where the box has the room.
+    vertex.past_loops = math.min(m, vertex.msize - 1 - margin)
   end
 end
 
@@ -1575,18 +1586,12 @@ local function size_notes(vertex, metrics, measure)
       csize = metrics.horizontal and height or width,
       msize = metrics.horizontal and width or height,
       m = 0,
-      joined = true,
-      met = true,
     }
     if note.side == "left" then
       vertex.box_offset = vertex.box_offset + notes[index].csize + gap
     end
   end
   local before, after = vertex.box_offset, vertex.box_offset + vertex.csize
-  -- The loops, and the texts of ends, are between the box and the first note on the right.
-  local apart = vertex.beside > 0
-  ---@type mermaid_text.layout.Note?
-  local inner
   for _, note in ipairs(notes) do
     if note.side == "left" then
       before = before - gap - note.csize
@@ -1594,12 +1599,6 @@ local function size_notes(vertex, metrics, measure)
     else
       note.offset = after + gap
       after = note.offset + note.csize
-      note.joined, apart = not apart, false
-      note.met = note.joined
-      if inner then
-        inner.met = true
-      end
-      inner = note
     end
   end
   vertex.csize = after
@@ -2923,11 +2922,16 @@ local function rank_size(rank)
   return size
 end
 
----Where the dotted lines of the notes of `vertex` are on the main axis: in the middle of its box.
+---Where the dotted lines of the notes on a side of `vertex` are on the main axis: in the middle of its box, or
+---past the loops on that side.
 ---@param vertex mermaid_text.layout.Vertex
+---@param side "left"|"right"
 ---@param direction mermaid_text.Direction
 ---@return integer
-local function note_line(vertex, direction)
+local function note_line(vertex, side, direction)
+  if side == "right" and vertex.past_loops then
+    return vertex.m + vertex.past_loops
+  end
   if vertex.sides and direction == "RL" then
     -- The middle on the canvas, where the figure of an actor is.
     return vertex.m + math.ceil((vertex.msize - 1) / 2)
@@ -2937,7 +2941,7 @@ end
 
 ---Place the ranks and the gaps between them along the main axis. A rank is as long as its
 ---longest box, note or label, and a shorter one sits in its middle, but for a note whose dotted line would
----meet its corner there: it is a cell off. A gap has a row for each of its
+---miss its text there: it is as far off as the line needs. A gap has a row for each of its
 ---tracks, and rows before and after them for the heads and the texts of the ends there. A rank where
 ---frames start has a band before its boxes for their tops, two rows for each frame nested in the next
 ---(its border and a blank row, or more of them for such ends); one where frames end has a band after
@@ -3009,11 +3013,10 @@ local function place_main(ranks, nets, metrics, clusters, direction)
         vertex.m = boxes + math.floor((size - vertex.msize) / 2)
         for _, note in ipairs(vertex.notes or {}) do
           note.m = boxes + math.floor((size - note.msize) / 2)
-          if note.met then
-            -- The middles of the box and of the note are each rounded, so they may be a cell apart.
-            local line = note_line(vertex, direction)
-            note.m = math.max(line - note.msize + 2, math.min(note.m, line - 1))
-          end
+          -- The middles of the box and of the note are each rounded, so they may be a cell apart, and a line past
+          -- the loops is not in the middle. It is not at the end of the box, so the note stays in the rank.
+          local line = note_line(vertex, note.side, direction)
+          note.m = math.max(line - note.msize + 2, math.min(note.m, line - 1))
         end
       else
         vertex.msize = finish - start
@@ -3153,7 +3156,7 @@ end
 ---@param rows mermaid_text.layout.ActorRows
 function Pen:actor_notes(vertex, rows)
   local horizontal = self.direction == "LR" or self.direction == "RL"
-  -- The dotted line of a note goes on inside the box too, unless self-loops are between them.
+  -- The dotted line of a note goes on inside the box too, unless it starts at the border on the side of the self-loops.
   local middle = rows.y + math.floor((rows.bottom - rows.y) / 2)
   if self.direction == "BT" then
     middle = rows.y + math.ceil((rows.bottom - rows.y) / 2)
@@ -3169,7 +3172,7 @@ function Pen:actor_notes(vertex, rows)
   ---@type table<string, boolean>
   local seen = {}
   for _, note in ipairs(vertex.notes or {}) do
-    local joined = note.joined and not seen[note.side]
+    local joined = not seen[note.side] and (note.side == "left" or not vertex.sides.beside)
     seen[note.side] = true
     if joined and horizontal and note.side == "left" then
       self.canvas:line(rows.centre, rows.y, rows.centre, rows.top, "edge", nil, "dotted")
@@ -3329,13 +3332,15 @@ function Pen:loops(vertex)
   end
 end
 
----Draw the notes of `vertex`, each joined to what is before it on its side by a dotted line in the middle of
----the rank.
+---Draw the notes of `vertex`, each joined to what is before it on its side by a dotted line: the box, whose
+---loops are on the way to the first one on the right, or a note.
 ---@param vertex mermaid_text.layout.Vertex with notes
 ---@return mermaid_text.layout.NoteBox[]
 function Pen:notes(vertex)
   local horizontal = self.direction == "LR" or self.direction == "RL"
-  local middle = note_line(vertex, self.direction)
+  local gap = NOTE_GAP[horizontal]
+  -- The cell after the box, where the line to the first note on the right starts.
+  local after = vertex.c + vertex.box_offset + vertex.box_csize
   ---@type mermaid_text.layout.NoteBox[]
   local drawn = {}
   for _, note in ipairs(vertex.notes) do
@@ -3348,9 +3353,14 @@ function Pen:notes(vertex)
     for index, line in ipairs(note.text) do
       self.canvas:text(x + 2, y + index, line, "text")
     end
-    if note.joined then
-      local from = note.side == "left" and first + note.csize or first - NOTE_GAP[horizontal]
-      local left, top = self:cell(middle, from)
+    local from, to = first + note.csize, first + note.csize + gap - 1
+    if note.side == "right" then
+      from, to = after, first - 1
+      after = first + note.csize
+    end
+    local line = note_line(vertex, note.side, self.direction)
+    for c = from, to do
+      local left, top = self:cell(line, c)
       self.canvas:text(left, top, NOTE_JOINS[horizontal], "edge")
     end
     drawn[#drawn + 1] =

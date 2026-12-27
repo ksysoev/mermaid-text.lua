@@ -535,7 +535,7 @@ Bob --> A]],
 ]],
   },
   {
-    "draws no line between an actor and its self-loop for two notes",
+    "joins the first of two notes to an actor past its self-loop",
     [[
 direction TB
 actor Customer
@@ -544,11 +544,113 @@ note for Customer one
 note for Customer two]],
     [[
            │
-     ○     ├──┐  ┌─────┐  ┌─────┐
-    ─┼─    │  │  │ one │┄┄│ two │
-    ╱ ╲    │◄─┘  └─────┘  └─────┘
-  Customer │
-           │
+     ○     ├──┐
+    ─┼─    │  │
+    ╱ ╲    │◄─┘  ┌─────┐  ┌─────┐
+  Customer │┄┄┄┄┄│ one │┄┄│ two │
+           │     └─────┘  └─────┘
+]],
+  },
+  {
+    "joins notes to an actor and a use case past their self-loops, top to bottom",
+    [[
+direction TB
+actor Bob
+Bob --> Bob
+Bob --> A
+A -- again --> A
+note for Bob hi
+note for A a note]],
+    [[
+      │
+   ○  ├──┐
+  ─┼─ │  │
+  ╱ ╲ │◄─┘  ┌────┐
+  Bob │┄┄┄┄┄│ hi │
+   │  │     └────┘
+   │
+   ▼
+ ╭───╮
+ (   )───┐
+ ( A ) again
+ (   )◄──┘    ┌────────┐
+ (   )┄┄┄┄┄┄┄┄│ a note │
+ ╰───╯        └────────┘
+]],
+  },
+  {
+    "joins notes to an actor and a use case past their self-loops, bottom to top",
+    [[
+direction BT
+actor Bob
+Bob --> Bob
+Bob --> A
+A -- again --> A
+note for Bob hi
+note for A a note]],
+    [[
+ ╭───╮        ┌────────┐
+ (   )┄┄┄┄┄┄┄┄│ a note │
+ ( A )◄──┐    └────────┘
+ (   ) again
+ (   )───┘
+ ╰───╯
+   ▲
+   │
+   │  │     ┌────┐
+   ○  │┄┄┄┄┄│ hi │
+  ─┼─ │◄─┐  └────┘
+  ╱ ╲ │  │
+  Bob ├──┘
+      │
+]],
+  },
+  {
+    "joins notes to an actor and a use case past their self-loops, left to right",
+    [[
+direction LR
+actor Bob
+Bob --> Bob
+Bob --> A
+A -- again --> A
+note for Bob hi
+note for A a note]],
+    [[
+   ○
+  ─┼─      ╭──────────╮
+  ╱ ╲ ────►(    A     )
+  Bob      ╰┬─────────╯
+──┬─────    │       ▲┆
+  │ ▲┆      └ again ┘┆
+  └─┘┆               ┆
+     ┆       ┌────────┐
+ ┌────┐      │ a note │
+ │ hi │      └────────┘
+ └────┘
+]],
+  },
+  {
+    "joins notes to an actor and a use case past their self-loops, right to left",
+    [[
+direction RL
+actor Bob
+Bob --> Bob
+Bob --> A
+A -- again --> A
+note for Bob hi
+note for A a note]],
+    [[
+                  ○
+╭──────────╮     ─┼─
+(    A     )◄─── ╱ ╲
+╰─────────┬╯     Bob
+ ┆▲       │    ─────┬──
+ ┆└ again ┘      ┆▲ │
+ ┆               ┆└─┘
+┌────────┐       ┆
+│ a note │      ┌────┐
+└────────┘      │ hi │
+                └────┘
 ]],
   },
   {
