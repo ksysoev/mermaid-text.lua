@@ -259,6 +259,43 @@ T["parse()"]["reads the direction"] = function()
   eq(graph_of("state A {", "direction LR", "a", "}", "direction LR").direction, "LR")
 end
 
+-- { name, lines }: each is drawn as without the directions in composite states. Mermaid 13 ignores these.
+local CROSSED = {
+  { "a transition into it", { "state A {", "direction LR", "a --> b", "}", "c --> a" } },
+  { "a transition out of it", { "state A {", "direction LR", "a --> b", "}", "b --> c" } },
+  { "a transition before it", { "c --> a", "state A {", "direction LR", "a --> b", "}" } },
+  {
+    "a transition to another composite state",
+    { "state A {", "direction LR", "a", "}", "state B {", "b", "}", "a --> B" },
+  },
+  {
+    "a transition, with the composite state it is in",
+    { "state A {", "direction LR", "state B {", "direction RL", "b", "}", "}", "b --> c" },
+  },
+  {
+    "a transition, with the diagram's direction in a state in it",
+    { "state A {", "direction LR", "state B {", "direction TB", "b", "}", "a", "}", "a --> c" },
+  },
+  {
+    "a transition from region to region",
+    { "state A {", "direction LR", "a", "--", "direction LR", "b", "}", "a --> b" },
+  },
+  {
+    "a transition to a state that a note moves out of it",
+    { "state B {", "direction LR", "c --> d", "}", "state A {", "x", "note right of c : n", "}" },
+  },
+  { "nothing, a later one being the diagram's", { "state A {", "direction LR", "a", "direction TB", "}" } },
+}
+
+for _, case in ipairs(CROSSED) do
+  T["parse()"]["ignores the direction of a composite state crossed by " .. case[1]] = function()
+    local plain = vim.tbl_filter(function(line)
+      return not vim.startswith(line, "direction")
+    end, case[2])
+    eq(draw(unpack(case[2])), draw(unpack(plain)))
+  end
+end
+
 T["parse()"]["leaves out what draws nothing"] = function()
   local graph = graph_of(
     "classDef hot fill:#f96,color:red;",
@@ -292,6 +329,28 @@ local UNSUPPORTED = {
   {
     "a direction of its own",
     { "state A {", "direction LR", "a", "}" },
+    "line 3: a direction of its own in a composite state is not supported yet",
+  },
+  {
+    "a direction of its own beside a transition to the composite state",
+    { "state A {", "direction LR", "a", "}", "b --> A" },
+    "line 3: a direction of its own in a composite state is not supported yet",
+  },
+  {
+    -- Mermaid draws the note in the composite state too, so its line does not cross the frame.
+    "a direction of its own with a note written outside",
+    { "state A {", "direction LR", "a", "}", "note right of a : n" },
+    "line 3: a direction of its own in a composite state is not supported yet",
+  },
+  {
+    "a direction of its own in a region that no transition crosses",
+    { "state A {", "a", "--", "direction LR", "b", "}", "a --> c" },
+    "line 5: a direction of its own in a composite state is not supported yet",
+  },
+  {
+    -- Mermaid takes the first one.
+    "a direction of its own in the first part of a composite state",
+    { "state A {", "direction LR", "a", "}", "state A {", "direction TB", "b", "}" },
     "line 3: a direction of its own in a composite state is not supported yet",
   },
   { "a history state", { "A --> [H]" }, "line 2: history states are not supported yet" },

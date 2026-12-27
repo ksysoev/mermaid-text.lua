@@ -30,7 +30,10 @@ The id of a subgraph with a title may be several words: `subgraph one two[Title]
 Not drawn, each an error of the kind `unsupported`:
 
 - quoted texts of several lines and markdown strings (``"`**text**`"``), in a node, a link or a title;
-- `direction` in a subgraph;
+- a `direction` in a subgraph that changes something. One that is the same as the direction around it is accepted, and
+  so is one in a subgraph with a link from something in it to something outside: Mermaid ignores that one, and it is
+  ignored here too. A link to or from the subgraph itself does not count;
+- a `direction` outside of any subgraph, and one that is not alone on its line, of which Mermaid leaves out all else;
 - the shapes written `@{ ... }`, flags, parallelograms, trapezoids, ellipses and double circles;
 - invisible links (`~~~`), ids of links (`e1@-->`), and a link with a head only at its start (`A <--- B`);
 - a link from a subgraph to itself or to what is in it;
@@ -113,7 +116,9 @@ concurrent regions are one above the other. The text of a note wraps at 40 cells
 
 Not drawn, an error of the kind `unsupported`:
 
-- a `direction` in a composite state that is not the diagram's;
+- a `direction` in a composite state that is not the diagram's, unless a transition leads from a state in it to one
+  outside, or the other way: as in Mermaid, it is then ignored. The line to a note never does, as a note is where its
+  state is;
 - a transition from a composite state to itself, or between it and a state in it;
 - a note beside a composite state;
 - history states (`[H]`), and `state id <<...>>` with another word than `choice`, `fork` or `join`;
@@ -166,9 +171,10 @@ Not drawn, each an error of the kind `unsupported`:
 
 - links to or from a lane as a whole;
 - a diagram without nodes, and an empty subgraph in a lane that has nodes;
-- what is not drawn in a flowchart either: `direction` in a subgraph, the shapes written `@{ ... }`, flags,
-  parallelograms, trapezoids and double circles, markdown strings, quoted texts of several lines, invisible links (`~~~`)
-  and ids of links (`e1@-->`).
+- a `direction` in a lane or a subgraph that is not the diagram's, also when a link crosses its frame, and one outside of
+  any lane;
+- what is not drawn in a flowchart either: the shapes written `@{ ... }`, flags, parallelograms, trapezoids and double
+  circles, markdown strings, quoted texts of several lines, invisible links (`~~~`) and ids of links (`e1@-->`).
 
 ### Agentflow
 
@@ -194,7 +200,8 @@ own: `#` starts one there.
 
 Not drawn, each an error of the kind `unsupported`:
 
-- `direction` in a container;
+- a `direction` in a container that changes something, as in a subgraph of a [flowchart](#flowcharts), one outside of
+  any container, and one that is not alone on its line;
 - shapes of other names, double circles, ellipses, flags and trapezoids;
 - a `flow` without a name;
 - a link from a container to itself or to what is in it, unless the container is collapsed;
