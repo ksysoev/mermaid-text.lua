@@ -186,12 +186,20 @@ function Router:frame(x, y, width, height, owner)
   end
 end
 
+---@private
+---@param x integer
+---@param y integer
+---@return boolean
+function Router:is_on(x, y)
+  return x >= 0 and y >= 0 and x < self.width and y < self.height
+end
+
 ---Whether nothing is in a cell.
 ---@param x integer
 ---@param y integer
 ---@return boolean
 function Router:is_free(x, y)
-  if x < 0 or y < 0 or x >= self.width or y >= self.height then
+  if not self:is_on(x, y) then
     return false
   end
   local cell = self:cell(x, y)
@@ -524,6 +532,156 @@ function Router:find(request)
   end
 end
 
+---Go straight from the cell after `x`, `y` to the one at `to_x`, `to_y`, as a path may: across the sides of frames and
+---other paths, and with room to turn at the end. It uses up steps.
+---@param x integer
+---@param y integer
+---@param to_x integer
+---@param to_y integer in the same row or column
+---@param request mermaid_text.router.Request
+---@return integer|nil cost nil when something is in the way
+function Router:walk(x, y, to_x, to_y, request)
+  local dx = to_x > x and 1 or to_x < x and -1 or 0
+  local dy = to_y > y and 1 or to_y < y and -1 or 0
+  if not self:is_free(to_x, to_y) then
+    return nil
+  end
+  local cost = 0
+  while x ~= to_x or y ~= to_y do
+    x, y = x + dx, y + dy
+    self.steps = self.steps - 1
+    local step = self:step_cost(self:cell(x, y), dx == 0 and 1 or 0, request)
+    if not step then
+      return nil
+    end
+    cost = cost + step
+  end
+  return cost
+end
+
+-- How many more rows and cells, and how many ports of each side, a loop tries for a way past what is there.
+local LOOP_ROWS = 8
+local LOOP_CELLS = 30
+local LOOP_PORTS = 4
+
+---A path from a box around one of its corners back to it, with room for a text of `width` cells and `height` rows on
+---its run above or below the box. A search looks for the cheapest path, which has no run as long as that.
+---@param request mermaid_text.router.Request the start and the goal are of the same box, `target`
+---@param width integer
+---@param height integer
+---@return mermaid_text.router.Path|nil
+---@return mermaid_text.router.Place|nil
+function Router:find_loop(request, width, height)
+  local box = request.target
+  -- The rows of the text over and under its line.
+  local over = math.floor((height - 1) / 2)
+  local under = height - 1 - over
+  -- The head and the tail have a cell of their own before the turn.
+  local away = (request.head or request.tail) and 2 or 1
+  ---@type mermaid_text.router.Path|nil, mermaid_text.router.Place|nil
+  local best, best_place
+
+  ---The ports on one side, those with the least `rank` first.
+  ---@param ports mermaid_text.router.Port[]
+  ---@param way mermaid_text.router.Way
+  ---@param rank fun(port: mermaid_text.router.Port): integer
+  ---@return mermaid_text.router.Port[]
+  local function side_of(ports, way, rank)
+    local found = util.filter(ports, function(port)
+      return port.way == way and self:is_free(port.x, port.y)
+    end)
+    table.sort(found, function(a, b)
+      local first, second = rank(a), rank(b)
+      return first < second or (first == second and a.x * self.height + a.y < b.x * self.height + b.y)
+    end)
+    for index = #found, LOOP_PORTS + 1, -1 do
+      found[index] = nil
+    end
+    return found
+  end
+
+  ---Take the loop between two ports with its run in row `y`, if there is one and it is the cheapest so far.
+  ---@param beside mermaid_text.router.Port on the left or the right side
+  ---@param along mermaid_text.router.Port on the top or the bottom side
+  ---@param y integer
+  ---@param reversed boolean whether the path starts at `along`
+  ---@return boolean
+  local function join(beside, along, y, reversed)
+    local outward = beside.way == M.RIGHT and 1 or -1
+    local down = self:walk(along.x, along.y, along.x, y, request)
+    if not down then
+      return false
+    end
+    local nearest = math.max((beside.x - along.x) * outward + away - 1, width + 5)
+    local x, across = along.x, 0
+    for distance = 1, nearest + LOOP_CELLS do
+      x = x + outward
+      local step = self:is_on(x, y) and self:step_cost(self:cell(x, y), 0, request)
+      self.steps = self.steps - 1
+      if not step then
+        return false
+      end
+      across = across + step
+      local out = distance >= nearest and self:is_free(x, y) and self:walk(beside.x, beside.y, x, beside.y, request)
+      local up = out and self:walk(x, beside.y, x, y, request)
+      if up then
+        local first, last = beside, along
+        local turns = { { x = x, y = beside.y }, { x = x, y = y }, { x = along.x, y = y } }
+        if reversed then
+          first, last, turns = along, beside, { turns[3], turns[2], turns[1] }
+        end
+        local path = M.path({ first, turns[1], turns[2], turns[3], last })
+        path.cost = beside.cost + along.cost + down + across + out + up
+        if best and best.cost <= path.cost then
+          return true
+        end
+        self.steps = self.steps - #path.cells
+        local place = self:place(path, width, height, request.head, request.tail)
+        if place then
+          best, best_place = path, place
+          return true
+        end
+      end
+    end
+    return false
+  end
+
+  ---@param side mermaid_text.router.Way
+  ---@param level mermaid_text.router.Way
+  ---@param reversed boolean
+  local function try(side, level, reversed)
+    local outward = side == M.RIGHT and 1 or -1
+    local corner = (side == M.RIGHT and box.x + box.width - 1 or box.x) + outward * away
+    local starts, goals = request.starts, request.goals
+    local besides = side_of(reversed and goals or starts, side, function(port)
+      return port.cost
+    end)
+    -- The text is above or below the box when that is wide enough.
+    local alongs = side_of(reversed and starts or goals, level, function(port)
+      return math.abs(port.x - corner + outward * (width + 5))
+    end)
+    local down = level == M.DOWN and 1 or -1
+    local least = math.max(away - 1, down > 0 and over or under)
+    for row = least, least + LOOP_ROWS do
+      for _, along in ipairs(alongs) do
+        for _, beside in ipairs(besides) do
+          if self.steps <= 0 or join(beside, along, along.y + down * row, reversed) then
+            return
+          end
+        end
+      end
+    end
+  end
+
+  for _, reversed in ipairs({ false, true }) do
+    for _, side in ipairs({ M.RIGHT, M.LEFT }) do
+      try(side, M.DOWN, reversed)
+      try(side, M.UP, reversed)
+    end
+  end
+  return best, best_place
+end
+
 ---The path through `points`, from a port to a port, each on a line with the one before it.
 ---@param points { x: integer, y: integer }[] the first and the last are ports
 ---@return mermaid_text.router.Path
@@ -540,19 +698,7 @@ function M.path(points)
       cells[#cells + 1] = { x = x, y = y }
     end
   end
-  return { cells = cells, start = start, goal = goal, cost = #cells * STEP + start.cost + goal.cost }
-end
-
----Whether nothing is in the cells of `path`.
----@param path mermaid_text.router.Path
----@return boolean
-function Router:is_clear(path)
-  for _, cell in ipairs(path.cells) do
-    if not self:is_free(cell.x, cell.y) then
-      return false
-    end
-  end
-  return true
+  return { cells = cells, start = start, goal = goal, cost = 0 }
 end
 
 ---The way from each cell of a path to the next, after the way into the first one: `ways[i]` goes into cell i and

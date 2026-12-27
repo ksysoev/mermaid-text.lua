@@ -146,6 +146,16 @@ T["parser"]["takes the last number of columns, 0 and auto as none"] = function()
   eq(parse("columns 2 a columns 0").root.columns, nil)
 end
 
+T["parser"]["ignores a click with a callback, and takes other words after `click` as blocks"] = function()
+  for _, click in ipairs({ "click a callback", 'click a callback "tip"', "click a callback;", "click a my_app.show" }) do
+    eq(blocks(parse("a\n" .. click .. "\nb").root), { "a rect a", "b rect b" })
+  end
+  local ids = { "click rect click", "a rect a", "b rect b", "c rect c" }
+  eq(blocks(parse("click a b c").root), ids)
+  eq(blocks(parse("a;b;c; click a b").root), { "a rect a", "b rect b", "c rect c", "click rect click" })
+  eq(blocks(parse("block\nclick a end").root), { "- composite - [click rect click; a rect a]" })
+end
+
 T["parser"]["reads statements on the line of the keyword"] = function()
   local source = assert(read("block-beta columns 2 a --> b", neovim))
   local diagram = assert(block.parse(source.lines, neovim))
@@ -430,6 +440,50 @@ T["links"]["goes from a block to itself"] = function()
   └─ again ─┘
 ]])
   )
+end
+
+T["links"]["from a block to itself cross the frame around it for the label"] = function()
+  eq(
+    draw('block:g\na\nend\na -- "retry again" --> a'),
+    drawing([[
+┌─────────┐
+│         │
+│  ┌───┐  │
+│  │ a ├────────────┐
+│  └───┘  │         │
+│   ▲     │         │
+└───│─────┘         │
+    └─ retry again ─┘
+]])
+  )
+end
+
+T["links"]["from a block to itself have a side of a corner each"] = function()
+  eq(
+    draw('a\na -- "one" --> a\na -- "two" --> a\na -- "three" --> a\na -- "four" --> a'),
+    drawing([[
+ ┌────────┐
+ │       ┌│ one ─┐
+four     ▼▼      │
+ │      ┌─────┐  │
+ │   ┌──┤  a  ├──┘
+ └──────┤     ├───────┐
+     │  └─────┘       │
+     │      ▲▲      three
+     └─ two │┘        │
+            └─────────┘
+]])
+  )
+end
+
+T["links"]["from a wide block to itself are drawn in time"] = function()
+  local started = vim.uv.hrtime()
+  local diagram, err = render('a["' .. ("x"):rep(560) .. '"]' .. ('\na -- "label" --> a'):rep(10))
+  assert(diagram, err and err.message)
+  local elapsed = (vim.uv.hrtime() - started) / 1e6
+  if elapsed > 3000 then
+    error(("drawing ten links from a block to itself took %.0f ms"):format(elapsed), 0)
+  end
 end
 
 T["links"]["draws two links there and back apart"] = function()
@@ -754,8 +808,8 @@ local function random_diagram(random)
 end
 
 -- Numbers from `first` to `last`, always the same ones: math.random() differs between the Luas and the platforms.
-local function generator()
-  local seed = 1
+local function generator(seed)
+  seed = seed or 1
   return function(first, last)
     seed = (seed * 16807) % 2147483647
     return first + seed % (last - first + 1)
@@ -779,24 +833,38 @@ T["links"]["can be followed from box to box in many drawings"] = function()
   end
 end
 
-T["links"]["have paths in a diagram as large as the limits allow"] = function()
-  local random = generator()
-  for _, count in ipairs({ 100, 30 }) do
-    local ids, lines, links = {}, { "columns 10" }, {}
-    for index = 1, count do
-      lines[#lines + 1] = "n" .. index
-      ids["n" .. index] = true
-    end
-    for _ = 1, 100 do
-      local from = random(1, count)
-      local to = (from + random(1, count - 1) - 1) % count + 1
-      lines[#lines + 1] = ("n%d --> n%d"):format(from, to)
-      links[#links + 1] = ("n%d -> n%d "):format(from, to)
-      links[#links + 1] = ("n%d <- n%d "):format(to, from)
-    end
-    table.sort(links)
-    check_links(table.concat(lines, "\n"), ids, links)
+-- A grid with links between random blocks: its source, the ids of its blocks, and the links a reader should find.
+local function random_links(count, edge_count, columns, seed)
+  local random = generator(seed)
+  local ids, lines, links = {}, { "columns " .. columns }, {}
+  for index = 1, count do
+    lines[#lines + 1] = "n" .. index
+    ids["n" .. index] = true
   end
+  for _ = 1, edge_count do
+    local from = random(1, count)
+    local to = (from + random(1, count - 1) - 1) % count + 1
+    lines[#lines + 1] = ("n%d --> n%d"):format(from, to)
+    links[#links + 1] = ("n%d -> n%d "):format(from, to)
+    links[#links + 1] = ("n%d <- n%d "):format(to, from)
+  end
+  table.sort(links)
+  return table.concat(lines, "\n"), ids, links
+end
+
+T["links"]["have paths in a diagram as large as the limits allow"] = function()
+  check_links(random_links(100, 100, 10))
+  check_links(random_links(30, 100, 10))
+end
+
+T["links"]["take no more room than they need"] = function()
+  local close = assert(render((random_links(20, 35, 5))))
+  eq({ close.width <= 70, close.width }, { true, close.width })
+  -- A diagram with so many links gets more room at once, unless that is too large.
+  local source = random_links(80, 64, 8, 15838)
+  local wide = assert(render(source))
+  local limited = assert(render(source, { columns = wide.width - 1 }))
+  eq({ limited.width < wide.width, limited.width }, { true, limited.width })
 end
 
 T["links"]["never run through their own end"] = function()

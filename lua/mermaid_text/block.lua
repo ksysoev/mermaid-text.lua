@@ -647,14 +647,19 @@ end
 
 ---Whether a statement that only styles the diagram, or makes it clickable, is at the scanner's position: the rest
 ---of the line is part of it. `click` is an id too, so it is one of these only at the start of a line, before what
----a link or a call starts with.
+---a link or a call starts with, or with the names of a block and a callback alone.
 ---@param scanner mermaid_text.block.Scanner
 ---@return boolean
 local function at_styling(scanner)
   local word = scanner.text:match("^(%a+)%s", scanner.pos)
   if word == "click" then
     local rest = scanner.pos == 1 and scanner.text:match("^click%s+[^%s]+%s+(.*)$") or ""
-    return rest:find('^"') ~= nil or rest:find("^href%s") ~= nil or rest:find("^call%s") ~= nil
+    -- The text of a tooltip may follow the callback.
+    local callback = rest:match("^([%w_.]+)%s*;?$") or rest:match('^([%w_.]+)%s+"')
+    return rest:find('^"') ~= nil
+      or rest:find("^href%s") ~= nil
+      or rest:find("^call%s") ~= nil
+      or (callback ~= nil and callback ~= "end" and callback ~= "space")
   end
   return word ~= nil and flow_scanner.IGNORED[word] == true
 end
