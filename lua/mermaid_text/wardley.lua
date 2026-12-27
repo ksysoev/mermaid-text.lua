@@ -516,7 +516,7 @@ local function read_link(reader, pos)
   -- A flow with a label: `+'text'>`.
   local label, sign, label_end = text:match("^%+'([^']*)'([<>]>?)()", after)
   if label and sign ~= ">>" then
-    link.label, flow, after = label, flow or ("+" .. sign), skip(text, label_end)
+    link.label, link.arrow, after = label, "+" .. sign, skip(text, label_end)
   else
     for _, pattern in ipairs(ARROWS) do
       local arrow_end = text:match(pattern, after)
@@ -747,21 +747,35 @@ local function build(reader)
   if not pipelines then
     return nil, err
   end
+  ---@type table<mermaid_text.wardley.Node, integer>
+  local indexes = {}
+  for index, node in ipairs(names.nodes) do
+    indexes[node] = index
+  end
   ---@type mermaid_text.wardley.Link[]
   local links = {}
+  ---@type table<string, boolean>
+  local known = {}
   for _, raw in ipairs(reader.links) do
     local from = names.by_id[raw.from] or names.by_name[raw.from]
     local to = names.by_id[raw.to] or names.by_name[raw.to]
     -- Mermaid leaves out a link that names no component, and one of a component to itself.
     if from and to and from ~= to then
-      links[#links + 1] = {
-        from = from,
-        to = to,
-        label = raw.label,
-        dotted = raw.dotted,
-        head = raw.arrow == "+>" or raw.arrow == "+<>",
-        tail = raw.arrow == "+<" or raw.arrow == "+<>",
-      }
+      local head = raw.arrow == "+>" or raw.arrow == "+<>"
+      local tail = raw.arrow == "+<" or raw.arrow == "+<>"
+      -- One written twice alike is over the first one in Mermaid.
+      local key = ("%d %d %s %s %s %s"):format(
+        indexes[from],
+        indexes[to],
+        tostring(head),
+        tostring(tail),
+        tostring(raw.dotted),
+        raw.label or ""
+      )
+      if not known[key] then
+        known[key] = true
+        links[#links + 1] = { from = from, to = to, label = raw.label, dotted = raw.dotted, head = head, tail = tail }
+      end
     end
   end
   for _, evolve in ipairs(reader.evolves) do

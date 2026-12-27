@@ -222,9 +222,9 @@ local READS = {
     {
       "component A [0.1, 0.2]",
       "component B [0.3, 0.4]",
-      "A -> B",
-      "A-->B",
-      "A > B",
+      "A -> B; 1",
+      "A-->B; 2",
+      "A > B; 3",
       "A -.-> B",
       "A +> B",
       "A +< B",
@@ -232,18 +232,19 @@ local READS = {
       "A +'x'> B",
       "A +'x'< B; y",
       "A +'x'<> B",
-      "A -> B +<",
-      "A +> -> B",
-      '"A" "B"',
+      "A -> B +<; 4",
+      "A +> -> B; 5",
+      '"A" "B"; 6',
       "A -> B ;  a label %% comment",
       "A -> B;",
+      "A +'z'> B +<",
     },
     {
       "A @ 0.1 0.2",
       "B @ 0.3 0.4",
-      "A -- B",
-      "A -- B",
-      "A -- B",
+      "A -- B; 1",
+      "A -- B; 2",
+      "A -- B; 3",
       "A .. B",
       "A --> B",
       "A <-- B",
@@ -251,12 +252,18 @@ local READS = {
       "A --> B; x",
       "A <-- B; x",
       "A <--> B; x",
-      "A <-- B",
-      "A --> B",
-      "A -- B",
+      "A <-- B; 4",
+      "A --> B; 5",
+      "A -- B; 6",
       "A -- B; a label",
       "A -- B",
+      "A <-- B; z",
     },
+  },
+  {
+    "a link written twice alike once",
+    { "component A [0.1, 0.2]", "component B [0.3, 0.4]", "A -> B", "A --> B", "B -> A" },
+    { "A @ 0.1 0.2", "B @ 0.3 0.4", "A -- B", "B -- A" },
   },
   {
     "links and movements of what is not there, and of a component to itself: left out, as in Mermaid",
@@ -503,7 +510,9 @@ T["draws"]["every link of a crowded map, as a line that leads to the right compo
     end
     for _ = 1, count + random(count) do
       local from, to = 65 + random(count), 65 + random(count)
-      if from ~= to then
+      -- One that is there again is drawn once.
+      if from ~= to and not used[from .. " " .. to] then
+        used[from .. " " .. to] = true
         lines[#lines + 1] = ("%c -> %c"):format(from, to)
         expected[#expected + 1] = string.char(math.min(from, to), math.max(from, to))
       end
@@ -610,6 +619,47 @@ T["draws"]["a number only when it is on the map"] = function()
   eq(lines[#lines], "●  App [0.5, 0.52]")
 end
 
+T["draws"]["no arrow between two components that are too close"] = function()
+  local source = "wardley\ncomponent Web [0.5, 0.2]\ncomponent App [0.5, 0.60]\ncomponent Api [0.5, 0.625]"
+  local lines = assert(draw(source .. "\nevolve Web 0.615", 80))
+  eq(#rows_with(lines, "┄"), 0)
+  eq(lines[#lines], "Web evolves to 0.61")
+end
+
+T["draws"]["a number apart from the names and the other marks"] = function()
+  local source = "wardley\ncomponent Server [0.53, 0.40]\ncomponent Web [0.5, 0.50]\ncomponent App [0.5, 0.515]"
+  local lines = assert(draw(source .. "\ncomponent Api [0.5, 0.53]", 80))
+  eq(#rows_with(lines, "● Server 1"), 0)
+end
+
+T["draws"]["the title of the box of a component that goes to the right"] = function()
+  for _, evolution in ipairs({ "0.0", "0.05" }) do
+    local source = "wardley\ncomponent Kettle [0.6, 0.4]\npipeline Kettle {\ncomponent Campfire [%s]\n}"
+    local lines = assert(draw(source:format(evolution) .. "\nevolve Kettle_Campfire 0.5", 80))
+    eq(#rows_with(lines, "┌─ Kettle ─"), 1)
+  end
+end
+
+T["draws"]["the links in the list with their kinds and pipelines"] = function()
+  local lines = assert(draw(
+    table.concat({
+      "wardley",
+      "component A [0.5, 0.5]",
+      "component B [0.5, 0.5]",
+      "component P [0.2, 0.5]",
+      "pipeline P {",
+      "component A [0.5]",
+      "}",
+      "A +> B",
+      "A -.-> B",
+      "A +<> B",
+      "P_A -> B",
+    }, "\n"),
+    80
+  ))
+  eq({ unpack(lines, #lines - 3) }, { "A +> B", "A -.-> B", "A +<> B", "P_A -> B" })
+end
+
 T["draws"]["the components of a pipeline that another one replaced, without a box"] = function()
   local pipeline = "\npipeline K {\ncomponent %s\n}"
   local source = "wardley\ncomponent K [0.6, 0.5]" .. pipeline:format("G [0.3]") .. pipeline:format("E [0.7]")
@@ -662,7 +712,7 @@ T["draws"]["the labels of links on their lines, or in the list"] = function()
   eq(#rows_with(lines, "▼") + #rows_with(lines, "►"), 2)
   local long = "a label that is much too long for a line"
   lines = assert(draw(source:format(long), 60))
-  eq(lines[#lines], "A -> B: " .. long)
+  eq(lines[#lines], "A +> B: " .. long)
 end
 
 T["draws"]["the title of the diagram rather than that of the front matter"] = function()

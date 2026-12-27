@@ -317,7 +317,7 @@ nil	too_large: too large to draw (more than 100 edges)
 | `xychart` | `rows` | 1000 | rows of the drawing |
 | `xychart` | `columns` | 700 | columns of the drawing, counted as `opts.width` |
 | `wardley` | `components` | 200 | components and anchors, those of pipelines included |
-| `wardley` | `links` | 300 | links between components |
+| `wardley` | `links` | 300 | links between components; one written twice alike is drawn once |
 | `wardley` | `notes` | 100 | notes and annotations |
 | `wardley` | `rows` | 1000 | rows of the drawing, with the list below the map |
 | `wardley` | `columns` | 700 | columns of the drawing: as many as `opts.width` |

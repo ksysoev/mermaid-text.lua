@@ -275,7 +275,7 @@ local KINDS = {
   { "a wardley map with an accelerator", "wardley\naccelerator a [0.1, 0.1]", "unsupported" },
   {
     "a wardley map of too many links",
-    "wardley\ncomponent a [0, 0]\ncomponent b [1, 1]" .. ("\na -> b"):rep(301),
+    "wardley\ncomponent a [0, 0]\ncomponent b [1, 1]\na -> b; " .. table.concat(vim.fn.range(301), "\na -> b; "),
     "too_large",
   },
   { "a wardley map of too many rows", "wardley\ntitle " .. ("a "):rep(40000), "too_large" },

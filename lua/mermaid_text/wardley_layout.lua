@@ -193,6 +193,7 @@ function Layout:place_boxes()
       right = math.max(right, x + BOX_MARGIN + (before and 0 or name_cells))
     end
     local title = name_of(pipeline.parent)
+    left = math.max(left, 1)
     right = math.max(right, left + measure.width(title) + TITLE_MARGIN - 1)
     right = math.min(right, self.width - 2)
     left = math.max(math.min(left, right - measure.width(title) - TITLE_MARGIN + 1), 1)
@@ -253,16 +254,33 @@ function Layout:has_room(y, first, last, gap, spot)
   return true
 end
 
+---Whether a mark is on the cells from `first` to `last` of a row.
+---@param first integer
+---@param last integer
+---@param y integer
+---@return boolean
+function Layout:has_mark(first, last, y)
+  for _, spot in ipairs(self.spots) do
+    if spot.y == y and spot.x >= first and spot.x <= last then
+      return true
+    end
+  end
+  return false
+end
+
 ---Place `text` beside a mark, at its right or at its left.
 ---@param spot mermaid_text.wardley.Spot changed in place
 ---@param text string
 ---@param own_gap integer the cells between it and the mark
 ---@param gap integer the least cells between it and anything else
+---@param alone? boolean whether no mark may be right above or below it
 ---@return boolean placed
-function Layout:place_beside(spot, text, own_gap, gap)
+function Layout:place_beside(spot, text, own_gap, gap, alone)
   local width = self.measure.width(text)
   for _, x in ipairs({ spot.x + 1 + own_gap, spot.x - own_gap - width }) do
-    if self:has_room(spot.y, x, x + width - 1, gap, spot) then
+    local last = x + width - 1
+    local shared = alone and (self:has_mark(x, last, spot.y - 1) or self:has_mark(x, last, spot.y + 1))
+    if not shared and self:has_room(spot.y, x, last, gap, spot) then
       spot.first, spot.last = math.min(x, spot.x), math.max(x + width - 1, spot.x)
       self.router:box(spot.first, spot.y, spot.last - spot.first + 1, 1)
       self.labels[#self.labels + 1] = { x = x, y = spot.y, text = text }
@@ -272,35 +290,23 @@ function Layout:place_beside(spot, text, own_gap, gap)
   return false
 end
 
----Place the number of a mark: beside it, or else above or below it, where it is next to no other mark.
+---Place the number of a mark: beside it, or else above or below it. Next to another mark it would seem to be the one of
+---that, and next to a name a part of it.
 ---@param spot mermaid_text.wardley.Spot changed in place
 ---@param text string
 ---@return boolean placed
 function Layout:place_number(spot, text)
-  if self:place_beside(spot, text, 0, FREE_GAP) or self:place_beside(spot, text, 0, 1) then
-    return true
+  for gap = FREE_GAP, 1, -1 do
+    if self:place_beside(spot, text, 0, gap, true) then
+      return true
+    end
   end
   for _, step in ipairs({ -1, 1 }) do
     local x, y = spot.x, spot.y + step
     local last = x + #text - 1
-    -- A mark behind the number would seem to be the one it is of.
-    if self:has_room(y, x, last, 1) and not self:has_mark(x - 1, last + 1, y + step) then
+    if self:has_room(y, x, last, FREE_GAP) and not self:has_mark(x - 1, last + 1, y + step) then
       self.router:box(x, y, #text, 1)
       self.labels[#self.labels + 1] = { x = x, y = y, text = text }
-      return true
-    end
-  end
-  return false
-end
-
----Whether a mark is on the cells from `first` to `last` of a row.
----@param first integer
----@param last integer
----@param y integer
----@return boolean
-function Layout:has_mark(first, last, y)
-  for _, spot in ipairs(self.spots) do
-    if spot.y == y and spot.x >= first and spot.x <= last then
       return true
     end
   end
@@ -383,8 +389,9 @@ function Layout:route_evolution()
         end
       end
       -- As if to a box behind the head.
-      local target = { x = x + (forward and 1 or -1), y = spot.y, width = 1, height = 1 }
-      local path = x ~= spot.x
+      local target = { x = x - back, y = spot.y, width = 1, height = 1 }
+      local path = (x - spot.x) * back < 0
+        and not self:has_mark(target.x, target.x, spot.y)
         and #spot.nodes == 1
         and self.router:find({
           starts = ports_of(spot),
@@ -400,18 +407,37 @@ function Layout:route_evolution()
         self.router:take(path)
         self.routes[#self.routes + 1] = { path = path, dotted = true, head = true, tail = false }
       else
-        self.lines[#self.lines + 1] = ("%s evolves to %s"):format(node.name, Chart.number(node.target))
+        self.lines[#self.lines + 1] = ("%s evolves to %s"):format(self:reference(node), Chart.number(node.target))
       end
     end
   end
 end
 
----A link as a row of the list.
+---What names a component in the list: that of a pipeline with its parent when another one has its name.
+---@param node mermaid_text.wardley.Node
+---@return string
+function Layout:reference(node)
+  if not node.pipeline then
+    return node.name
+  end
+  for _, other in ipairs(self.map.nodes) do
+    if other ~= node and other.name == node.name then
+      return node.pipeline.parent.name .. "_" .. node.name
+    end
+  end
+  return node.name
+end
+
+---A link as a row of the list, with the arrow of its kind.
 ---@param link mermaid_text.wardley.Link
 ---@return string
-local function link_text(link)
-  local arrow = link.tail and (link.head and "<->" or "<-") or "->"
-  return ("%s %s %s%s"):format(link.from.name, arrow, link.to.name, link.label and ": " .. link.label or "")
+function Layout:link_text(link)
+  local arrow = link.dotted and "-.->" or "->"
+  if link.head or link.tail then
+    arrow = "+" .. (link.tail and "<" or "") .. (link.head and ">" or "") .. (link.dotted and " -.->" or "")
+  end
+  local label = link.label and ": " .. link.label or ""
+  return ("%s %s %s%s"):format(self:reference(link.from), arrow, self:reference(link.to), label)
 end
 
 ---The links, those between near components first: the others have more ways to go.
@@ -473,7 +499,7 @@ function Layout:route_links()
   end
   for index, link in ipairs(self.map.links) do
     if not shown[index] then
-      self.lines[#self.lines + 1] = link_text(link)
+      self.lines[#self.lines + 1] = self:link_text(link)
     end
   end
 end

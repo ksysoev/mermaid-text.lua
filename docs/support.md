@@ -1111,13 +1111,13 @@ close that it has no room, the list has the mark (`●`) in its place, and the c
 A link is a line that turns at right angles and goes around the components and their names. It ends at the mark of a
 component or at its name. Lines cross, and never join: one that is interrupted goes straight on after the crossing. As in
 Mermaid, a link has an arrowhead only when it is a flow (`+>`, `+<`, `+<>`), and `-.->` is a dotted line. The label of a link
-is on its line, or, when it has no room there, in the list, as `A -> B: label`. A link is in the list too when there is no
+is on its line, or, when it has no room there, in the list, as `A -> B: label`, with the arrow of its kind. A link is in the list too when there is no
 way left for its line, or when one of its ends shares its cell with another component. A `%%` after a space starts a
 comment in the label after a `;`.
 
 `evolve` is a dotted arrow to the place where the component will be. One that has no room, or that is shorter than a cell,
-is in the list. An arrow to a place right at another component ends up to two cells before it, as it is no link to
-that one. A `pipeline` is a box under its component, with the component's name on its side and its own
+is in the list. An arrow to a place next to another component ends up to two cells before it, as it is no link to
+that one, or is in the list. A `pipeline` is a box under its component, with the component's name on its side and its own
 components in it.
 
 A note is as near to its place as there is room, or in the list, with a letter that is on the map (`[a]`), or as `note` when not even that has room. An annotation is its
@@ -1127,7 +1127,9 @@ stages are as wide as these say. One with less than three cells has its name in 
 
 As in Mermaid, a name without quotes is words of ASCII letters, digits and the signs `_ & ( ) -`; any other needs quotes.
 Unlike there, it may start with a keyword (`notebook`). A link or an `evolve` that names no component, and a link from a
-component to itself, draw nothing. A component of a pipeline is moved by its whole name, `evolve Kettle_Smart 0.8`.
+component to itself, draw nothing, and a link written twice alike is drawn once. A component of a pipeline is moved by its whole name, `evolve Kettle_Smart 0.8`.
+
+A trend (`A -.- (0.5, 0.6)`) is an error of the kind `syntax`, as in Mermaid 13.
 
 Not drawn, an error of the kind `unsupported`: `accelerator` and `deaccelerator`, and a block of YAML (`---`) in the
 diagram. `size` and the offset of a label (`label [x, y]`) are ignored, and so is the `config`. Mermaid has no styling in
