@@ -40,7 +40,7 @@ local function drawn_boxes(source)
   layout.draw = draw
   assert(ok, diagram)
   assert(diagram, err and err.message)
-  return boxes, frames, assert(graph)
+  return boxes, frames, assert(graph, "the type does not use the layout")
 end
 
 -- The rows that `list` of boxes stands in, in its order: a box that does not start after the one before it is the
