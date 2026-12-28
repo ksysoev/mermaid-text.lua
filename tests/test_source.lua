@@ -1100,9 +1100,10 @@ T["render()"]["takes many directives on one line in linear time"] = function()
       ["before a statement"] = keyword .. "\n" .. directives .. statement,
       ["after a statement"] = keyword .. "\n" .. statement .. " " .. directives,
     }) do
+      -- At most 0.8 s on a normal machine, and at least 15 s in quadratic time. A runner in CI can be far slower.
       local start = os.clock()
       local diagram = mermaid.render(source)
-      eq({ keyword, name, os.clock() - start < 5 }, { keyword, name, true })
+      eq({ keyword, name, os.clock() - start < 10 }, { keyword, name, true })
       eq({ keyword, name, diagram }, { keyword, name, plain })
     end
   end
