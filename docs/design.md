@@ -180,8 +180,8 @@ of its own inside.
   a rank for each row, one column where they all start, and connected boxes and frames before it.
 - The lines beside a block start on the side of it that they come from, and so do not run around it.
 - A frame spans several ranks, but a row is one. So a frame in one of several rows is drawn first, by itself, and placed
-  as one box, as a subgraph with a direction of its own is. The innermost frames are looked at first, as the rows in a
-  frame say how wide it is.
+  as one box, as a subgraph with a direction of its own is. So is one that stands alone but has rows in it, as lines
+  beside it could run between them. The innermost frames are looked at first, as the rows in a frame say how wide it is.
 - The limit is for the rows of one frame, not for the drawing: connected frames side by side, connected boxes and the
   blocks beside them add up. A frame with several rows is taller, so two frames that would be one above the other may be
   side by side. Only what is unconnected is moved, as another row of connected boxes would need lines that pass it.

@@ -4228,9 +4228,11 @@ local function find_unconnected(graph, pictures)
   return found
 end
 
----Find the subgraphs that go into the rows of unconnected boxes: those that no edge is at, nor at anything in them,
----when they and the unconnected boxes beside them do not fit in ROW_WIDTH columns side by side. The innermost ones are
----looked at first, so each is drawn once, with those in it where they are to be, to see how wide it is.
+---Find the unconnected subgraphs to draw by themselves and place as one box: those that no edge is at, nor at anything
+---in them. They are the ones that go into the rows of unconnected boxes, when they and the unconnected boxes beside them
+---do not fit in ROW_WIDTH columns side by side, and any other that has several rows in it: it would span their ranks,
+---and lines beside it could run through it between them. The innermost ones are looked at first, so each is drawn
+---once, with those in it where they are to be, to see how wide it is.
 ---@param graph mermaid_text.Graph without subgraphs with a direction of their own
 ---@param pictures table<string, mermaid_text.layout.Picture> by node id; those of the subgraphs found are added to it, by subgraph id
 ---@param measure mermaid_text.Measure
@@ -4244,17 +4246,22 @@ local function find_moved(graph, pictures, measure, rounds)
     return moved
   end
   local unconnected = find_unconnected(graph, pictures)
+  -- The subgraphs with several rows directly in them, by id.
+  ---@type table<string, boolean>
+  local has_rows = {}
   ---@param parent mermaid_text.Subgraph|"top"
   ---@return mermaid_text.Error|nil err
   local function look_in(parent)
     local boxes, frames = unconnected.boxes[parent] or {}, unconnected.frames[parent] or {}
-    if #frames == 0 or #boxes + #frames == 1 then
-      return nil
-    end
     ---@type table<string, boolean>
     local taken = {}
+    local with_rows = false
     for _, id in ipairs(frames) do
       taken[id] = true
+      with_rows = with_rows or has_rows[id] == true
+    end
+    if #boxes + #frames < 2 and not with_rows then
+      return nil
     end
     local around, parts = Parts.split(graph, taken)
     for _, part in ipairs(parts) do
@@ -4275,10 +4282,15 @@ local function find_moved(graph, pictures, measure, rounds)
       vertex.picture = pictures[id]
       vertices[#vertices + 1] = vertex
     end
-    if #fill_rows(vertices, VERTICAL, measure, graph.direction) > 1 then
-      for _, id in ipairs(frames) do
+    local several = #fill_rows(vertices, VERTICAL, measure, graph.direction) > 1
+    for _, id in ipairs(frames) do
+      if several or has_rows[id] then
         moved[id] = true
       end
+    end
+    if several and parent ~= "top" then
+      -- The rows of a region are in the frame around it.
+      has_rows[parent.region and parent.parent.id or parent.id] = true
     end
     return nil
   end

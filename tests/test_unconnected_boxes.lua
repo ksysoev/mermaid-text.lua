@@ -15,15 +15,19 @@ local ROW_WIDTH = 120
 
 local T = MiniTest.new_set()
 
--- The boxes and frames that `source` is drawn with, by id: those layout.draw() returns, whatever the type, and the graph.
+-- The boxes and frames that `source` is drawn with, by id: those layout.draw() returns, whatever the type, the graph
+-- and the canvas.
 local function drawn_boxes(source)
   local draw = layout.draw
   local boxes, frames = {}, {}
   ---@type mermaid_text.Graph|nil
   local graph
+  ---@type mermaid_text.Canvas|nil
+  local drawn_on
   local function recorded(...)
     graph = ...
     local canvas, drawn, drawn_frames, notes = draw(...)
+    drawn_on = canvas
     if canvas then
       ---@cast drawn mermaid_text.layout.Box[]
       for _, box in ipairs(drawn) do
@@ -40,7 +44,7 @@ local function drawn_boxes(source)
   layout.draw = draw
   assert(ok, diagram)
   assert(diagram, err and err.message)
-  return boxes, frames, assert(graph, "the type does not use the layout")
+  return boxes, frames, assert(graph, "the type does not use the layout"), assert(drawn_on, "no canvas")
 end
 
 -- The rows that `list` of boxes stands in, in its order: a box that does not start after the one before it is the
@@ -116,6 +120,18 @@ local function ids_of(rows)
       " "
     )
   end, rows)
+end
+
+-- The first cell with a line of an edge in `box`, its border included, or nil.
+local function line_in(canvas, box)
+  for y = box.y, box.y + box.height - 1 do
+    for x = box.x, box.x + box.width - 1 do
+      if select(2, canvas:get(x, y)) == "edge" then
+        return ("%d,%d"):format(x, y)
+      end
+    end
+  end
+  return nil
 end
 
 local function draw(source)
@@ -241,6 +257,16 @@ for _, direction in ipairs({ "TD", "BT" }) do
     -- A node of `D` is named before all of them.
     local by_id = drawn({ "a", nodes("n", 3), framed("F", 2), "subgraph D\ndirection LR\na --> d\nend" })
     eq(ids_of(rows_of({ by_id.n1, by_id.n2, by_id.n3, by_id.F1, by_id.F2, by_id.D })), { "n1 n2 n3 F1", "F2 D" })
+  end
+
+  set["with rows in it alone in the diagram is not crossed by a link"] = function()
+    for _, link in ipairs({ "Z --> p1", "p1 --> Z" }) do
+      local lines =
+        { "graph " .. direction, "subgraph P", nodes("p", 7), "end", "subgraph O", nodes("q", 6), "end", link }
+      local boxes, frames, _, canvas = drawn_boxes(table.concat(lines, "\n"))
+      eq(row_sizes(pick(boxes, "q", 6)), { 5, 1 })
+      eq(line_in(canvas, frames.O), nil)
+    end
   end
 
   set["leave a link beside them straight"] = function()
@@ -855,6 +881,12 @@ for _, direction in ipairs({ "TB", "BT" }) do
           by_id[box.id] = box
         end
         for _, ids in pairs(unconnected_ids(graph)) do
+          for _, id in ipairs(ids) do
+            local crossed = graph:subgraph(id) and line_in(canvas, by_id[id])
+            if crossed then
+              error(("a line is in %s at %s, %s"):format(id, crossed, context), 0)
+            end
+          end
           local width = -3
           local group = vim.tbl_map(function(id)
             width = width + by_id[id].width + 3
