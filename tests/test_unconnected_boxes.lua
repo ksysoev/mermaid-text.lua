@@ -237,6 +237,24 @@ for _, direction in ipairs({ "TD", "BT" }) do
     eq(ids_of(rows_of({ by_id.n2, by_id.F1, by_id.F2, by_id.n3 })), { "n2 F1", "F2 n3" })
   end
 
+  set["stand after the boxes before them, beside a subgraph with a direction of its own"] = function()
+    -- A node of `D` is named before all of them.
+    local by_id = drawn({ "a", nodes("n", 3), framed("F", 2), "subgraph D\ndirection LR\na --> d\nend" })
+    eq(ids_of(rows_of({ by_id.n1, by_id.n2, by_id.n3, by_id.F1, by_id.F2, by_id.D })), { "n1 n2 n3 F1", "F2 D" })
+  end
+
+  set["leave a link beside them straight"] = function()
+    -- As boxes in rows do.
+    for _, rest in ipairs({ framed("F", 5), nodes("n", 14) }) do
+      local source = ("graph %s\nA <-- Uses --> B\nB --> C\nsubgraph O\nC\n%s\nend"):format(direction, rest)
+      local boxes, frames = draw(source)
+      eq(boxes.A.x, boxes.B.x)
+      eq(boxes.A.x + boxes.A.width < frames.O.x, true)
+      -- No line is on the other side of the frame.
+      eq(assert(mermaid.render(source, { measure = neovim })).width, frames.O.x + frames.O.width)
+    end
+  end
+
   set["stand in rows in another frame"] = function()
     local by_id = drawn({ "subgraph Outer", framed("F", 3), "n1[one]", "end", framed("G", 2) })
     eq(ids_of(rows_of({ by_id.F1, by_id.F2, by_id.F3, by_id.n1 })), { "F1 F2", "F3 n1" })

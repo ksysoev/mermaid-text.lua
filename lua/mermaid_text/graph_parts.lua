@@ -27,33 +27,6 @@ local function copy_node(graph, node)
   end
 end
 
----Put the nodes `moved` of `graph`, its last ones, where the source first names them: each before the first of the other
----nodes that is named after it. The others keep their order.
----@param graph mermaid_text.Graph
----@param moved table<string, boolean> by id
-local function place_moved(graph, moved)
-  ---@type mermaid_text.Node[], mermaid_text.Node[]
-  local placed, others = {}, {}
-  for _, node in ipairs(graph.nodes) do
-    table.insert(moved[node.id] and placed or others, node)
-  end
-  table.sort(placed, function(a, b)
-    return graph:named_before(a.id, b.id)
-  end)
-  local nodes, next_placed = {}, 1
-  for _, node in ipairs(others) do
-    while placed[next_placed] and graph:named_before(placed[next_placed].id, node.id) do
-      nodes[#nodes + 1] = placed[next_placed]
-      next_placed = next_placed + 1
-    end
-    nodes[#nodes + 1] = node
-  end
-  for index = next_placed, #placed do
-    nodes[#nodes + 1] = placed[index]
-  end
-  graph.nodes = nodes
-end
-
 ---Split `graph` at the outermost of its subgraphs with a direction of their own, or of those in `moved`. Those nested in
 ---them keep theirs, in the graph of the part.
 ---@param graph mermaid_text.Graph
@@ -139,7 +112,10 @@ function M.split(graph, moved)
     into:add_edge(edge.from, edge.to, edge --[[@as mermaid_text.EdgeOptions]])
   end
   if next(moved) then
-    place_moved(around, moved)
+    -- All of them, as a node may stand for a subgraph with a direction of its own, taken out before.
+    table.sort(around.nodes, function(a, b)
+      return around:named_before(a.id, b.id)
+    end)
   end
   return around, parts
 end

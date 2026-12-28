@@ -178,6 +178,7 @@ of its own inside.
   frame a box is in.
 - Boxes and frames that fit in one row stay in the first rank, among the others. Several rows are a block without a frame:
   a rank for each row, one column where they all start, and connected boxes and frames before it.
+- The lines beside a block start on the side of it that they come from, and so do not run around it.
 - A frame spans several ranks, but a row is one. So a frame in one of several rows is drawn first, by itself, and placed
   as one box, as a subgraph with a direction of its own is. The innermost frames are looked at first, as the rows in a
   frame say how wide it is.

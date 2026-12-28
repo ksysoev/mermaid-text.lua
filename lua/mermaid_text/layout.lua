@@ -1324,6 +1324,39 @@ local function sort_rank(rank, segments, own, other, clustered)
   end
 end
 
+---Put the points and boxes of each rank next to where their lines come from in the rank before, and what is in a
+---cluster and has no line from there where that cluster is there. For a graph with a block: the points of a line
+---beside one are after it at first, and no crossing tells that the line runs around the block.
+---@param ranks mermaid_text.layout.Vertex[][]
+---@param gaps mermaid_text.layout.Segment[][]
+---@param clusters mermaid_text.layout.Cluster[]
+local function follow_lines(ranks, gaps, clusters)
+  settle_clusters(ranks, clusters)
+  for index = 2, #ranks do
+    ---@type table<integer, number>, table<integer, integer>
+    local sums, counts = {}, {}
+    for _, segment in ipairs(gaps[index - 1]) do
+      local id = segment.lower.id
+      sums[id] = (sums[id] or 0) + segment.upper.order
+      counts[id] = (counts[id] or 0) + 1
+    end
+    ---@type table<integer, number>
+    local keys = {}
+    for _, vertex in ipairs(ranks[index]) do
+      local cluster = home(vertex)
+      while cluster and (cluster.rows or cluster.first >= index) do
+        cluster = cluster.parent
+      end
+      if counts[vertex.id] then
+        keys[vertex.id] = sums[vertex.id] / counts[vertex.id]
+      else
+        keys[vertex.id] = cluster and cluster.lefts[index - cluster.first].order or vertex.order
+      end
+    end
+    arrange(ranks[index], keys)
+  end
+end
+
 ---Order the vertices of each rank so that few segments cross: sweeps down and up the ranks, each
 ---sorting a rank by its neighbours, keeping the best order found. With clusters, an order is kept
 ---only once their blocks are in one order in every rank.
@@ -1346,6 +1379,12 @@ local function order_ranks(ranks, gaps, clusters)
       for index, rank in ipairs(ranks) do
         best[index] = util.copy(rank)
       end
+    end
+  end
+  for _, cluster in ipairs(clusters) do
+    if cluster.rows then
+      follow_lines(ranks, gaps, clusters)
+      break
     end
   end
   keep()
