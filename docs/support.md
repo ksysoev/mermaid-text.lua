@@ -115,13 +115,18 @@ defined is left out.
 ### State diagrams
 
 A left note is drawn on the left of its state and a right one on its right. In a diagram with the direction `LR` or
-`RL`, where the transitions leave on those sides, a left note is above its state and a right one below it, and
-concurrent regions are one above the other. The text of a note wraps at 40 cells.
+`RL`, where the transitions leave on those sides, a left note is above its state and a right one below it. The same goes
+for a composite state with such a direction. The text of a note wraps at 40 cells.
 
-A composite state with a `direction` is drawn in it, whatever the direction around it, and one without takes the one
-around it. Each concurrent region has a `direction` of its own. As in Mermaid, it is ignored when a transition leads from
-a state in the composite state or the region to one outside, or the other way. The line to a note never does, as a note
-is where its state is. When a composite state is opened twice, the `direction` of the first part counts.
+As in Mermaid, a composite state with a `direction` is drawn in it, and one without runs from top to bottom, whatever the
+direction around it. But when a transition leads from a state in the composite state to one outside, or the other way,
+the composite state takes the direction around it: that of the composite state it is in, or of the diagram. The line to a
+note never does this, as a note is where its state is. When a composite state is opened twice, the `direction` of the
+first part counts.
+
+Concurrent regions are side by side in a composite state that runs from top to bottom, and one above the other in one
+that takes the direction `LR` or `RL`. A `direction` in one of them is that of the region only. A region without one, or
+one that a transition leads out of or into, takes the direction of its composite state.
 
 Not drawn, an error of the kind `unsupported`:
 
