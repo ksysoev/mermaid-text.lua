@@ -307,11 +307,11 @@ local function read_statement(reader)
   elseif name == "accessibility" then
     return line_end(text, pos)
   elseif name == "description" then
-    local closer = text:find("}", pos, true)
-    if not closer then
+    local closed = Text.after_brace(text, pos)
+    if not closed then
       return nil, errors.at_line(errors.syntax("`accDescr` is not closed"), Text.line_of(reader.text, pos))
     end
-    return closer + 1
+    return closed
   end
   local word, after = text:match("^(%a+)()", reader.first)
   if Text.STYLING_WORDS[word] and (after > #text or Blanks.after(text, after)) then

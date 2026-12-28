@@ -7,6 +7,7 @@ local Canvas = require("mermaid_text.canvas")
 local Source = require("mermaid_text.source")
 local mermaid = require("mermaid_text")
 local neovim = require("tests.neovim_measure")
+local samples = require("tests.diagram_samples")
 
 local eq = MiniTest.expect.equality
 
@@ -919,6 +920,88 @@ T["render()"]["takes a directive on one line out of a title in which quotes are 
     local plain = assert(mermaid.render((source:gsub("@", ""))))
     eq({ source, mermaid.render((source:gsub("@", "%%%%{x}%%%%"))) }, { source, plain })
   end
+end
+
+---A sample for each word that diagrams start with, but Ishikawa diagrams, where `accDescr` is text.
+---@return table<string, string> sources by the word
+local function samples_by_word()
+  local sources = {}
+  for _, sample in ipairs(samples) do
+    local word = sample.source:match("^(%a[%w%-:]*)[^\n]*\n")
+    if word and not Source.is_keyword(word, { "ishikawa" }) then
+      sources[word] = sources[word] or sample.source
+    end
+  end
+  return sources
+end
+
+---`source` with `block` below its first line.
+local function with_block(source, block)
+  local first, rest = source:match("^([^\n]*\n)(.*)$")
+  return first .. block .. "\n" .. rest
+end
+
+T["render()"]["skips a directive in a block for screen readers in every type"] = function()
+  local sources = samples_by_word()
+  for _, kind in ipairs(mermaid.TYPES) do
+    local found = kind.name == "ishikawa"
+    for word in pairs(sources) do
+      found = found or Source.is_keyword(word, kind.keywords)
+    end
+    eq({ kind.name, found }, { kind.name, true })
+  end
+  for word, source in pairs(sources) do
+    local plain = assert(mermaid.render(with_block(source, "accDescr { a b }")))
+    eq({ word, plain }, { word, (assert(mermaid.render(source))) })
+    -- With a `@` for the directive.
+    for _, block in ipairs({
+      "accDescr { a @ b }",
+      "accDescr {@}",
+      "accDescr {@ a @@ b@}",
+      "accDescr {\na @ b\n}",
+      "accDescr {\na @\nb\n}",
+      "accDescr {\na\n@\nb }",
+      "accDescr {\n@ a @\n@\n@}",
+    }) do
+      local text = with_block(source, (block:gsub("@", "%%%%{init: {}}%%%%")))
+      eq({ word, block, mermaid.render(text) }, { word, block, plain })
+    end
+    -- One over several lines, a comment, and one that nothing closes.
+    for _, block in ipairs({
+      "accDescr { a %%{init:\n{}}%% b }",
+      "accDescr {\na\n%%{init: {\n}\n}%%\nb }",
+      "accDescr { a %% b }",
+      "accDescr {\n%% b }",
+      "accDescr { a %%{ b }",
+    }) do
+      eq({ word, block, mermaid.render(with_block(source, block)) }, { word, block, plain })
+    end
+    -- A directive after one that nothing closes, which a kanban board does not find.
+    if word ~= "kanban" then
+      local text = with_block(source, "accDescr { a %%{ b %%{init: {}}%% }")
+      eq({ word, mermaid.render(text) }, { word, plain })
+    end
+  end
+end
+
+T["render()"]["names a block for screen readers whose only brace is in a directive"] = function()
+  for word, source in pairs(samples_by_word()) do
+    -- An event modeling diagram does not name the block.
+    if word ~= "eventmodeling" then
+      local _, err = mermaid.render(source:match("^[^\n]*\n") .. "\naccDescr { a\n%%{init: {}}%% b")
+      eq({ word, err }, { word, { kind = "syntax", message = "line 3: `accDescr` is not closed" } })
+    end
+  end
+end
+
+T["render()"]["reads a block for screen readers with many directives at once"] = function()
+  local started = vim.uv.hrtime()
+  for word in pairs(samples_by_word()) do
+    for _, piece in ipairs({ "%%{", "%%{a}%%", "%", "%%{ a\n" }) do
+      mermaid.render(word .. "\naccDescr { " .. piece:rep(20000))
+    end
+  end
+  eq((vim.uv.hrtime() - started) / 1e9 < 10, true)
 end
 
 T["render()"]["reads many titles of a Venn diagram on lines of their own at once"] = function()

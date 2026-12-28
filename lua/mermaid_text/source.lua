@@ -1201,13 +1201,13 @@ end
 ---@param lnum integer
 ---@param pos integer
 ---@param closer string
----@param barrier? string what ends the search when it comes before `closer`
+---@param barrier string what ends the search when it comes before `closer`
 ---@return integer|nil lnum
 ---@return integer|nil after the position after it
 local function find_closer(lines, lnum, pos, closer, barrier)
   for index = lnum, #lines do
     local from = index == lnum and pos or 1
-    local stop = barrier and lines[index]:find(barrier, from, true)
+    local stop = lines[index]:find(barrier, from, true)
     if stop then
       -- Not looked for after the barrier, so that a long line of them does not take quadratic time.
       local first = lines[index]:sub(from, stop + #closer - 2):find(closer, 1, true)
@@ -1216,6 +1216,22 @@ local function find_closer(lines, lnum, pos, closer, barrier)
     local _, last = lines[index]:find(closer, from, true)
     if last then
       return index, last + 1
+    end
+  end
+end
+
+---Where an `accDescr` block ends, from `pos` on line `lnum` on: at the first `}` that is in no directive. Those of several
+---lines are taken out before.
+---@param lines string[]
+---@param lnum integer
+---@param pos integer
+---@return integer|nil lnum
+---@return integer|nil after the position after the `}`
+local function find_block_end(lines, lnum, pos)
+  for index = lnum, #lines do
+    local after = Text.after_brace(lines[index], index == lnum and pos or 1)
+    if after then
+      return index, after
     end
   end
 end
@@ -1545,7 +1561,7 @@ local function read_line(raw, lines, lnum, place, quotes)
       -- `rest` is the end of the line: `after` counts from its start.
       local pos = #raw[lnum] - #rest + after
       if what == "block" then
-        closer, next_pos = find_closer(raw, lnum, pos, "}")
+        closer, next_pos = find_block_end(raw, lnum, pos)
         if not closer then
           return nil, lnum
         end
