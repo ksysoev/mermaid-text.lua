@@ -53,7 +53,7 @@ local M = {}
 ---@field unions mermaid_text.venn.Area[]
 ---@field areas table<string, mermaid_text.venn.Area> the sets and the unions by their `key_of()`
 ---@field notes mermaid_text.venn.Note[]
----@field left_out table<integer, boolean> the lines that are no part of a text, by their number
+---@field left_out table<integer, boolean> see `left_out_starts()` of lua/mermaid_text/text.lua
 ---@field above? mermaid_text.venn.Id[] the sets that a text on an indented line is in
 ---@field title? string
 ---@field first integer where the statement being read starts
@@ -121,8 +121,8 @@ local function read_id(reader, pos)
   pos = skip(text, pos, false)
   local quoted, after = text:match('^"([^"]*)"()', pos)
   if quoted then
-    -- A directive in it may leave blank lines.
-    return { name = (quoted:gsub("\n+", "\n")), label = shown(quoted) }, skip_after(text, after)
+    quoted = Text.without_left_out(text, pos + 1, after - 2, reader.left_out)
+    return { name = quoted, label = shown(quoted) }, skip_after(text, after)
   end
   local word = text:match("^[%a_][%w_%-]*", pos)
   if not word or keyword_at(text, pos) or word:lower():find("^venn%-beta%f[^%w_]") then
@@ -331,9 +331,8 @@ local function read_title(reader, pos)
   local below = text:match("^\r?\n()", pos)
   if below then
     pos = below
-    local lnum = Text.line_of(text, pos)
-    while reader.left_out[lnum] do
-      lnum, pos = lnum + 1, line_end(text, pos) + 1
+    while reader.left_out[pos] do
+      pos = pos + 1
     end
   end
   ---@type string[]
@@ -527,7 +526,7 @@ function M.parse(lines, measure, limits, left_out)
     unions = {},
     areas = {},
     notes = {},
-    left_out = left_out or {},
+    left_out = Text.left_out_starts(lines, left_out),
     first = 1,
     last = 1,
   }

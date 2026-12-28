@@ -34,9 +34,6 @@ local NAME = "^[%a_][%w_%-]*"
 -- What defines more alternatives of a rule that is above.
 local EXTENDS = "=/"
 
--- A line that is no part of a text, with its line break. No other `\r` is in the text of a scanner.
-local LEFT_OUT = "\r\n"
-
 ---What a sign after an element makes of it.
 ---@type table<string, mermaid_text.railroad.GroupKind>
 M.POSTFIXES = { ["?"] = "optional", ["*"] = "zero_or_more", ["+"] = "one_or_more" }
@@ -52,7 +49,8 @@ local ESCAPES = { n = "\n", r = "\r", t = "\t" }
 
 ---Reads the source from left to right.
 ---@class mermaid_text.railroad.Scanner
----@field text string all lines, the one of the keyword included; see LEFT_OUT
+---@field text string all lines, the one of the keyword included
+---@field left_out table<integer, boolean> see `left_out_starts()` of lua/mermaid_text/text.lua
 ---@field classes table<string, boolean> the classes that styling statements define
 ---@field pos integer
 ---@field last integer the position after the last thing that was read
@@ -204,24 +202,13 @@ function Scanner:reference()
   return self:name()
 end
 
----`raw`, a text that may be on several lines, without the lines that are no part of it.
----@param raw string as it is in the text of a scanner
----@return string
-function M.without_left_out(raw)
-  return (raw:gsub(LEFT_OUT, ""))
-end
-
 ---A text in double or single quotes, which may be on several lines.
 ---@return string|nil
 function Scanner:quoted()
   self:skip()
-  local quoted, after = Text.read_quoted(self.text, self.pos, ESCAPES)
+  local quoted, after = Text.read_quoted(self.text, self.pos, ESCAPES, self.left_out)
   if not quoted then
     return nil
-  end
-  local raw = self.text:sub(self.pos, after - 1)
-  if raw:find(LEFT_OUT, 1, true) then
-    quoted = Text.read_quoted(M.without_left_out(raw), 1, ESCAPES) or quoted
   end
   self.pos, self.last = after, after
   return (quoted:gsub("#(%w+);", Text.entity))
@@ -353,7 +340,7 @@ local function read_title(line, form)
   if quoted and (rest == "" or comment) then
     title = quoted
   else
-    title = Text.without_directives(title, true)
+    title = Text.without_directives(title)
     title = title:sub(1, (title:find("%%", 1, true) or #title + 1) - 1)
   end
   title = Text.strip((title:gsub("%s+", " "):gsub("#(%w+);", Text.entity)))
@@ -410,12 +397,13 @@ function M.parse(lines, measure, form, max_depth, left_out)
   ---@type string[]
   local kept = {}
   for lnum, line in ipairs(lines) do
-    kept[lnum] = left_out and left_out[lnum] and "\r" or line:gsub("\r", "")
+    kept[lnum] = line:gsub("\r", "")
   end
   local text = table.concat(kept, "\n")
   local start = Text.skip_blanks(text, 1)
   local scanner = setmetatable({
     text = text,
+    left_out = Text.left_out_starts(kept, left_out),
     classes = Styling.classes(lines),
     pos = text:match("^railroad[%w%-]*()", start) or start,
     last = 1,

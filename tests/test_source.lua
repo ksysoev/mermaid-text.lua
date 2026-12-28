@@ -801,6 +801,7 @@ T["render()"]["draws texts over several lines without the lines of a directive i
   for _, case in ipairs({
     { 'railroad\na = terminal("b\nc %%{x\n\n}%%d") ;', 'railroad\na = terminal("b\nc d") ;' },
     { "railroad-ebnf\na = 'b\\\nc%%{x\n}%%\nd' ;", "railroad-ebnf\na = 'b\\\nc\nd' ;" },
+    { "railroad-ebnf\na = 'b\\\n%%{x\n}%%c' ;", "railroad-ebnf\na = 'b\\\nc' ;" },
     { 'railroad-ebnf\na = "b\n%%{x\n}%%\nd" ;', 'railroad-ebnf\na = "b\n\nd" ;' },
     { 'railroad-abnf\na = "b\nc%%{x\n}%% d" ;', 'railroad-abnf\na = "b\nc d" ;' },
     { 'railroad-peg\na <- "b\r\nc%%{x\n}%% d" ;', 'railroad-peg\na <- "b\nc d" ;' },
@@ -827,6 +828,35 @@ T["render()"]["draws texts over several lines without the lines of a directive i
   }) do
     eq({ case[1], mermaid.render(case[1]) }, { case[1], (assert(mermaid.render(case[2]))) })
   end
+end
+
+T["render()"]["keeps names apart that differ in a blank line"] = function()
+  for _, source in ipairs({
+    'wardley\ncomponent "a\n\nx" [0.1, 0.2]\ncomponent "a\nx" [0.7, 0.6]',
+    'venn\nset "a\n\nx"\nset "a\nx"',
+  }) do
+    local text = table.concat(assert(mermaid.render(source)).lines, "\n")
+    eq({ source, select(2, text:gsub("a x", "")) }, { source, 2 })
+  end
+end
+
+T["render()"]["takes a directive on one line out of a title in which quotes are signs like others"] = function()
+  for _, source in ipairs({
+    'wardley\ntitle "a @b"\ncomponent c [0.1, 0.2]',
+    'wardley\ntitle 5" @ pipe 6"\ncomponent c [0.1, 0.2]',
+    'wardley\ncomponent c [0.1, 0.2]\ncomponent d [0.7, 0.6]\nc->d; "a @b" e',
+    'railroad\ntitle My "a @b" c\na = terminal("b") ;',
+  }) do
+    local plain = assert(mermaid.render((source:gsub("@", ""))))
+    eq({ source, mermaid.render((source:gsub("@", "%%%%{x}%%%%"))) }, { source, plain })
+  end
+end
+
+T["render()"]["reads many titles of a Venn diagram on lines of their own at once"] = function()
+  local started = vim.uv.hrtime()
+  mermaid.render("venn\nset A%%{\n}%%\n" .. ("title\na\n"):rep(20000))
+  -- It took 11 seconds.
+  eq((vim.uv.hrtime() - started) / 1e9 < 3, true)
 end
 
 T["render()"]["draws a directive on one line in quotes, in types that read their own"] = function()

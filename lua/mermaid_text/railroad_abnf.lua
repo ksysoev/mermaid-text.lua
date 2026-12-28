@@ -90,7 +90,9 @@ local read_alternation
 local function read_primary(scanner)
   local quoted = scanner:take('^"[^"]*"')
   if quoted then
-    return scanner:leaf("terminal", (Scanner.without_left_out(quoted:sub(2, -2)):gsub("#(%w+);", Text.entity)))
+    local first = scanner.pos - #quoted + 1
+    quoted = Text.without_left_out(scanner.text, first, scanner.pos - 2, scanner.left_out)
+    return scanner:leaf("terminal", (quoted:gsub("#(%w+);", Text.entity)))
   end
   local number = read_number(scanner)
   if number then
