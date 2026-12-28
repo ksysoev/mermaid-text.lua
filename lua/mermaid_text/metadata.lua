@@ -31,6 +31,18 @@ local NO_VALUE = { [""] = true, ["~"] = true, null = true }
 ---The keys of metadata by name, each with its text; false for one without a value.
 ---@alias mermaid_text.metadata.Data table<string, string|false>
 
+---Where the text in single quotes that goes on at `pos` of `text` ends. A `''` in it is a quote.
+---@param text string
+---@param pos integer
+---@return integer|nil close the position of the quote that closes it
+local function closing_quote(text, pos)
+  local close = text:find("'", pos, true)
+  while close and text:sub(close + 1, close + 1) == "'" do
+    close = text:find("'", close + 2, true)
+  end
+  return close
+end
+
 ---The entries of `row`, metadata on one line: they end at the commas that are not in
 ---quotes or brackets.
 ---@param row string
@@ -57,15 +69,145 @@ local function split_row(row)
     elseif found == 1 or row:find("^[%s:,%[{]", found - 1) then
       -- A quote in a word (`don't`) opens nothing.
       local close = row:find(char, pos, true)
-      -- A `''` in single quotes is a quote.
-      while close and char == "'" and row:sub(close + 1, close + 1) == "'" do
-        close = row:find(char, close + 2, true)
+      if char == "'" then
+        close = closing_quote(row, pos)
       end
       pos = close and close + 1 or pos
     end
   end
   entries[#entries + 1] = row:sub(start)
   return entries
+end
+
+---`value` without the YAML comment at its end. An entity code (`#amp;`) starts none.
+---@param value string
+---@return string
+local function without_comment(value)
+  local from = 1
+  while true do
+    local pos = value:find("#", from, true)
+    if not pos then
+      return value
+    elseif (pos == 1 or value:find("^%s", pos - 1)) and not value:find("^#%w+;", pos) then
+      return value:sub(1, pos - 1)
+    end
+    from = pos + 1
+  end
+end
+
+---Where the value on `row`, one line of metadata on several, starts: after its key, or after the `-` of an item.
+---@param row string
+---@return integer column how far the key or the `-` is indented
+---@return integer pos the first character that is no blank when the row has neither
+---@return boolean has_value whether it has one of them
+local function value_start(row)
+  ---@type integer
+  local pos = row:match("^%s*()")
+  local column, has_value = pos - 1, false
+  -- A key may be the last thing on its row.
+  row = row .. " "
+  while row:find("^%-%s", pos) do
+    column, pos, has_value = pos - 1, row:match("^%-%s+()", pos), true
+  end
+  local after = row:match('^"[^"]*"%s*:%s*()', pos)
+    or row:match("^'[^']*'%s*:%s*()", pos)
+    or row:match("^[^%s\"'%[%]{}#|>][^%[%]{}]-:%s+()", pos)
+  if after then
+    return pos - 1, after, true
+  end
+  return column, pos, has_value
+end
+
+---The text in single quotes that is open at the end of `rows[index]`, on one line. As in YAML, a space joins its lines,
+---and blank ones between them are one line break.
+---@param rows string[]
+---@param index integer
+---@param pos integer where the text starts on its row, after the quote
+---@return string|nil joined with all that is before it on its row, to its closing quote; nil when nothing closes it
+---@return integer last the row it ends on
+---@return string rest what is after it there
+local function join_rows(rows, index, pos)
+  local pieces = { (rows[index]:gsub("%s+$", "")) }
+  local has_text, blank = rows[index]:find("%S", pos) ~= nil, false
+  for last = index + 1, #rows do
+    local row = rows[last]:match("^%s*(.*)$")
+    if row == "" then
+      blank = true
+    else
+      local close = closing_quote(row, 1)
+      -- Blank lines at the start and the end of the text are not drawn.
+      pieces[#pieces + 1] = blank and has_text and close ~= 1 and "<br>" or " "
+      has_text, blank = true, false
+      if close then
+        pieces[#pieces + 1] = row:sub(1, close)
+        return table.concat(pieces), last, row:sub(close + 1)
+      end
+      pieces[#pieces + 1] = util.trim(row)
+    end
+  end
+  return nil, index, ""
+end
+
+---The rows of metadata on several lines, with each text in single quotes on one of them.
+---@param rows string[]
+---@return string[]|nil joined nil when a key is on the line of a text over several, after its closing quote
+local function join_quoted(rows)
+  ---@type string[]
+  local joined = {}
+  -- The column of the key whose text goes on over the rows that are indented more. A quote opens nothing in them.
+  ---@type integer|nil
+  local above
+  -- The least indentation of that text, once it is known.
+  ---@type integer|nil
+  local base
+  -- The column of the key, or of the `-`, whose value is still to come.
+  ---@type integer|nil
+  local pending
+  -- Whether the first row has a plain text, which may go on below it. How far its key is indented is not known, as it is
+  -- after the `@{`, but a `-` starts no item there.
+  local after_plain = false
+  local index = 1
+  while rows[index] do
+    local row = rows[index]
+    local indent = #row:match("^%s*")
+    if above and indent > above and indent >= (base or 0) and row:find("%S") then
+      base = base or indent
+    elseif row:find("^%s*[^%s#]") and not (after_plain and row:find("^%s*%-%s")) then
+      above, base, after_plain = nil, nil, false
+      local column, pos, has_value = value_start(row)
+      local first = row:sub(pos, pos)
+      if first == "'" and (has_value or pending) then
+        if not closing_quote(row, pos + 1) then
+          local text, last, rest = join_rows(rows, index, pos + 1)
+          if text and without_comment(rest):find(":", 1, true) then
+            return nil
+          end
+          row, index = text or row, last
+        end
+        pending = nil
+      elseif has_value and (first == "" or first == "#") then
+        pending = column
+      else
+        if
+          index == 1
+          and has_value
+          and not row:find("^[|>][%d%+%-]*%s*$", pos)
+          and not row:find("^[|>][%d%+%-]*%s+#", pos)
+        then
+          after_plain = true
+        elseif has_value then
+          above, base = column, index > 1 and 0 or nil
+        elseif pending then
+          -- The text starts on the line below its key.
+          above, base = pending, indent
+        end
+        pending = nil
+      end
+    end
+    joined[#joined + 1] = row
+    index = index + 1
+  end
+  return joined
 end
 
 ---The entries of metadata on several lines: those that are indented the least, each with the deeper lines
@@ -136,22 +278,6 @@ local function unescape(text)
   text = text:gsub("\\u(%x%x%x%x)", escaped):gsub("\\x(%x%x)", escaped)
   text = text:gsub("\\n", "<br>"):gsub("\\t", " "):gsub("\\/", "/"):gsub("\1", "\\"):gsub("\2", '"')
   return text
-end
-
----`value` without the YAML comment at its end. An entity code (`#amp;`) starts none.
----@param value string
----@return string
-local function without_comment(value)
-  local from = 1
-  while true do
-    local pos = value:find("#", from, true)
-    if not pos then
-      return value
-    elseif (pos == 1 or value:find("^%s", pos - 1)) and not value:find("^#%w+;", pos) then
-      return value:sub(1, pos - 1)
-    end
-    from = pos + 1
-  end
 end
 
 ---The text of the YAML scalar `value`, or false for none.
@@ -292,14 +418,24 @@ function M.read(scanner, strict)
     for index, row in ipairs(rows) do
       rows[index] = row:gsub("\\\\", "\1"):gsub('\\"', "\2")
     end
-    for _, entry in ipairs(#rows == 1 and split_row(rows[1]) or top_rows(rows)) do
+    local one_line = #rows == 1
+    if not one_line then
+      local joined = join_quoted(rows)
+      if not joined then
+        local message = "a key after a text in single quotes over several lines must be on a line of its own"
+        return nil, errors.at_line(errors.syntax(message), lnum)
+      end
+      rows = joined
+    end
+    for _, entry in ipairs(one_line and split_row(rows[1]) or top_rows(rows)) do
       local key, value = entry:match("^%s*[\"']([%w_%-]+)[\"']%s*:(.*)$")
       if not key then
         key, value = entry:match("^%s*([%w_%-]+)%s*:%s(.*)$")
       end
       if key then
-        data[key] = read_scalar(value)
-      elseif strict and #rows > 1 and not may_be_yaml(entry) then
+        local text = read_scalar(value)
+        data[key] = text and text:gsub(Text.SINGLE_QUOTE, "'")
+      elseif strict and not one_line and not may_be_yaml(entry) then
         local message = "`@{` is not closed, or has a line that is no `key: value`"
         return nil, errors.at_line(errors.syntax(message), lnum)
       end

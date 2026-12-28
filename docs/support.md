@@ -209,7 +209,9 @@ Mermaid, a node in the brackets of another shape, such as `([A])`, is a task. Of
 and `label` of a node and `view` of a container are used and all else is ignored, `connectorRef` included. As in
 Mermaid, `view` belongs on the line of the `flow` or after its `end`. A `flow` without a title shows its id. A
 node may be named `connectors`, which Mermaid leaves out. Nothing in the metadata is a `%%` comment, also on a line of its
-own: `#` starts one there.
+own: `#` starts one there. As in YAML, a text in single quotes may go on over lines, however they are indented: a space
+joins them, and blank lines between them are one line break. The next key is then on a line of its own; one after the
+closing quote is an error of the kind `syntax`, as in Mermaid.
 
 A container with a `direction` is drawn in it, unless a link leads from something in it to something outside, as a
 subgraph of a [flowchart](#flowcharts) is. A collapsed one is a box, whatever its `direction`.
@@ -550,7 +552,8 @@ that is only an id, where to Mermaid it is text; in brackets it is kept.
 A text may go on over several lines, quoted or not, and each line of the source starts a new line in the drawing. As in
 Mermaid, a text without quotes ends at the next closing bracket, even on a line below: with a forgotten `]`, the next item
 is a part of it. A line that starts with `%%` is left out of a text. A `label` breaks at its lines only in double quotes;
-YAML joins the others. Markdown strings (``"`**text**`"``) are drawn without their marks. Mermaid also reads the markdown
+YAML joins the others. One in single quotes is read as in an [agentflow](#agentflow): blank lines in it are a line break,
+and a key after its closing quote is an error when it went on over lines. Markdown strings (``"`**text**`"``) are drawn without their marks. Mermaid also reads the markdown
 in other texts; here `**text**` keeps its stars.
 
 Not drawn, an error of the kind `unsupported`: blank texts.

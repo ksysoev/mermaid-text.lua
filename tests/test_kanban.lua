@@ -296,6 +296,185 @@ local TEXTS = {
   },
 }
 
+-- { name, lines after the keyword, columns }
+local SINGLE_QUOTES = {
+  {
+    "a quote in a plain text below its key in metadata",
+    "a\n b@{\n label:\n   rock\n   - 'n roll\n ticket: T\n note: 'z'\n}",
+    { { "a", "rock - 'n roll|#T" } },
+  },
+  {
+    "a quote in a plain text that starts after the brace in metadata",
+    "a\n b@{ note: rock\n   - 'n roll\n ticket: T\n label: 'z'\n}",
+    { { "a", "z|#T" } },
+  },
+  {
+    "a quote below a `|` with a comment in metadata",
+    "a\n b@{ note: | # c\n   k: 'x\n ticket: T\n label: 'y'\n}",
+    { { "a", "y|#T" } },
+  },
+  {
+    "a quote below a `|` on a line of its own in metadata",
+    "a\n b@{\n note:\n  |\n  k: 'x\n ticket: T\n label: 'y'\n}",
+    { { "a", "y|#T" } },
+  },
+  {
+    "a text in single quotes with a comment like a key after it in metadata",
+    "a\n b@{ label: 'x\n   y' # note:\n   ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes with blank lines at its ends in metadata",
+    "a\n b@{\n label: '\n\n x\n y\n\n '\n ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes less indented in metadata",
+    "a\n b@{\n  label: 'x\n y'\n  ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes indented like its key in metadata",
+    "a\n b@{\n label: 'x\n y'\n ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes indented more in metadata",
+    "a\n b@{\n label: 'x\n    y'\n ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes not indented in metadata",
+    "a\n b@{\n label: 'x\ny'\n ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes over three lines in metadata",
+    "a\n b@{\n label: 'x  \n y\n   z'\n ticket: T\n}",
+    { { "a", "x y z|#T" } },
+  },
+  { "a text in single quotes on the line of the brace in metadata", "a\n b@{ label: 'x\n y' }", { { "a", "x y" } } },
+  {
+    "a text in single quotes on the line of the brace, not indented in metadata",
+    "a\n b@{ label: 'x\ny' }",
+    { { "a", "x y" } },
+  },
+  {
+    "a text in single quotes on the line of the brace, indented more in metadata",
+    "a\n b@{ label: 'x\n      y' }",
+    { { "a", "x y" } },
+  },
+  {
+    "a text in single quotes on the line of the brace, with a key below in metadata",
+    "a\n b@{ label: 'x\n y'\n ticket: T }",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes with a line like a key in metadata",
+    "a\n b@{ label: 'x\n k: y' }",
+    { { "a", "x k: y" } },
+  },
+  {
+    "a text in single quotes with a line like the key below in metadata",
+    "a\n b@{\n label: 'x\n ticket: T'\n ticket: T\n}",
+    { { "a", "x ticket: T|#T" } },
+  },
+  {
+    "a text in single quotes with a line like a comment in metadata",
+    "a\n b@{\n label: 'x\n # y'\n ticket: T\n}",
+    { { "a", "x # y|#T" } },
+  },
+  {
+    "a text in single quotes with a blank line in metadata",
+    "a\n b@{\n label: 'x\n\n y'\n ticket: T\n}",
+    { { "a", "x|y|#T" } },
+  },
+  {
+    "a text in single quotes with several blank lines in metadata",
+    "a\n b@{ label: 'x\n\n  \n\n y' }",
+    { { "a", "x|y" } },
+  },
+  {
+    "a text in single quotes with doubled quotes in metadata",
+    "a\n b@{\n label: 'it''s\n ''y'''\n ticket: T\n}",
+    { { "a", "it's 'y'|#T" } },
+  },
+  {
+    "a text in single quotes below its key in metadata",
+    "a\n b@{\n label:\n  'x\n  y'\n ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes of a quoted key in metadata",
+    "a\n b@{\n \"label\":'x\n y'\n ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes with a comma after it in metadata",
+    "a\n b@{\n label: 'x\n y',\n ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes with a comment after it in metadata",
+    "a\n b@{\n label: 'x\n y' # a: b\n ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes with a tag on its second line in metadata",
+    "a\n b@{\n label: 'x\n <b c=\"d\">y</b>'\n ticket: T\n}",
+    { { "a", "x <b c='d'>y</b>|#T" } },
+  },
+  {
+    "a text in single quotes of another key in metadata",
+    "a\n b@{\n note: 'x\n label: y'\n label: z\n ticket: T\n}",
+    { { "a", "z|#T" } },
+  },
+  {
+    "a text in single quotes in a mapping in metadata",
+    "a\n b@{\n config:\n   a: 'x\n label: y'\n label: z\n ticket: T\n}",
+    { { "a", "z|#T" } },
+  },
+  {
+    "a text in single quotes in a list in metadata",
+    "a\n b@{\n tags:\n  - 'x\n label: y'\n label: z\n ticket: T\n}",
+    { { "a", "z|#T" } },
+  },
+  { "an apostrophe in a word in metadata", "a\n b@{\n label: don't\n ticket: T\n}", { { "a", "don't|#T" } } },
+  { "a quote that nothing closes in metadata", "a\n b@{\n label: 'x\n ticket: T\n}", { { "a", "'x|#T" } } },
+  {
+    "a quote below `|` in metadata",
+    "a\n b@{\n label: |\n  k: 'x\n ticket: T\n note: 'y'\n}",
+    { { "a", "k: 'x|#T" } },
+  },
+  {
+    "a quote below `>` on the line of the brace in metadata",
+    "a\n b@{ label: >\n   k: 'x\n   y\n ticket: T\n note: 'z'\n}",
+    { { "a", "k: 'x y|#T" } },
+  },
+  {
+    "a quote below a plain text in metadata",
+    "a\n b@{\n label: x\n   k: 'y\n ticket: T\n note: 'z'\n}",
+    { { "a", "x k: 'y|#T" } },
+  },
+  { "a key after a text on one line in metadata", "a\n b@{ label: 'x y', ticket: T }", { { "a", "x y|#T" } } },
+  {
+    "a key after a line break in double quotes in metadata",
+    "a\n b@{ label: 'x \"a\n b\" y', ticket: T }",
+    { { "a", 'x "a|b" y|#T' } },
+  },
+  {
+    "a tag after doubled quotes in metadata",
+    "a@{ label: 'it''s <b c=\"d\">y</b>', ticket: 1 }",
+    { { "it's <b c='d'>y</b>" } },
+  },
+}
+
+for _, case in ipairs(SINGLE_QUOTES) do
+  T["reads"][case[1]] = function()
+    eq(columns("kanban\n" .. case[2]), case[3])
+  end
+end
+
 for _, case in ipairs(TEXTS) do
   T["reads"][case[1]] = function()
     eq(columns("kanban\n" .. case[2]), case[3])
@@ -311,6 +490,11 @@ T["reads"]["many lines in linear time"] = function()
   eq(#kanban.parse(vim.split("kanban\n" .. label, "\n"), neovim).columns, 1)
   for _, line in ipairs({ ' click x "s" @{', ' click x "s" [y', ' b["<i c="d"', ' b@{ label: "<i c="d"' }) do
     eq(kanban.parse(vim.split("kanban\na\n" .. (line .. "\n"):rep(20000), "\n"), neovim), nil)
+  end
+  for _, line in ipairs({ " k: 'x\n", " k: ''\n", " k: ''''x\n", "\n" }) do
+    for _, ending in ipairs({ " }", "' }" }) do
+      kanban.parse(vim.split("kanban\na@{ label: 'x\n" .. line:rep(20000) .. ending, "\n"), neovim)
+    end
   end
   assert(read('kanban\na@{ label: "' .. ("%%{a}%% <i\n"):rep(20000) .. '" }', neovim))
   eq((vim.uv.hrtime() - start) / 1e9 < 10, true)
@@ -395,6 +579,24 @@ local REFUSES = {
     "a\n b %% see @{ x\n c[d]%% @{\n e[f]g\n k %%{init: {\n }}%%\n h",
     "syntax",
     'line 5: cannot parse "g"',
+  },
+  {
+    "a key after a text in single quotes over lines",
+    "a\n b@{ label: 'x\n y', ticket: T }",
+    "syntax",
+    "line 3: a key after a text in single quotes over several lines must be on a line of its own",
+  },
+  {
+    "a key after a text in single quotes over lines below the brace",
+    "a\n b@{\n label: 'x\n y', ticket: T\n }",
+    "syntax",
+    "line 3: a key after a text in single quotes over several lines must be on a line of its own",
+  },
+  {
+    "a text with an HTML tag after metadata",
+    'a@{ ticket: 1 } <b c="d">',
+    "syntax",
+    "line 2: cannot parse \" <b c='d'>\"",
   },
   { "a text after a tag over lines", 'a@{ label: "<b\n c="}">d" } e', "syntax", 'line 3: cannot parse "e"' },
   { "a shape that is none", "a@{ shape: Rect }", "syntax", 'line 2: "Rect" is no node shape' },
