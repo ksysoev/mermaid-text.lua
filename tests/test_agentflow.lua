@@ -359,6 +359,22 @@ local METADATA = {
     "@{\n label: '\n\n x\n y\n\n '\n shape: tool\n}",
     "subroutine x y",
   },
+  {
+    "a quote in a plain text below its key",
+    "@{\n label:\n   rock\n   - 'n roll\n shape: tool\n note: 'z'\n}",
+    "subroutine rock - 'n roll",
+  },
+  {
+    "a quote in a plain text that starts after the brace",
+    "@{ note: rock\n   - 'n roll\n shape: tool\n label: 'z'\n}",
+    "subroutine z",
+  },
+  { "a quote below a `|` with a comment", "@{ note: | # c\n   k: 'x\n shape: tool\n label: 'y'\n}", "subroutine y" },
+  {
+    "a quote below a `|` on a line of its own",
+    "@{\n note:\n  |\n  k: 'x\n shape: tool\n label: 'y'\n}",
+    "subroutine y",
+  },
   { "a pictogram", '@{ icon: "fa:star", img: "https://example.com/a.png", w: 60, view: collapsed }', "round a" },
 }
 

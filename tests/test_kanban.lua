@@ -299,6 +299,26 @@ local TEXTS = {
 -- { name, lines after the keyword, columns }
 local SINGLE_QUOTES = {
   {
+    "a quote in a plain text below its key in metadata",
+    "a\n b@{\n label:\n   rock\n   - 'n roll\n ticket: T\n note: 'z'\n}",
+    { { "a", "rock - 'n roll|#T" } },
+  },
+  {
+    "a quote in a plain text that starts after the brace in metadata",
+    "a\n b@{ note: rock\n   - 'n roll\n ticket: T\n label: 'z'\n}",
+    { { "a", "z|#T" } },
+  },
+  {
+    "a quote below a `|` with a comment in metadata",
+    "a\n b@{ note: | # c\n   k: 'x\n ticket: T\n label: 'y'\n}",
+    { { "a", "y|#T" } },
+  },
+  {
+    "a quote below a `|` on a line of its own in metadata",
+    "a\n b@{\n note:\n  |\n  k: 'x\n ticket: T\n label: 'y'\n}",
+    { { "a", "y|#T" } },
+  },
+  {
     "a text in single quotes with a comment like a key after it in metadata",
     "a\n b@{ label: 'x\n   y' # note:\n   ticket: T\n}",
     { { "a", "x y|#T" } },

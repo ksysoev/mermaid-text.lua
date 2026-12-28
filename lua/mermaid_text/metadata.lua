@@ -160,36 +160,48 @@ local function join_quoted(rows)
   -- The least indentation of that text, once it is known.
   ---@type integer|nil
   local base
-  -- Whether the value of the key above is still to come.
-  local pending = false
+  -- The column of the key, or of the `-`, whose value is still to come.
+  ---@type integer|nil
+  local pending
+  -- Whether the first row has a plain text, which may go on below it. How far its key is indented is not known, as it is
+  -- after the `@{`, but a `-` starts no item there.
+  local after_plain = false
   local index = 1
   while rows[index] do
     local row = rows[index]
     local indent = #row:match("^%s*")
-    if row:find("%S") then
-      if above and indent > above and indent >= (base or 0) then
-        base = base or indent
-      elseif not row:find("^%s*#") then
-        above, base = nil, nil
-        local column, pos, has_value = value_start(row)
-        local first = row:sub(pos, pos)
-        if first == "'" and (has_value or pending) then
-          if not closing_quote(row, pos + 1) then
-            local text, last, rest = join_rows(rows, index, pos + 1)
-            if text and without_comment(rest):find(":", 1, true) then
-              return nil
-            end
-            row, index = text or row, last
+    if above and indent > above and indent >= (base or 0) and row:find("%S") then
+      base = base or indent
+    elseif row:find("^%s*[^%s#]") and not (after_plain and row:find("^%s*%-%s")) then
+      above, base, after_plain = nil, nil, false
+      local column, pos, has_value = value_start(row)
+      local first = row:sub(pos, pos)
+      if first == "'" and (has_value or pending) then
+        if not closing_quote(row, pos + 1) then
+          local text, last, rest = join_rows(rows, index, pos + 1)
+          if text and without_comment(rest):find(":", 1, true) then
+            return nil
           end
-          pending = false
-        else
-          pending = has_value and (first == "" or first == "#")
-          -- How far the first key is indented is not known, as it is after the `@{`: only `|` and `>` say that a text is
-          -- below it.
-          if has_value and not pending and (index > 1 or row:find("^[|>][%d%+%-]*%s*$", pos)) then
-            above, base = column, index > 1 and 0 or nil
-          end
+          row, index = text or row, last
         end
+        pending = nil
+      elseif has_value and (first == "" or first == "#") then
+        pending = column
+      else
+        if
+          index == 1
+          and has_value
+          and not row:find("^[|>][%d%+%-]*%s*$", pos)
+          and not row:find("^[|>][%d%+%-]*%s+#", pos)
+        then
+          after_plain = true
+        elseif has_value then
+          above, base = column, index > 1 and 0 or nil
+        elseif pending then
+          -- The text starts on the line below its key.
+          above, base = pending, indent
+        end
+        pending = nil
       end
     end
     joined[#joined + 1] = row
