@@ -270,16 +270,15 @@ local function read_id(reader)
   return advance(reader).value
 end
 
----Move to the first comment on the line from `pos` on, or to its end.
+---Move to the end of the line that `pos` is on.
 ---@param reader mermaid_text.c4_beta.Reader
 ---@param pos integer
----@return string passed the text up to there
+---@return string passed the text from `pos` up to there, without directives and the comment that ends it
 local function skip_line(reader, pos)
-  local line = reader.text:sub(pos, Text.line_end(reader.text, pos) - 1)
-  local comment = line:find("%%", 1, true)
-  line = comment and line:sub(1, comment - 1) or line
-  advance(reader, pos + #line)
-  return line
+  local line_end = Text.line_end(reader.text, pos)
+  local line = Text.without_directives(reader.text:sub(pos, line_end - 1))
+  advance(reader, line_end)
+  return line:match("^(.-)%%%%") or line
 end
 
 ---Read a quoted text.

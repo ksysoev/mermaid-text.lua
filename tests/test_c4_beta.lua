@@ -443,6 +443,34 @@ T["title"]["is above the diagram, the last one of several"] = function()
   eq(vim.trim(lines_of("title Top\n" .. AB)[1]), "Top")
 end
 
+T["title"]["goes on after a directive on its line"] = function()
+  -- With a `@` for the directive.
+  local titles = {
+    ["title a @ b"] = "a b",
+    ["title a@b"] = "ab",
+    ["title @ a"] = "a",
+    ['title "a @ b"'] = '"a b"',
+    ["title a @ b @ c"] = "a b c",
+    ["title a @ b %% c"] = "a b",
+    ["title a %% @ b"] = "a",
+    ["title a @"] = "a",
+    ["title a %%{init: b"] = "a",
+    ["title a @ b %%{init: c"] = "a b",
+  }
+  for statement, expected in pairs(titles) do
+    local source = statement:gsub("@", "%%%%{init: {}}%%%%")
+    local _, title = parse(source .. "\n" .. AB)
+    eq({ statement, title }, { statement, expected })
+  end
+  local _, title = parse("title a %%{init: {\n}}%% b\n" .. AB)
+  eq(title, "a b")
+  local _, err = render('title "`a %%{init: {}}%% b`"\n' .. AB)
+  eq(assert(err).kind, "unsupported")
+  -- The lines below keep their numbers.
+  _, err = render("title a %%{init: {}}%% b\n?")
+  eq(assert(err).message, 'line 3: cannot parse "?"')
+end
+
 T["title"]["counts more than the one of the front matter"] = function()
   local function first(body)
     local source = "---\ntitle: Front\n---\nc4-beta\n" .. body .. 'softwareSystem a "A"'
@@ -453,7 +481,9 @@ T["title"]["counts more than the one of the front matter"] = function()
   eq(first("title\n"), "┌───────────────────┐")
 end
 
-T["other statements"] = function()
+T["other statements"] = MiniTest.new_set()
+
+T["other statements"]["are read or skipped"] = function()
   -- Mermaid, b10 and b34.
   local graph, title = parse([[
 title Payments
@@ -474,6 +504,17 @@ person p "Payer"]])
   end
   eq(parse(AB).direction, "TB")
   eq(lines_of("legend on\n" .. AB), lines_of(AB))
+end
+
+T["other statements"]["that draw nothing go on after a directive on their line"] = function()
+  local plain = lines_of(AB)
+  for _, statement in ipairs({
+    "accTitle: a %%{init: {}}%% b",
+    "accDescr: a %%{init: {}}%% b",
+    "style a fill:#12 %%{init: {}}%% b",
+  }) do
+    eq({ statement, lines_of(statement .. "\n" .. AB) }, { statement, plain })
+  end
 end
 
 T["white space"] = function()
