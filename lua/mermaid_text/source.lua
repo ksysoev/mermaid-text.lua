@@ -965,7 +965,7 @@ end
 
 ---The first thing in `line` of a git graph, a packet or a cynefin diagram or a pie chart that draws nothing in any type. Only
 ---quotes hold text there, double or single ones, with a `\` before a quote that is part of it.
----@param line string
+---@param line string as with_quoted_attributes() gives it, but in a git graph
 ---@param kept string what is kept of what was before `line` on its line
 ---@param quotes mermaid_text.source.Quotes changed in place
 ---@param place mermaid_text.source.Place
@@ -973,10 +973,6 @@ end
 ---@return integer|nil first
 ---@return integer|nil after for a directive and a block: the position after its opening part
 local function find_skipped_after_quotes(line, kept, quotes, place)
-  if place ~= "commits" then
-    -- As the parser reads it.
-    line = Text.quote_attributes(line)
-  end
   if not quotes.open and after_header(kept, place) > #kept then
     local statement = after_header(line, place)
     local start = place ~= "commits" and statement or skip_spaces(line, 1)
@@ -1061,15 +1057,13 @@ local function first_statement(line, kept)
 end
 
 ---The first thing in `line` of a quadrant chart that draws nothing in any type.
----@param line string
+---@param line string as with_quoted_attributes() gives it
 ---@param kept string what is kept of what was before `line` on its line
 ---@param quotes mermaid_text.source.Quotes changed in place
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after for a directive and a block: the position after its opening part
 local function find_skipped_in_points(line, kept, quotes)
-  -- As the parser reads it.
-  line = Text.quote_attributes(line)
   local pos = 1
   ---@type integer|nil
   local start
@@ -1138,15 +1132,13 @@ local function find_skipped_in_points(line, kept, quotes)
 end
 
 ---The first thing in `line` of a treemap that draws nothing in any type. Rows, titles and styling may all be on one line.
----@param line string
+---@param line string as with_quoted_attributes() gives it
 ---@param kept string what is kept of what was before `line` on its line
 ---@param quotes mermaid_text.source.Quotes changed in place; the text of a `classDef` is open to its `;`
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after for a directive and a block: the position after its opening part
 local function find_skipped_in_tiles(line, kept, quotes)
-  -- As the parser reads it.
-  line = Text.quote_attributes(line)
   if kept == "" then
     quotes.allowed = true
     quotes.open = quotes.open ~= ";" and quotes.open or nil
@@ -1426,7 +1418,8 @@ local function texts_after(word)
 end
 
 ---`raw` with the attributes of HTML tags in single quotes, where the parser of the type reads them so: a tag may be on
----several lines. Each line stays as long as it was.
+---several lines. Each line stays as long as it was. This is done once for the whole source, not for what is left of a line
+---after each of its directives: many on one line would take quadratic time.
 ---@param raw string[]
 ---@param place mermaid_text.source.Place
 ---@param texts mermaid_text.source.Texts|nil

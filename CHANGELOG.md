@@ -205,6 +205,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   diagrams, mindmaps, kanban boards, timelines, user journeys, and XY, gantt and quadrant charts. In a label they stay as
   they are, and inside metadata (`@{ ... }`), which is YAML, nothing changes. Before the keyword they are skipped in every
   type, so a file that starts with a byte order mark is drawn.
+- Packet, cynefin and quadrant diagrams, pie charts and treemaps with thousands of `%%{...}%%` directives on one line are
+  read quickly. The time grew with the square of the length of the line.
 
 ## 0.1.0
 
