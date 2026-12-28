@@ -1087,6 +1087,32 @@ T["render()"]["keeps a closed brace with percent signs in it in a message"] = fu
   eq(table.concat(lines, "\n"):find("send { %% x }", 1, true) ~= nil, true)
 end
 
+T["render()"]["takes many directives on one line in linear time"] = function()
+  local directives = ("%%{init: {}}%% "):rep(20000)
+  for _, case in ipairs({
+    { "packet", '0-3: "a"' },
+    { "cynefin", 'clear "a"' },
+    { "pie", '"a": 1' },
+    { "quadrantChart", "A: [0.5, 0.5]" },
+    { "treemap", '"a": 1' },
+  }) do
+    local keyword, statement = case[1], case[2]
+    local plain = mermaid.render(keyword .. "\n" .. statement)
+    eq({ keyword, plain ~= nil }, { keyword, true })
+    for name, source in pairs({
+      ["after the keyword"] = keyword .. " " .. directives .. "\n" .. statement,
+      ["before a statement"] = keyword .. "\n" .. directives .. statement,
+      ["after a statement"] = keyword .. "\n" .. statement .. " " .. directives,
+    }) do
+      -- At most 0.8 s on a normal machine, and at least 15 s in quadratic time. A runner in CI can be far slower.
+      local start = os.clock()
+      local diagram = mermaid.render(source)
+      eq({ keyword, name, os.clock() - start < 10 }, { keyword, name, true })
+      eq({ keyword, name, diagram }, { keyword, name, plain })
+    end
+  end
+end
+
 T["Canvas:title()"] = MiniTest.new_set()
 
 -- { width of the box, title, rows }
