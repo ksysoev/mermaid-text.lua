@@ -169,6 +169,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - A subgraph of a flowchart or an ER diagram, a container of an agentflow diagram and a composite state or a concurrent
   region of a state diagram are drawn in their own `direction`, such as a top-down frame in a left-to-right diagram. One
   with a link from something in it to something outside takes the direction around it, as in Mermaid.
+- As in Mermaid, a composite state without a `direction` runs from top to bottom, with its concurrent regions side by side,
+  also in a state diagram with the direction `LR`, `RL` or `BT`. It took the direction around it, and does so now only
+  when a transition leads from a state in it to one outside, or the other way.
 - A `direction` in a subgraph of a swimlane diagram is accepted when it is the same as the diagram's. Any other one is still
   `unsupported` there.
 - `A&B` is now one node in flowcharts, swimlane and agentflow diagrams, as in Mermaid. It was drawn as two, `A` and `B`:

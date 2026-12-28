@@ -5484,6 +5484,33 @@ stateDiagram-v2
 ]],
   },
   {
+    name = "state diagram from left to right with a composite state from top to bottom",
+    source = [[
+stateDiagram-v2
+    direction LR
+    [*] --> A
+    state A {
+        a --> b
+        --
+        c --> d
+    }
+]],
+    drawing = [[
+    ┌─ A ───────────┐
+    │       ┆       │
+    │ ╭───╮ ┆ ╭───╮ │
+    │ │ a │ ┆ │ c │ │
+    │ ╰─┬─╯ ┆ ╰─┬─╯ │
+●──►│   │   ┆   │   │
+    │   ▼   ┆   ▼   │
+    │ ╭───╮ ┆ ╭───╮ │
+    │ │ b │ ┆ │ d │ │
+    │ ╰───╯ ┆ ╰───╯ │
+    │       ┆       │
+    └───────────────┘
+]],
+  },
+  {
     name = "class example 1",
     docs = { type = "class", example = 1 },
     source = [[

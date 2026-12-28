@@ -73,8 +73,10 @@
 --- A subgraph with a direction of its own is laid out by itself, with all that is in it, and drawn on a canvas of its
 --- own. The layout around it places it as a box, with a frame and a title around that drawing (a picture). No edge
 --- crosses its frame, so the edges around it end at the frame as at any other box. The picture of a region has no frame
---- and no title, and is all that is in the region. An unconnected subgraph in a row is drawn as a picture too. The rest
---- of this module knows one direction only: M.draw() takes the graph apart and puts the drawings together.
+--- and no title, and is all that is in the region. The regions of such a subgraph are clusters at the top of its
+--- drawing, and the rules between them go on to the frame around the picture. An unconnected subgraph in a row is drawn
+--- as a picture too. The rest of this module knows one direction only: M.draw() takes the graph apart and puts the
+--- drawings together.
 
 -- On macOS arm64, run this module in LuaJIT's interpreter, not compiled. The layout branches so
 -- much that LuaJIT compiles, drops and recompiles its code without end, and there that code is now
@@ -138,8 +140,15 @@ local M = {}
 ---@field boxes mermaid_text.layout.Box[] the boxes on that canvas
 ---@field frames mermaid_text.layout.Frame[]
 ---@field notes mermaid_text.layout.NoteBox[]
+---@field rules mermaid_text.layout.Rule[] the rules between its regions
 ---@field x integer where that canvas starts on the one around it, once it is drawn there
 ---@field y integer
+
+---A rule between two regions at the top of a drawing, from one side of the canvas to the other.
+---@class mermaid_text.layout.Rule
+---@field at integer its column, or its row when it is horizontal
+---@field horizontal boolean
+---@field group integer the canvas group of its line
 
 ---Which sides of an actor are drawn as a line, as those of a box are. An actor has no border: a line ends at its figure
 ---or its label. A side where a line would miss both, as there are more of them than fit, has one, and so has the side
@@ -182,7 +191,7 @@ local M = {}
 ---@field rows? mermaid_text.layout.Vertex[][] of a block of unconnected boxes: those of each of its ranks; nil for a subgraph
 ---@field region boolean whether it is a region of its parent, without a frame
 ---@field ruled boolean whether a rule runs before it: a region that is not the first
----@field parent? mermaid_text.layout.Cluster
+---@field parent? mermaid_text.layout.Cluster nil at the top, where regions are in the drawing of a subgraph with a direction of its own
 ---@field children mermaid_text.layout.Cluster[]
 ---@field depth integer 1 for a cluster at the top, one more for each level of nesting
 ---@field lane boolean it is a lane
@@ -449,7 +458,7 @@ local function make_clusters(graph, measure)
     clusters[index] = cluster
     by_subgraph[subgraph] = cluster
   end
-  local lanes = 0
+  local lanes, regions = 0, 0
   -- A subgraph comes after its parent: the parent's depth and slot are known.
   for _, cluster in ipairs(clusters) do
     local parent = cluster.subgraph.parent and by_subgraph[cluster.subgraph.parent]
@@ -464,6 +473,9 @@ local function make_clusters(graph, measure)
       cluster.lane = true
       -- The odd slots are between the lanes.
       cluster.slot = 2 * lanes
+    elseif cluster.region then
+      cluster.ruled = regions > 0
+      regions = regions + 1
     end
   end
   return clusters, by_subgraph
@@ -896,7 +908,7 @@ local function slot_between(from, to)
 end
 
 ---Give every cluster the ranks it spans: those of its nodes and of the nodes nested in it. A lane spans
----all of them, and a region those of the cluster it is a region of.
+---all of them, and a region those of the cluster it is a region of, or all of them at the top.
 ---@param vertices mermaid_text.layout.Vertex[] the vertices of the nodes, ranked
 ---@param clusters mermaid_text.layout.Cluster[]
 local function span_clusters(vertices, clusters)
@@ -917,7 +929,8 @@ local function span_clusters(vertices, clusters)
   end
   for _, cluster in ipairs(clusters) do
     if cluster.region then
-      cluster.first, cluster.last = cluster.parent.first, cluster.parent.last
+      local parent = cluster.parent
+      cluster.first, cluster.last = parent and parent.first or 1, parent and parent.last or last
     end
   end
 end
@@ -3603,7 +3616,8 @@ function Pen:actor(vertex, x, y, width, height)
   self:actor_notes(vertex, rows)
 end
 
----Draw the picture of a vertex in the middle of its box, with its frame if it has one.
+---Draw the picture of a vertex in the middle of its box, with its frame if it has one, to which the rules of the
+---picture go on.
 ---@param picture mermaid_text.layout.Picture
 ---@param x integer
 ---@param y integer
@@ -3616,6 +3630,17 @@ function Pen:picture(picture, x, y, width, height)
   picture.x = x + math.floor((width - picture.width) / 2)
   picture.y = y + math.floor((height - picture.height) / 2)
   self.canvas:put(picture.x, picture.y, picture.canvas)
+  for _, rule in ipairs(picture.rules) do
+    if rule.horizontal then
+      local row, last = picture.y + rule.at, picture.x + picture.width - 1
+      self.canvas:line(x + 1, row, picture.x, row, "edge", rule.group, "dotted")
+      self.canvas:line(last, row, x + width - 2, row, "edge", rule.group, "dotted")
+    else
+      local column_x, last = picture.x + rule.at, picture.y + picture.height - 1
+      self.canvas:line(column_x, y + 1, column_x, picture.y, "edge", rule.group, "dotted")
+      self.canvas:line(column_x, last, column_x, y + height - 2, "edge", rule.group, "dotted")
+    end
+  end
 end
 
 ---Draw the box of `vertex` with its label, each line in the middle of the room its shape leaves, and
@@ -3902,13 +3927,19 @@ function Pen:frame(cluster)
 end
 
 ---Draw the rule before a region: a dashed line of its own canvas group, from one side of the frame around the
----regions to the other.
+---regions to the other, or of the canvas when the regions are at the top.
 ---@param cluster mermaid_text.layout.Cluster a region that is not the first
+---@return mermaid_text.layout.Rule|nil rule nil when it is in a frame
 function Pen:rule(cluster)
-  local c = cluster.lefts[1].c
-  local x1, y1 = self:cell(cluster.parent.top + 1, c)
-  local x2, y2 = self:cell(cluster.parent.bottom - 1, c)
+  local c, parent = cluster.lefts[1].c, cluster.parent
+  local x1, y1 = self:cell(parent and parent.top + 1 or 0, c)
+  local x2, y2 = self:cell(parent and parent.bottom - 1 or self.extent - 1, c)
   self.canvas:line(x1, y1, x2, y2, "edge", -cluster.index, "dotted")
+  if parent then
+    return nil
+  end
+  local horizontal = self.direction == "LR" or self.direction == "RL"
+  return { at = horizontal and y1 or x1, horizontal = horizontal, group = -cluster.index }
 end
 
 ---Draw the heads of a net: next to the boxes and the frames at its ends that have one.
@@ -3988,6 +4019,7 @@ end
 ---@return mermaid_text.layout.Box[]|mermaid_text.Error boxes the boxes drawn, in the order of the graph's nodes; the reason when there is no canvas
 ---@return mermaid_text.layout.Frame[]|nil frames the frames of the subgraphs, in the order of the graph's subgraphs, without the regions
 ---@return mermaid_text.layout.NoteBox[]|nil notes the notes drawn, in the order of the graph's nodes
+---@return mermaid_text.layout.Rule[]|nil rules the rules between regions at the top
 local function draw_part(graph, pictures, measure, rounds, inner)
   local metrics = (graph.direction == "LR" or graph.direction == "RL") and HORIZONTAL or VERTICAL
   local clusters, by_subgraph = make_clusters(graph, measure)
@@ -4047,6 +4079,8 @@ local function draw_part(graph, pictures, measure, rounds, inner)
   local frames = {}
   ---@type table<integer, mermaid_text.layout.Frame>
   local frame_by_index = {}
+  ---@type mermaid_text.layout.Rule[]
+  local rules = {}
   local outer_first = util.copy(clusters)
   table.sort(outer_first, function(a, b)
     if a.depth ~= b.depth then
@@ -4058,7 +4092,7 @@ local function draw_part(graph, pictures, measure, rounds, inner)
     if has_frame(cluster) then
       frame_by_index[cluster.index] = pen:frame(cluster)
     elseif cluster.ruled then
-      pen:rule(cluster)
+      rules[#rules + 1] = pen:rule(cluster)
     end
   end
   for index = 1, #clusters do
@@ -4108,7 +4142,7 @@ local function draw_part(graph, pictures, measure, rounds, inner)
       pen:label(vertex)
     end
   end
-  return pen.canvas, boxes, frames, notes
+  return pen.canvas, boxes, frames, notes, rules
 end
 
 ---Add the boxes, frames or notes of a picture to `list`, moved to where they are on the canvas around it.
@@ -4138,8 +4172,9 @@ end
 ---@return mermaid_text.layout.Box[]|mermaid_text.Error boxes the reason when there is no canvas
 ---@return mermaid_text.layout.Frame[]|nil frames
 ---@return mermaid_text.layout.NoteBox[]|nil notes
+---@return mermaid_text.layout.Rule[]|nil rules
 local function draw_pictures(graph, pictures, measure, rounds, inner)
-  local canvas, drawn, frames, notes = draw_part(graph, pictures, measure, rounds, inner)
+  local canvas, drawn, frames, notes, rules = draw_part(graph, pictures, measure, rounds, inner)
   if not canvas then
     return nil, drawn
   end
@@ -4161,7 +4196,7 @@ local function draw_pictures(graph, pictures, measure, rounds, inner)
       boxes[#boxes + 1] = box
     end
   end
-  return canvas, boxes, frames, notes
+  return canvas, boxes, frames, notes, rules
 end
 
 ---The picture of a part of a graph.
@@ -4171,8 +4206,9 @@ end
 ---@param boxes mermaid_text.layout.Box[]
 ---@param frames mermaid_text.layout.Frame[]
 ---@param notes mermaid_text.layout.NoteBox[]
+---@param rules mermaid_text.layout.Rule[]
 ---@return mermaid_text.layout.Picture
-local function new_picture(part, measure, canvas, boxes, frames, notes)
+local function new_picture(part, measure, canvas, boxes, frames, notes, rules)
   local width, height = canvas:width(), canvas:height()
   for _, box in ipairs(boxes) do
     -- The sides of an actor may be blank.
@@ -4191,6 +4227,7 @@ local function new_picture(part, measure, canvas, boxes, frames, notes)
     boxes = boxes,
     frames = frames,
     notes = notes,
+    rules = rules,
     x = 0,
     y = 0,
   }
@@ -4286,14 +4323,15 @@ local function find_moved(graph, pictures, measure, rounds)
     local around, parts = Parts.split(graph, taken)
     for _, part in ipairs(parts) do
       local inside_part = Parts.split(part.graph, moved)
-      local canvas, drawn, drawn_frames, notes = draw_pictures(inside_part, pictures, measure, rounds, true)
+      local canvas, drawn, drawn_frames, notes, rules = draw_pictures(inside_part, pictures, measure, rounds, true)
       if not canvas then
         return drawn --[[@as mermaid_text.Error]]
       end
       ---@cast drawn mermaid_text.layout.Box[]
       ---@cast drawn_frames mermaid_text.layout.Frame[]
       ---@cast notes mermaid_text.layout.NoteBox[]
-      pictures[part.subgraph.id] = new_picture(part, measure, canvas, drawn, drawn_frames, notes)
+      ---@cast rules mermaid_text.layout.Rule[]
+      pictures[part.subgraph.id] = new_picture(part, measure, canvas, drawn, drawn_frames, notes, rules)
     end
     ---@type mermaid_text.layout.Vertex[]
     local vertices = {}
@@ -4396,19 +4434,21 @@ end
 ---@return mermaid_text.layout.Box[]|mermaid_text.Error boxes the boxes drawn, in the order of the graph's nodes; the reason when there is no canvas
 ---@return mermaid_text.layout.Frame[]|nil frames the frames of the subgraphs, in the order of the graph's subgraphs, without the regions
 ---@return mermaid_text.layout.NoteBox[]|nil notes the notes drawn, in the order of the graph's nodes
+---@return mermaid_text.layout.Rule[]|nil rules the rules between regions at the top, in the drawing of a subgraph
 function M.draw(graph, measure, rounds, inner)
   local around, parts = Parts.split(graph)
   ---@type table<string, mermaid_text.layout.Picture>
   local pictures = {}
   for _, part in ipairs(parts) do
-    local canvas, boxes, frames, notes = M.draw(part.graph, measure, rounds, true)
+    local canvas, boxes, frames, notes, rules = M.draw(part.graph, measure, rounds, true)
     if not canvas then
       return nil, boxes
     end
     ---@cast boxes mermaid_text.layout.Box[]
     ---@cast frames mermaid_text.layout.Frame[]
     ---@cast notes mermaid_text.layout.NoteBox[]
-    pictures[part.subgraph.id] = new_picture(part, measure, canvas, boxes, frames, notes)
+    ---@cast rules mermaid_text.layout.Rule[]
+    pictures[part.subgraph.id] = new_picture(part, measure, canvas, boxes, frames, notes, rules)
   end
   local moved, alone = find_moved(around, pictures, measure, rounds)
   if not moved then
@@ -4416,7 +4456,7 @@ function M.draw(graph, measure, rounds, inner)
   end
   ---@cast alone table<string, boolean>
   local placed = Parts.split(around, moved)
-  local canvas, boxes, frames, notes = draw_pictures(placed, pictures, measure, rounds, inner)
+  local canvas, boxes, frames, notes, rules = draw_pictures(placed, pictures, measure, rounds, inner)
   if
     canvas and crosses(canvas, frames --[[@as mermaid_text.layout.Frame[] ]], alone)
   then
@@ -4424,15 +4464,19 @@ function M.draw(graph, measure, rounds, inner)
       moved[id] = true
     end
     placed = Parts.split(around, moved)
-    canvas, boxes, frames, notes = draw_pictures(placed, pictures, measure, rounds, inner)
+    canvas, boxes, frames, notes, rules = draw_pictures(placed, pictures, measure, rounds, inner)
   end
   if not canvas or placed == graph then
-    return canvas, boxes, frames, notes
+    return canvas, boxes, frames, notes, rules
   end
   ---@cast boxes mermaid_text.layout.Box[]
   ---@cast frames mermaid_text.layout.Frame[]
   ---@cast notes mermaid_text.layout.NoteBox[]
-  return canvas, sort_by_id(boxes, graph.nodes), sort_by_id(frames, graph.subgraphs), sort_by_id(notes, graph.nodes)
+  return canvas,
+    sort_by_id(boxes, graph.nodes),
+    sort_by_id(frames, graph.subgraphs),
+    sort_by_id(notes, graph.nodes),
+    rules
 end
 
 return M

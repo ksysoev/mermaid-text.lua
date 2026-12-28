@@ -197,8 +197,12 @@ the subgraph, and the places of the nodes in it are moved along.
 - This is Mermaid's rule: only a subgraph that no link crosses has a direction of its own. So no line has to pass its
   frame and turn there: the links of the subgraph itself end at the frame, as at a box. One that a link crosses is laid
   out with the diagram around it, in that one's direction.
+- In a state diagram, a composite state without a `direction` asks for top to bottom, as in Mermaid. This default is of
+  `state.lua` only: in the other types a subgraph without one has the direction around it.
 - A concurrent region of a state diagram may have one too. Its drawing is placed without a frame or a title, as the only
   box of the region, so the rules between the regions stay as they are.
+- The regions of a composite state that is taken out are at the top of its own graph. The rules between them run across
+  that drawing, and go on to the frame that is drawn around it.
 - Such subgraphs nest, each drawn before the one it is in. The size limits are checked before, on the whole graph.
 - Top-down and bottom-up, the lines at the top of the frame come after its title.
 

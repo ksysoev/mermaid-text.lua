@@ -1,7 +1,8 @@
 ---@brief Takes the subgraphs with a direction of their own, or others that the layout names, out of a
 --- mermaid_text.Graph, for the layout: each becomes a graph of its own, and a node of the graph around it. No edge
 --- crosses the frame of such a subgraph, so every edge is in one of these graphs: the ones to or from the subgraph
---- itself end at that node. A region stays a region of the graph around it, with that node as all that is in it.
+--- itself end at that node. A region stays a region of the graph around it, with that node as all that is in it. The
+--- regions of a subgraph with a direction of its own are at the top of its graph.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then

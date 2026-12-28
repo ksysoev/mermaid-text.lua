@@ -76,7 +76,8 @@ local M = {}
 ---A group of nodes drawn in a frame with a title. Its own nodes are its direct members; the nodes
 ---of the subgraphs nested in it are inside its frame too. A region is a part of the subgraph it is in, drawn
 ---beside the other regions with a dashed rule between them, without a frame or a title: a subgraph
----with regions has at least two of them, and holds nothing else.
+---with regions has at least two of them, and holds nothing else. Regions are at the top only in the graph that
+---lua/mermaid_text/graph_parts.lua makes of such a subgraph.
 ---@class mermaid_text.Subgraph
 ---@field id string
 ---@field title string[] the lines of its title; its id until it gets one

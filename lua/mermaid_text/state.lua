@@ -753,8 +753,10 @@ local function texts_of(record)
   return record.descriptions[1], { { rows = rows } }
 end
 
----Give the frames and regions in `subgraphs` the directions of their own. The line to a note is a link too, but it
----crosses no frame: a note is in the scope of its state, also when it is written elsewhere.
+---Give the frames and regions in `subgraphs` the directions of their own. As in Mermaid, a composite state without a
+---`direction` runs from top to bottom, whatever is around it. One with several regions is a scope around these: a
+---`direction` in them is theirs. The line to a note is a link too, but it crosses no frame: a note is in the scope of
+---its state, also when it is written elsewhere.
 ---@param state mermaid_text.state.State
 ---@param subgraphs table<mermaid_text.state.Scope, mermaid_text.Subgraph>
 local function apply_directions(state, subgraphs)
@@ -763,13 +765,36 @@ local function apply_directions(state, subgraphs)
   for index, transition in ipairs(state.transitions) do
     links[index] = { from = transition.from.scope, to = transition.to.scope }
   end
-  local changes = Directions.changes(state.directions, state.direction, links, function(scope)
-    return scope.owner and scope.owner.scope
+  -- What each composite state is as a scope: its region, or the state itself when it has several.
+  ---@type table<mermaid_text.state.Scope|mermaid_text.state.Record, mermaid_text.Subgraph>
+  local drawn = {}
+  ---@type mermaid_text.directions.Choice[]
+  local choices = {}
+  for _, record in ipairs(state.records) do
+    local regions = drawn_regions(record)
+    for _, region in ipairs(regions) do
+      drawn[region] = subgraphs[region]
+    end
+    if #regions > 0 then
+      local scope = #regions == 1 and regions[1] or record
+      drawn[scope] = drawn[scope] or subgraphs[regions[1]].parent
+      choices[#choices + 1] = { scope = scope, direction = "TB" }
+    end
+  end
+  -- The statements last: they count instead of the default.
+  util.extend(choices, state.directions)
+  local changes = Directions.changes(choices, state.direction, links, function(scope)
+    local owner = scope.owner
+    if not owner then
+      -- A composite state, or the diagram.
+      return scope.scope
+    end
+    return drawn[owner] and owner or owner.scope
   end)
   for scope, direction in pairs(changes) do
-    -- One without states in it is not drawn.
-    if subgraphs[scope] then
-      subgraphs[scope].direction = direction
+    -- A region without states in it is not drawn.
+    if drawn[scope] then
+      drawn[scope].direction = direction
     end
   end
 end

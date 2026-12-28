@@ -26,7 +26,7 @@ local function drawn_boxes(source)
   local drawn_on
   local function recorded(...)
     graph = ...
-    local canvas, drawn, drawn_frames, notes = draw(...)
+    local canvas, drawn, drawn_frames, notes, rules = draw(...)
     drawn_on = canvas
     if canvas then
       ---@cast drawn mermaid_text.layout.Box[]
@@ -37,7 +37,7 @@ local function drawn_boxes(source)
         frames[frame.id] = frame
       end
     end
-    return canvas, drawn, drawn_frames, notes
+    return canvas, drawn, drawn_frames, notes, rules
   end
   layout.draw = recorded
   local ok, diagram, err = pcall(mermaid.render, source, { measure = neovim })
@@ -447,6 +447,20 @@ T["leaves the regions of a state beside each other in its frame"] = function()
   local list = { frames.F1, boxes.n1, frames.F2, boxes.n2, frames.F3, boxes.n3 }
   eq(ids_of(rows_of(list)), { "F1 n1", "F2 n2", "F3 n3" })
   eq(row_sizes({ boxes.a1, boxes.b1, boxes.c1, boxes.d1 }), { 4 })
+end
+
+T["fills rows in the regions of a state that is drawn by itself"] = function()
+  -- From top to bottom, in a diagram from left to right.
+  local lines = { "stateDiagram-v2", "direction LR", "state Both {" }
+  for index = 1, 8 do
+    lines[#lines + 1] = ('state "An unconnected state" as n%d'):format(index)
+  end
+  vim.list_extend(lines, { "state F {", "a", "}", "--", "b", "}" })
+  local boxes, frames, graph = drawn_boxes(table.concat(lines, "\n"))
+  eq(check.problem(graph), nil)
+  local list = pick(boxes, "n", 8)
+  list[9] = frames.F
+  eq(row_sizes(list), { 4, 5 })
 end
 
 T["starts every row at one column"] = function()
