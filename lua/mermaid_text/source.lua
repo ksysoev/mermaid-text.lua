@@ -498,14 +498,16 @@ end
 
 M.accessibility = accessibility
 
----The first comment or directive in `line` of a note, or of the members of a class.
+---The first comment or directive in `line` of a note, or of the members of a class. Only at the start of its line is a
+---`%%` a comment, not after a directive that has text before it.
 ---@param line string
+---@param at_start boolean whether nothing is kept of what was before `line` on its line
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after for a directive: the position after its opening part
-local function find_skipped_in_note(line)
+local function find_skipped_in_note(line, at_start)
   local start = skip_spaces(line, 1)
-  if line:find("^%%%%[^{]", start) or line:sub(start) == "%%" then
+  if at_start and (line:find("^%%%%[^{]", start) or line:sub(start) == "%%") then
     return "line", start
   end
   local pos, last = line:find("%%{", start, true)
@@ -843,13 +845,18 @@ end
 ---@param place mermaid_text.source.Place
 ---@param texts mermaid_text.source.Texts|nil
 ---@param inside boolean whether the line starts after a text, in a statement
+---@param kept string what is kept of what was before `line` on its line
 ---@param root? integer see shape_text()
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after
-local function find_skipped_or_text(line, masked, place, texts, inside, root)
+local function find_skipped_or_text(line, masked, place, texts, inside, kept, root)
+  if place == "members" and kept:find("}", 1, true) then
+    -- Statements again after the brace.
+    place = "classes"
+  end
   if place == "note" or place == "members" then
-    local what, first, after = find_skipped_in_note(masked)
+    local what, first, after = find_skipped_in_note(masked, kept == "")
     local close = place == "members" and what ~= "line" and masked:find("}", 1, true)
     if not close or (first and first < close) then
       return what, first, after
@@ -881,10 +888,7 @@ local function find_skipped_in_use_cases(line, at_start)
       return what, start, after
     end
   end
-  local what, first, after = find_skipped_in_note(line)
-  if what == "directive" or at_start then
-    return what, first, after
-  end
+  return find_skipped_in_note(line, at_start)
 end
 
 ---The first thing in `line` of an Ishikawa diagram that draws nothing in any type: a comment on a line of its own, or a
@@ -1509,8 +1513,11 @@ local function read_line(raw, lines, lnum, place, quotes)
     if place == "usecases" then
       what, first, after = find_skipped_in_use_cases(masked_rest(), kept == "")
     elseif place == "cards" then
-      -- Only a directive.
-      what, first, after = find_skipped_in_use_cases(masked_rest(), false)
+      -- Only a directive: the parser reads the comments.
+      what, first, after = find_skipped_in_note(masked_rest(), kept == "")
+      if what == "line" then
+        what = nil
+      end
     elseif place == "points" then
       what, first, after = find_skipped_in_points(masked_rest(), kept, quotes)
     elseif place == "tiles" then
@@ -1518,7 +1525,7 @@ local function read_line(raw, lines, lnum, place, quotes)
     elseif util.contains(QUOTED_PLACES, place) then
       what, first, after = find_skipped_after_quotes(rest, kept, quotes, place)
     else
-      what, first, after = find_skipped_or_text(rest, masked_rest(), place, texts, false, quotes.root)
+      what, first, after = find_skipped_or_text(rest, masked_rest(), place, texts, false, kept, quotes.root)
       local inside = false
       while what == "text" do
         ---@cast first integer
@@ -1538,7 +1545,7 @@ local function read_line(raw, lines, lnum, place, quotes)
         end
         -- A line of a mindmap has one node.
         texts = text and texts == "metadata" and texts or nil
-        what, first, after = find_skipped_or_text(rest, masked_rest(), place, texts, inside)
+        what, first, after = find_skipped_or_text(rest, masked_rest(), place, texts, inside, kept)
       end
     end
     if not what then
