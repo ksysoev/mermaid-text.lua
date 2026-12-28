@@ -794,7 +794,7 @@ end
 
 T["draw()"]["regions beside each other"] = function()
   local lines = { "state A {", "[*] --> x", "--", "y --> z", "}" }
-  eq(draw(unpack(lines)), {
+  local side_by_side = {
     "┌─ A ───────────┐",
     "│       ┆       │",
     "│       ┆ ╭───╮ │",
@@ -807,9 +807,16 @@ T["draw()"]["regions beside each other"] = function()
     "│ ╰───╯ ┆ ╰───╯ │",
     "│       ┆       │",
     "└───────────────┘",
-  })
-  table.insert(lines, 1, "direction LR")
-  eq(draw(unpack(lines)), {
+  }
+  eq(draw(unpack(lines)), side_by_side)
+  -- The state runs from top to bottom, whatever the direction of the diagram.
+  for _, direction in ipairs(DIRECTIONS) do
+    eq(draw("direction " .. direction, unpack(lines)), side_by_side)
+  end
+end
+
+T["draw()"]["regions one above the other in a composite state that a transition crosses"] = function()
+  eq(draw("direction LR", "state A {", "[*] --> x", "--", "y --> z", "}", "z --> B"), {
     "┌─ A ───────────┐",
     "│               │",
     "│         ╭───╮ │",
@@ -817,13 +824,145 @@ T["draw()"]["regions beside each other"] = function()
     "│         ╰───╯ │",
     "│               │",
     "│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│",
-    "│               │",
-    "│ ╭───╮   ╭───╮ │",
-    "│ │ y ├──►│ z │ │",
+    "│               │   ╭───╮",
+    "│ ╭───╮   ╭───╮ │ ┌►│ B │",
+    "│ │ y ├──►│ z ├───┘ ╰───╯",
     "│ ╰───╯   ╰───╯ │",
     "│               │",
     "└───────────────┘",
   })
+end
+
+T["draw()"]["the rules of regions up to the frame, where that is larger than they need"] = function()
+  local lines = { "direction LR", "state A {", "a", "--", "b", "}" }
+  for index = 1, 8 do
+    lines[#lines + 1] = "A --> t" .. index
+  end
+  draw(unpack(lines))
+  draw("direction LR", "state " .. ("LongName"):rep(5) .. " {", "a", "--", "b", "}")
+end
+
+-- As in Mermaid, a composite state without a `direction` runs from top to bottom.
+T["draw()"]["a composite state without a direction from top to bottom"] = function()
+  local below = {
+    "┌─ A ───┐",
+    "│       │",
+    "│ ╭───╮ │",
+    "│ │ a │ │",
+    "│ ╰─┬─╯ │",
+    "│   │   │",
+    "│   ▼   │",
+    "│ ╭───╮ │",
+    "│ │ b │ │",
+    "│ ╰───╯ │",
+    "│       │",
+    "└───────┘",
+  }
+  for _, direction in ipairs(DIRECTIONS) do
+    eq(draw("direction " .. direction, "state A {", "a --> b", "}"), below)
+  end
+  -- Also where the direction of the diagram is after it, and where the states are named outside.
+  eq(draw("state A {", "a --> b", "}", "direction LR"), below)
+  eq(draw("direction LR", "state A {", "direction LR", "a --> b", "}"), {
+    "┌─ A ───────────┐",
+    "│               │",
+    "│ ╭───╮   ╭───╮ │",
+    "│ │ a ├──►│ b │ │",
+    "│ ╰───╯   ╰───╯ │",
+    "│               │",
+    "└───────────────┘",
+  })
+end
+
+-- { name, lines, order }: the direction in which each pair of boxes or frames follows in the drawing.
+local FOLLOWS = {
+  {
+    "in one with a direction",
+    { "state A {", "direction LR", "state B {", "a --> b", "}", "B --> c", "}" },
+    { { "a", "b", "TB" }, { "B", "c", "LR" } },
+  },
+  {
+    "at any depth",
+    {
+      "direction RL",
+      "state A {",
+      "state B {",
+      "state C {",
+      "a --> b",
+      "}",
+      "C --> c",
+      "}",
+      "B --> d",
+      "}",
+      "A --> e",
+    },
+    { { "a", "b", "TB" }, { "C", "c", "TB" }, { "B", "d", "TB" }, { "A", "e", "RL" } },
+  },
+  {
+    "but for one that a transition crosses, in the direction of the diagram",
+    { "direction LR", "state A {", "a --> b", "}", "b --> c" },
+    { { "a", "b", "LR" }, { "b", "c", "LR" } },
+  },
+  {
+    "but for one that a transition crosses, with a direction that is ignored",
+    { "direction LR", "state A {", "direction BT", "a --> b", "}", "c --> a" },
+    { { "a", "b", "LR" }, { "c", "a", "LR" } },
+  },
+  {
+    "also around one that a transition crosses",
+    { "direction LR", "state A {", "state B {", "direction RL", "a --> b", "}", "b --> c", "}", "A --> d" },
+    { { "a", "b", "TB" }, { "b", "c", "TB" }, { "A", "d", "LR" } },
+  },
+  {
+    "in its regions",
+    { "direction LR", "state A {", "a --> b", "--", "c --> d", "}", "x --> A" },
+    { { "a", "b", "TB" }, { "c", "d", "TB" }, { "b", "c", "LR" }, { "x", "A", "LR" } },
+  },
+  {
+    "in regions that a transition between them crosses, one with a direction",
+    { "direction LR", "state A {", "direction RL", "a --> b", "--", "c --> d", "}", "b --> c" },
+    { { "a", "b", "TB" }, { "c", "d", "TB" }, { "b", "c", "TB" }, { "b", "c", "LR" } },
+  },
+  {
+    "but for a region with a direction",
+    { "direction LR", "state A {", "a --> b", "--", "direction LR", "c --> d", "--", "direction BT", "e --> f", "}" },
+    { { "a", "b", "TB" }, { "c", "d", "LR" }, { "e", "f", "BT" }, { "b", "c", "LR" }, { "d", "e", "LR" } },
+  },
+  {
+    "in a region",
+    { "direction LR", "state A {", "direction LR", "state B {", "a --> b", "}", "B --> c", "--", "d", "}" },
+    { { "a", "b", "TB" }, { "B", "c", "LR" }, { "c", "d", "LR" } },
+  },
+  {
+    "whose only region with states has a direction",
+    { "direction RL", "state A {", "--", "direction LR", "a --> b", "}" },
+    { { "a", "b", "LR" } },
+  },
+  {
+    "when only a later part of it has one",
+    { "direction LR", "state A {", "a --> b", "}", "state A {", "direction LR", "c --> d", "}" },
+    { { "a", "b", "TB" }, { "c", "d", "TB" } },
+  },
+}
+
+for _, case in ipairs(FOLLOWS) do
+  T["draw()"]["a composite state without a direction from top to bottom, " .. case[1]] = function()
+    local graph = graph_of(unpack(case[2]))
+    eq(check.problem(graph), nil)
+    local by_id = check.places(graph)
+    for _, pair in ipairs(case[3]) do
+      eq({ pair, check.follows(by_id[pair[1]], by_id[pair[2]], pair[3]) }, { pair, true })
+    end
+  end
+end
+
+T["draw()"]["notes beside the states of a composite state in a left-to-right diagram"] = function()
+  local graph = graph_of("direction LR", "state A {", "a --> b", "note left of a : one", "note right of a : two", "}")
+  eq(check.problem(graph), nil)
+  local _, boxes, _, notes = layout.draw(graph, neovim)
+  local left, right = unpack(assert(notes, "the graph is not drawn"))
+  eq(check.follows(left, boxes[1], "LR"), true)
+  eq(check.follows(boxes[1], right, "LR"), true)
 end
 
 T["draw()"]["composite states in directions of their own"] = function()
@@ -832,6 +971,7 @@ T["draw()"]["composite states in directions of their own"] = function()
       local graph = graph_of(
         "direction " .. outer,
         "state O {",
+        "direction " .. outer,
         "state A {",
         "direction " .. inner,
         "[*] --> a",
@@ -854,7 +994,7 @@ T["draw()"]["composite states in directions of their own"] = function()
   end
 end
 
-T["draw()"]["nested composite states, each in its own direction or the one around it"] = function()
+T["draw()"]["nested composite states, each in its own direction or from top to bottom"] = function()
   local graph = graph_of(
     "state A {",
     "direction LR",
@@ -871,7 +1011,7 @@ T["draw()"]["nested composite states, each in its own direction or the one aroun
   )
   eq(check.problem(graph), nil)
   local by_id = check.places(graph)
-  eq(check.follows(by_id.a, by_id.b, "LR"), true)
+  eq(check.follows(by_id.a, by_id.b, "TB"), true)
   eq(check.follows(by_id.B, by_id.C, "LR"), true)
   eq(check.follows(by_id.c, by_id.d, "BT"), true)
   eq(check.follows(by_id.x, by_id.A, "TB"), true)

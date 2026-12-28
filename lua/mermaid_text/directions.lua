@@ -10,10 +10,13 @@ end
 
 local M = {}
 
----A `direction` statement in a scope.
----@class mermaid_text.directions.Statement
+---The direction that a scope asks for.
+---@class mermaid_text.directions.Choice
 ---@field scope table
 ---@field direction mermaid_text.Direction
+
+---A `direction` statement in a scope.
+---@class mermaid_text.directions.Statement: mermaid_text.directions.Choice
 ---@field lnum integer
 
 ---The scopes that the two ends of a link are in: of an end that is a scope, the one around it. Nil at the top.
@@ -50,18 +53,18 @@ local function crossed_scopes(links, parent_of)
   return crossed
 end
 
----The direction that each scope with a statement asks for, without the scopes that a link crosses.
----@param statements mermaid_text.directions.Statement[] of several for one scope, the last one counts
+---The direction that each scope asks for, without the scopes that a link crosses.
+---@param choices mermaid_text.directions.Choice[] of several for one scope, the last one counts
 ---@param links mermaid_text.directions.Link[]
 ---@param parent_of fun(scope: table): table|nil
 ---@return table<table, mermaid_text.Direction>
-local function own_directions(statements, links, parent_of)
+local function own_directions(choices, links, parent_of)
   local crossed = crossed_scopes(links, parent_of)
   ---@type table<table, mermaid_text.Direction>
   local own = {}
-  for _, statement in ipairs(statements) do
-    if not crossed[statement.scope] then
-      own[statement.scope] = statement.direction
+  for _, choice in ipairs(choices) do
+    if not crossed[choice.scope] then
+      own[choice.scope] = choice.direction
     end
   end
   return own
@@ -82,13 +85,13 @@ local function direction_around(scope, own, direction, parent_of)
 end
 
 ---The scopes laid out in another direction than the one around them, with that direction: no link crosses them.
----@param statements mermaid_text.directions.Statement[] of several for one scope, the last one counts
+---@param choices mermaid_text.directions.Choice[] of several for one scope, the last one counts
 ---@param direction mermaid_text.Direction the diagram's
 ---@param links mermaid_text.directions.Link[]
 ---@param parent_of fun(scope: table): table|nil the scope that a scope is in, nil at the top
 ---@return table<table, mermaid_text.Direction>
-function M.changes(statements, direction, links, parent_of)
-  local own = own_directions(statements, links, parent_of)
+function M.changes(choices, direction, links, parent_of)
+  local own = own_directions(choices, links, parent_of)
   ---@type table<table, mermaid_text.Direction>
   local changed = {}
   for scope, asked in pairs(own) do

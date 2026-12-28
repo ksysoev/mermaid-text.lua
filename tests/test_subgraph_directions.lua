@@ -313,6 +313,36 @@ T["parts"]["leave a region where it is, with one node in it"] = function()
   eq(check.problem(graph), nil)
 end
 
+T["parts"]["have the regions of their subgraph at the top"] = function()
+  -- One with regions, a line between two of them, one with a direction of its own, and more lines at its frame than
+  -- there is room for beside the regions.
+  for _, outer in ipairs(DIRECTIONS) do
+    for _, inner in ipairs(DIRECTIONS) do
+      local graph = Graph.new(outer)
+      local one = assert(graph:add_subgraph("one"))
+      one.direction = inner
+      for index, id in ipairs({ "a", "b", "c" }) do
+        local region = assert(graph:add_region("one:" .. index, one))
+        region.direction = index == 3 and outer ~= inner and outer or nil
+        for _, node in ipairs({ id, id .. "2" }) do
+          graph:add_node(node)
+          graph:add_member(region, node)
+        end
+        graph:add_edge(id, id .. "2", { head = "arrow" })
+      end
+      graph:add_edge("a2", "b", { head = "arrow" })
+      for index = 1, 9 do
+        graph:add_node("x" .. index)
+        graph:add_edge("one", "x" .. index, { head = "arrow" })
+      end
+      eq({ outer, inner, check.problem(graph) }, { outer, inner, nil })
+      local _, parts = Parts.split(graph)
+      local regions = parts[1].graph.subgraphs
+      eq({ #parts, #regions, regions[1].region, regions[1].parent }, { 1, 3, true, nil })
+    end
+  end
+end
+
 T["parts"]["are the outermost subgraphs with a direction, each a node of the graph around"] = function()
   local graph = parse(table.concat({
     "graph LR",
