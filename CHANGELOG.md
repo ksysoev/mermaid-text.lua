@@ -135,7 +135,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   quoted texts too, and for every diagram type but JSON and YAML diagrams, as said above.
 - A `%%{...}%%` directive on one line in the name of a wardley map's component is no longer an error. One in the title of a
   wardley map or a railroad diagram no longer loses the text after it, and one in the title or a message of a ZenUML diagram
-  is no longer drawn.
+  is no longer drawn. One in a `title`, `accTitle:` or `accDescr:` of a `c4-beta` diagram, or in a `style` of it whose value
+  cannot be read, is no longer an error.
 - As in Mermaid, nothing in the metadata of an agentflow (`@{ ... }`) is a comment, so one after a value is part of the
   value. In the brackets of a mindmap's node only a line that starts with `%%` is a comment. Both hold over several lines,
   where text after `%%` was lost.
