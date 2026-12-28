@@ -238,9 +238,9 @@ function Scanner:skip_word(word, last)
       self:skip(comment and comment <= stop and comment - 1 or stop)
       return true
     elseif sign == "{" and word == "accDescr" then
-      local closer = self.source:find("}", after, true)
-      if closer then
-        self:skip(closer)
+      local closed = Text.after_brace(self.source, after)
+      if closed then
+        self:skip(closed - 1)
       else
         self:add("unclosed", #self.source)
       end

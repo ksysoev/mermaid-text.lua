@@ -363,11 +363,10 @@ function M.skip_to_statement(state)
       if (word == "acctitle" or word == "accdescr") and sign == ":" then
         after = text:find("\n", sign_pos, true) or #text + 1
       elseif word == "accdescr" and sign == "{" then
-        local close = text:find("}", sign_pos, true)
-        if not close then
+        after = Text.after_brace(text, sign_pos)
+        if not after then
           return M.at_position(state, errors.syntax("`accDescr` is not closed"), state.pos)
         end
-        after = close + 1
       else
         return nil
       end

@@ -618,11 +618,11 @@ local function read_accessibility(reader, pos)
   if sign == ":" then
     return Text.line_end(text, after)
   elseif sign == "{" and word == "accDescr" then
-    local closer = text:find("}", after, true)
-    if not closer then
+    local closed = Text.after_brace(text, after)
+    if not closed then
       return nil, errors.at_line(errors.syntax("`accDescr` is not closed"), Text.line_of(reader.text, pos))
     end
-    return closer + 1
+    return closed
   end
 end
 

@@ -293,6 +293,22 @@ function M.opens_block(text, pos)
   return after ~= nil and text:find("\n%-%-%-%f[%z%s]", after) ~= nil
 end
 
+---The position after the first `}` at `pos` or after it that is in no directive: the end of a block `accDescr { ... }`.
+---@param text string
+---@param pos integer
+---@return integer|nil
+function M.after_brace(text, pos)
+  while true do
+    local found = text:find("[}%%]", pos)
+    if not found then
+      return nil
+    elseif text:sub(found, found) == "}" then
+      return found + 1
+    end
+    pos = M.after_directive(text, found) or found + 1
+  end
+end
+
 ---The position after the text for screen readers at `pos`: `accTitle: ...`, `accDescr: ...` or `accDescr { ... }`.
 ---@param text string
 ---@param pos integer
@@ -311,8 +327,8 @@ function M.after_accessibility(text, pos)
   if word ~= "accdescr" or text:sub(sign_pos, sign_pos) ~= "{" then
     return nil, false
   end
-  local closer = text:find("}", sign_pos, true)
-  return closer and closer + 1, not closer
+  local after = M.after_brace(text, sign_pos)
+  return after, not after
 end
 
 ---The text in double or single quotes at `pos`, which may be on several lines, in the types where `\` escapes a

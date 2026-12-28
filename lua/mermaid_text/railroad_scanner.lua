@@ -373,9 +373,9 @@ function Scanner:statement(model)
       self.pos = line_end
       return true
     elseif word == "accdescr" and text:find("^{", sign) then
-      local close = text:find("}", sign, true)
+      local close = Text.after_brace(text, sign)
       if close then
-        self.pos = close + 1
+        self.pos = close
       else
         self:stop(errors.syntax("`accDescr` is not closed"), self.pos)
       end

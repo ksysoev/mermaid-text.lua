@@ -145,6 +145,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - As in Mermaid, a comment line in a text over several lines leaves no blank row, and the blank lines right above it go with
   it: in the text of a mindmap's node, a note of a state diagram and the texts of a kanban board. A `%%{...}%%` directive
   alone on several lines in such a text, or in the metadata of an agentflow, leaves one blank row.
+- A `%%{...}%%` directive on one line in a block `accDescr { ... }` is skipped with it, in every diagram type that skips the
+  block. The block ended at the `}` of the directive: most types gave an error, and timelines and treeView diagrams drew
+  the rest of the block. In JSON and YAML diagrams this goes for a directive over several lines too.
 - A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
 - A flowchart's link with different heads at its two ends, such as `A o--> B`, is drawn instead of being an error.
 - Some graphs, such as flowcharts with solid and dotted links between the same boxes or with a cycle, are drawn much
