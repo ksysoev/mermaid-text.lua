@@ -28,7 +28,8 @@ An id may have letters, digits and the characters ``! # $ % & ' * + , - . / : ? 
 right after an id ends it (`A-->B`), and so does the `:::` of a class. `A&B` is one node, and only an `&` with a blank on
 both sides joins two: `A & B`. As in Mermaid, a node's id may not start with a keyword and a sign, such as `end-1` or
 `end:1`. The id of a subgraph with a title may be several words, also in quotes: `subgraph one two[Title]`,
-`subgraph "one two"[Title]`. [Swimlanes](#swimlanes) and [agentflow diagrams](#agentflow) have the same ids.
+`subgraph "one two"[Title]`. The name of a class after a node, which is ignored, may have the same characters as an id:
+`A:::b:c`. [Swimlanes](#swimlanes) and [agentflow diagrams](#agentflow) have the same ids and class names.
 
 A subgraph with a `direction` is drawn in it, whatever the direction around it, and a subgraph without one takes the one
 around it. As in Mermaid, the `direction` of a subgraph is ignored when a link leads from something in it to something
@@ -381,7 +382,9 @@ the ways gives up after a while, which many links with long labels, or between t
 an error of the kind `too_large`.
 
 Styles, classes and links (`classDef`, `class`, `style`, `:::`, `click`) are ignored, and an icon such as `fa:fa-car` is
-drawn as written. As in Mermaid, a block with a link after it loses its span.
+drawn as written. The name of a class after a block (`a:::name`) may have the characters of an id of a
+[flowchart](#flowcharts), but a `:` and a number at its end are the span: `a:::b:2` takes two columns. As in Mermaid, a
+block with a link after it loses its span.
 
 Not drawn, each an error of the kind `unsupported`:
 

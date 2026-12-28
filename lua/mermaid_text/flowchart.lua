@@ -104,8 +104,9 @@ local function names_both(scanner, id)
   return nil, errors.at_line(err, scanner.lnum)
 end
 
----The id `id` of a node without the `o` or `x` at its end that is the head of the link after it: `a:x-->b`. Mermaid
----reads it so after a `:` or a `,`, and after a `&`, `#` or `*` that starts the id or follows one of these signs.
+---The id `id` of a node, or the name of a class, without the `o` or `x` at its end that is the head of the link after
+---it: `a:x-->b`. Mermaid reads it so after a `:` or a `,`, and after a `&`, `#` or `*` that starts the id or follows
+---one of these signs.
 ---@param id string
 ---@param text string
 ---@param stop integer the position after the id in `text`
@@ -119,6 +120,15 @@ local function without_head(id, text, stop)
   return last:find("^[&#*]*$") and signs or id
 end
 
+---The position after the id of a node, or the name of a class, at `pos`, or nil when there is none.
+---@param text string
+---@param pos integer
+---@return integer|nil
+local function name_end(text, pos)
+  local stop = id_end(text, pos)
+  return stop and pos + #without_head(text:sub(pos, stop - 1), text, stop)
+end
+
 ---Read a node at the scanner's position and add it to the graph, and to what the innermost open
 ---subgraph names. A class after it (`A:::name`) is skipped. The id of a subgraph is no node: it
 ---is returned as it is.
@@ -129,15 +139,14 @@ end
 local function read_node(scanner, state)
   local graph = state.graph
   local text = scanner.text
-  local stop = id_end(text, scanner.pos)
+  local stop = name_end(text, scanner.pos)
   if not stop then
     if scanner.pos > #text then
       return fail(scanner, "a link has no node after it")
     end
     return cannot_parse(scanner)
   end
-  local id = without_head(text:sub(scanner.pos, stop - 1), text, stop)
-  stop = scanner.pos + #id
+  local id = text:sub(scanner.pos, stop - 1)
   if RESERVED[id:match("^([%w_]+)[^%w_\128-\255]")] then
     return cannot_parse(scanner)
   end
@@ -146,7 +155,7 @@ local function read_node(scanner, state)
   if outline == nil then
     return nil, err
   end
-  skip_class(scanner)
+  skip_class(scanner, name_end)
   if outline then
     if graph:subgraph(id) then
       return names_both(scanner, id)

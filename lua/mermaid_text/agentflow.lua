@@ -245,7 +245,7 @@ local function read_node(scanner, state)
   if outline == nil then
     return nil, err
   end
-  Scan.skip_class(scanner)
+  Scan.skip_class(scanner, id_end)
   skip_spaces(scanner)
   local data
   data, err = Metadata.read(scanner)

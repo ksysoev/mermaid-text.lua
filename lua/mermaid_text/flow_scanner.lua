@@ -275,17 +275,10 @@ end
 
 ---Skip a class after a node (`A:::name`) at the scanner's position, if there is one.
 ---@param scanner mermaid_text.flowchart.Scanner
-function M.skip_class(scanner)
-  local text = scanner.text
-  local class_end = text:match("^:::[%w_]+()", scanner.pos)
-  if class_end then
-    -- A class name may have dashes between its words, but not the dashes of a link right after
-    -- it: `A:::foo-->B`, `A:::my-class-.->B`.
-    while text:match("^%-[%w_]", class_end) do
-      class_end = text:match("^%-[%w_]+()", class_end)
-    end
-    scanner.pos = class_end
-  end
+---@param class_end fun(text: string, pos: integer): integer|nil the position after the name at `pos`, nil when there is none: that of an id, as in Mermaid
+function M.skip_class(scanner, class_end)
+  local start = scanner.text:match("^:::()", scanner.pos)
+  scanner.pos = start and class_end(scanner.text, start) or scanner.pos
 end
 
 ---The position of the `;` that ends the statement in which `pos` is, or after the end of `text`:
