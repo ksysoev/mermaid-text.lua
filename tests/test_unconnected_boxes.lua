@@ -1,4 +1,4 @@
--- The rows of boxes without any edge in drawings from top to bottom and bottom to top
+-- The rows of boxes and frames without any edge in drawings from top to bottom and bottom to top
 -- (lua/mermaid_text/layout.lua): at most 120 columns wide each, in the order of the source.
 
 local MiniTest = require("mini.test")
@@ -15,7 +15,7 @@ local ROW_WIDTH = 120
 
 local T = MiniTest.new_set()
 
--- The boxes and frames that `source` is drawn with, by id: those layout.draw() returns, whatever the type.
+-- The boxes and frames that `source` is drawn with, by id: those layout.draw() returns, whatever the type, and the graph.
 local function drawn_boxes(source)
   local draw = layout.draw
   local boxes, frames = {}, {}
@@ -90,6 +90,32 @@ local function pick(boxes, prefix, count)
     list[index] = boxes[prefix .. index]
   end
   return list
+end
+
+-- The lines of a subgraph `id` with `count` nodes in it, 26 columns wide for one and 21 more for each other one.
+local function frame_of(id, count)
+  return ("subgraph %s\n%s\nend"):format(id, nodes(id .. "_", count))
+end
+
+-- The lines of `count` subgraphs with ids from `prefix`, each 47 columns wide.
+local function framed(prefix, count)
+  local lines = {}
+  for index = 1, count do
+    lines[index] = frame_of(prefix .. index, 2)
+  end
+  return table.concat(lines, "\n")
+end
+
+-- The ids of `rows`, those of a row after each other.
+local function ids_of(rows)
+  return vim.tbl_map(function(row)
+    return table.concat(
+      vim.tbl_map(function(box)
+        return box.id
+      end, row),
+      " "
+    )
+  end, rows)
 end
 
 local function draw(source)
@@ -177,6 +203,197 @@ for _, direction in ipairs({ "TD", "BT" }) do
     eq(sizes(120), { 2 })
     eq(sizes(121), { 1, 1 })
   end
+end
+
+for _, direction in ipairs({ "TD", "BT" }) do
+  local set = MiniTest.new_set()
+  T["frames " .. direction] = set
+
+  -- The boxes and the frames of the diagram `lines`, both in one table.
+  local function drawn(lines)
+    local boxes, frames = draw(("graph %s\n%s"):format(direction, table.concat(lines, "\n")))
+    return vim.tbl_extend("error", boxes, frames)
+  end
+
+  set["stand in rows, in the order of the source"] = function()
+    local by_id = drawn({ framed("F", 7) })
+    eq(row_sizes(pick(by_id, "F", 7)), { 2, 2, 2, 1 })
+    for index = 1, 7 do
+      eq(row_sizes(pick(by_id, ("F%d_"):format(index), 2)), { 2 })
+    end
+  end
+
+  set["share the rows with the boxes beside them"] = function()
+    local by_id = drawn({ "n1[one]", framed("F", 2), "n2[two]", "n3[three]", frame_of("F3", 3), "n4[four]" })
+    local list = { by_id.n1, by_id.F1, by_id.F2, by_id.n2, by_id.n3, by_id.F3, by_id.n4 }
+    eq(ids_of(rows_of(list)), { "n1 F1 F2 n2", "n3 F3 n4" })
+    eq(#row_sizes(list), 2)
+  end
+
+  set["stand where they are first named"] = function()
+    -- `n1` is named before the frame it is in, and `F2` before the box after it.
+    local by_id =
+      drawn({ "n1[one]", "n2[two]", "subgraph F1", "n1", nodes("a", 4), "end", "F2", "n3", frame_of("F2", 2) })
+    eq(ids_of(rows_of({ by_id.n2, by_id.F1, by_id.F2, by_id.n3 })), { "n2 F1", "F2 n3" })
+  end
+
+  set["stand in rows in another frame"] = function()
+    local by_id = drawn({ "subgraph Outer", framed("F", 3), "n1[one]", "end", framed("G", 2) })
+    eq(ids_of(rows_of({ by_id.F1, by_id.F2, by_id.F3, by_id.n1 })), { "F1 F2", "F3 n1" })
+    -- The outer frame is as wide as its rows, with its border.
+    eq(by_id.Outer.width, 101)
+    eq(ids_of(rows_of({ by_id.Outer, by_id.G1, by_id.G2 })), { "Outer", "G1 G2" })
+  end
+
+  set["stand in rows beside a connected part"] = function()
+    local by_id = drawn({
+      "A --> B -- a label --> C --> D",
+      framed("F", 3),
+      "A --> D",
+      "subgraph Outer",
+      framed("G", 3),
+      "X --> Y",
+      "end",
+      "D --> Outer",
+      "C --> X",
+    })
+    eq(row_sizes(pick(by_id, "F", 3)), { 2, 1 })
+    eq(row_sizes(pick(by_id, "G", 3)), { 2, 1 })
+    for _, id in ipairs({ "A", "B", "C", "D" }) do
+      eq(by_id[id].x + by_id[id].width < by_id.F1.x, true)
+    end
+  end
+
+  set["stay among the connected boxes with a link to them or in them"] = function()
+    -- Each link, and which of the five frames beside each other are still in the rows.
+    for link, rest in pairs({
+      ["A --> F2"] = { "F1 F3", "F4 F5" },
+      ["F2 --> A"] = { "F1 F3", "F4 F5" },
+      ["A --> F2_1"] = { "F1 F3", "F4 F5" },
+      ["F2_1 --> F2_2"] = { "F1 F3", "F4 F5" },
+      ["F2_1 --> F2_1"] = { "F1 F3", "F4 F5" },
+      ["F2 --> F4"] = { "F1 F3", "F5" },
+    }) do
+      local by_id = drawn({ framed("F", 5), link })
+      local list = {}
+      for index = 1, 5 do
+        if link:find("F" .. index, 1, true) then
+          eq(by_id["F" .. index].x < by_id.F1.x, true)
+        else
+          list[#list + 1] = by_id["F" .. index]
+        end
+      end
+      eq(ids_of(rows_of(list)), rest)
+    end
+  end
+
+  set["stay among the connected boxes with a link in a frame nested in them"] = function()
+    local by_id = drawn({
+      "subgraph Outer",
+      frame_of("F0", 2),
+      "subgraph Inner",
+      "a --> b",
+      "end",
+      "end",
+      framed("F", 3),
+    })
+    eq(by_id.Outer.x < by_id.F1.x, true)
+    eq(row_sizes(pick(by_id, "F", 3)), { 2, 1 })
+  end
+
+  set["have a row of their own when they are wider than one"] = function()
+    local wide = ("subgraph Wide\nw[%s]\nend"):format(("w"):rep(130))
+    local by_id = drawn({ "n1", wide, framed("F", 2) })
+    eq(by_id.Wide.width, 138)
+    eq(ids_of(rows_of({ by_id.n1, by_id.Wide, by_id.F1, by_id.F2 })), { "n1", "Wide", "F1 F2" })
+  end
+
+  set["start a row at the 121st column"] = function()
+    -- A frame of 47 columns and one around a box of 4 columns and its text, 8 with the border, and 3 between them.
+    local function rows(width)
+      local by_id = drawn({ frame_of("F1", 2), ("subgraph F2\na[%s]\nend"):format(("a"):rep(width - 58)) })
+      eq(by_id.F1.width + 3 + by_id.F2.width, width)
+      return #rows_of({ by_id.F1, by_id.F2 })
+    end
+    eq(rows(120), 1)
+    eq(rows(121), 2)
+  end
+
+  set["with a direction of their own stand in the rows too"] = function()
+    local lines = {}
+    for index = 1, 3 do
+      lines[index] = ("subgraph F%d\ndirection LR\na%d[A long text in it] --> b%d[Another one]\nend"):format(
+        index,
+        index,
+        index
+      )
+    end
+    local by_id = drawn({ table.concat(lines, "\n"), framed("G", 2) })
+    local list = { by_id.F1, by_id.F2, by_id.F3, by_id.G1, by_id.G2 }
+    eq(row_sizes(list), { 2, 2, 1 })
+    eq(by_id.a1.y, by_id.b1.y)
+  end
+
+  set["around one with a direction of its own and a link stay among the connected boxes"] = function()
+    local by_id = drawn({
+      "subgraph Outer",
+      "subgraph Inner",
+      "direction LR",
+      "a --> b",
+      "end",
+      "n",
+      "end",
+      framed("F", 3),
+    })
+    eq(row_sizes(pick(by_id, "F", 3)), { 2, 1 })
+    eq(by_id.Outer.x < by_id.F1.x, true)
+  end
+end
+
+T["leaves the frames that fit in one row where they were"] = function()
+  local source = "graph TD\nA --> B\nn1\nsubgraph F1\na\nend\nsubgraph F2\nb\nc\nend"
+  eq(assert(mermaid.render(source, { measure = neovim })).lines, {
+    "                 ┌─ F1 ──┐   ┌─ F2 ──────────┐",
+    "                 │       │   │               │",
+    "┌───┐   ┌────┐   │ ┌───┐ │   │ ┌───┐   ┌───┐ │",
+    "│ A │   │ n1 │   │ │ a │ │   │ │ b │   │ c │ │",
+    "└─┬─┘   └────┘   │ └───┘ │   │ └───┘   └───┘ │",
+    "  │              │       │   │               │",
+    "  │              └───────┘   └───────────────┘",
+    "  │",
+    "  ▼",
+    "┌───┐",
+    "│ B │",
+    "└───┘",
+  })
+end
+
+T["leaves the frames of a drawing from left to right in one column"] = function()
+  for _, direction in ipairs({ "LR", "RL" }) do
+    local _, frames = draw(("graph %s\n%s"):format(direction, framed("F", 6)))
+    for index = 2, 6 do
+      eq(frames["F" .. index].x, frames.F1.x)
+      eq(frames["F" .. index].y > frames["F" .. index - 1].y, true)
+    end
+  end
+end
+
+T["leaves the frames in a lane beside each other"] = function()
+  local _, frames = drawn_boxes("swimlane TD\nsubgraph Lane\n" .. framed("F", 4) .. "\nend")
+  eq(#rows_of(pick(frames, "F", 4)), 1)
+end
+
+T["leaves the regions of a state beside each other in its frame"] = function()
+  local lines = { "stateDiagram-v2" }
+  for index = 1, 3 do
+    lines[#lines + 1] = ("state F%d {\na%d\nb%d\n--\nc%d\nd%d\n}"):format(index, index, index, index, index)
+    lines[#lines + 1] = ('state "%s" as n%d'):format(("x"):rep(40), index)
+  end
+  local boxes, frames, graph = drawn_boxes(table.concat(lines, "\n"))
+  eq(check.problem(graph), nil)
+  local list = { frames.F1, boxes.n1, frames.F2, boxes.n2, frames.F3, boxes.n3 }
+  eq(ids_of(rows_of(list)), { "F1 n1", "F2 n2", "F3 n3" })
+  eq(row_sizes({ boxes.a1, boxes.b1, boxes.c1, boxes.d1 }), { 4 })
 end
 
 T["starts every row at one column"] = function()
@@ -301,6 +518,120 @@ for name, spec in pairs(TYPES) do
   end
 end
 
+-- For the types with frames, a diagram of a frame, a box, another frame and another box. Where the syntax lets it, the
+-- boxes in the frames are named before all of them.
+local WIDE = ("w"):rep(40)
+local FRAME_TYPES = {
+  flowchart = [[
+graph TD
+a[W]
+b[W]
+subgraph F1
+a
+end
+n1[W]
+subgraph F2
+b
+end
+n2]],
+  state = [[
+stateDiagram-v2
+state "W" as a
+state "W" as b
+state F1 {
+a
+}
+state "W" as n1
+state F2 {
+b
+}
+n2]],
+  class = [[
+classDiagram
+class a["W"]
+class b["W"]
+namespace F1 {
+class a
+}
+class n1["W"]
+namespace F2 {
+class b
+}
+class n2]],
+  er = [[
+erDiagram
+direction TB
+a["W"]
+b["W"]
+subgraph F1
+a
+end
+n1["W"]
+subgraph F2
+b
+end
+n2]],
+  agentflow = [[
+agentflow TB
+a["W"]
+b["W"]
+flow F1
+a
+end
+n1["W"]
+flow F2
+b
+end
+n2]],
+  usecase = [[
+usecase
+direction TB
+systemBoundary F1
+a(W)
+end
+n1(W)
+systemBoundary F2
+b(W)
+end
+n2(two)]],
+  c4 = [[
+C4Context
+Boundary(F1, "one") {
+System(a, "W")
+}
+System(n1, "W")
+Boundary(F2, "two") {
+System(b, "W")
+}
+System(n2, "x")]],
+  c4_beta = [[
+c4-beta
+softwareSystem F1 "one" {
+container a "W"
+}
+softwareSystem n1 "W"
+softwareSystem F2 "two" {
+container b "W"
+}
+softwareSystem n2 "x"]],
+}
+
+for name, source in pairs(FRAME_TYPES) do
+  T["puts frames in the order of the source in the type " .. name] = function()
+    local boxes, frames, graph = drawn_boxes((source:gsub("W", WIDE)))
+    eq(check.problem(graph), nil)
+    -- The ids of some types have more before the name.
+    local by_name = {}
+    for id, box in pairs(vim.tbl_extend("error", boxes, frames)) do
+      by_name[id:match("%w+$")] = box
+    end
+    local list = { by_name.F1, by_name.n1, by_name.F2, by_name.n2 }
+    eq(#list, 4)
+    local rows = rows_of(list)
+    eq({ #rows, #rows[1], #rows[2] }, { 2, 2, 2 })
+  end
+end
+
 for _, direction in ipairs({ "LR", "RL" }) do
   T["leaves the boxes of a drawing " .. direction .. " in one column"] = function()
     local boxes = draw(("graph %s\n%s"):format(direction, nodes("n", 20)))
@@ -404,6 +735,126 @@ for _, direction in ipairs({ "TB", "BT" }) do
       end
     end
     -- The others have a link that would not end at its frame.
+    eq(drawn > 100, true)
+    eq(wrapped > 100, true)
+  end
+end
+
+-- A graph with frames in frames, up to three deep, in any order with wide nodes, and a few links between nodes and
+-- frames.
+local function random_frames(random, direction)
+  local graph = Graph.new(direction)
+  local count, ends = 0, {}
+  local function fill(parent, depth)
+    for _ = 1, random(1, 5) do
+      count = count + 1
+      if depth < 3 and random(1, 2) == 1 then
+        local inner = assert(graph:add_subgraph("S" .. count, { ("s"):rep(random(1, 30)) }, parent))
+        ends[#ends + 1] = inner.id
+        fill(inner, depth + 1)
+      else
+        local id = "N" .. count
+        graph:add_node(id, { ("x"):rep(random(1, 40)) })
+        ends[#ends + 1] = id
+        if parent then
+          graph:add_member(parent, id)
+        end
+      end
+    end
+  end
+  fill(nil, 0)
+  for _ = 1, #ends > 1 and random(0, 3) or 0 do
+    local from, to = ends[random(1, #ends)], ends[random(1, #ends)]
+    local from_frame, to_frame = graph:subgraph(from), graph:subgraph(to)
+    local from_in, to_in = from_frame or graph:subgraph_of(from), to_frame or graph:subgraph_of(to)
+    -- No link of a parser is between a frame and what is in it.
+    local within = from_frame and Graph.within(to_in, from_frame) or to_frame and Graph.within(from_in, to_frame)
+    if not within then
+      graph:add_edge(from, to)
+    end
+  end
+  return graph
+end
+
+-- The ids of the nodes and frames of `graph` that no edge is at, nor at anything in them, in the order they were
+-- added in, by the frame around them.
+local function unconnected_ids(graph)
+  local connected = {}
+  for _, edge in ipairs(graph.edges) do
+    for _, id in ipairs({ edge.from, edge.to }) do
+      connected[id] = true
+      local subgraph = graph:subgraph(id) or graph:subgraph_of(id)
+      while subgraph do
+        connected[subgraph.id] = true
+        subgraph = subgraph.parent
+      end
+    end
+  end
+  local groups = {}
+  local function add(id, parent)
+    if not connected[id] then
+      local key = parent and parent.id or ""
+      groups[key] = groups[key] or {}
+      table.insert(groups[key], id)
+    end
+  end
+  for _, node in ipairs(graph.nodes) do
+    add(node.id, graph:subgraph_of(node.id))
+  end
+  for _, subgraph in ipairs(graph.subgraphs) do
+    add(subgraph.id, subgraph.parent)
+  end
+  for _, ids in pairs(groups) do
+    table.sort(ids, function(a, b)
+      return tonumber(a:sub(2)) < tonumber(b:sub(2))
+    end)
+  end
+  return groups
+end
+
+for _, direction in ipairs({ "TB", "BT" }) do
+  T["put generated frames in rows, drawn " .. direction] = function()
+    local seed = 20261228
+    local function random(low, high)
+      seed = (seed * 1103515245 + 12345) % 2147483648
+      return low + math.floor(seed / 65536) % (high - low + 1)
+    end
+    local drawn, wrapped = 0, 0
+    for case = 1, 150 do
+      local graph = random_frames(random, direction)
+      local canvas, boxes, frames = layout.draw(graph, neovim)
+      if canvas then
+        ---@cast boxes mermaid_text.layout.Box[]
+        ---@cast frames mermaid_text.layout.Frame[]
+        drawn = drawn + 1
+        local context = ("case %d\n%s"):format(case, table.concat(canvas:lines(), "\n"))
+        local found = check.problem(graph)
+        if found then
+          error(found .. ", " .. context, 0)
+        end
+        local by_id = {}
+        for _, box in ipairs(vim.list_extend(vim.list_extend({}, boxes), frames)) do
+          by_id[box.id] = box
+        end
+        for _, ids in pairs(unconnected_ids(graph)) do
+          local width = -3
+          local group = vim.tbl_map(function(id)
+            width = width + by_id[id].width + 3
+            return by_id[id]
+          end, ids)
+          if #group > 1 and width > ROW_WIDTH then
+            wrapped = wrapped + 1
+            local ok, sizes = pcall(row_sizes, group)
+            if not ok or #sizes < 2 then
+              error(tostring(sizes) .. ", " .. context, 0)
+            end
+          end
+        end
+      else
+        ---@cast boxes mermaid_text.Error
+        eq(boxes.kind, "unsupported")
+      end
+    end
     eq(drawn > 100, true)
     eq(wrapped > 100, true)
   end

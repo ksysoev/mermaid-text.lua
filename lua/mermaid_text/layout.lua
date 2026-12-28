@@ -60,6 +60,8 @@
 --- fit in ROW_WIDTH columns, top-down and bottom-up. Else they are filled into rows of that width, each in a
 --- rank of its own, and are a cluster too: a block without a frame, after all that is beside it. An edge to
 --- or from the subgraph they are in is never laid out at one of them, but at a point beside the block.
+--- A subgraph that no edge is at, nor at anything in it, is such a box of what is around it, frame and all: it counts
+--- in the width of a row, and when there are several rows it goes into one of them.
 ---
 --- In a graph with lanes, each subgraph at the top is a band across the whole diagram: its cluster spans every
 --- rank. The cross axis is split into slots that are the same in every rank: one for each lane, in the
@@ -71,8 +73,8 @@
 --- A subgraph with a direction of its own is laid out by itself, with all that is in it, and drawn on a canvas of its
 --- own. The layout around it places it as a box, with a frame and a title around that drawing (a picture). No edge
 --- crosses its frame, so the edges around it end at the frame as at any other box. The picture of a region has no frame
---- and no title, and is all that is in the region. The rest of this module knows one direction only: M.draw() takes the
---- graph apart and puts the drawings together.
+--- and no title, and is all that is in the region. An unconnected subgraph in a row is drawn as a picture too. The rest
+--- of this module knows one direction only: M.draw() takes the graph apart and puts the drawings together.
 
 -- On macOS arm64, run this module in LuaJIT's interpreter, not compiled. The layout branches so
 -- much that LuaJIT compiles, drops and recompiles its code without end, and there that code is now
@@ -98,7 +100,7 @@ local M = {}
 ---@class mermaid_text.layout.Vertex
 ---@field id integer its index in the list of vertices
 ---@field node? mermaid_text.Node nil for a point of a long edge
----@field picture? mermaid_text.layout.Picture what is in the box of a subgraph with a direction of its own; nil for any other node
+---@field picture? mermaid_text.layout.Picture what is in the box of a subgraph that is drawn by itself; nil for any other node
 ---@field sections? mermaid_text.layout.Section[] the compartments of a node that are drawn; nil for a node without any
 ---@field line? mermaid_text.Line the line of the edge a point is on
 ---@field label? string[] the lines of the label a point holds
@@ -125,10 +127,11 @@ local M = {}
 ---@field sides? mermaid_text.layout.Sides the sides of an actor that have a border; nil for any other node
 ---@field cut? boolean a point inside the frame a line is cut short at, which is not drawn (see split_edges())
 
----A subgraph with a direction of its own, drawn by itself.
+---A subgraph with a direction of its own, or an unconnected one in a row of a block, drawn by itself.
 ---@class mermaid_text.layout.Picture
----@field title? string its title on one line; nil for a region, which has no frame either
+---@field title? string its title on one line; nil when no frame is drawn around it: for a region, and for an unconnected subgraph, whose frame is on its canvas
 ---@field title_width integer 0 without a title
+---@field linked boolean whether an edge is in it
 ---@field canvas mermaid_text.Canvas what is in its frame
 ---@field width integer the cells across of that canvas, and of the boxes on it
 ---@field height integer
@@ -4050,13 +4053,208 @@ end
 ---Add the boxes, frames or notes of a picture to `list`, moved to where they are on the canvas around it.
 ---@generic T: { x: integer, y: integer }
 ---@param list T[]
----@param items T[] they are changed
+---@param items T[] they are not changed, as a picture may be drawn more than once
 ---@param picture mermaid_text.layout.Picture
 local function add_moved(list, items, picture)
   for _, item in ipairs(items) do
-    item.x, item.y = item.x + picture.x, item.y + picture.y
-    list[#list + 1] = item
+    local copy = {}
+    for key, value in pairs(item) do
+      copy[key] = value
+    end
+    copy.x, copy.y = item.x + picture.x, item.y + picture.y
+    list[#list + 1] = copy
   end
+end
+
+---Draw `graph` as draw_part() does, with the boxes, frames and notes of the pictures in it among those returned. They
+---are in no order.
+---@param graph mermaid_text.Graph with at least one node
+---@param pictures table<string, mermaid_text.layout.Picture> by id; nodes that are not in the graph may be there too
+---@param measure mermaid_text.Measure
+---@param rounds? integer see M.draw()
+---@param inner? boolean see M.draw()
+---@return mermaid_text.Canvas|nil canvas nil when the graph cannot be laid out
+---@return mermaid_text.layout.Box[]|mermaid_text.Error boxes the reason when there is no canvas
+---@return mermaid_text.layout.Frame[]|nil frames
+---@return mermaid_text.layout.NoteBox[]|nil notes
+local function draw_pictures(graph, pictures, measure, rounds, inner)
+  local canvas, drawn, frames, notes = draw_part(graph, pictures, measure, rounds, inner)
+  if not canvas then
+    return nil, drawn
+  end
+  ---@cast drawn mermaid_text.layout.Box[]
+  ---@cast frames mermaid_text.layout.Frame[]
+  ---@cast notes mermaid_text.layout.NoteBox[]
+  ---@type mermaid_text.layout.Box[]
+  local boxes = {}
+  for _, box in ipairs(drawn) do
+    local picture = pictures[box.id]
+    if picture then
+      if picture.title then
+        frames[#frames + 1] = box --[[@as mermaid_text.layout.Frame]]
+      end
+      add_moved(boxes, picture.boxes, picture)
+      add_moved(frames, picture.frames, picture)
+      add_moved(notes, picture.notes, picture)
+    else
+      boxes[#boxes + 1] = box
+    end
+  end
+  return canvas, boxes, frames, notes
+end
+
+---The picture of a part of a graph.
+---@param part mermaid_text.graph_parts.Part
+---@param measure mermaid_text.Measure
+---@param canvas mermaid_text.Canvas what draw_pictures() returned for what is in the part, and so are the next ones
+---@param boxes mermaid_text.layout.Box[]
+---@param frames mermaid_text.layout.Frame[]
+---@param notes mermaid_text.layout.NoteBox[]
+---@return mermaid_text.layout.Picture
+local function new_picture(part, measure, canvas, boxes, frames, notes)
+  local width, height = canvas:width(), canvas:height()
+  for _, box in ipairs(boxes) do
+    -- The sides of an actor may be blank.
+    width, height = math.max(width, box.x + box.width), math.max(height, box.y + box.height)
+  end
+  -- The frame of a whole part is on the canvas.
+  local framed = not part.whole and not part.subgraph.region
+  local title = framed and table.concat(part.subgraph.title, " ") or nil
+  return {
+    title = title,
+    title_width = title and measure.width(title) or 0,
+    linked = #part.graph.edges > 0,
+    canvas = canvas,
+    width = width,
+    height = height,
+    boxes = boxes,
+    frames = frames,
+    notes = notes,
+    x = 0,
+    y = 0,
+  }
+end
+
+---What no edge of a graph is at, by the subgraph it is directly in: nodes, and subgraphs without an edge to or from
+---anything in them.
+---@class mermaid_text.layout.Unconnected
+---@field boxes table<mermaid_text.Subgraph|"top", string[]> the ids of the nodes
+---@field frames table<mermaid_text.Subgraph|"top", string[]> the ids of the subgraphs, without the regions
+
+---@param graph mermaid_text.Graph
+---@param pictures table<string, mermaid_text.layout.Picture> by node id
+---@return mermaid_text.layout.Unconnected
+local function find_unconnected(graph, pictures)
+  ---@type table<string, boolean>
+  local connected = {}
+  ---@type table<mermaid_text.Subgraph, boolean>
+  local around = {}
+  ---@param subgraph mermaid_text.Subgraph|nil
+  local function connect(subgraph)
+    while subgraph and not around[subgraph] do
+      around[subgraph] = true
+      subgraph = subgraph.parent
+    end
+  end
+  for _, edge in ipairs(graph.edges) do
+    for _, id in ipairs({ edge.from, edge.to }) do
+      connected[id] = true
+      connect(graph:subgraph(id) or graph:subgraph_of(id))
+    end
+  end
+  ---@type mermaid_text.layout.Unconnected
+  local found = { boxes = {}, frames = {} }
+  ---@param lists table<mermaid_text.Subgraph|"top", string[]>
+  ---@param parent mermaid_text.Subgraph|nil
+  ---@param id string
+  local function add(lists, parent, id)
+    local key = parent or "top"
+    lists[key] = lists[key] or {}
+    table.insert(lists[key], id)
+  end
+  for _, node in ipairs(graph.nodes) do
+    local subgraph = graph:subgraph_of(node.id)
+    if not connected[node.id] then
+      add(found.boxes, subgraph, node.id)
+    end
+    if pictures[node.id] and pictures[node.id].linked then
+      connect(subgraph)
+    end
+  end
+  for _, subgraph in ipairs(graph.subgraphs) do
+    if not around[subgraph] and not subgraph.region then
+      add(found.frames, subgraph.parent, subgraph.id)
+    end
+  end
+  return found
+end
+
+---Find the subgraphs that go into the rows of unconnected boxes: those that no edge is at, nor at anything in them,
+---when they and the unconnected boxes beside them do not fit in ROW_WIDTH columns side by side. The innermost ones are
+---looked at first, so each is drawn once, with those in it where they are to be, to see how wide it is.
+---@param graph mermaid_text.Graph without subgraphs with a direction of their own
+---@param pictures table<string, mermaid_text.layout.Picture> by node id; those of the subgraphs found are added to it, by subgraph id
+---@param measure mermaid_text.Measure
+---@param rounds? integer see M.draw()
+---@return table<string, boolean>|nil moved the subgraphs found, by id; nil when one of them cannot be laid out
+---@return mermaid_text.Error|nil err
+local function find_moved(graph, pictures, measure, rounds)
+  ---@type table<string, boolean>
+  local moved = {}
+  if graph.direction == "LR" or graph.direction == "RL" or graph.lanes or #graph.subgraphs == 0 then
+    return moved
+  end
+  local unconnected = find_unconnected(graph, pictures)
+  ---@param parent mermaid_text.Subgraph|"top"
+  ---@return mermaid_text.Error|nil err
+  local function look_in(parent)
+    local boxes, frames = unconnected.boxes[parent] or {}, unconnected.frames[parent] or {}
+    if #frames == 0 or #boxes + #frames == 1 then
+      return nil
+    end
+    ---@type table<string, boolean>
+    local taken = {}
+    for _, id in ipairs(frames) do
+      taken[id] = true
+    end
+    local around, parts = Parts.split(graph, taken)
+    for _, part in ipairs(parts) do
+      local inside_part = Parts.split(part.graph, moved)
+      local canvas, drawn, drawn_frames, notes = draw_pictures(inside_part, pictures, measure, rounds, true)
+      if not canvas then
+        return drawn --[[@as mermaid_text.Error]]
+      end
+      ---@cast drawn mermaid_text.layout.Box[]
+      ---@cast drawn_frames mermaid_text.layout.Frame[]
+      ---@cast notes mermaid_text.layout.NoteBox[]
+      pictures[part.subgraph.id] = new_picture(part, measure, canvas, drawn, drawn_frames, notes)
+    end
+    ---@type mermaid_text.layout.Vertex[]
+    local vertices = {}
+    for _, id in ipairs(util.extend(util.copy(boxes), frames)) do
+      local vertex = new_vertex(around:node(id), #vertices + 1)
+      vertex.picture = pictures[id]
+      vertices[#vertices + 1] = vertex
+    end
+    if #fill_rows(vertices, VERTICAL, measure, graph.direction) > 1 then
+      for _, id in ipairs(frames) do
+        moved[id] = true
+      end
+    end
+    return nil
+  end
+  -- A subgraph comes after the one it is in.
+  for index = #graph.subgraphs, 1, -1 do
+    local err = look_in(graph.subgraphs[index])
+    if err then
+      return nil, err
+    end
+  end
+  local err = look_in("top")
+  if err then
+    return nil, err
+  end
+  return moved
 end
 
 ---Sort boxes, frames or notes by the place of their ids in `order`; those of one id keep their order.
@@ -4079,7 +4277,7 @@ local function sort_by_id(list, order)
 end
 
 ---Draw `graph` as a text diagram. The subgraphs with a direction of their own are drawn first, each as a graph of its
----own, and then placed in the drawing around them.
+---own, and then placed in the drawing around them. So are the unconnected ones that go into rows (see find_moved()).
 ---@param graph mermaid_text.Graph with at least one node
 ---@param measure mermaid_text.Measure
 ---@param rounds? integer how many times the ranks are placed, for the specs; PLACE_ROUNDS by default
@@ -4098,48 +4296,22 @@ function M.draw(graph, measure, rounds, inner)
       return nil, boxes
     end
     ---@cast boxes mermaid_text.layout.Box[]
-    local width, height = canvas:width(), canvas:height()
-    for _, box in ipairs(boxes) do
-      -- The sides of an actor may be blank.
-      width, height = math.max(width, box.x + box.width), math.max(height, box.y + box.height)
-    end
-    local title = not part.subgraph.region and table.concat(part.subgraph.title, " ") or nil
-    pictures[part.subgraph.id] = {
-      title = title,
-      title_width = title and measure.width(title) or 0,
-      canvas = canvas,
-      width = width,
-      height = height,
-      boxes = boxes,
-      frames = frames --[[@as mermaid_text.layout.Frame[] ]],
-      notes = notes --[[@as mermaid_text.layout.NoteBox[] ]],
-      x = 0,
-      y = 0,
-    }
+    ---@cast frames mermaid_text.layout.Frame[]
+    ---@cast notes mermaid_text.layout.NoteBox[]
+    pictures[part.subgraph.id] = new_picture(part, measure, canvas, boxes, frames, notes)
   end
-  local canvas, drawn, frames, notes = draw_part(around, pictures, measure, rounds, inner)
-  if not canvas or #parts == 0 then
-    return canvas, drawn, frames, notes
+  local moved, err = find_moved(around, pictures, measure, rounds)
+  if not moved then
+    return nil, err --[[@as mermaid_text.Error]]
   end
+  around = Parts.split(around, moved)
+  local canvas, boxes, frames, notes = draw_pictures(around, pictures, measure, rounds, inner)
+  if not canvas or around == graph then
+    return canvas, boxes, frames, notes
+  end
+  ---@cast boxes mermaid_text.layout.Box[]
   ---@cast frames mermaid_text.layout.Frame[]
   ---@cast notes mermaid_text.layout.NoteBox[]
-  ---@type mermaid_text.layout.Box[]
-  local boxes = {}
-  for _, box in
-    ipairs(drawn --[[@as mermaid_text.layout.Box[] ]])
-  do
-    local picture = pictures[box.id]
-    if picture then
-      if picture.title then
-        frames[#frames + 1] = box --[[@as mermaid_text.layout.Frame]]
-      end
-      add_moved(boxes, picture.boxes, picture)
-      add_moved(frames, picture.frames, picture)
-      add_moved(notes, picture.notes, picture)
-    else
-      boxes[#boxes + 1] = box
-    end
-  end
   return canvas, sort_by_id(boxes, graph.nodes), sort_by_id(frames, graph.subgraphs), sort_by_id(notes, graph.nodes)
 end
 

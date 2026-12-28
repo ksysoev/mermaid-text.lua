@@ -117,6 +117,7 @@ local NAMESPACE_ID = "`namespace:"
 ---@field relations mermaid_text.class.Relation[]
 ---@field notes mermaid_text.class.Note[]
 ---@field namespaces mermaid_text.class.Namespace[] each after the one it is in
+---@field names string[] the ids that the classes and the namespaces have in the graph, in the order they were first named
 ---@field namespace_by_id table<string, mermaid_text.class.Namespace>
 ---@field open { namespace: mermaid_text.class.Namespace, lnum: integer, items: integer }[] the namespaces being read
 ---@field body? { record: mermaid_text.class.Record, lnum: integer } the class whose members are being read
@@ -299,6 +300,7 @@ local function name_class(state, name)
     record = { id = name.id, text = name.text, annotations = {}, attributes = {}, methods = {} }
     state.by_id[name.id] = record
     state.records[#state.records + 1] = record
+    state.names[#state.names + 1] = record.id
   end
   record.generic = record.generic or name.generic
   return record
@@ -465,6 +467,7 @@ local function name_namespace(state, id, text)
       namespace = { id = path, title = Text.label_lines(written[index]) or { path }, parent = parent }
       state.namespace_by_id[path] = namespace
       state.namespaces[#state.namespaces + 1] = namespace
+      state.names[#state.names + 1] = NAMESPACE_ID .. path
       local err = over_limit(state, "subgraphs", #state.namespaces, "namespaces")
       if err then
         return nil, err
@@ -948,6 +951,10 @@ local function build(state)
     return nil, rows_err
   end
   local graph = Graph.new(state.direction)
+  for _, id in ipairs(state.names) do
+    -- The namespaces are added before the classes.
+    graph:name(id)
+  end
   local put_parent_first = state.direction == "TB" and parent_sorter(state)
   -- A note for a name that is no class is one for none.
   local floating = util.filter(state.notes, function(note)
@@ -1043,6 +1050,7 @@ function M.parse(lines, measure, limits)
         relations = {},
         notes = {},
         namespaces = {},
+        names = {},
         namespace_by_id = {},
         open = {},
       }

@@ -86,12 +86,18 @@ local M = {}
 ---@field region? boolean whether it is a region; no edge has one as its end
 ---@field direction? mermaid_text.Direction the direction of what is in it, when it is not the one around it; nil for the one around it. No edge may lead from something in such a subgraph to something outside of it
 
+---The ids of a graph's nodes and subgraphs in the order they were first named in.
+---@class mermaid_text.graph.Names
+---@field count integer
+---@field places table<string, integer> by id, from 1
+
 ---@class mermaid_text.Graph
 ---@field direction mermaid_text.Direction where the edges point: top to bottom, left to right, or the reverse of either; a subgraph may have another one
 ---@field nodes mermaid_text.Node[] in the order they were first named
 ---@field edges mermaid_text.Edge[] in the order they were first written
 ---@field subgraphs mermaid_text.Subgraph[] in the order they were added, but a subgraph after the one it is nested in
 ---@field lanes? boolean the subgraphs at the top are lanes: bands side by side across the whole diagram, in their order
+---@field names mermaid_text.graph.Names shared with the graphs made of parts of this one
 ---@field private by_id table<string, mermaid_text.Node>
 ---@field private seen table<string, mermaid_text.Edge[]> the edges added, by "from\0to"
 ---@field private subgraph_by_id table<string, mermaid_text.Subgraph>
@@ -101,8 +107,9 @@ Graph.__index = Graph
 
 ---An empty graph.
 ---@param direction? mermaid_text.Direction default "TB"
+---@param source? mermaid_text.Graph the graph whose nodes and subgraphs go into this one: their ids keep the order they were first named in there
 ---@return mermaid_text.Graph
-function M.new(direction)
+function M.new(direction, source)
   return setmetatable({
     direction = direction or "TB",
     nodes = {},
@@ -112,7 +119,27 @@ function M.new(direction)
     seen = {},
     subgraph_by_id = {},
     member_of = {},
+    names = source and source.names or { count = 0, places = {} },
   }, Graph)
+end
+
+---Note that the source names `id`, a node or a subgraph. Adding one does so too: this is for a parser that adds them
+---in another order than that of the source.
+---@param id string
+function Graph:name(id)
+  local names = self.names
+  if not names.places[id] then
+    names.count = names.count + 1
+    names.places[id] = names.count
+  end
+end
+
+---Whether the source names `a` before `b`, each a node or a subgraph.
+---@param a string
+---@param b string
+---@return boolean
+function Graph:named_before(a, b)
+  return self.names.places[a] < self.names.places[b]
 end
 
 ---Add the node `id`, or give the node a new label, shape or compartments when it exists. The id
@@ -128,6 +155,7 @@ function Graph:add_node(id, label, shape, sections)
     node = { id = id, label = { id }, shape = "rect" }
     self.by_id[id] = node
     self.nodes[#self.nodes + 1] = node
+    self:name(id)
   end
   if label then
     node.label = label
@@ -261,6 +289,7 @@ function Graph:add_subgraph(id, title, parent)
   local subgraph = { id = id, title = title or { id }, parent = parent, children = {}, nodes = {} }
   self.subgraph_by_id[id] = subgraph
   self.subgraphs[#self.subgraphs + 1] = subgraph
+  self:name(id)
   if parent then
     parent.children[#parent.children + 1] = subgraph
   end

@@ -783,6 +783,10 @@ local function build(state)
     record.scope.states = record.scope.states + 1
   end
   local graph = Graph.new(state.direction)
+  for _, record in ipairs(state.records) do
+    -- The frames are added before the states.
+    graph:name(record.id)
+  end
   local subgraphs = add_frames(state, graph)
   apply_directions(state, subgraphs)
   for _, record in ipairs(state.records) do

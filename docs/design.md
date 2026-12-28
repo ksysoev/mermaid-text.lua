@@ -125,7 +125,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `zenuml.lua` | new | Parser of ZenUML diagrams, to the model of a sequence diagram |
 | `zenuml_scanner.lua` | new | The tokens of a ZenUML diagram, without what draws nothing |
 | `graph.lua` | same | Model of a flowchart, a state diagram, a class diagram, a requirement diagram, an ER diagram, an agentflow diagram, a C4 diagram and a use case diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
-| `graph_parts.lua` | new | Takes the subgraphs with a direction of their own out of that model, each as a graph of its own, for `layout.lua` |
+| `graph_parts.lua` | new | Takes the subgraphs with a direction of their own, and the unconnected ones that go into rows, out of that model, each as a graph of its own, for `layout.lua` |
 | `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
 | `sequence_limits.lua` | `init.lua`, in part | Size checks of the model of a sequence diagram, for sequence and ZenUML diagrams |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
@@ -170,13 +170,22 @@ boxes that no edge asks to be there. So in a drawing from top to bottom or botto
 filled into rows of at most 120 columns, in the order of the source, along a row and then from row to row down the drawing.
 Each frame has rows of its own, and so have the boxes outside all frames. A wider box has a row of its own.
 
+A frame without any relation is such a box of the frame around it: none is at the frame, at a box in it or at anything
+nested in it. It counts with its whole width, takes the place where the source first names it, and stays whole, with rows
+of its own inside.
+
 - An edge from a box to itself is a relation. A note is not, and counts in the width of its box; nor is an edge to the
   frame a box is in.
-- Boxes that fit in one row stay in the first rank, among the others. Several rows are a block without a frame: a rank for
-  each row, one column where they all start, and connected boxes and nested frames before it.
-- The limit is for the rows of one frame, not for the drawing: frames side by side, connected boxes and the blocks
-  beside them add up. A frame with several rows is taller, so two frames that would be one above the other may be side
-  by side. Only unconnected boxes are moved, as another row of connected ones would need lines that pass it.
+- Boxes and frames that fit in one row stay in the first rank, among the others. Several rows are a block without a frame:
+  a rank for each row, one column where they all start, and connected boxes and frames before it.
+- A frame spans several ranks, but a row is one. So a frame in one of several rows is drawn first, by itself, and placed
+  as one box, as a subgraph with a direction of its own is. The innermost frames are looked at first, as the rows in a
+  frame say how wide it is.
+- The limit is for the rows of one frame, not for the drawing: connected frames side by side, connected boxes and the
+  blocks beside them add up. A frame with several rows is taller, so two frames that would be one above the other may be
+  side by side. Only what is unconnected is moved, as another row of connected boxes would need lines that pass it.
+- A subgraph with a direction of its own is a box in the rows also when it has links inside, as none leaves it. The
+  concurrent regions of a state stay side by side.
 - Left to right and right to left, where such boxes are in one column, and in swimlanes, nothing is moved.
 
 **A subgraph may have a direction of its own**, in flowcharts, ER, agentflow and state diagrams. `layout.lua` lays out a
