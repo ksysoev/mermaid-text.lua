@@ -830,6 +830,18 @@ T["render()"]["draws texts over several lines without the lines of a directive i
   end
 end
 
+T["render()"]["reads a brace right after a directive as a brace"] = function()
+  -- With a `@` for the directive, and a comment right after the closing brace.
+  for _, source in ipairs({
+    'c4-beta\nsoftwareSystem q "Q" @{\n container c "C"\n}%% c',
+    "radar\naxis a, b\ncurve x@{\n1, 2\n}%% c",
+    "wardley\ncomponent P [0.5, 0.5]\npipeline P @{\n component a [0.3]\n}%% c",
+  }) do
+    local plain = assert(mermaid.render((source:gsub("@", ""))))
+    eq({ source, mermaid.render((source:gsub("@", "%%%%{a}%%%%"))) }, { source, plain })
+  end
+end
+
 T["render()"]["keeps names apart that differ in a blank line"] = function()
   for _, source in ipairs({
     'wardley\ncomponent "a\n\nx" [0.1, 0.2]\ncomponent "a\nx" [0.7, 0.6]',

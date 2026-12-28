@@ -1593,8 +1593,17 @@ end
 ---@return integer|nil closer the line it ends on
 ---@return integer|nil after the position after it
 local function open_directive(raw, lnum, pos)
-  local start = raw[lnum]:match("^.*()%%%%{", pos)
-  if not start or raw[lnum]:find("}%%", start + 3, true) then
+  local line = raw[lnum]
+  ---@type integer|nil
+  local start
+  local found = line:find("%%{", pos, true)
+  while found do
+    -- Past those that end on the line, as the `%%` of one may have a brace after it: `%%{a}%%{`.
+    local closed = Text.after_directive(line, found)
+    start = not closed and found or nil
+    found = line:find("%%{", closed or found + 3, true)
+  end
+  if not start then
     return nil
   end
   local closer, after = find_closer(raw, lnum + 1, 1, "}%%", "%%{")
