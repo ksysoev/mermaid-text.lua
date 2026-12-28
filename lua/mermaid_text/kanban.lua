@@ -82,22 +82,6 @@ local function after_any(text, pos, patterns)
   end
 end
 
----`line`, one of metadata, with the attributes of its HTML tags in two single quotes each where a text in single quotes
----is around the tag: one would end that text.
----@param line string with the attributes in single quotes
----@param plain string the same as it is written, as long as `line`
----@return string
-local function double_quotes(line, plain)
-  return (
-    line:gsub("()(<%w[^<>]*>)", function(pos, tag)
-      if not plain:sub(1, pos - 1):find(":%s*'[^']*$") then
-        return tag
-      end
-      return (plain:sub(pos, pos + #tag - 1):gsub('="([^"]*)"', "=''%1''"))
-    end)
-  )
-end
-
 ---Whether an HTML tag is open after `part`, a piece of a text.
 ---@param part string
 ---@param open boolean whether one is open before it
@@ -205,8 +189,8 @@ local function read_metadata(scanner)
     return {}
   end
   local rest = scanner.raw:sub(scanner.pos)
-  local plain = scanner.plain[scanner.lnum]:sub(-#rest)
-  local text = double_quotes(with_plain_ends(rest), with_plain_ends(plain))
+  local marked = Text.quote_attributes(scanner.plain[scanner.lnum], Text.SINGLE_QUOTE)
+  local text = with_plain_ends(marked:sub(-#rest))
   ---@type mermaid_text.metadata.Scanner
   local inner = {
     text = text,
@@ -218,7 +202,8 @@ local function read_metadata(scanner)
     left_out = scanner.left_out,
   }
   local data, err = Metadata.read(inner, true)
-  scanner.raw, scanner.text, scanner.pos, scanner.lnum = inner.raw, Blanks.mask(inner.raw), inner.pos, inner.lnum
+  local raw = inner.raw:gsub(Text.SINGLE_QUOTE, "'")
+  scanner.raw, scanner.text, scanner.pos, scanner.lnum = raw, Blanks.mask(raw), inner.pos, inner.lnum
   return data, err
 end
 
@@ -430,8 +415,7 @@ function M.parse(source, measure, added)
   ---@type string[], string[]
   local quoted, metadata = {}, {}
   for index, line in ipairs(lines) do
-    local inner = with_plain_ends(line)
-    metadata[index] = double_quotes(Text.quote_attributes(inner), inner)
+    metadata[index] = Text.quote_attributes(with_plain_ends(line), Text.SINGLE_QUOTE)
     line = with_plain_indent(line)
     lines[index], comments[index] = line, line:find("^%s*%%%%") ~= nil
     quoted[index] = Text.quote_attributes(line)

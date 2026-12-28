@@ -142,6 +142,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - As in Mermaid, an HTML tag with attributes in double quotes does not end a `label` in double quotes in the metadata of
   an agentflow or a kanban board, on one line or over several: `a@{ label: "x <b c="d">y</b>" }`. The rest of the label
   was lost.
+- As in Mermaid, a text in single quotes in the metadata of an agentflow or a kanban board may go on over lines, however
+  they are indented: a space joins them, and blank lines are one line break. It was cut at its first line. Another key after
+  its closing quote (`label: 'x⏎ y', shape: tool`, where ⏎ is a line break) is a `syntax` error: it was lost.
 - As in Mermaid, a comment line in a text over several lines leaves no blank row, and the blank lines right above it go with
   it: in the text of a mindmap's node, a note of a state diagram and the texts of a kanban board. A `%%{...}%%` directive
   alone on several lines in such a text, or in the metadata of an agentflow, leaves one blank row.

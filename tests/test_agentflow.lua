@@ -287,12 +287,86 @@ local METADATA = {
   { "a directive alone on its lines", '@{ label: "x\n%%{init:\n{}\n}%%\ny" }', "round x||y" },
   { "a line like a comment below blank lines", '@{ label: "x\n\n%% c\ny" }', "round x||%% c|y" },
   { "a directive in a text", '@{ label: "a%%{init: {}}%%b" }', "round a b" },
+  { "a text in single quotes less indented", "@{\n  label: 'x\n y'\n  shape: tool\n}", "subroutine x y" },
+  { "a text in single quotes indented like its key", "@{\n label: 'x\n y'\n shape: tool\n}", "subroutine x y" },
+  { "a text in single quotes indented more", "@{\n label: 'x\n    y'\n shape: tool\n}", "subroutine x y" },
+  { "a text in single quotes not indented", "@{\n label: 'x\ny'\n shape: tool\n}", "subroutine x y" },
+  { "a text in single quotes over three lines", "@{\n label: 'x  \n y\n   z'\n shape: tool\n}", "subroutine x y z" },
+  { "a text in single quotes on the line of the brace", "@{ label: 'x\n y' }", "round x y" },
+  { "a text in single quotes on the line of the brace, not indented", "@{ label: 'x\ny' }", "round x y" },
+  { "a text in single quotes on the line of the brace, indented more", "@{ label: 'x\n      y' }", "round x y" },
+  {
+    "a text in single quotes on the line of the brace, with a key below",
+    "@{ label: 'x\n y'\n shape: tool }",
+    "subroutine x y",
+  },
+  { "a text in single quotes with a line like a key", "@{ label: 'x\n k: y' }", "round x k: y" },
+  {
+    "a text in single quotes with a line like the key below",
+    "@{\n label: 'x\n shape: tool'\n shape: tool\n}",
+    "subroutine x shape: tool",
+  },
+  {
+    "a text in single quotes with a line like a comment",
+    "@{\n label: 'x\n # y'\n shape: tool\n}",
+    "subroutine x # y",
+  },
+  { "a text in single quotes with a blank line", "@{\n label: 'x\n\n y'\n shape: tool\n}", "subroutine x|y" },
+  { "a text in single quotes with several blank lines", "@{ label: 'x\n\n  \n\n y' }", "round x|y" },
+  {
+    "a text in single quotes with doubled quotes",
+    "@{\n label: 'it''s\n ''y'''\n shape: tool\n}",
+    "subroutine it's 'y'",
+  },
+  { "a text in single quotes below its key", "@{\n label:\n  'x\n  y'\n shape: tool\n}", "subroutine x y" },
+  { "a text in single quotes of a quoted key", "@{\n \"label\":'x\n y'\n shape: tool\n}", "subroutine x y" },
+  { "a text in single quotes with a comma after it", "@{\n label: 'x\n y',\n shape: tool\n}", "subroutine x y" },
+  {
+    "a text in single quotes with a comment after it",
+    "@{\n label: 'x\n y' # a: b\n shape: tool\n}",
+    "subroutine x y",
+  },
+  {
+    "a text in single quotes with a tag on its second line",
+    "@{\n label: 'x\n <b c=\"d\">y</b>'\n shape: tool\n}",
+    'subroutine x <b c="d">y</b>',
+  },
+  { "a text in single quotes of another key", "@{\n note: 'x\n label: y'\n label: z\n shape: tool\n}", "subroutine z" },
+  {
+    "a text in single quotes in a mapping",
+    "@{\n config:\n   a: 'x\n label: y'\n label: z\n shape: tool\n}",
+    "subroutine z",
+  },
+  { "a text in single quotes in a list", "@{\n tags:\n  - 'x\n label: y'\n label: z\n shape: tool\n}", "subroutine z" },
+  { "an apostrophe in a word", "@{\n label: don't\n shape: tool\n}", "subroutine don't" },
+  { "a quote that nothing closes", "@{\n label: 'x\n shape: tool\n}", "subroutine 'x" },
+  { "a quote below `|`", "@{\n label: |\n  k: 'x\n shape: tool\n note: 'y'\n}", "subroutine k: 'x" },
+  {
+    "a quote below `>` on the line of the brace",
+    "@{ label: >\n   k: 'x\n   y\n shape: tool\n note: 'z'\n}",
+    "subroutine k: 'x y",
+  },
+  { "a quote below a plain text", "@{\n label: x\n   k: 'y\n shape: tool\n note: 'z'\n}", "subroutine x k: 'y" },
+  { "a key after a text on one line", "@{ label: 'x y', shape: tool }", "subroutine x y" },
+  { "a key after a line break in double quotes", "@{ label: 'x \"a\n b\" y', shape: tool }", 'subroutine x "a|b" y' },
   { "a pictogram", '@{ icon: "fa:star", img: "https://example.com/a.png", w: 60, view: collapsed }', "round a" },
 }
 
 for _, case in ipairs(METADATA) do
   T["metadata"]["may have " .. case[1]] = function()
     eq(nodes(parse("a" .. case[2])), { "a " .. case[3] })
+  end
+end
+
+T["metadata"]["refuses a key after a text in single quotes over several lines"] = function()
+  local message = "a key after a text in single quotes over several lines must be on a line of its own"
+  for _, metadata in ipairs({
+    "@{ label: 'x\n y', shape: tool }",
+    "@{\n label: 'x\n y', shape: tool\n}",
+    "@{\n label:\n  'x\n  y', \"shape\": tool\n}",
+    "@{\n note: 'x\n\n y' shape: tool\n label: z\n}",
+  }) do
+    eq({ render("b\na" .. metadata) }, { nil, { kind = "syntax", message = "line 3: " .. message } })
   end
 end
 

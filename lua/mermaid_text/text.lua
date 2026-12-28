@@ -350,15 +350,23 @@ end
 ---`text` with the attributes of its HTML tags in single quotes, as Mermaid reads it: double ones would end the label
 ---the tag is in. It stays as long as it was.
 ---@param text string
+---@param quote? string one character to put there instead of a single quote, such as SINGLE_QUOTE
 ---@return string
-function M.quote_attributes(text)
-  return (text:gsub("<%w[^<>]*>", function(tag)
-    return (tag:gsub('="([^"]*)"', "='%1'"))
-  end))
+function M.quote_attributes(text, quote)
+  quote = quote or "'"
+  return (
+    text:gsub("<%w[^<>]*>", function(tag)
+      return (tag:gsub('="([^"]*)"', "=" .. quote .. "%1" .. quote))
+    end)
+  )
 end
 
 ---What stands for the double quotes around an attribute in metadata, see mark_attributes().
 M.ATTRIBUTE_QUOTE = "\3"
+
+---What stands for the single quotes around an attribute in the metadata of a kanban board: they do not end a text in
+---single quotes that the tag is in.
+M.SINGLE_QUOTE = "\4"
 
 ---The HTML tag that starts at `pos` of `line` and may go on over the lines below. It ends at the first `>`, and has no
 ---`<` in it.
