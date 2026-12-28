@@ -269,6 +269,15 @@ for _, direction in ipairs({ "TD", "BT" }) do
     end
   end
 
+  set["with rows in it leaves the boxes beside it where they were"] = function()
+    -- No link runs through it, so it spans the ranks of the others.
+    local by_id = drawn({ "A --> B --> C --> D", "subgraph O", nodes("n", 20), "end" })
+    eq(row_sizes(pick(by_id, "n", 20)), { 5, 5, 5, 5 })
+    for index, id in ipairs(direction == "TD" and { "A", "B", "C", "D" } or { "D", "C", "B", "A" }) do
+      eq(by_id[id].y, by_id["n" .. 5 * index].y)
+    end
+  end
+
   set["leave a link beside them straight"] = function()
     -- As boxes in rows do.
     for _, rest in ipairs({ framed("F", 5), nodes("n", 14) }) do
@@ -524,6 +533,17 @@ T["moves a note with its box"] = function()
   end, ids)
   -- Each box is 10 columns, and its note 26 more.
   eq(row_sizes(list), { 3, 3, 2 })
+end
+
+T["crosses no links beside the rows that need not cross"] = function()
+  local links = { "n6 --> n2 & n4", "n2 --> n7 & n1", "n5 --> n7", "n1 --> n4 --> n3" }
+  local lines = { "flowchart BT" }
+  for index, width in ipairs({ 9, 12, 7, 15, 8, 19, 10, 13, 17, 11, 9, 14, 18, 7 }) do
+    lines[#lines + 1] = ("n%d[%s]"):format(index, ("x"):rep(width))
+  end
+  vim.list_extend(lines, links)
+  local drawing = table.concat(assert(mermaid.render(table.concat(lines, "\n"), { measure = neovim })).lines, "\n")
+  eq(select(2, drawing:gsub("│┐", "")) + select(2, drawing:gsub("┘│", "")), 0)
 end
 
 T["counts a link from a node to itself as a relation"] = function()

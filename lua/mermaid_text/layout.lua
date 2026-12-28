@@ -1324,6 +1324,20 @@ local function sort_rank(rank, segments, own, other, clustered)
   end
 end
 
+---How much the lines lean: how far apart the ends of each are, as parts of their ranks.
+---@param ranks mermaid_text.layout.Vertex[][]
+---@param gaps mermaid_text.layout.Segment[][]
+---@return number
+local function lean(ranks, gaps)
+  local sum = 0
+  for index, segments in ipairs(gaps) do
+    for _, segment in ipairs(segments) do
+      sum = sum + math.abs(segment.upper.order / #ranks[index] - segment.lower.order / #ranks[index + 1])
+    end
+  end
+  return sum
+end
+
 ---Put the points and boxes of each rank next to where their lines come from in the rank before, and what is in a
 ---cluster and has no line from there where that cluster is there. For a graph with a block: the points of a line
 ---beside one are after it at first, and no crossing tells that the line runs around the block.
@@ -1368,12 +1382,13 @@ local function order_ranks(ranks, gaps, clusters)
   ---@type mermaid_text.layout.Vertex[][]
   local best
   local fewest = math.huge
-  local function keep()
+  ---@param slope? number how much the lines of the best ranks so far lean: of two with as few crossings, those that lean less are kept
+  local function keep(slope)
     if clustered then
       settle_clusters(ranks, clusters)
     end
     local crossings = count_crossings(gaps)
-    if crossings < fewest then
+    if crossings < fewest or (slope and crossings == fewest and lean(ranks, gaps) <= slope) then
       fewest = crossings
       best = {}
       for index, rank in ipairs(ranks) do
@@ -1381,13 +1396,25 @@ local function order_ranks(ranks, gaps, clusters)
       end
     end
   end
-  for _, cluster in ipairs(clusters) do
-    if cluster.rows then
-      follow_lines(ranks, gaps, clusters)
-      break
+  ---Put the ranks in the best order so far.
+  local function restore()
+    for index, rank in ipairs(best) do
+      ranks[index] = util.copy(rank)
+      for order, vertex in ipairs(rank) do
+        vertex.order = order
+      end
     end
   end
   keep()
+  for _, cluster in ipairs(clusters) do
+    if cluster.rows then
+      local slope = lean(ranks, gaps)
+      follow_lines(ranks, gaps, clusters)
+      keep(slope)
+      restore()
+      break
+    end
+  end
   for _ = 1, ORDER_ROUNDS do
     if fewest == 0 then
       break
@@ -1401,12 +1428,7 @@ local function order_ranks(ranks, gaps, clusters)
     end
     keep()
   end
-  for index, rank in ipairs(best) do
-    ranks[index] = rank
-    for order, vertex in ipairs(rank) do
-      vertex.order = order
-    end
-  end
+  restore()
 end
 
 ---What the edges of a segment look like, as a key: the segments of a net all have the same. The lane
@@ -4228,25 +4250,23 @@ local function find_unconnected(graph, pictures)
   return found
 end
 
----Find the unconnected subgraphs to draw by themselves and place as one box: those that no edge is at, nor at anything
----in them. They are the ones that go into the rows of unconnected boxes, when they and the unconnected boxes beside them
----do not fit in ROW_WIDTH columns side by side, and any other that has several rows in it: it would span their ranks,
----and lines beside it could run through it between them. The innermost ones are looked at first, so each is drawn
----once, with those in it where they are to be, to see how wide it is.
+---Find the subgraphs that go into the rows of unconnected boxes: those that no edge is at, nor at anything in them,
+---when they and the unconnected boxes beside them do not fit in ROW_WIDTH columns side by side. The innermost ones are
+---looked at first, so each is drawn once, with those in it where they are to be, to see how wide it is.
 ---@param graph mermaid_text.Graph without subgraphs with a direction of their own
 ---@param pictures table<string, mermaid_text.layout.Picture> by node id; those of the subgraphs found are added to it, by subgraph id
 ---@param measure mermaid_text.Measure
 ---@param rounds? integer see M.draw()
 ---@return table<string, boolean>|nil moved the subgraphs found, by id; nil when one of them cannot be laid out
----@return mermaid_text.Error|nil err
+---@return table<string, boolean>|mermaid_text.Error alone the other unconnected subgraphs with several rows in them, by id, whose pictures are there too
 local function find_moved(graph, pictures, measure, rounds)
-  ---@type table<string, boolean>
-  local moved = {}
+  ---@type table<string, boolean>, table<string, boolean>
+  local moved, alone = {}, {}
   if graph.direction == "LR" or graph.direction == "RL" or graph.lanes or #graph.subgraphs == 0 then
-    return moved
+    return moved, alone
   end
   local unconnected = find_unconnected(graph, pictures)
-  -- The subgraphs with several rows directly in them, by id.
+  -- The subgraphs that span the ranks of several rows in them, by id.
   ---@type table<string, boolean>
   local has_rows = {}
   ---@param parent mermaid_text.Subgraph|"top"
@@ -4283,14 +4303,21 @@ local function find_moved(graph, pictures, measure, rounds)
       vertices[#vertices + 1] = vertex
     end
     local several = #fill_rows(vertices, VERTICAL, measure, graph.direction) > 1
-    for _, id in ipairs(frames) do
-      if several or has_rows[id] then
+    if several then
+      for _, id in ipairs(frames) do
         moved[id] = true
       end
+    elseif with_rows then
+      for _, id in ipairs(frames) do
+        alone[id] = has_rows[id]
+      end
     end
-    if several and parent ~= "top" then
-      -- The rows of a region are in the frame around it.
-      has_rows[parent.region and parent.parent.id or parent.id] = true
+    if (several or with_rows) and parent ~= "top" then
+      has_rows[parent.id] = true
+      if parent.region and parent.parent then
+        -- The rows of a region are in the frame around it.
+        has_rows[parent.parent.id] = true
+      end
     end
     return nil
   end
@@ -4305,7 +4332,7 @@ local function find_moved(graph, pictures, measure, rounds)
   if err then
     return nil, err
   end
-  return moved
+  return moved, alone
 end
 
 ---Sort boxes, frames or notes by the place of their ids in `order`; those of one id keep their order.
@@ -4327,8 +4354,40 @@ local function sort_by_id(list, order)
   return sorted
 end
 
+---Whether a line runs through one of the subgraphs `alone`, which no edge is at: between the rows in it.
+---@param canvas mermaid_text.Canvas
+---@param frames mermaid_text.layout.Frame[]
+---@param alone table<string, boolean> by id
+---@return boolean
+local function crosses(canvas, frames, alone)
+  ---@param x integer
+  ---@param y integer
+  ---@return boolean
+  local function is_line(x, y)
+    return select(2, canvas:get(x, y)) == "edge"
+  end
+  for _, frame in ipairs(frames) do
+    if alone[frame.id] then
+      -- On the border only, as the lines of notes and the rules between regions are inside.
+      local right, bottom = frame.x + frame.width - 1, frame.y + frame.height - 1
+      for x = frame.x, right do
+        if is_line(x, frame.y) or is_line(x, bottom) then
+          return true
+        end
+      end
+      for y = frame.y, bottom do
+        if is_line(frame.x, y) or is_line(right, y) then
+          return true
+        end
+      end
+    end
+  end
+  return false
+end
+
 ---Draw `graph` as a text diagram. The subgraphs with a direction of their own are drawn first, each as a graph of its
----own, and then placed in the drawing around them. So are the unconnected ones that go into rows (see find_moved()).
+---own, and then placed in the drawing around them. So are the unconnected ones that go into rows (see find_moved()), and
+---those with rows in them that a line would run through.
 ---@param graph mermaid_text.Graph with at least one node
 ---@param measure mermaid_text.Measure
 ---@param rounds? integer how many times the ranks are placed, for the specs; PLACE_ROUNDS by default
@@ -4351,13 +4410,23 @@ function M.draw(graph, measure, rounds, inner)
     ---@cast notes mermaid_text.layout.NoteBox[]
     pictures[part.subgraph.id] = new_picture(part, measure, canvas, boxes, frames, notes)
   end
-  local moved, err = find_moved(around, pictures, measure, rounds)
+  local moved, alone = find_moved(around, pictures, measure, rounds)
   if not moved then
-    return nil, err --[[@as mermaid_text.Error]]
+    return nil, alone --[[@as mermaid_text.Error]]
   end
-  around = Parts.split(around, moved)
-  local canvas, boxes, frames, notes = draw_pictures(around, pictures, measure, rounds, inner)
-  if not canvas or around == graph then
+  ---@cast alone table<string, boolean>
+  local placed = Parts.split(around, moved)
+  local canvas, boxes, frames, notes = draw_pictures(placed, pictures, measure, rounds, inner)
+  if
+    canvas and crosses(canvas, frames --[[@as mermaid_text.layout.Frame[] ]], alone)
+  then
+    for id in pairs(alone) do
+      moved[id] = true
+    end
+    placed = Parts.split(around, moved)
+    canvas, boxes, frames, notes = draw_pictures(placed, pictures, measure, rounds, inner)
+  end
+  if not canvas or placed == graph then
     return canvas, boxes, frames, notes
   end
   ---@cast boxes mermaid_text.layout.Box[]
