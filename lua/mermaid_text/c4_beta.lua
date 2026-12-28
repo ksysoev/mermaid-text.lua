@@ -177,12 +177,30 @@ local function join_parts(line)
   return table.concat(kept)
 end
 
----The token at `pos`, after white space, comments and directives.
+---The position after the white space and the comment at `pos`. No directive is left there, so a `%%{` is a comment that ends
+---with its line, whatever is below it.
+---@param text string
+---@param pos integer
+---@return integer
+local function skip_comment(text, pos)
+  while true do
+    pos = text:match("^[ \t\r\v\f]+()", pos) or pos
+    if text:sub(pos, pos + #Text.NBSP - 1) == Text.NBSP then
+      pos = pos + #Text.NBSP
+    elseif text:sub(pos, pos + #Text.WIDE_SPACE - 1) == Text.WIDE_SPACE then
+      pos = pos + #Text.WIDE_SPACE
+    else
+      return text:sub(pos, pos + 1) == "%%" and Text.line_end(text, pos) or pos
+    end
+  end
+end
+
+---The token at `pos`, after white space and a comment.
 ---@param text string
 ---@param pos integer
 ---@return mermaid_text.c4_beta.Token
 local function token_at(text, pos)
-  pos = Text.skip_comments(text, pos, false)
+  pos = skip_comment(text, pos)
   ---@param kind mermaid_text.c4_beta.Kind
   ---@param after integer
   ---@param value? string
@@ -540,7 +558,7 @@ local function read_reserved(reader, word)
     advance(reader)
     return true
   end
-  local colon = Text.skip_comments(reader.text, reader.token.after, false)
+  local colon = skip_comment(reader.text, reader.token.after)
   if reader.text:sub(colon, colon) == ":" then
     skip_line(reader, colon + 1)
     return true

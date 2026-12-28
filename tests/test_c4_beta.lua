@@ -498,6 +498,16 @@ T["directives"]["in a comment, and those that nothing closes, are no directives"
   end
 end
 
+T["directives"]["below one that nothing closes do not let it go on"] = function()
+  for _, body in ipairs({
+    'softwareSystem s "S" { %%{ c\n  container a "A" @\n}%% d\nperson p "P"',
+    'person a "A" %%{ c\nperson b "B" @\nperson c "C" %% d }%%',
+  }) do
+    local plain = body:gsub("%%%%{ c", ""):gsub("@", "")
+    eq({ body, lines_of(with_directives(body)) }, { body, lines_of(plain) })
+  end
+end
+
 T["directives"]["keep the numbers of the lines"] = function()
   local _, err = render(with_directives('person x@y "B"\n@\n?'))
   eq(assert(err).message, 'line 4: cannot parse "?"')
