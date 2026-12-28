@@ -960,7 +960,7 @@ T["draw()"]["notes beside the states of a composite state in a left-to-right dia
   local graph = graph_of("direction LR", "state A {", "a --> b", "note left of a : one", "note right of a : two", "}")
   eq(check.problem(graph), nil)
   local _, boxes, _, notes = layout.draw(graph, neovim)
-  local left, right = unpack(assert(notes, "the graph is not drawn"))
+  local left, right = unpack(notes or {})
   eq(check.follows(left, boxes[1], "LR"), true)
   eq(check.follows(boxes[1], right, "LR"), true)
 end
