@@ -435,6 +435,84 @@ T["style"]["is ignored for colors and what is unknown"] = function()
   end
 end
 
+T["directives"] = MiniTest.new_set()
+
+-- `body` with a directive for each `@`.
+local function with_directives(body)
+  return (body:gsub("@", "%%%%{init: {\"a\": 'b'}}%%%%"))
+end
+
+T["directives"]["on one line join what is around them"] = function()
+  for _, body in ipairs({
+    'person x@y "B"',
+    'per@son x "B"',
+    'person x@y@z "B"',
+    'person @x@@y@ "B"',
+    "dire@ction L@R\n" .. AB,
+    'leg@end o@n\nperson x "B"',
+    'tit@le T\nperson x "B"',
+    'acc@Title: T\nperson x "B"',
+    'style per@son shape:cylinder\nperson x "B"',
+    'style person sha@pe:cyl@inder\nperson x "B"',
+    'style person fill:#12@3, shape:cylinder\nperson x "B"',
+    'style person fill:#@123, shape:cylinder\nperson x "B"',
+    'style person fill:rgb(1,@2,3), shape:cylinder\nperson x "B"',
+    'style person fill:rg@b@(1,2,3@), shape:cylinder\nperson x "B"',
+    'person x "B" :::ex@ternal',
+    'person x "B" :@::external',
+    'deploymentNode x "B" inst@ances "2"',
+    AB .. "\na -@-> b",
+    AB .. "\na <@-@-@> b",
+    AB .. "\na -@-- b",
+    AB .. "\na --@> b@",
+    AB .. "\n1@2: a --> b",
+  }) do
+    eq({ body, lines_of(with_directives(body)) }, { body, lines_of((body:gsub("@", ""))) })
+  end
+  local cylinder = lines_of('style person shape:cylinder\nperson x "B"')
+  eq(lines_of(with_directives('style person fill:#12@3, shape:cylinder\nperson x "B"')), cylinder)
+  eq(cylinder ~= lines_of('person x "B"'), true)
+end
+
+T["directives"]["between two words leave them two"] = function()
+  eq(lines_of(with_directives('person x @ "B"')), lines_of('person x "B"'))
+  local _, err = render(with_directives('person x @ y "B"'))
+  eq(assert(err).kind, "syntax")
+end
+
+T["directives"]["on one line in quotes are text"] = function()
+  local directive = "%%{init: {}}%%"
+  for _, text in ipairs({ '"a @ b"', "'a @ b'", '"it\'s @"', '"\\"@"', '"a" "b@"' }) do
+    local statement = ("person x@y %s"):format(text):gsub("@", (directive:gsub("%%", "%%%%")))
+    local source = table.concat(lines_of(statement), "\n")
+    eq({ statement, source:find(directive, 1, true) ~= nil }, { statement, true })
+  end
+end
+
+T["directives"]["in a comment, and those that nothing closes, are no directives"] = function()
+  eq(lines_of(with_directives('person x "B" %% c @ d')), lines_of('person x "B"'))
+  eq(lines_of(with_directives('person x "B" %% it\'s c @')), lines_of('person x "B"'))
+  for _, statement in ipairs({ 'person x%%{init: "B"', 'person x@y%%{init: "B"' }) do
+    local _, err = render(with_directives(statement))
+    eq({ statement, assert(err).kind }, { statement, "syntax" })
+  end
+end
+
+T["directives"]["below one that nothing closes do not let it go on"] = function()
+  for _, body in ipairs({
+    'softwareSystem s "S" { %%{ c\n  container a "A" @\n}%% d\nperson p "P"',
+    'person a "A" %%{ c\nperson b "B" @\nperson c "C" %% d }%%',
+  }) do
+    local plain = body:gsub("%%%%{ c", ""):gsub("@", "")
+    eq({ body, lines_of(with_directives(body)) }, { body, lines_of(plain) })
+  end
+end
+
+T["directives"]["keep the numbers of the lines"] = function()
+  local _, err = render(with_directives('person x@y "B"\n@\n?'))
+  eq(assert(err).message, 'line 4: cannot parse "?"')
+end
+
 T["title"] = MiniTest.new_set()
 
 T["title"]["is above the diagram, the last one of several"] = function()
