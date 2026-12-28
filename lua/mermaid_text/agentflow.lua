@@ -540,6 +540,7 @@ local function read_statement(scanner, state)
       return nil, err
     end
     state.open[#state.open + 1] = { lnum = lnum, mentioned = {}, seen = {}, declared = declared }
+    state.graph:name(declared.id)
     return true
   end
   return Scan.read_chain(scanner, state, read_node, read_link)
@@ -620,7 +621,7 @@ end
 local function build(state)
   nest_containers(state)
   local directions = own_directions(state)
-  local graph = Graph.new(state.graph.direction)
+  local graph = Graph.new(state.graph.direction, state.graph)
 
   ---Add the frame of `container`, after the ones it is in.
   ---@param container mermaid_text.agentflow.Container

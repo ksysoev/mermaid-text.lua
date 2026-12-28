@@ -154,6 +154,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Boxes without any relation no longer stand in one long row: from top to bottom and bottom to top, those of a frame, and
   those outside all frames, are put in rows of at most 120 columns. This goes for every type made of nodes and edges but
   swimlanes. Boxes that fit in one such row are drawn as before.
+- A frame without any relation, to it or to anything in it, takes a place in those rows as a box does, so diagrams with
+  many such frames are narrower. Frames and boxes that fit side by side in 120 columns are drawn as before.
 - The ids of a flowchart may have dashes, dots and some other signs in them, such as `my-node` and `a.b`, and a subgraph
   with a title may have an id of several words: `subgraph one two[Title]`.
 - Quoted texts of several lines in flowcharts and half arrows (`A-|\B: text`) in sequence diagrams are `unsupported`
