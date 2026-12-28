@@ -684,7 +684,11 @@ T["read()"]["takes a long hostile agentflow or mindmap at once"] = function()
       read(start .. (piece .. "\n"):rep(5000) .. "}")
     end
   end
-  eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
+  -- About 1.9 s on a normal machine. A macOS runner in CI can take several times as long.
+  local seconds = (vim.uv.hrtime() - started) / 1e9
+  if seconds > 15 then
+    error(("reading took %.1f s"):format(seconds), 0)
+  end
 end
 
 T["is_keyword()"] = function()
