@@ -299,6 +299,16 @@ local TEXTS = {
 -- { name, lines after the keyword, columns }
 local SINGLE_QUOTES = {
   {
+    "a text in single quotes with a comment like a key after it in metadata",
+    "a\n b@{ label: 'x\n   y' # note:\n   ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
+    "a text in single quotes with blank lines at its ends in metadata",
+    "a\n b@{\n label: '\n\n x\n y\n\n '\n ticket: T\n}",
+    { { "a", "x y|#T" } },
+  },
+  {
     "a text in single quotes less indented in metadata",
     "a\n b@{\n  label: 'x\n y'\n  ticket: T\n}",
     { { "a", "x y|#T" } },

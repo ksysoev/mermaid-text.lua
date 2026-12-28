@@ -122,22 +122,24 @@ end
 ---and blank ones between them are one line break.
 ---@param rows string[]
 ---@param index integer
----@return string|nil joined with all that is before and after it on its lines; nil when nothing closes it
+---@param pos integer where the text starts on its row, after the quote
+---@return string|nil joined with all that is before it on its row, to its closing quote; nil when nothing closes it
 ---@return integer last the row it ends on
 ---@return string rest what is after it there
-local function join_rows(rows, index)
+local function join_rows(rows, index, pos)
   local pieces = { (rows[index]:gsub("%s+$", "")) }
-  local blank = false
+  local has_text, blank = rows[index]:find("%S", pos) ~= nil, false
   for last = index + 1, #rows do
     local row = rows[last]:match("^%s*(.*)$")
     if row == "" then
       blank = true
     else
-      pieces[#pieces + 1] = blank and "<br>" or " "
-      blank = false
       local close = closing_quote(row, 1)
+      -- Blank lines at the start and the end of the text are not drawn.
+      pieces[#pieces + 1] = blank and has_text and close ~= 1 and "<br>" or " "
+      has_text, blank = true, false
       if close then
-        pieces[#pieces + 1] = row
+        pieces[#pieces + 1] = row:sub(1, close)
         return table.concat(pieces), last, row:sub(close + 1)
       end
       pieces[#pieces + 1] = util.trim(row)
@@ -173,7 +175,7 @@ local function join_quoted(rows)
         local first = row:sub(pos, pos)
         if first == "'" and (has_value or pending) then
           if not closing_quote(row, pos + 1) then
-            local text, last, rest = join_rows(rows, index)
+            local text, last, rest = join_rows(rows, index, pos + 1)
             if text and without_comment(rest):find(":", 1, true) then
               return nil
             end

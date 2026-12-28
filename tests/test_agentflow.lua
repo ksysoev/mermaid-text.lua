@@ -349,6 +349,16 @@ local METADATA = {
   { "a quote below a plain text", "@{\n label: x\n   k: 'y\n shape: tool\n note: 'z'\n}", "subroutine x k: 'y" },
   { "a key after a text on one line", "@{ label: 'x y', shape: tool }", "subroutine x y" },
   { "a key after a line break in double quotes", "@{ label: 'x \"a\n b\" y', shape: tool }", 'subroutine x "a|b" y' },
+  {
+    "a text in single quotes with a comment like a key after it",
+    "@{ label: 'x\n   y' # note:\n   shape: tool\n}",
+    "subroutine x y",
+  },
+  {
+    "a text in single quotes with blank lines at its ends",
+    "@{\n label: '\n\n x\n y\n\n '\n shape: tool\n}",
+    "subroutine x y",
+  },
   { "a pictogram", '@{ icon: "fa:star", img: "https://example.com/a.png", w: 60, view: collapsed }', "round a" },
 }
 
