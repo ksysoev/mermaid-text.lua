@@ -601,6 +601,24 @@ click c href "https://example.com"
   eq(frames(graph), { "F: c" })
 end
 
+T["styling"]["takes any character of an id in a class"] = function()
+  for _, class in ipairs({ "b:c", "b::c", "c&B", "a,b", "b.c", "b#c", "b-", "-b", "é" }) do
+    for _, body in ipairs({ "A:::%s --> D", "A[A]:::%s --> D", "A --> D:::%s", "A:::%s@{ shape: task } --> D" }) do
+      local graph = parse(body:format(class))
+      eq({ nodes(graph), edges(graph) }, { { "A round A", "D round D" }, { "A>D" } })
+    end
+  end
+  eq(edges(parse("A:::x & B --> D")), { "A>D", "B>D" })
+  eq(edges(parse("A:::foo-->B\nB:::my-class-.-C\nC:::foo-- text -->D\nD:::x-->E")), {
+    "A>B",
+    "B-C dotted",
+    'C>D "text"',
+    "D>E",
+  })
+  -- No link starts with a head here.
+  eq(edges(parse("A:::c:x-->B")), { "A>B" })
+end
+
 T["styling"]["of a link by its id adds no node"] = function()
   eq(nodes(parse("a e1@--> b\nstyle e1 stroke:red\nstyle c fill:red")), { "a round a", "b round b", "c round c" })
 end
@@ -743,6 +761,8 @@ local ERRORS = {
   { "a -->|first\nb", "syntax", 'line 2: cannot parse "-->|first"' },
   { "a -- first\nb --- c", "syntax", 'line 2: cannot parse "-- first"' },
   { "flow f[first\na\nend", "syntax", 'line 2: cannot parse "[first"' },
+  { "A::: --> B", "syntax", 'line 2: cannot parse "::: --> B"' },
+  { "A:::b:::c --> D", "syntax", 'line 2: cannot parse ":::c --> D"' },
   { "a& b --> c", "syntax", 'line 2: cannot parse "b --> c"' },
   { "a &b --> c", "syntax", 'line 2: cannot parse "&b --> c"' },
   { "a[x]&b --> c", "syntax", 'line 2: cannot parse "&b --> c"' },

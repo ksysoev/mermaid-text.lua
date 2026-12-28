@@ -263,12 +263,38 @@ T["nodes"]["skip a class after them"] = function()
   eq(err_of("graph TD\nA::: --> B"), 'line 2: cannot parse "::: --> B"')
 end
 
+T["nodes"]["skip a class with any character of an id"] = function()
+  for _, class in ipairs({ "b:c", "b::c", "c&B", "a,b", "b.c", "b#c", "b-", "-b", "é" }) do
+    local plain = { direction = "TB", nodes = { "A=A", "D=D" }, edges = { "A>D" } }
+    eq(parse("graph TD\nA:::" .. class .. " --> D"), plain)
+    eq(parse("graph TD\nA --> D:::" .. class), plain)
+    eq(
+      parse("graph TD\nA[x]:::" .. class .. " --> D"),
+      { direction = "TB", nodes = { "A=x", "D=D" }, edges = { "A>D" } }
+    )
+  end
+  eq(parse("graph TD\nA:::x & B --> D").edges, { "A>D", "B>D" })
+  eq(err_of("graph TD\nA:::b:::c --> D"), 'line 2: cannot parse ":::c --> D"')
+end
+
 T["nodes"]["skip a class right before a link, leaving the link its dashes"] = function()
   eq(parse("graph TD\nA:::foo-->B").edges, { "A>B" })
   eq(parse("graph TD\nA[x]:::foo-.->B").edges, { "A>B line=dotted" })
   eq(parse("graph TD\nA:::my-class---B").edges, { "A>B head=none" })
   eq(parse("graph TD\nA:::foo==>B:::bar-2--xC").edges, { "A>B line=thick", "B>C head=cross" })
   eq(parse("graph TD\nA:::foo-- text -->B").edges, { "A>B label=text" })
+  eq(parse("graph TD\nA:::x-->B").edges, { "A>B" })
+  eq(parse("graph TD\nA:::b:c-->B").edges, { "A>B" })
+end
+
+T["nodes"]["end a class before the head of a link where an id ends"] = function()
+  for _, name in ipairs({ "c:x-->B", "c,o==oB", "#x-.->B", "a:&x-->B", "a:bx-->B", "a#x-->B", "c:x --> B" }) do
+    local edge = parse("graph TD\n" .. name).edges[1]
+    local ends = edge:match(">B.*$")
+    eq(parse("graph TD\nA:::" .. name).edges, { "A" .. ends })
+    eq(parse("graph TD\nA[y]:::" .. name).edges, { "A" .. ends })
+  end
+  eq(parse("graph TD\nA:::c:x-->B").edges, { "A>B tail=cross" })
 end
 
 T["nodes"]["may be named like a keyword when a link follows"] = function()

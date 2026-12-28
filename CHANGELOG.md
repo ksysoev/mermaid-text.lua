@@ -139,6 +139,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - As in Mermaid, nothing in the metadata of an agentflow (`@{ ... }`) is a comment, so one after a value is part of the
   value. In the brackets of a mindmap's node only a line that starts with `%%` is a comment. Both hold over several lines,
   where text after `%%` was lost.
+- As in Mermaid, `%%` right after a `%%{...}%%` directive in the middle of a line is text where any other `%%` there is: in
+  the notes of a state diagram, the texts of a kanban board, the members of a class, and the labels, stereotypes and names of
+  use case and sankey diagrams. The text after it was lost, or a second directive after it was drawn.
 - As in Mermaid, an HTML tag with attributes in double quotes does not end a `label` in double quotes in the metadata of
   an agentflow or a kanban board, on one line or over several: `a@{ label: "x <b c="d">y</b>" }`. The rest of the label
   was lost.
@@ -157,6 +160,8 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - Boxes without any relation no longer stand in one long row: from top to bottom and bottom to top, those of a frame, and
   those outside all frames, are put in rows of at most 120 columns. This goes for every type made of nodes and edges but
   swimlanes. Boxes that fit in one such row are drawn as before.
+- A frame without any relation, to it or to anything in it, takes a place in those rows as a box does, so diagrams with
+  many such frames are narrower. Frames and boxes that fit side by side in 120 columns are drawn as before.
 - The ids of a flowchart may have dashes, dots and some other signs in them, such as `my-node` and `a.b`, and a subgraph
   with a title may have an id of several words: `subgraph one two[Title]`.
 - Quoted texts of several lines in flowcharts and half arrows (`A-|\B: text`) in sequence diagrams are `unsupported`
@@ -181,6 +186,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   write `A & B`, with a blank on both sides of the `&`, for these. `A& B`, `A &B` and `A[x]&B` are `syntax` errors.
 - The ids in these three types may also have `:`, `,`, `#`, `%`, `\`, `` ` `` and `&` in them, and a dash at the start or
   the end, such as `a:b` and `A-`. A quoted id of a subgraph may have a title: `subgraph "q r"[Title]`.
+- A class after a node in these three types may have the same characters as an id, such as `A:::b:c` and `A:::c&B`. These
+  were `syntax` errors. So may one after a block of a block diagram, where the rest of such a name was drawn as another
+  block or was an error. `a:::b:2` still is a block that takes two columns. Classes are ignored, as before.
 - Unquoted texts of several lines in these three types are `unsupported` errors that name them, as quoted ones are, no
   longer `syntax` errors.
 - A value of a chart that is far smaller than the smallest number shown, such as one with 152 zeros after its point, is

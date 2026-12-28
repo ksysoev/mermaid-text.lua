@@ -276,8 +276,23 @@ click b call back()]]
   eq(render("swimlane\nsubgraph L\na[fa:fa-user Clerk]\nend") ~= nil, true)
 end
 
+T["render()"]["ignores a class with any character of an id"] = function()
+  for _, class in ipairs({ "b:c", "b::c", "c&B", "a,b", "b.c", "b#c", "b-", "-b", "é" }) do
+    for _, node in ipairs({ "A", "A[x]" }) do
+      local source = "swimlane\nsubgraph L\n%s%s --> D%s\nend"
+      local plain = assert(render(source:format(node, "", ""))).lines
+      eq(assert(render(source:format(node, ":::" .. class, ""))).lines, plain)
+      eq(assert(render(source:format(node, "", ":::" .. class))).lines, plain)
+    end
+  end
+  local graph = parse("swimlane\nsubgraph L\nA:::x & B:::c:x-->D\nend")
+  eq({ #graph.nodes, #graph.edges, graph.edges[2].tail }, { 3, 2, "cross" })
+end
+
 -- { name, source, kind, message }
 local ERRORS = {
+  { "a class without a name", "swimlane\nsubgraph L\nA::: --> B\nend", "syntax", 'line 3: cannot parse "::: --> B"' },
+  { "two classes", "swimlane\nsubgraph L\nA:::b:::c --> D\nend", "syntax", 'line 3: cannot parse ":::c --> D"' },
   {
     "a link to a lane",
     "swimlane\nsubgraph L1\na\nend\nsubgraph L2\nb\nend\na --> L2",

@@ -830,6 +830,63 @@ T["render()"]["draws texts over several lines without the lines of a directive i
   end
 end
 
+T["render()"]["reads percent signs after a directive in a text as without the directive"] = function()
+  -- The source, with `#` for the text, and whether `%%` is a part of the text.
+  for _, case in ipairs({
+    { "stateDiagram-v2\nA\nnote right of A\n#\nend note", true },
+    { 'kanban\nc\n  a["#"]', true },
+    { "kanban\nc\n  a[#]", true },
+    { 'kanban\nc\n  a@{ label: "#" }', true },
+    { "classDiagram\nclass A {\n#\n}", true },
+    { "classDiagram\nclass A {\n# }", true },
+    { 'usecase\nU["#"]', true },
+    { "usecase\nactor A <<#>>", true },
+    { "sankey\n#,B,1", true },
+    -- After a statement they still start a comment.
+    { "stateDiagram-v2\nA\nnote right of A : #", false },
+    { "classDiagram\nclass A {\ny\n}\nA : #", false },
+    { "flowchart LR\nA --> #", false },
+  }) do
+    local source, is_text = case[1], case[2]
+    local function draw(with)
+      return mermaid.render((source:gsub("#", (with:gsub("%%", "%%%%")))))
+    end
+    local drawing = draw("x %%{b}%% %% d %%{c}%% e")
+    eq({ source, drawing }, { source, draw("x %% d e") })
+    eq({ source, vim.inspect(drawing):find("x %% d e", 1, true) ~= nil }, { source, is_text })
+    -- One over several lines gives the same.
+    eq({ source, draw("x %%{\nb}%% %% d %%{\nc}%% e") }, { source, drawing })
+  end
+end
+
+T["render()"]["skips a line that starts with percent signs after a directive"] = function()
+  for _, source in ipairs({
+    "stateDiagram-v2\nA\nnote right of A\nx\n#y\nend note",
+    'kanban\nc\n  a["x\n#y"]',
+    'kanban\nc\n  a@{ label: "x\n#y" }',
+    "classDiagram\nclass A {\nx\n#y\n}",
+    "usecase\n#actor A",
+    "sankey\n#A,B,1",
+  }) do
+    local plain = assert(mermaid.render((source:gsub("#", ""))))
+    for _, comment in ipairs({ "%%{b}%% %% d", "  %%{b}%% %% d %%{c}%% e", "%%{b}%% %%{c}%% %% d" }) do
+      local with = source:gsub("#", (comment:gsub("%%", "%%%%")) .. "\n")
+      eq({ with, mermaid.render(with) }, { with, plain })
+    end
+  end
+end
+
+T["read()"]["reads statements after the brace of a class and a directive"] = function()
+  for _, case in ipairs({
+    { "} %%{b}%% %% c", "}" },
+    { "} %%{b}%% %% c %%{d}%% e", "}" },
+    { "x %%{b}%% } %%{c}%% %% d", "x  }" },
+    { "x %%{b}%% %% c } %% d", "x  %% c }" },
+  }) do
+    eq(assert(read("classDiagram\nclass A {\n" .. case[1])).lines[3], case[2])
+  end
+end
+
 T["render()"]["reads a brace right after a directive as a brace"] = function()
   -- With a `@` for the directive, and a comment right after the closing brace.
   for _, source in ipairs({
