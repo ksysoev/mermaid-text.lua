@@ -500,6 +500,15 @@ T["reads"]["many lines in linear time"] = function()
   eq((vim.uv.hrtime() - start) / 1e9 < 10, true)
 end
 
+T["reads"]["a long text without angle brackets in linear time"] = function()
+  -- Looking for a tag from each character of the text would take far longer than the 2 seconds.
+  local text = ("x"):rep(50000)
+  local start = vim.uv.hrtime()
+  eq(columns("kanban\na[" .. text .. "]"), { { text } })
+  eq(kanban.parse({ "kanban", "a[" .. text }, neovim), nil)
+  eq((vim.uv.hrtime() - start) / 1e9 < 2, true)
+end
+
 T["reads"]["a text over lines on the line of the keyword"] = function()
   eq(columns("kanban a[50 %% b\n%% c\n d]\n  e"), { { "50 %% b|d", "e" } })
   eq(columns("kanban %% a [\nb"), { { "b" } })

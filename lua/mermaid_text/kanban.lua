@@ -87,7 +87,8 @@ end
 ---@param open boolean whether one is open before it
 ---@return boolean
 local function in_tag(part, open)
-  local last = part:match(".*()[<>]")
+  -- Without the `^`, a part with neither is looked through again from each of its characters.
+  local last = part:match("^.*()[<>]")
   if not last then
     return open
   end
