@@ -222,6 +222,29 @@ T["parser"]["ignores styling"] = function()
   eq(blocks(parse('a["fa:fa-car Car"]').root), { "a rect fa:fa-car Car" })
 end
 
+T["parser"]["ignores a class with any character of an id of a flowchart"] = function()
+  for _, class in ipairs({ "b:c", "b::c", "c&B", "a,b", "b.c", "b#c", "b-", "-b", "é", "b:2c" }) do
+    for _, body in ipairs({ "A:::%s --> D", "A --> D:::%s", 'A:::%s["A"] --> D', 'A["A"]:::%s --> D' }) do
+      local diagram = parse(body:format(class))
+      eq(blocks(diagram.root), { "A rect A", "D rect D" })
+      eq(edges(diagram), { "A >arrow D normal -" })
+    end
+  end
+  eq(edges(parse("a:::foo-->b:::my-class---c:::d:e-.->a")), {
+    "a >arrow b normal -",
+    "b > c normal -",
+    "c >arrow a dotted -",
+  })
+end
+
+T["parser"]["reads the span after a class, also one with a colon"] = function()
+  for _, body in ipairs({ "a:::b:2", "a:::b:c:2", 'a:::b["a"]:2', 'a["a"]:::b:2', "a:::b:2:::c", "a:2:::b:c" }) do
+    eq(blocks(parse(body).root), { "a rect a :2" })
+  end
+  -- As without a class, a block with a link loses it.
+  eq(blocks(parse("a:::b:2-->c").root), { "a rect a", "c rect c" })
+end
+
 T["errors"] = MiniTest.new_set()
 
 -- { body, kind, message }
@@ -237,6 +260,8 @@ local ERRORS = {
   { 'a classDef == "x" ==> b', "syntax", 'line 2: cannot parse "classDef == "x" ==> …"' },
   { "linkStyle -.-> b", "syntax", 'line 2: cannot parse "linkStyle -.-> b"' },
   { "a --> space", "syntax", "line 2: a link has no block after it" },
+  { "a::: --> b", "syntax", 'line 2: cannot parse "::: --> b"' },
+  { "a::::2", "syntax", 'line 2: cannot parse "::::2"' },
   { "a --> b:2", "syntax", 'line 2: cannot parse ":2"' },
   { "a -- x --> b", "syntax", "line 2: the text of a link needs double quotes" },
   { 'a -- "x" b', "syntax", "line 2: a link with a text is not closed" },

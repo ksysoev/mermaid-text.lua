@@ -176,6 +176,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   write `A & B`, with a blank on both sides of the `&`, for these. `A& B`, `A &B` and `A[x]&B` are `syntax` errors.
 - The ids in these three types may also have `:`, `,`, `#`, `%`, `\`, `` ` `` and `&` in them, and a dash at the start or
   the end, such as `a:b` and `A-`. A quoted id of a subgraph may have a title: `subgraph "q r"[Title]`.
+- A class after a node in these three types may have the same characters as an id, such as `A:::b:c` and `A:::c&B`. These
+  were `syntax` errors. So may one after a block of a block diagram, where the rest of such a name was drawn as another
+  block or was an error. `a:::b:2` still is a block that takes two columns. Classes are ignored, as before.
 - Unquoted texts of several lines in these three types are `unsupported` errors that name them, as quoted ones are, no
   longer `syntax` errors.
 - A value of a chart that is far smaller than the smallest number shown, such as one with 152 zeros after its point, is

@@ -311,6 +311,21 @@ local function read_outline(scanner)
   return cannot_parse(scanner)
 end
 
+---The position after the name of a class at `pos`, or nil when there is none. A `:` and a number at its end are the
+---span of the block.
+---@param text string
+---@param pos integer
+---@return integer|nil
+local function class_end(text, pos)
+  local stop = flow_scanner.id_end(text, pos)
+  if not stop then
+    return nil
+  end
+  local before_span = text:sub(pos, stop - 1):match("^.*():%d+$")
+  stop = before_span and pos + before_span - 1 or stop
+  return stop > pos and stop or nil
+end
+
 ---A mention of a block, as it is read.
 ---@class mermaid_text.block.Mention
 ---@field id string
@@ -332,12 +347,12 @@ local function read_mention(scanner)
     return unsupported(scanner, "invisible links are")
   end
   scanner.pos = scanner.pos + #id
-  flow_scanner.skip_class(scanner)
+  flow_scanner.skip_class(scanner, class_end)
   local outline, err = read_outline(scanner)
   if outline == nil then
     return nil, err
   end
-  flow_scanner.skip_class(scanner)
+  flow_scanner.skip_class(scanner, class_end)
   return { id = id, outline = outline }
 end
 
@@ -509,7 +524,7 @@ local function read_chain(scanner, state, composite)
   local digits = peek(scanner, "^:(%d+)")
   if digits then
     scanner.pos = scanner.pos + 1 + #digits
-    flow_scanner.skip_class(scanner)
+    flow_scanner.skip_class(scanner, class_end)
   end
   local link
   link, err = read_link(scanner)
