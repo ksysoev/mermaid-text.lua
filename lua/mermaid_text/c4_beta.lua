@@ -6,7 +6,7 @@
 --- elements between a `{` and a `}`, makes it a frame, a relation (`a --> b : "Reads" "SQL"`), a `title`, a `direction`, a
 --- `legend` or a `style`. Any word but those that start the last four and the texts for screen readers may be an id, also
 --- the name of a kind. The source comes whole from lua/mermaid_text/source.lua, so comments, directives and the texts for
---- screen readers are skipped here.
+--- screen readers are skipped here. As in Mermaid, directives go before anything else is read, but for those in quotes.
 ---
 --- Of a `style`, only what has a meaning in text is drawn: the shape `cylinder` and dashed lines. Colors and the legend are
 --- read and left out, and so is what Mermaid leaves out: the technology of a person or a software system, instances of
@@ -84,7 +84,7 @@ local ESCAPES = { n = "<br>" }
 
 ---What the reading of a source has found so far.
 ---@class mermaid_text.c4_beta.Reader
----@field text string the lines of the source, joined by "\n"
+---@field text string the lines of the source, joined by "\n", without directives but those in quotes
 ---@field measure mermaid_text.Measure
 ---@field limits table<string, integer>
 ---@field token mermaid_text.c4_beta.Token the next one
@@ -141,6 +141,40 @@ end
 local function after_color(text, pos)
   local inside, after = text:match("^%(([^()\n]*)%)()", pos)
   return inside and not inside:find("%%", 1, true) and after or nil
+end
+
+---`line` without the directives outside its quoted texts and the comment that ends it: what is around one joins, also in the
+---middle of a word. In a text without quotes, such as a title, a quote is a sign like others, so `skip_line()` takes out
+---those that are left there.
+---@param line string
+---@return string
+local function join_parts(line)
+  ---@type string[]
+  local kept = {}
+  local from, pos = 1, 1
+  while true do
+    local found = line:find("[\"'%%]", pos)
+    if not found then
+      break
+    elseif line:sub(found, found) ~= "%" then
+      local quoted, after = Text.read_quoted(line, found, ESCAPES)
+      if not quoted then
+        break
+      end
+      pos = after
+    elseif line:sub(found + 1, found + 1) ~= "%" then
+      pos = found + 1
+    else
+      local after = Text.after_directive(line, found)
+      if not after then
+        break
+      end
+      kept[#kept + 1] = line:sub(from, found - 1)
+      from, pos = after, after
+    end
+  end
+  kept[#kept + 1] = line:sub(from)
+  return table.concat(kept)
 end
 
 ---The token at `pos`, after white space, comments and directives.
@@ -608,7 +642,12 @@ end
 ---@return mermaid_text.Error|string|nil title the text of the `title` statement, empty when it has none, or nil without
 ---the statement; without a graph the error, a short reason with the line it is about when there is one
 function M.parse(lines, measure, limits)
-  local text = table.concat(lines, "\n")
+  ---@type string[]
+  local joined = {}
+  for lnum, line in ipairs(lines) do
+    joined[lnum] = join_parts(line)
+  end
+  local text = table.concat(joined, "\n")
   ---@type mermaid_text.c4_beta.Reader
   local reader = {
     text = text,
