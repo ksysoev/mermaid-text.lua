@@ -40,7 +40,7 @@ local PARSERS = {
 local function draw(source, measure, limits)
   for form, parser in pairs(PARSERS) do
     if Source.is_keyword(source.word, { form }) then
-      local model, err = require(parser).parse(source.lines, measure, limits.depth)
+      local model, err = require(parser).parse(source.lines, measure, limits.depth, source.left_out)
       if not model then
         return nil, err
       elseif model.items > limits.items then

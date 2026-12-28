@@ -146,10 +146,11 @@ local FORM = {
 ---@param lines string[] the lines of a mermaid_text.Source
 ---@param measure mermaid_text.Measure what cuts the text an error quotes
 ---@param max_depth? integer how deep expressions may be nested; default no limit
+---@param left_out? table<integer, boolean> the lines that are no part of a text, as `read()` gives them
 ---@return mermaid_text.Railroad|nil
 ---@return mermaid_text.Error|nil err
-function M.parse(lines, measure, max_depth)
-  return Scanner.parse(lines, measure, FORM, max_depth)
+function M.parse(lines, measure, max_depth, left_out)
+  return Scanner.parse(lines, measure, FORM, max_depth, left_out)
 end
 
 return M

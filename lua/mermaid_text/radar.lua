@@ -302,7 +302,7 @@ local function read_title(reader, pos)
     local line = text:sub(pos, stop - 1)
     local sign = line:find("%%", 1, true)
     parts[#parts + 1] = line:sub(1, (sign or #line + 1) - 1)
-    -- A directive may end on another line, and the title goes on after it.
+    -- After a directive the title goes on.
     pos = sign and skip(text, pos + sign - 1, false) or stop
     if sign and text:find("^[ \t\r\v\f\160\128]", pos - 1) then
       -- The white space after the directive, or the last byte of a no-break or a wide space.

@@ -166,7 +166,7 @@ end
 ---@param text string
 ---@param pos integer
 ---@return integer|nil
-local function after_directive(text, pos)
+function M.after_directive(text, pos)
   if text:sub(pos, pos + 2) ~= "%%{" then
     return nil
   end
@@ -181,6 +181,37 @@ local function after_directive(text, pos)
       return nil
     end
     from = found + 1
+  end
+end
+
+---`text` without its directives. One that is not closed stays, as it is a comment or text.
+---@param text string
+---@param quoted? boolean whether those in double quotes stay too, as they are text
+---@return string
+function M.without_directives(text, quoted)
+  ---@type string[]
+  local kept = {}
+  local from, pos = 1, 1
+  local pattern = quoted and '["%%]' or "%%"
+  while true do
+    local found = text:find(pattern, pos)
+    if not found then
+      kept[#kept + 1] = text:sub(from)
+      return table.concat(kept)
+    end
+    pos = found + 1
+    if text:sub(found, found) == '"' then
+      local close = text:find('"', pos, true)
+      -- One that nothing closes opens no text.
+      pattern = close and pattern or "%%"
+      pos = close and close + 1 or pos
+    else
+      local after = M.after_directive(text, found)
+      if after then
+        kept[#kept + 1] = text:sub(from, found - 1)
+        from, pos = after, after
+      end
+    end
   end
 end
 
@@ -200,7 +231,7 @@ function M.skip_comments(text, pos, over_lines, skip)
     local after = text:match(blank, pos)
     if not after then
       if text:sub(pos, pos + 1) == "%%" then
-        after = after_directive(text, pos) or M.line_end(text, pos)
+        after = M.after_directive(text, pos) or M.line_end(text, pos)
       elseif text:sub(pos, pos + #M.NBSP - 1) == M.NBSP then
         after = pos + #M.NBSP
       elseif text:sub(pos, pos + #M.WIDE_SPACE - 1) == M.WIDE_SPACE then

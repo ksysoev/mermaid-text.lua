@@ -34,6 +34,9 @@ local NAME = "^[%a_][%w_%-]*"
 -- What defines more alternatives of a rule that is above.
 local EXTENDS = "=/"
 
+-- A line that is no part of a text, with its line break. No other `\r` is in the text of a scanner.
+local LEFT_OUT = "\r\n"
+
 ---What a sign after an element makes of it.
 ---@type table<string, mermaid_text.railroad.GroupKind>
 M.POSTFIXES = { ["?"] = "optional", ["*"] = "zero_or_more", ["+"] = "one_or_more" }
@@ -49,7 +52,7 @@ local ESCAPES = { n = "\n", r = "\r", t = "\t" }
 
 ---Reads the source from left to right.
 ---@class mermaid_text.railroad.Scanner
----@field text string all lines, the one of the keyword included
+---@field text string all lines, the one of the keyword included; see LEFT_OUT
 ---@field classes table<string, boolean> the classes that styling statements define
 ---@field pos integer
 ---@field last integer the position after the last thing that was read
@@ -201,6 +204,13 @@ function Scanner:reference()
   return self:name()
 end
 
+---`raw`, a text that may be on several lines, without the lines that are no part of it.
+---@param raw string as it is in the text of a scanner
+---@return string
+function M.without_left_out(raw)
+  return (raw:gsub(LEFT_OUT, ""))
+end
+
 ---A text in double or single quotes, which may be on several lines.
 ---@return string|nil
 function Scanner:quoted()
@@ -208,6 +218,10 @@ function Scanner:quoted()
   local quoted, after = Text.read_quoted(self.text, self.pos, ESCAPES)
   if not quoted then
     return nil
+  end
+  local raw = self.text:sub(self.pos, after - 1)
+  if raw:find(LEFT_OUT, 1, true) then
+    quoted = Text.read_quoted(M.without_left_out(raw), 1, ESCAPES) or quoted
   end
   self.pos, self.last = after, after
   return (quoted:gsub("#(%w+);", Text.entity))
@@ -318,12 +332,14 @@ function Scanner:extend(rule, expression)
   self:check_depth(choice.height)
 end
 
----The text of a `title` line, or nil when it has none. A comment may follow it; in quotes, `%%` is text.
+---The text of a `title` line, or nil when it has none. A comment may follow it; in quotes, `%%` is text. Directives are
+---skipped anywhere else.
 ---@param line string what follows the word
 ---@param form mermaid_text.railroad.Form
 ---@return string|nil
 local function read_title(line, form)
-  local title = Text.strip(line)
+  -- Quotes may come after a directive.
+  local title = Text.strip(line:sub((Text.skip_comments(line, 1, false))))
   ---@type string|nil, integer
   local quoted, after
   if form.plain_quotes then
@@ -332,11 +348,12 @@ local function read_title(line, form)
   else
     quoted, after = Text.read_quoted(title, 1, ESCAPES)
   end
-  local rest = quoted and Text.skip_blanks(title, after) or 1
-  local comment = title:find("^%%%%", rest) or (form.line_comment and form.line_comment(title, rest, false))
-  if quoted and (rest > #title or comment) then
+  local rest = quoted and Text.strip(Text.without_directives(title:sub(after))) or ""
+  local comment = rest:find("^%%%%") or (form.line_comment and form.line_comment(rest, 1, false))
+  if quoted and (rest == "" or comment) then
     title = quoted
   else
+    title = Text.without_directives(title, true)
     title = title:sub(1, (title:find("%%", 1, true) or #title + 1) - 1)
   end
   title = Text.strip((title:gsub("%s+", " "):gsub("#(%w+);", Text.entity)))
@@ -386,10 +403,16 @@ end
 ---@param measure mermaid_text.Measure what cuts the text an error quotes
 ---@param form mermaid_text.railroad.Form
 ---@param max_depth? integer how deep expressions may be nested; default no limit
+---@param left_out? table<integer, boolean> the lines that are no part of a text, as `read()` gives them
 ---@return mermaid_text.Railroad|nil
 ---@return mermaid_text.Error|nil err
-function M.parse(lines, measure, form, max_depth)
-  local text = table.concat(lines, "\n"):gsub("\r", "")
+function M.parse(lines, measure, form, max_depth, left_out)
+  ---@type string[]
+  local kept = {}
+  for lnum, line in ipairs(lines) do
+    kept[lnum] = left_out and left_out[lnum] and "\r" or line:gsub("\r", "")
+  end
+  local text = table.concat(kept, "\n")
   local start = Text.skip_blanks(text, 1)
   local scanner = setmetatable({
     text = text,

@@ -53,6 +53,7 @@ local M = {}
 ---@field unions mermaid_text.venn.Area[]
 ---@field areas table<string, mermaid_text.venn.Area> the sets and the unions by their `key_of()`
 ---@field notes mermaid_text.venn.Note[]
+---@field left_out table<integer, boolean> the lines that are no part of a text, by their number
 ---@field above? mermaid_text.venn.Id[] the sets that a text on an indented line is in
 ---@field title? string
 ---@field first integer where the statement being read starts
@@ -120,7 +121,8 @@ local function read_id(reader, pos)
   pos = skip(text, pos, false)
   local quoted, after = text:match('^"([^"]*)"()', pos)
   if quoted then
-    return { name = quoted, label = shown(quoted) }, skip_after(text, after)
+    -- A directive in it may leave blank lines.
+    return { name = (quoted:gsub("\n+", "\n")), label = shown(quoted) }, skip_after(text, after)
   end
   local word = text:match("^[%a_][%w_%-]*", pos)
   if not word or keyword_at(text, pos) or word:lower():find("^venn%-beta%f[^%w_]") then
@@ -326,7 +328,14 @@ end
 ---@return integer after
 local function read_title(reader, pos)
   local text = reader.text
-  pos = text:match("^\r?\n()", pos) or pos
+  local below = text:match("^\r?\n()", pos)
+  if below then
+    pos = below
+    local lnum = Text.line_of(text, pos)
+    while reader.left_out[lnum] do
+      lnum, pos = lnum + 1, line_end(text, pos) + 1
+    end
+  end
   ---@type string[]
   local parts = {}
   while true do
@@ -335,7 +344,7 @@ local function read_title(reader, pos)
     pos = found
     local kept = text:match("^#%w+;", pos) or text:match("^%%%%?", pos)
     if kept == "%%" and (text:sub(pos + 2, pos + 2) == "{" or ends_in_space(text:sub(pos - 3, pos - 1))) then
-      -- A comment, or a directive, which may end on another line. The title goes on after it.
+      -- A comment, or a directive, after which the title goes on.
       pos = skip(text, pos, false)
       parts[#parts + 1] = text:match("^%s", pos - 1) and " " or nil
     elseif kept then
@@ -506,9 +515,10 @@ end
 ---@param lines string[] as `read()` of lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure
 ---@param limits table<string, integer> `regions` and `texts`
+---@param left_out? table<integer, boolean> the lines that are no part of a text, as `read()` gives them
 ---@return mermaid_text.Venn|nil
 ---@return mermaid_text.Error|nil err
-function M.parse(lines, measure, limits)
+function M.parse(lines, measure, limits, left_out)
   ---@type mermaid_text.venn.Reader
   local reader = {
     text = Text.quote_attributes(table.concat(lines, "\n")),
@@ -517,6 +527,7 @@ function M.parse(lines, measure, limits)
     unions = {},
     areas = {},
     notes = {},
+    left_out = left_out or {},
     first = 1,
     last = 1,
   }

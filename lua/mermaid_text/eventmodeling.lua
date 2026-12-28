@@ -110,6 +110,7 @@ local TAB = 4
 ---Reads the source from left to right and from line to line.
 ---@class mermaid_text.eventmodeling.Scanner
 ---@field lines string[]
+---@field left_out table<integer, boolean> the lines that are no part of data, by their number
 ---@field measure mermaid_text.Measure
 ---@field indent integer the characters before the keyword, which may be there on every line
 ---@field text_lnum integer the line that `text_pos` is of
@@ -323,7 +324,9 @@ function Scanner:block()
       self.lnum, self.pos = lnum, brace + 1
       return data_lines(lines, self.measure)
     end
-    lines[#lines + 1] = line
+    if not self.left_out[lnum] then
+      lines[#lines + 1] = line
+    end
   end
 end
 
@@ -563,38 +566,30 @@ local function resolve(statements)
   return model
 end
 
----The lines without their directives, which are not even text in data. One that nothing closes is a comment.
----@param source string[]
----@return string[] lines as many as there were
-local function strip_directives(source)
-  local text = table.concat(source, "\n")
-  local kept = {}
-  local from = 1
-  while true do
-    local first = text:find("%%{", from, true)
-    local _, last = text:find("}%%", first and first + 3 or #text + 1, true)
-    if not first or not last then
-      break
-    end
-    kept[#kept + 1] = text:sub(from, first - 1)
-    kept[#kept + 1] = (text:sub(first, last):gsub("[^\n]+", ""))
-    from = last + 1
-  end
-  kept[#kept + 1] = text:sub(from)
-  return util.split(table.concat(kept), "\n")
-end
-
 ---Read an event modeling diagram.
 ---@param source string[] its lines, as lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure what cuts the text an error quotes
+---@param left_out? table<integer, boolean> the lines that are no part of a text, as `read()` gives them
 ---@return mermaid_text.EventModel|nil
 ---@return mermaid_text.Error|nil err
-function M.parse(source, measure)
+function M.parse(source, measure, left_out)
+  ---@type string[]
+  local lines = {}
+  for lnum, line in ipairs(source) do
+    -- Directives are not even text in data. One that nothing closes is a comment.
+    lines[lnum] = Text.without_directives(line)
+  end
   ---@type mermaid_text.eventmodeling.Scanner
-  local scanner = setmetatable(
-    { lines = strip_directives(source), measure = measure, lnum = 1, pos = 1, indent = 0, text_lnum = 0, text_pos = 1 },
-    Scanner
-  )
+  local scanner = setmetatable({
+    lines = lines,
+    left_out = left_out or {},
+    measure = measure,
+    lnum = 1,
+    pos = 1,
+    indent = 0,
+    text_lnum = 0,
+    text_pos = 1,
+  }, Scanner)
   local word = scanner:take("^[%w%-]+")
   if not word or not Source.is_keyword(word, { "eventmodeling" }) then
     local lnum = math.min(scanner.lnum, math.max(#source, 1))

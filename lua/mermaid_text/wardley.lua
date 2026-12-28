@@ -161,6 +161,23 @@ local function cannot_parse(reader, pos)
   return errors.cannot_parse(line, reader.measure, Text.line_of(reader.text, pos))
 end
 
+---The position after the white space and the directives at `pos`, between two parts of a name.
+---@param text string
+---@param pos integer
+---@return integer after
+---@return boolean spaced whether there is white space
+local function skip_gap(text, pos)
+  local spaced = false
+  while true do
+    local blank = text:match("^[ \t]+()", pos)
+    local after = blank or Text.after_directive(text, pos)
+    if not after then
+      return pos, spaced
+    end
+    pos, spaced = after, spaced or blank ~= nil
+  end
+end
+
 ---Read a name, with the classes and icons after it.
 ---@param text string
 ---@param pos integer
@@ -170,23 +187,29 @@ end
 local function read_name(text, pos)
   local quoted, after = Text.read_quoted(text, pos)
   if quoted then
-    return quoted, skip_classes(text, after), true
+    -- A directive in it may leave blank lines.
+    return (quoted:gsub("\n+", "\n")), skip_classes(text, after), true
   elseif not text:find("^[%a_]", pos) then
     return nil, pos, false
   end
   after = pos
+  ---@type string[]
+  local parts = {}
   while true do
+    local start = after
     while text:find("^[%w_()&%-]", after) and not at_arrow(text, after) do
       after = after + 1
     end
-    -- Another word of it.
-    local word = text:match("^[ \t]+()[%a_(]", after)
-    if not word then
+    parts[#parts + 1] = text:sub(start, after - 1)
+    -- Another word of it, or the rest of one that a directive is in.
+    local further, spaced = skip_gap(text, after)
+    if further == after or not text:find(spaced and "^[%a_(]" or "^[%w_()&%-]", further) or at_arrow(text, further) then
       break
     end
-    after = word
+    parts[#parts + 1] = spaced and " " or ""
+    after = further
   end
-  return (text:sub(pos, after - 1):gsub("[ \t]+", " ")), skip_classes(text, after), false
+  return table.concat(parts), skip_classes(text, after), false
 end
 
 ---Read `sign` and the white space after it.
@@ -530,7 +553,7 @@ local function read_link(reader, pos)
   link.arrow = flow or second_flow or link.arrow
   if text:sub(after, after) == ";" then
     local line_end = Text.line_end(text, after)
-    local rest = text:sub(after + 1, line_end - 1)
+    local rest = Text.without_directives(text:sub(after + 1, line_end - 1), true)
     link.label = link.label or rest:match("^(.-)%s%%%%") or rest
     after = line_end
   end
@@ -571,7 +594,7 @@ local STATEMENTS = {
   end,
   title = function(reader, pos)
     local line_end = Text.line_end(reader.text, pos)
-    local line = reader.text:sub(pos, line_end - 1)
+    local line = Text.without_directives(reader.text:sub(pos, line_end - 1), true)
     local title = Text.quoted_line(Text.strip(line:match("^(.-)%%%%") or line))
     reader.title = title ~= "" and title or nil
     return line_end

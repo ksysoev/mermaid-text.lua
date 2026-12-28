@@ -34,7 +34,8 @@
 --- the first word, and `accTitle` and `accDescr` are text too.
 --- In a JSON or a YAML diagram nothing is taken out below the line of the keyword: its parser, which knows where the
 --- strings are, skips what is around the value. In an event modeling, a railroad and a ZenUML diagram, an XY and a radar
---- chart, a wardley map, a Venn and a `c4-beta` diagram nothing is taken out after the keyword.
+--- chart, a wardley map, a Venn and a `c4-beta` diagram only directives of several lines are taken out after the keyword,
+--- in quotes too: their parsers skip comments and the directives of one line.
 --- In a treeView diagram single quotes hold text too, where a word may start.
 --- In an agentflow all in metadata, `@{ … }`, is text, and in a mindmap all in the brackets of a node, quoted or not, but
 --- a line that starts with `%%`: both may go on over several lines. Directives are taken out there too.
@@ -655,23 +656,6 @@ end
 ---something else is, such as a comment, or where no text of a shape can go on.
 ---@alias mermaid_text.source.TextState "start"|"plain"|"quoted"|"markdown"|"tag"|"closing"|"unbracketed"|"wrong"
 
----`text` without its directives.
----@param text string
----@return string
-local function without_directives(text)
-  local pieces, pos = {}, 1
-  while true do
-    local first = text:find("%%{", pos, true)
-    local _, last = text:find("}%%", first or #text + 1, true)
-    if not first or not last then
-      pieces[#pieces + 1] = text:sub(pos)
-      return table.concat(pieces)
-    end
-    pieces[#pieces + 1] = text:sub(pos, first - 1)
-    pos = last + 1
-  end
-end
-
 ---Whether an HTML tag starts at `pos` of `line`, in a text in double quotes in metadata, whose attributes do not end that
 ---text: the same tags as in lua/mermaid_text/metadata.lua.
 ---@param line string line `lnum`, or what is kept of it
@@ -682,7 +666,7 @@ end
 ---@return boolean
 local function is_quoted_tag(line, pos, lines, lnum, left_out)
   local tag = Text.open_tag(line, pos, lines, lnum, left_out)
-  return tag ~= nil and Text.mark_attributes(without_directives(tag)) ~= nil
+  return tag ~= nil and Text.mark_attributes(Text.without_directives(tag)) ~= nil
 end
 
 ---Look for the `}` that ends metadata. As in Mermaid, only double quotes hide one, and those around the attributes of a
@@ -1621,9 +1605,10 @@ end
 ---@param raw string[]
 ---@param lnum integer
 ---@param blanks boolean whether the type has all the white space of lua/mermaid_text/blanks.lua
+---@param exact boolean whether the white space around a directive stays as it is
 ---@return string line
 ---@return mermaid_text.source.Span span
-local function join_line(raw, lnum, blanks)
+local function join_line(raw, lnum, blanks, exact)
   local pieces, first, pos = {}, lnum, 1
   local home = lnum
   while true do
@@ -1641,10 +1626,9 @@ local function join_line(raw, lnum, blanks)
     if kept ~= "" then
       home = lnum
     end
-    if kept == before and (blanks and Blanks.skip or skip_spaces)(rest, 1) == 1 then
-      -- The directive is in a word: it is no white space.
-      pieces[#pieces + 1] = kept
-    elseif trim_end(rest, blanks) == "" then
+    local in_word = kept == before and (blanks and Blanks.skip or skip_spaces)(rest, 1) == 1
+    if exact or in_word or trim_end(rest, blanks) == "" then
+      -- A directive in a word is no white space.
       pieces[#pieces + 1] = before
     else
       -- As around a directive on one line.
@@ -1658,15 +1642,16 @@ end
 ---@param raw string[]
 ---@param from integer
 ---@param blanks boolean whether the type has all the white space of lua/mermaid_text/blanks.lua
+---@param exact boolean see join_line()
 ---@return string[]|nil joined nil when there are no such directives
 ---@return mermaid_text.source.Span[] spans what each of its lines was
-local function join_lines(raw, from, blanks)
+local function join_lines(raw, from, blanks, exact)
   local joined, spans = {}, {}
   local lnum = 1
   while lnum <= #raw do
     local line, span = raw[lnum], { count = 1, home = 1, ends = false }
     if lnum >= from then
-      line, span = join_line(raw, lnum, blanks)
+      line, span = join_line(raw, lnum, blanks, exact)
     end
     joined[#joined + 1], spans[#spans + 1] = line, span
     lnum = lnum + span.count
@@ -1680,10 +1665,11 @@ end
 ---@param spans mermaid_text.source.Span[]
 ---@param inside table<integer, boolean> see mermaid_text.source.Quotes
 ---@param blanks boolean whether the type has all the white space of lua/mermaid_text/blanks.lua
+---@param exact boolean see join_line()
 ---@return string[] placed
 ---@return integer[] numbers the new number of each line
 ---@return table<integer, boolean> added the numbers of the blank lines
-local function place_lines(lines, spans, inside, blanks)
+local function place_lines(lines, spans, inside, blanks, exact)
   -- How many blank lines are above and below each line, and the line on which the text starts that a line is in.
   local above, below = {}, {}
   local start = 1
@@ -1700,7 +1686,8 @@ local function place_lines(lines, spans, inside, blanks)
       placed[#placed + 1] = ""
       added[#placed] = true
     end
-    placed[#placed + 1] = spans[index].ends and inside[index + 1] == nil and trim_end(line, blanks) or line
+    local trimmed = spans[index].ends and inside[index + 1] == nil and not exact
+    placed[#placed + 1] = trimmed and trim_end(line, blanks) or line
     numbers[index] = #placed
     for _ = 1, below[index] do
       placed[#placed + 1] = ""
@@ -1947,9 +1934,11 @@ function M.read(text, measure)
   local place, blanks = place_of(head.word), has_blanks(head.word, wide)
   ---@type string[]|nil, mermaid_text.source.Span[]|nil
   local joined, spans
-  -- The parsers of the other types read their directives, and read_causes() does.
-  if place ~= "values" and place ~= "causes" then
-    joined, spans = join_lines(raw, head.from, blanks)
+  -- Some parsers read the lines as they are, and may show the white space in them.
+  local exact = M.is_keyword(head.word, WHOLE_LINE_WORDS)
+  -- The parsers of JSON and YAML diagrams read their directives, and read_causes() does.
+  if exact or (place ~= "values" and place ~= "causes") then
+    joined, spans = join_lines(raw, head.from, blanks, exact)
   end
   if not joined or not spans then
     local reading
@@ -1980,7 +1969,7 @@ function M.read(text, measure)
   elseif not reading.word then
     return nil, errors.syntax("the diagram is empty")
   end
-  local lines, numbers, added = place_lines(reading.lines, spans, reading.inside, blanks)
+  local lines, numbers, added = place_lines(reading.lines, spans, reading.inside, blanks, exact)
   local comments = {}
   for index in pairs(reading.comments) do
     comments[numbers[index]] = true

@@ -131,9 +131,11 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - A `%%{...}%%` directive may be anywhere between two parts of the document of a JSON or a YAML diagram, such as a key and
   its value. It was a `syntax` error there. In quoted texts it is text.
 - As in Mermaid, a `%%{...}%%` directive over several lines no longer splits the statement it is in: `A --> B` is a link
-  also with one before the `B`. An error in such a statement has the number of the directive's last line. XY and
-  radar charts, wardley maps, and Venn, `c4-beta`, event modeling, railroad, ZenUML, JSON and YAML diagrams read
-  directives in ways of their own.
+  also with one before the `B`. An error in such a statement has the number of the directive's last line. This goes for
+  quoted texts too, and for every diagram type but JSON and YAML diagrams, as said above.
+- A `%%{...}%%` directive on one line in the name of a wardley map's component is no longer an error. One in the title of a
+  wardley map or a railroad diagram no longer loses the text after it, and one in the title or a message of a ZenUML diagram
+  is no longer drawn.
 - As in Mermaid, nothing in the metadata of an agentflow (`@{ ... }`) is a comment, so one after a value is part of the
   value. In the brackets of a mindmap's node only a line that starts with `%%` is a comment. Both hold over several lines,
   where text after `%%` was lost.

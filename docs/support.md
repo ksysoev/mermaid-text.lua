@@ -10,7 +10,8 @@ In Mermaid the bare keyword is the official one, and the form with `-beta`, wher
 What is the same in every type is read for all of them. The `title` of the front matter is drawn above the diagram. The
 rest of the front matter, `%%{init: ...}%%` and other directives, `%%` comments, `accTitle` and `accDescr` are skipped.
 Only an [Ishikawa diagram](#ishikawa) takes some of these for text, and so do the strings of a [JSON diagram](#json) and of a
-[railroad diagram](#railroad), and the document of a [YAML diagram](#yaml).
+[railroad diagram](#railroad), and the document of a [YAML diagram](#yaml). A directive over several lines is skipped in a
+text in quotes too, in every type but JSON and YAML diagrams, and what is around it is one statement.
 
 ## Flowcharts and sequence diagrams
 
