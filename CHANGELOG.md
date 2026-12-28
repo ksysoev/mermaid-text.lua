@@ -139,6 +139,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
 - As in Mermaid, nothing in the metadata of an agentflow (`@{ ... }`) is a comment, so one after a value is part of the
   value. In the brackets of a mindmap's node only a line that starts with `%%` is a comment. Both hold over several lines,
   where text after `%%` was lost.
+- As in Mermaid, `%%` right after a `%%{...}%%` directive in the middle of a line is text where any other `%%` there is: in
+  the notes of a state diagram, the texts of a kanban board, the members of a class, and the labels, stereotypes and names of
+  use case and sankey diagrams. The text after it was lost, or a second directive after it was drawn.
 - As in Mermaid, an HTML tag with attributes in double quotes does not end a `label` in double quotes in the metadata of
   an agentflow or a kanban board, on one line or over several: `a@{ label: "x <b c="d">y</b>" }`. The rest of the label
   was lost.
