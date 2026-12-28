@@ -162,11 +162,42 @@ function M.line_end(text, pos)
   return text:find("\n", pos, true) or #text + 1
 end
 
+---The positions in `lines`, joined by "\n", where those start that are no part of the text they are in.
+---@param lines string[]
+---@param left_out? table<integer, boolean> their numbers, as `read()` of lua/mermaid_text/source.lua gives them
+---@return table<integer, boolean>
+function M.left_out_starts(lines, left_out)
+  ---@type table<integer, boolean>
+  local starts = {}
+  local pos = 1
+  for lnum, line in ipairs(lines) do
+    starts[pos] = left_out and left_out[lnum] or nil
+    pos = pos + #line + 1
+  end
+  return starts
+end
+
+---The part of `text` from `first` to `last` without the lines that are no part of it, which are blank.
+---@param text string
+---@param first integer
+---@param last integer
+---@param starts table<integer, boolean> see `left_out_starts()`
+---@return string
+function M.without_left_out(text, first, last, starts)
+  local part = text:sub(first, last)
+  if not part:find("\n", 1, true) then
+    return part
+  end
+  return (part:gsub("()\n", function(pos)
+    return starts[first + pos - 1] and "" or nil
+  end))
+end
+
 ---The position after the directive at `pos`. One that is not closed before the next one starts is a comment.
 ---@param text string
 ---@param pos integer
 ---@return integer|nil
-local function after_directive(text, pos)
+function M.after_directive(text, pos)
   if text:sub(pos, pos + 2) ~= "%%{" then
     return nil
   end
@@ -181,6 +212,37 @@ local function after_directive(text, pos)
       return nil
     end
     from = found + 1
+  end
+end
+
+---`text` without its directives. One that is not closed stays, as it is a comment or text.
+---@param text string
+---@param quoted? boolean whether those in double quotes stay too, as they are text
+---@return string
+function M.without_directives(text, quoted)
+  ---@type string[]
+  local kept = {}
+  local from, pos = 1, 1
+  local pattern = quoted and '["%%]' or "%%"
+  while true do
+    local found = text:find(pattern, pos)
+    if not found then
+      kept[#kept + 1] = text:sub(from)
+      return table.concat(kept)
+    end
+    pos = found + 1
+    if text:sub(found, found) == '"' then
+      local close = text:find('"', pos, true)
+      -- One that nothing closes opens no text.
+      pattern = close and pattern or "%%"
+      pos = close and close + 1 or pos
+    else
+      local after = M.after_directive(text, found)
+      if after then
+        kept[#kept + 1] = text:sub(from, found - 1)
+        from, pos = after, after
+      end
+    end
   end
 end
 
@@ -200,7 +262,7 @@ function M.skip_comments(text, pos, over_lines, skip)
     local after = text:match(blank, pos)
     if not after then
       if text:sub(pos, pos + 1) == "%%" then
-        after = after_directive(text, pos) or M.line_end(text, pos)
+        after = M.after_directive(text, pos) or M.line_end(text, pos)
       elseif text:sub(pos, pos + #M.NBSP - 1) == M.NBSP then
         after = pos + #M.NBSP
       elseif text:sub(pos, pos + #M.WIDE_SPACE - 1) == M.WIDE_SPACE then
@@ -258,9 +320,10 @@ end
 ---@param text string
 ---@param pos integer
 ---@param escapes? table<string, string> what escaped characters stand for, when not for themselves; default ESCAPES
+---@param left_out? table<integer, boolean> the lines that are no part of it: see `left_out_starts()`
 ---@return string|nil quoted nil when no text starts there, or nothing closes it
 ---@return integer after the position after the closing quote; `pos` without one
-function M.read_quoted(text, pos, escapes)
+function M.read_quoted(text, pos, escapes, left_out)
   local quote = text:match("^[\"']", pos)
   if not quote then
     return nil, pos
@@ -274,7 +337,7 @@ function M.read_quoted(text, pos, escapes)
     if not found then
       return nil, pos
     end
-    parts[#parts + 1] = text:sub(from, found - 1)
+    parts[#parts + 1] = left_out and M.without_left_out(text, from, found - 1, left_out) or text:sub(from, found - 1)
     if text:sub(found, found) == quote then
       return table.concat(parts), found + 1
     end

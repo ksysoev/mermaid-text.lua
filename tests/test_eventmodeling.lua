@@ -166,7 +166,7 @@ end
 T["reads"]["directives anywhere, and blocks of YAML, as nothing"] = function()
   local source = "eventmodeling\ntf 1 ui A { a %%{init: {}}%% b } %%{x}%%\n---\ntf 3 ui C\n--- tf 2 ui B [[D]]\n"
     .. "data D {\nc%%{\n}\n}%%d\n%% e\n}"
-  eq(outline(source), { "1 ui " .. UI .. "/A: a  b", "2 ui " .. UI .. "/B: c||d|%% e" })
+  eq(outline(source), { "1 ui " .. UI .. "/A: a  b", "2 ui " .. UI .. "/B: cd|%% e" })
   local start = os.clock()
   parse("eventmodeling\n" .. ("%%{\n"):rep(20000) .. "tf 1 ui A")
   -- It took 4 seconds.

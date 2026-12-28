@@ -86,6 +86,7 @@ local M = {}
 ---The statements read so far, by their kind.
 ---@class mermaid_text.wardley.Reader
 ---@field text string the lines of the source, joined by "\n"
+---@field left_out table<integer, boolean> see `left_out_starts()` of lua/mermaid_text/text.lua
 ---@field measure mermaid_text.Measure
 ---@field first integer where the statement being read starts
 ---@field title? string
@@ -161,32 +162,55 @@ local function cannot_parse(reader, pos)
   return errors.cannot_parse(line, reader.measure, Text.line_of(reader.text, pos))
 end
 
----Read a name, with the classes and icons after it.
+---The position after the white space and the directives at `pos`, between two parts of a name.
 ---@param text string
+---@param pos integer
+---@return integer after
+---@return boolean spaced whether there is white space
+local function skip_gap(text, pos)
+  local spaced = false
+  while true do
+    local blank = text:match("^[ \t]+()", pos)
+    local after = blank or Text.after_directive(text, pos)
+    if not after then
+      return pos, spaced
+    end
+    pos, spaced = after, spaced or blank ~= nil
+  end
+end
+
+---Read a name, with the classes and icons after it.
+---@param reader mermaid_text.wardley.Reader
 ---@param pos integer
 ---@return mermaid_text.wardley.Name|nil name nil when none starts there
 ---@return integer after the position after it and the white space there
 ---@return boolean quoted
-local function read_name(text, pos)
-  local quoted, after = Text.read_quoted(text, pos)
+local function read_name(reader, pos)
+  local text = reader.text
+  local quoted, after = Text.read_quoted(text, pos, nil, reader.left_out)
   if quoted then
     return quoted, skip_classes(text, after), true
   elseif not text:find("^[%a_]", pos) then
     return nil, pos, false
   end
   after = pos
+  ---@type string[]
+  local parts = {}
   while true do
+    local start = after
     while text:find("^[%w_()&%-]", after) and not at_arrow(text, after) do
       after = after + 1
     end
-    -- Another word of it.
-    local word = text:match("^[ \t]+()[%a_(]", after)
-    if not word then
+    parts[#parts + 1] = text:sub(start, after - 1)
+    -- Another word of it, or the rest of one that a directive is in.
+    local further, spaced = skip_gap(text, after)
+    if further == after or not text:find(spaced and "^[%a_(]" or "^[%w_()&%-]", further) or at_arrow(text, further) then
       break
     end
-    after = word
+    parts[#parts + 1] = spaced and " " or ""
+    after = further
   end
-  return (text:sub(pos, after - 1):gsub("[ \t]+", " ")), skip_classes(text, after), false
+  return table.concat(parts), skip_classes(text, after), false
 end
 
 ---Read `sign` and the white space after it.
@@ -311,7 +335,7 @@ end
 ---@return integer|nil after
 ---@return mermaid_text.Error|nil err
 local function read_node(reader, pos, anchor)
-  local name, name_end = read_name(reader.text, pos)
+  local name, name_end = read_name(reader, pos)
   if not name then
     return nil, cannot_parse(reader, pos)
   end
@@ -384,7 +408,7 @@ local function read_evolution(reader, pos)
   ---@type integer|nil
   local next_pos = pos
   while next_pos do
-    local name, after = read_name(text, next_pos)
+    local name, after = read_name(reader, next_pos)
     if not name then
       return nil, cannot_parse(reader, next_pos)
     end
@@ -401,7 +425,7 @@ local function read_evolution(reader, pos)
     local slash = read_sign(text, after, "/")
     if slash then
       local second
-      second, after = read_name(text, slash)
+      second, after = read_name(reader, slash)
       if not second then
         return nil, cannot_parse(reader, slash)
       end
@@ -423,7 +447,7 @@ end
 ---@return integer|nil after
 ---@return mermaid_text.Error|nil err
 local function read_evolve(reader, pos)
-  local name, name_end = read_name(reader.text, pos)
+  local name, name_end = read_name(reader, pos)
   if not name then
     return nil, cannot_parse(reader, pos)
   end
@@ -442,7 +466,7 @@ end
 ---@return mermaid_text.Error|nil err
 local function read_pipeline(reader, pos)
   local text = reader.text
-  local parent, parent_end = read_name(text, pos)
+  local parent, parent_end = read_name(reader, pos)
   local open = parent and read_sign(text, parent_end, "{")
   if not parent or not open then
     return nil, cannot_parse(reader, pos)
@@ -459,7 +483,7 @@ local function read_pipeline(reader, pos)
       end
       return nil, cannot_parse(reader, pos)
     end
-    local name, name_end = read_name(text, skip(text, start))
+    local name, name_end = read_name(reader, skip(text, start))
     if not name then
       return nil, cannot_parse(reader, pos)
     end
@@ -497,7 +521,7 @@ end
 ---@return integer|nil after nil when there is none
 local function read_link(reader, pos)
   local text = reader.text
-  local from, from_end, from_quoted = read_name(text, pos)
+  local from, from_end, from_quoted = read_name(reader, pos)
   if not from then
     return nil
   end
@@ -519,7 +543,7 @@ local function read_link(reader, pos)
       end
     end
   end
-  local to, to_end, to_quoted = read_name(text, after)
+  local to, to_end, to_quoted = read_name(reader, after)
   -- Two names beside each other are a link too, but only in quotes: otherwise they are one name.
   if not to or not (flow or link.arrow or (from_quoted and to_quoted)) then
     return nil
@@ -530,7 +554,7 @@ local function read_link(reader, pos)
   link.arrow = flow or second_flow or link.arrow
   if text:sub(after, after) == ";" then
     local line_end = Text.line_end(text, after)
-    local rest = text:sub(after + 1, line_end - 1)
+    local rest = Text.without_directives(text:sub(after + 1, line_end - 1))
     link.label = link.label or rest:match("^(.-)%s%%%%") or rest
     after = line_end
   end
@@ -571,7 +595,7 @@ local STATEMENTS = {
   end,
   title = function(reader, pos)
     local line_end = Text.line_end(reader.text, pos)
-    local line = reader.text:sub(pos, line_end - 1)
+    local line = Text.without_directives(reader.text:sub(pos, line_end - 1))
     local title = Text.quoted_line(Text.strip(line:match("^(.-)%%%%") or line))
     reader.title = title ~= "" and title or nil
     return line_end
@@ -790,12 +814,14 @@ end
 ---Read the source of a wardley map.
 ---@param lines string[] as `read()` of lua/mermaid_text/source.lua gives them
 ---@param measure mermaid_text.Measure
+---@param left_out? table<integer, boolean> the lines that are no part of a text, as `read()` gives them
 ---@return mermaid_text.Wardley|nil
 ---@return mermaid_text.Error|nil err
-function M.parse(lines, measure)
+function M.parse(lines, measure, left_out)
   ---@type mermaid_text.wardley.Reader
   local reader = {
     text = Text.quote_attributes(table.concat(lines, "\n")),
+    left_out = Text.left_out_starts(lines, left_out),
     measure = measure,
     first = 1,
     stages = {},

@@ -508,8 +508,14 @@ T["read()"]["joins what is around a directive of several lines in every kind of 
     { "stateDiagram-v2\na --> %%{a\n}%% b", { "stateDiagram-v2", "", "a -->  b" } },
     { "stateDiagram-v2\na --> b : c %%{a\n}%% 100%% d", { "stateDiagram-v2", "", "a --> b : c  100%% d" } },
     { "architecture\nservice a 'x %%{a\n}%% 5 %% z'[T]", { "architecture", "", "service a 'x  5 %% z'[T]" } },
-    -- The parsers of some types read their directives.
-    { "xychart\ntitle a %%{b\n}%% c", { "xychart", "title a %%{b", "}%% c" } },
+    -- Those whose parsers read comments and the directives of one line keep the white space as it is.
+    { "xychart\ntitle a %%{b\n}%% c", { "xychart", "", "title a  c" } },
+    { "railroad\na = b%%{b\n}%%  c %%{d}%% %% e", { "railroad", "", "a = b  c %%{d}%% %% e" } },
+    { "c4-beta %%{b\n}%% dynamic", { "", "c4-beta  dynamic" } },
+    { "zenuml\nA %%{b\n}%% \nB", { "zenuml", "A  ", "", "B" } },
+    -- Those of JSON and YAML read all directives.
+    { 'json\n{"a": %%{b\n}%% 1}', { "json", '{"a": %%{b', "}%% 1}" } },
+    { "yaml\na: %%{b\n}%% 1", { "yaml", "a: %%{b", "}%% 1" } },
     { "%%{a\n}%% json\n{}", { "", " json", "{}" } },
     -- Front matter is looked for before.
     { "---%%{a\n}%%\ntitle: b\n---\nx", { "---", "", "title: b", "---", "x" } },
@@ -635,6 +641,7 @@ T["read()"]["takes a long text of many directives of several lines at once"] = f
     'mindmap\na["',
     'agentflow\na@{ x: "',
     "flowchart\n",
+    "xychart\n",
   }) do
     for _, piece in ipairs({ "a %%{\n}%% b\n", "a %%{\n}%% ", "%%{\n}%%", "%%{\n" }) do
       read(start .. piece:rep(10000))
@@ -735,6 +742,172 @@ T["render()"]["draws a statement around a directive of several lines as without 
     local plain = assert(mermaid.render((source:gsub("@ ", ""))))
     local directive = '%%{init: {"theme":\n"dark"}}%% '
     eq({ source, mermaid.render((source:gsub("@ ", (directive:gsub("%%", "%%%%"))))) }, { source, plain })
+  end
+end
+
+-- For each type whose parser reads its own comments and directives: `source`, in which a `@` is where a directive may be
+-- on one line or several, and `quoted`, where only one over several lines is none of the text.
+local OWN_READERS = {
+  {
+    source = "wardley\ntitle My @ map\ncomponent Cup @ of @ Tea @ [0.79, @ 0.61]\ncomponent B [0.2, 0.3]\nCup of @ Tea @ -> @ B; a @ b",
+  },
+  { source = "wardley\ntitle @ T@op\ncomponent C@up [0.79, 0.61] @", quoted = 'component "a @ b" [0.1, 0.2]' },
+  { source = "zenuml\ntitle My @ title\nA @ -> B: say @ this\nif (x) @ { B->A: b @ c }" },
+  { source = "zenuml\ntitle @ My title @\nA->B: @ say\nB->A: th@is @", quoted = '"a @ b"->A: hi' },
+  {
+    source = 'railroad\ntitle My @ title\na = @ sequence(terminal(@ "b"), @ nonterminal("c")) @ ;',
+    quoted = 'd = terminal("a @ b") ;',
+  },
+  { source = 'railroad\ntitle @ "My title" @\na = nonterminal("b") ;', quoted = 'd = terminal("a@b") ;' },
+  { source = "railroad-ebnf\ntitle My @ title\na = @ b @ | @ c ;", quoted = "d = 'a @ b' ;" },
+  { source = "railroad-ebnf\ntitle @ 'My title' @\na = b ; @", quoted = 'd = "a@b" ;' },
+  { source = "railroad-abnf\ntitle My @ title\na = @ b @ / @ c ;", quoted = 'd = "a @ b" ;' },
+  { source = 'railroad-abnf\ntitle @ "My title" @\na = b ;', quoted = 'd = "a@b" ;' },
+  { source = "railroad-peg\ntitle My @ title\na <- @ b @ / @ c ;", quoted = 'd <- "a @ b" ;' },
+  { source = 'railroad-peg\ntitle @ "My title" @\na <- b ;', quoted = 'd <- "a@b" ;' },
+  { source = 'eventmodeling\ntf 1 @ ui A @ { a: @ "b@c" }\ntf @ 2 cmd B @ ->> @ 1' },
+  { source = "eventmodeling\ntf 1 ui A [[D]]\ndata D @ {\na @ b\n  c @\nd\n}" },
+  { source = 'c4-beta @ dynamic\ntitle a b @\nperson @ p @ "P" @\nperson q "Q"', quoted = 'person r "a @ b" "c@d"' },
+  { source = "radar\ntitle a @ b\naxis @ a, @ b\ncurve @ x{1, @ 2} @\nmax @ 5", quoted = 'curve y["a @ b"]{2,1}' },
+  { source = "xychart\ntitle a @ b\nx-axis c @ d [e @ f, @ g]\nbar @ [1, @ 2]", quoted = 'line "a @ b" [2, 1]' },
+  {
+    source = "venn\ntitle a @ b\nset @ A @ : @ 3\n  text @ x\nset B\nunion A, @ B",
+    quoted = 'set C["a @ b"]\nset "d @ e"',
+  },
+}
+
+T["render()"]["draws what types that read their own directives have around one as without it"] = function()
+  ---The drawings of `source` with `directive` for each `@` in turn, and for all at once.
+  local function compare(source, directive)
+    local plain = assert(mermaid.render((source:gsub("@", ""))))
+    local filler = directive:gsub("%%", "%%%%")
+    eq({ source, mermaid.render((source:gsub("@", filler))) }, { source, plain })
+    for pos in source:gmatch("()@") do
+      local one = source:sub(1, pos - 1):gsub("@", "") .. directive .. source:sub(pos + 1):gsub("@", "")
+      eq({ one, mermaid.render(one) }, { one, plain })
+    end
+  end
+  for _, case in ipairs(OWN_READERS) do
+    compare(case.source, "%%{init: {}}%%")
+    compare(case.source, "%%{init: {\"theme\":\n\n'dark'}\n}%%")
+    if case.quoted then
+      compare(case.source:gsub("@", "") .. "\n" .. case.quoted, "%%{init: {\"theme\":\n\n'dark'}\n}%%")
+    end
+  end
+end
+
+T["render()"]["draws texts over several lines without the lines of a directive in them"] = function()
+  -- { source, the same without its directives }
+  for _, case in ipairs({
+    { 'railroad\na = terminal("b\nc %%{x\n\n}%%d") ;', 'railroad\na = terminal("b\nc d") ;' },
+    { "railroad-ebnf\na = 'b\\\nc%%{x\n}%%\nd' ;", "railroad-ebnf\na = 'b\\\nc\nd' ;" },
+    { "railroad-ebnf\na = 'b\\\n%%{x\n}%%c' ;", "railroad-ebnf\na = 'b\\\nc' ;" },
+    { 'railroad-ebnf\na = "b\n%%{x\n}%%\nd" ;', 'railroad-ebnf\na = "b\n\nd" ;' },
+    { 'railroad-abnf\na = "b\nc%%{x\n}%% d" ;', 'railroad-abnf\na = "b\nc d" ;' },
+    { 'railroad-peg\na <- "b\r\nc%%{x\n}%% d" ;', 'railroad-peg\na <- "b\nc d" ;' },
+    {
+      "eventmodeling\ntf 1 ui A [[D]]\ndata D {\na\nb%%{x\n\n}%%c\nd\n}",
+      "eventmodeling\ntf 1 ui A [[D]]\ndata D {\na\nbc\nd\n}",
+    },
+    {
+      "eventmodeling\ntf 1 ui A [[D]]\ndata D {\na\n%%{x\n}%%\nd\n}",
+      "eventmodeling\ntf 1 ui A [[D]]\ndata D {\na\n\nd\n}",
+    },
+    -- A title may be on the line below its word.
+    { "venn\ntitle\na %%{x\n\n}%%b\nset A", "venn\ntitle\na b\nset A" },
+    { "venn\ntitle\n%%{x\n}%%b\nset A", "venn\ntitle\nb\nset A" },
+    -- What a text names is still found.
+    { 'venn\nset "a\nb %%{x\n}%%c"\nset B\nunion "a\nb c", B', 'venn\nset "a\nb c"\nset B\nunion "a\nb c", B' },
+    {
+      'wardley\ncomponent "a\nb %%{x\n}%%c" [0.1, 0.2]\ncomponent B [0.5, 0.6]\n"a\nb c" -> B',
+      'wardley\ncomponent "a\nb c" [0.1, 0.2]\ncomponent B [0.5, 0.6]\n"a\nb c" -> B',
+    },
+    -- In a comment, which then ends where its last line does.
+    { "zenuml\n// a %%{x\n}%% b\nA->B: c", "zenuml\n// a  b\nA->B: c" },
+    { "railroad\n/* a %%{x\n}%% */ a = terminal('b') ;", "railroad\na = terminal('b') ;" },
+  }) do
+    eq({ case[1], mermaid.render(case[1]) }, { case[1], (assert(mermaid.render(case[2]))) })
+  end
+end
+
+T["render()"]["reads a brace right after a directive as a brace"] = function()
+  -- With a `@` for the directive, and a comment right after the closing brace.
+  for _, source in ipairs({
+    'c4-beta\nsoftwareSystem q "Q" @{\n container c "C"\n}%% c',
+    "radar\naxis a, b\ncurve x@{\n1, 2\n}%% c",
+    "wardley\ncomponent P [0.5, 0.5]\npipeline P @{\n component a [0.3]\n}%% c",
+  }) do
+    local plain = assert(mermaid.render((source:gsub("@", ""))))
+    eq({ source, mermaid.render((source:gsub("@", "%%%%{a}%%%%"))) }, { source, plain })
+  end
+end
+
+T["render()"]["keeps names apart that differ in a blank line"] = function()
+  for _, source in ipairs({
+    'wardley\ncomponent "a\n\nx" [0.1, 0.2]\ncomponent "a\nx" [0.7, 0.6]',
+    'venn\nset "a\n\nx"\nset "a\nx"',
+  }) do
+    local text = table.concat(assert(mermaid.render(source)).lines, "\n")
+    eq({ source, select(2, text:gsub("a x", "")) }, { source, 2 })
+  end
+end
+
+T["render()"]["takes a directive on one line out of a title in which quotes are signs like others"] = function()
+  for _, source in ipairs({
+    'wardley\ntitle "a @b"\ncomponent c [0.1, 0.2]',
+    'wardley\ntitle 5" @ pipe 6"\ncomponent c [0.1, 0.2]',
+    'wardley\ncomponent c [0.1, 0.2]\ncomponent d [0.7, 0.6]\nc->d; "a @b" e',
+    'railroad\ntitle My "a @b" c\na = terminal("b") ;',
+  }) do
+    local plain = assert(mermaid.render((source:gsub("@", ""))))
+    eq({ source, mermaid.render((source:gsub("@", "%%%%{x}%%%%"))) }, { source, plain })
+  end
+end
+
+T["render()"]["reads many titles of a Venn diagram on lines of their own at once"] = function()
+  local started = vim.uv.hrtime()
+  mermaid.render("venn\nset A%%{\n}%%\n" .. ("title\na\n"):rep(20000))
+  -- It took 11 seconds.
+  eq((vim.uv.hrtime() - started) / 1e9 < 3, true)
+end
+
+T["render()"]["draws a directive on one line in quotes, in types that read their own"] = function()
+  for _, source in ipairs({
+    'zenuml\ntitle a "b %%{x}%% c" d\nA->B: x',
+    'zenuml\nA->B: a "b %%{x}%% c" %%{y}%%d',
+    'railroad\ntitle "b %%{x}%% c"\na = terminal("b") ;',
+    'railroad-ebnf\na = "b %%{x}%% c" ;',
+    'wardley\ncomponent "b %%{x}%% c" [0.1, 0.2]',
+    'radar\naxis a["b %%{x}%% c"]\ncurve d{1}',
+    'xychart\ntitle "b %%{x}%% c"\nbar [1]',
+    'venn\nset a["b %%{x}%% c"]',
+    'c4-beta\nperson p "b %%{x}%% c"',
+  }) do
+    local diagram = assert(mermaid.render(source))
+    local text = table.concat(diagram.lines, "\n")
+    eq({ source, text:find("b %%{x}%% c", 1, true) ~= nil, text:find("%%{y}", 1, true) }, { source, true, nil })
+  end
+end
+
+T["render()"]["numbers errors around a directive in types that read their own"] = function()
+  -- { source, the start of its error }
+  for _, case in ipairs({
+    { "wardley\ncomponent A %%{a\n}%% ?", "line 3: " },
+    { "zenuml\nA->B: %%{a\n}%% b\n}", "line 4: " },
+    { "railroad\na = %%{a\n}%% ? ;", "line 3: " },
+    { "railroad-ebnf\na = 'b\nc %%{a\n}%%' ;\nd = ) ;", "line 5: " },
+    { "railroad-abnf\na = %%{a\n}%% ) ;", "line 3: " },
+    { "railroad-peg\na <- %%{a\n}%% ) ;", "line 3: " },
+    { "eventmodeling\ntf 1 %%{a\n}%% ?", "line 3: " },
+    { "eventmodeling\ntf 1 ui A { a %%{a\n}%% }\n?", "line 4: " },
+    { 'c4-beta\nperson p "a %%{a\n}%%" ?', "line 3: " },
+    { "radar\naxis a %%{a\n}%% ?", "line 3: " },
+    { "xychart\nbar %%{a\n}%% ?", "line 3: " },
+    { "venn\nset A %%{a\n}%% ?", "line 3: " },
+    { 'venn\nset "a %%{a\n}%% b"\n\n?', "line 5: " },
+  }) do
+    local _, err = mermaid.render(case[1])
+    eq({ case[1], err and err.message:sub(1, #case[2]) }, case)
   end
 end
 

@@ -264,7 +264,7 @@ function Scanner:is_title(last)
   if not self:starts_line() then
     return false
   end
-  local rest = self.source:sub(last + 1, self:line_end())
+  local rest = Text.without_directives(self.source:sub(last + 1, self:line_end()), true)
   local after = rest:sub((Text.skip_blanks(rest, 1)))
   if after == "" then
     return true
@@ -281,7 +281,7 @@ function Scanner:read_word()
   end
   if word == "title" and self:is_title(last) then
     local stop = self:line_end()
-    self:add("title", stop, Text.trim(self.source:sub(last + 1, stop)))
+    self:add("title", stop, Text.trim(Text.without_directives(self.source:sub(last + 1, stop), true)))
     return
   end
   if word:find("^%d+$") then
@@ -318,17 +318,10 @@ function Scanner:read_string()
   end
 end
 
----Skip a `%%` comment, or a directive, which may go on over the next lines.
+---Skip a `%%` comment, or a directive.
 function Scanner:skip_comment()
-  local closer
-  if self.source:find("^{", self.pos + 2) then
-    closer = select(2, self.source:find("}%%", self.pos, true))
-    local another = self.source:find("%%{", self.pos + 3, true)
-    if closer and another and another < closer then
-      closer = nil
-    end
-  end
-  self:skip(closer or self:line_end())
+  local after = Text.after_directive(self.source, self.pos)
+  self:skip(after and after - 1 or self:line_end())
 end
 
 ---Read the text after a `:`, unless it is that of a class (`A:::hot`) or in brackets.
@@ -340,7 +333,7 @@ function Scanner:read_colon()
   self:add(":", self.pos)
   if self.parens == 0 then
     local stop = self:text_end(self.pos)
-    local text = Text.trim(self.source:sub(self.pos, stop))
+    local text = Text.trim(Text.without_directives(self.source:sub(self.pos, stop), true))
     if text ~= "" then
       self:add("text", stop, text)
     end

@@ -26,7 +26,7 @@ local LIMITS = {
 ---@return mermaid_text.Canvas|nil
 ---@return mermaid_text.Error|nil err
 local function draw(source, measure, limits, width)
-  local map, err = require("mermaid_text.wardley").parse(source.lines, measure)
+  local map, err = require("mermaid_text.wardley").parse(source.lines, measure, source.left_out)
   if not map then
     return nil, err
   end

@@ -359,6 +359,8 @@ Made on 2026-12-26.
    the same holds for the brackets and the metadata of an item, and a comment line leaves no blank line in the text.
    A comment line leaves none in the text of a mindmap's node and in a note of a state diagram either, and the blank lines
    right above it go too. A directive alone on its lines leaves one in any text, however many lines it has.
+   Directives of several lines are none of these texts: they are taken out before anything else is read, in quotes too, but
+   in JSON and YAML diagrams. In quotes, one on a single line is text like any other `%%`.
    In a JSON diagram comments are around the document only, as JSON has none. In a YAML diagram they are before the document
    only, as in it `%%` is text. The parsers of both skip directives in the document too, but not in its quoted texts.
 9. **Measuring:** passed per call as `opts.measure`, with a default in plain Lua. The rules of the default are under
