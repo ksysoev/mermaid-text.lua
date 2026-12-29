@@ -146,6 +146,9 @@ a = "b 'c' \"d\"" 'e "f" \'g\'' "\\\n\x" ;]],
   { "texts for screen readers", "\naccTitle: b ; c\naccDescr: d\naccDescr {\ne = f ;\n}\na = b ;", { "a = b" } },
   { "texts for screen readers below a rule", "\na = b ;\nacctitle: c\nACCDESCR { d }", { "a = b" } },
   { "a directive that nothing closes", "\n%%{ b\na = b ;\n%%{init: {}}%%\nc = d ;", { "a = b", "c = d" } },
+  { "two directives with nothing between them", "\n%%{a}%%%%{b}%% a = b ;\nc = d ;", { "a = b", "c = d" } },
+  { "a directive that another one starts in", "\n%%{a %%{b}%% a = b ;\nc = d ;", { "c = d" } },
+  { "a repetition right after a directive", "\na = %%{a}%%{b}%% ;\n;", { "a = *(b)" } },
   {
     "names that are words of styling",
     '\na = b\nclass c\nstyle d\nclick e "(" ;',
@@ -445,6 +448,18 @@ local ERRORS = {
     'railroad\na = optional(terminal("b"), terminal("c")) ;',
     "syntax",
     'line 2: cannot parse ", terminal("c")) ;"',
+  },
+  {
+    "a brace right after a directive, whose `%%` starts no other one",
+    "railroad-ebnf\n%%{a}%%{b}%% a = b ;\nc = d ;",
+    "syntax",
+    'line 2: cannot parse "{b}%% a = b ;"',
+  },
+  {
+    "one after two directives with nothing between them",
+    "railroad-ebnf\n%%{a}%%%%{b}%% a = ) ;\nc = d ;",
+    "syntax",
+    'line 2: cannot parse ") ;"',
   },
   { "no rules", "railroad-ebnf\ntitle a\n%% b", "syntax", "the diagram has no rules" },
 }

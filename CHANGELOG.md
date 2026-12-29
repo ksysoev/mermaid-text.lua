@@ -208,6 +208,9 @@ the [README](README.md#versions) says what that covers before 1.0.0.
   type, so a file that starts with a byte order mark is drawn.
 - Packet, cynefin and quadrant diagrams, pie charts and treemaps with thousands of `%%{...}%%` directives on one line are
   read quickly. The time grew with the square of the length of the line.
+- As in Mermaid, a `%%{...}%%` directive in a railroad diagram ends at its first `}%%` also when a `{` follows at once:
+  `%%{a}%%{b}%%` is a directive and the text `{b}`, which is a `syntax` error between two rules. The rest of the line was
+  lost without an error.
 
 ## 0.1.0
 

@@ -365,6 +365,16 @@ T["what draws nothing"]["is styling, links and icons"] = function()
   eq(items("A:::hot->[rocket] B:::cold: x\n[lock]A.m() %% x"), { "A-)B: x", "*->>A: m()" })
 end
 
+T["what draws nothing"]["is a directive, up to the first `}%%`"] = function()
+  local both = { "*->>A: x()", "*->>B: y()" }
+  eq(items("%%{a}%%%%{b}%% A.x()\nB.y()"), both)
+  eq(items("%%{a}%% %%{b}%% A.x()\nB.y()"), both)
+  -- One that another starts in is a comment.
+  eq(items("%%{a %%{b}%% A.x()\nB.y()"), { "*->>B: y()" })
+  -- The `%%` that ends one starts no other: `{b}` is a block, and what is after it a comment.
+  eq(items("%%{a}%%{b}%% A.x()\nB.y()"), items("{b}\nB.y()"))
+end
+
 T["what draws nothing"]["is none of the statements that start alike"] = function()
   eq(items("style.apply()\nclick->A: x\nlink->A: y\nclass = A.m()"), {
     "*->>style: apply()",
