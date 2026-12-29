@@ -668,7 +668,7 @@ T["read()"]["takes many directives between the braces of classes or the quotes o
   }) do
     read(source[1] .. "\n" .. source[2]:rep(10000))
   end
-  -- About 0.3 s on a normal machine, and more than 25 s when the whole line is read again after each directive.
+  -- About 0.3 s on a normal machine, and about 20 s when the rest of the line is read again after each.
   eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
 end
 
