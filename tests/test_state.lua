@@ -1175,6 +1175,7 @@ T["limits"]["stop the reading of a long diagram"] = function()
     "stateDiagram\n" .. ("mermaid "):rep(20000),
     "stateDiagram\nstate A <<" .. (" "):rep(20000) .. "x",
     "stateDiagram\nstate A [[" .. (" "):rep(20000) .. "x",
+    "stateDiagram-v2\n" .. ("a-->b;"):rep(50000),
   }) do
     mermaid.render(source)
   end
