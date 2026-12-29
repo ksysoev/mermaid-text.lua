@@ -10,10 +10,13 @@ local M = {}
 ---@field output string|nil the `text` block that follows it: what it prints
 ---@field neovim boolean whether it uses `vim`
 
----@return tests.ReadmeExample[]
+---The examples, and apart from them the `lua` blocks that are a table, such as a plugin spec. No Lua program starts
+---with a `{`, so those cannot run.
+---@return tests.ReadmeExample[] examples
+---@return tests.ReadmeExample[] tables
 function M.read()
-  ---@type tests.ReadmeExample[]
-  local examples = {}
+  ---@type tests.ReadmeExample[], tests.ReadmeExample[]
+  local examples, tables = {}, {}
   local info, first, body
   local lnum = 0
   for line in io.lines("README.md") do
@@ -25,7 +28,8 @@ function M.read()
       local text = table.concat(body, "\n")
       local last = examples[#examples]
       if info == "lua" then
-        examples[#examples + 1] = {
+        local list = text:find("^%s*{") and tables or examples
+        list[#list + 1] = {
           name = "README.md:" .. first,
           code = text,
           neovim = text:find("vim.", 1, true) ~= nil,
@@ -38,7 +42,7 @@ function M.read()
       body[#body + 1] = line
     end
   end
-  return examples
+  return examples, tables
 end
 
 ---What the example prints. An error in it is thrown.

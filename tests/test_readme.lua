@@ -9,7 +9,7 @@ local eq = MiniTest.expect.equality
 
 local T = MiniTest.new_set()
 
-local examples = readme.read()
+local examples, tables = readme.read()
 
 T["has an example for plain Lua and one for Neovim"] = function()
   local found = {}
@@ -22,6 +22,12 @@ end
 for _, example in ipairs(examples) do
   T["runs " .. example.name] = function()
     eq(readme.run(example), example.output)
+  end
+end
+
+for _, example in ipairs(tables) do
+  T["reads the table of " .. example.name] = function()
+    eq(type(assert(loadstring("return " .. example.code, "=" .. example.name))()), "table")
   end
 end
 

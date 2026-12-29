@@ -26,6 +26,16 @@ today: all 34 diagram types of Mermaid. The [support matrix](docs/support.md) li
 luarocks install mermaid-text.lua
 ```
 
+In Neovim, a plugin manager can install it too. To call the package from your own config, add this spec to those of
+[lazy.nvim](https://github.com/folke/lazy.nvim):
+
+```lua
+{ "ksysoev/mermaid-text.lua", version = ">=0.1.0" }
+```
+
+A plugin that is built on the package lists the same spec under its `dependencies`. Any other plugin manager can install
+the repository as well: its modules are in `lua/`, and it needs no `setup()` call and no build step.
+
 Or copy `lua/mermaid_text/` of a release into your project: it is all there is to the package.
 
 ## Usage
