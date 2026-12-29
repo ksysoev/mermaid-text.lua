@@ -659,6 +659,19 @@ T["read()"]["takes a long hostile source at once"] = function()
   eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
 end
 
+T["read()"]["takes many directives between the braces of classes or the quotes of icons at once"] = function()
+  local started = vim.uv.hrtime()
+  for _, source in ipairs({
+    { "classDiagram", "{ %%{a}%% " },
+    { "classDiagram", "class A { } %%{a}%% " },
+    { "architecture", "' \194\160%%{a}%% " },
+  }) do
+    read(source[1] .. "\n" .. source[2]:rep(10000))
+  end
+  -- About 0.3 s on a normal machine, and more than 25 s when the whole line is read again after each directive.
+  eq((vim.uv.hrtime() - started) / 1e9 < 5, true)
+end
+
 T["read()"]["takes a long text of many directives of several lines at once"] = function()
   local started = vim.uv.hrtime()
   for _, start in ipairs({

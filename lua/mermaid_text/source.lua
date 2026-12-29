@@ -461,12 +461,20 @@ local function icon_place(line, start, place)
   if place ~= "services" then
     return nil
   end
-  if line:find(Text.NBSP, 1, true) then
-    -- As long as the line, so that the positions are the same.
-    line = line:gsub(Text.NBSP, "  ")
+  -- No copy is made without the no-break spaces, as this is asked after each directive of a line.
+  local word = line:match("^architecture%S*", start) or ""
+  local pos = skip_spaces(line, start + (word:find(Text.NBSP, 1, true) or #word + 1) - 1)
+  local after = line:match("^service()", pos)
+  local name = after and skip_spaces(line, after)
+  if not name or name == after then
+    return nil
   end
-  local after = line:match("^%s*service%s+[%w_][%w_%-]*()", line:match("^architecture%S*()", start) or start)
-  return after and skip_spaces(line, line:match("^%s*:::%s*[%w_%-,]+()", after) or after)
+  after = line:match("^[%w_][%w_%-]*()", name)
+  if not after then
+    return nil
+  end
+  local class = line:match("^:::()", skip_spaces(line, after))
+  return skip_spaces(line, class and line:match("^[%w_%-,]+()", skip_spaces(line, class)) or after)
 end
 
 ---Whether the `;` at `pos` ends an entity code (`#59;`), not a statement. Three or six hex digits after a
@@ -576,25 +584,24 @@ local function after_brace(text, pos, keyword)
 end
 
 ---The braces of classes on a line of a class diagram, also after the `{` of a namespace.
----@param line string
+---@param line string with plain spaces for its blanks, see `mask()` of lua/mermaid_text/blanks.lua
 ---@param from integer where to look from
 ---@return table<integer, integer> closed the position of the `}`, by the one of the `{`, of those closed on the line
 ---@return boolean open whether the line ends in the braces of a class
 local function find_members(line, from)
-  local text = Blanks.mask(line)
   local closed = {}
   local pos = from
   while true do
-    local after = after_brace(text, pos, "class")
+    local after = after_brace(line, pos, "class")
     if after then
-      local brace = text:find("[{}]", after)
-      if not brace or text:sub(brace, brace) == "{" then
+      local brace = line:find("[{}]", after)
+      if not brace or line:sub(brace, brace) == "{" then
         return closed, true
       end
       closed[after - 1] = brace
       after = brace + 1
     else
-      after = after_brace(text, pos, "namespace")
+      after = after_brace(line, pos, "namespace")
       if not after then
         return closed, false
       end
@@ -1902,7 +1909,7 @@ local function read_lines(raw, from, head, number, wide, measure)
         place = "note"
       end
       for index = lnum, last do
-        if place == "classes" and select(2, find_members(lines[index], 1)) then
+        if place == "classes" and select(2, find_members(Blanks.mask(lines[index]), 1)) then
           place = "members"
         elseif place == "members" and lines[index]:find("}", 1, true) then
           place = "classes"
