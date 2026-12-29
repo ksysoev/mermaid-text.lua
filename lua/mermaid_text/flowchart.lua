@@ -283,11 +283,11 @@ end
 local function read_link(scanner)
   skip_spaces(scanner)
   local text, start = scanner.text, scanner.pos
-  local rest = text:sub(start)
-  if rest == "" or rest:sub(1, 1) == ";" then
+  -- Tested in place: a copy of the rest of the line for each statement takes quadratic time.
+  if start > #text or text:sub(start, start) == ";" then
     return false
   end
-  if rest:match("^~~~") then
+  if text:find("^~~~", start) then
     return unsupported(scanner, "invisible links are")
   end
   local link_id = id_end(text, start)

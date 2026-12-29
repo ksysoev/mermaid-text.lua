@@ -515,6 +515,12 @@ T["edges"]["need a node on both ends"] = function()
   eq(err_of("graph TD\n--> B"), 'line 2: cannot parse "--> B"')
 end
 
+T["edges"]["take many statements on one line in linear time"] = function()
+  local start = vim.uv.hrtime()
+  eq(parse("flowchart TD\n" .. ("a-->b;"):rep(50000)).nodes, { "a=a", "b=b" })
+  eq((vim.uv.hrtime() - start) / 1e9 < 5, true)
+end
+
 T["edges"]["stop the parse at an edge past the limit"] = function()
   local froms, tos = {}, {}
   for index = 1, 1000 do

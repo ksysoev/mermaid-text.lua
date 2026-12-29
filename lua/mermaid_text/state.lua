@@ -633,7 +633,7 @@ local function read_statement(state)
     return true
   elseif state.lower:find("^end%s+note%f[^%w_]", pos) then
     return fail(state, "`end note` without a note of several lines")
-  elseif text:find("^%-%-[^%->]", pos) or text:sub(pos) == "--" then
+  elseif text:find("^%-%-[^%->]", pos) or text:find("^%-%-$", pos) then
     local owner = state.scope.owner
     if not owner then
       return fail(state, "`--` is not in a composite state")
