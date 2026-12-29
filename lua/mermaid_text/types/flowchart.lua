@@ -1,6 +1,6 @@
 ---@brief The diagram type `flowchart`: its keywords, its limits, and how it is drawn: the parser
---- (lua/mermaid_text/flowchart.lua), the size checks (lua/mermaid_text/graph_limits.lua), and the layout
---- (lua/mermaid_text/layout.lua).
+--- (lua/mermaid_text/flowchart.lua), and the function that checks the size of a graph, lays it out and puts its title
+--- (lua/mermaid_text/graph_limits.lua).
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
 if jit and jit.os == "OSX" and jit.arch == "arm64" then
@@ -32,18 +32,7 @@ local function draw(source, measure, limits)
   if not graph then
     return nil, err
   end
-  local size_err = require("mermaid_text.graph_limits").check(graph, limits)
-  if size_err then
-    return nil, size_err
-  end
-  local canvas, boxes = require("mermaid_text.layout").draw(graph, measure)
-  if not canvas then
-    return nil, boxes --[[@as mermaid_text.Error]]
-  end
-  if source.title then
-    canvas:title(source.title)
-  end
-  return canvas
+  return require("mermaid_text.graph_limits").draw(graph, measure, limits, source.title)
 end
 
 ---@type mermaid_text.Type

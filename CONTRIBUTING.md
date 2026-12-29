@@ -49,8 +49,9 @@ returns a table (`mermaid_text.Type`):
 | `draw(source, measure, limits, width)` | Returns a canvas (`lua/mermaid_text/canvas.lua`), or nil and an error |
 
 `types/flowchart.lua` is the example to copy. The parser and the layout are modules of their own, in
-`lua/mermaid_text/`. A type whose diagrams are nodes and edges fills the model of `graph.lua`, checks its size with
-`graph_limits.lua` and draws it with `layout.lua`.
+`lua/mermaid_text/`. A type whose diagrams are nodes and edges fills the model of `graph.lua` and returns
+`draw(graph, measure, limits, source.title)` of `graph_limits.lua`, which checks its size, lays it out with `layout.lua`
+and puts the title.
 
 **The source** is read before `draw` gets it (`lua/mermaid_text/source.lua`). `source.lines` has every line of the
 diagram, the one with the keyword included, and an index in it is the line number of an error. Front matter,
@@ -61,9 +62,10 @@ and ZenUML diagrams. Such a parser takes the end of a directive from `Text.after
 (`lua/mermaid_text/text.lua`), and does not look for `}%%` itself.
 A type whose texts may go on over several lines leaves the lines of `source.left_out` out of them, by their numbers: they
 are blank in `source.lines`, but were none in the text.
-`source.title` is the title of the front matter, or nil. A type that shows it calls `canvas:title(source.title)` last,
-which puts it above the drawing. A title of several lines, such as one that `Text.wrap()` gave, goes to it as a list in
-one call, never line by line: each call moves all that is drawn. The title counts in a limit on rows or columns.
+`source.title` is the title of the front matter, or nil. `graph_limits.draw()` puts it for a type that draws a graph.
+Any other type that shows it calls `canvas:title(source.title)` last, which puts it above the drawing. A title of
+several lines, such as one that `Text.wrap()` gave, goes to it as a list in one call, never line by line: each call
+moves all that is drawn. The title counts in a limit on rows or columns.
 
 **The width**, `opts.width`, is for the scaled types only: those whose drawing has no size of its own, such as columns that
 share a width, a table or lists of long texts. Such a drawing is fitted to it and is never wider, its title included, and

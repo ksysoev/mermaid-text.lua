@@ -1,6 +1,6 @@
 -- Nodes with compartments: their model (lua/mermaid_text/graph.lua), layout and drawing
--- (lua/mermaid_text/layout.lua), and the limit on their rows (lua/mermaid_text/graph_limits.lua). No parser
--- makes them here: the graphs are built by hand.
+-- (lua/mermaid_text/layout.lua), and the limit on their rows (lua/mermaid_text/graph_limits.lua), with the
+-- function there that draws a graph within its limits. No parser makes them here: the graphs are built by hand.
 
 local MiniTest = require("mini.test")
 
@@ -345,6 +345,64 @@ T["limits"]["have a default for the rows of a node"] = function()
   eq(graph_limits.check(graph, LIMITS), nil)
   rows[#rows + 1] = { "x" }
   eq(graph_limits.check(graph, LIMITS), { kind = "too_large", message = "too large to draw (101 rows in a node)" })
+end
+
+T["graph_limits.draw()"] = MiniTest.new_set()
+
+-- Run `run` with `stub` in the place of the layout's draw(), and return its results.
+local function with_layout(stub, run)
+  local original = layout.draw
+  layout.draw = stub
+  local ok, canvas, err = pcall(run)
+  layout.draw = original
+  assert(ok, canvas)
+  return canvas, err
+end
+
+local function one_node()
+  local graph = Graph.new()
+  graph:add_node("A")
+  return graph
+end
+
+T["graph_limits.draw()"]["puts the title above the drawing, and none for nil and an empty one"] = function()
+  local plain = { "┌───┐", "│ A │", "└───┘" }
+  for _, case in ipairs({
+    { title = nil, lines = plain },
+    { title = "", lines = plain },
+    { title = "One", lines = { " One", "┌───┐", "│ A │", "└───┘" } },
+  }) do
+    local canvas, err = graph_limits.draw(one_node(), neovim, LIMITS, case.title)
+    assert(canvas, err)
+    eq(canvas:lines(), case.lines)
+    eq(err, nil)
+  end
+end
+
+T["graph_limits.draw()"]["does not lay out a graph over the limits"] = function()
+  local graph = one_node()
+  graph:add_node("B")
+  graph:add_node("C")
+  local calls = 0
+  local canvas, err = with_layout(function()
+    calls = calls + 1
+  end, function()
+    return graph_limits.draw(graph, neovim, LIMITS, "Title")
+  end)
+  eq(calls, 0)
+  eq(canvas, nil)
+  eq(err, { kind = "too_large", message = "too large to draw (3 nodes, 0 edges)" })
+end
+
+T["graph_limits.draw()"]["returns the error of the layout"] = function()
+  local failure = { kind = "internal", message = "cannot draw" }
+  local canvas, err = with_layout(function()
+    return nil, failure
+  end, function()
+    return graph_limits.draw(one_node(), neovim, LIMITS, "Title")
+  end)
+  eq(canvas, nil)
+  eq(err, failure)
 end
 
 return T

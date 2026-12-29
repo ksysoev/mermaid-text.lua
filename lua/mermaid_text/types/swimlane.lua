@@ -33,18 +33,7 @@ local function draw(source, measure, limits)
   if not graph then
     return nil, err
   end
-  local size_err = require("mermaid_text.graph_limits").check(graph, limits)
-  if size_err then
-    return nil, size_err
-  end
-  local canvas, boxes = require("mermaid_text.layout").draw(graph, measure)
-  if not canvas then
-    return nil, boxes --[[@as mermaid_text.Error]]
-  end
-  if source.title then
-    canvas:title(source.title)
-  end
-  return canvas
+  return require("mermaid_text.graph_limits").draw(graph, measure, limits, source.title)
 end
 
 ---@type mermaid_text.Type

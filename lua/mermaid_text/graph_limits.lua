@@ -1,4 +1,4 @@
----@brief The size checks of a mermaid_text.Graph before it is laid out, for every diagram type that
+---@brief The size checks of a mermaid_text.Graph before it is laid out, and its drawing, for every diagram type that
 --- draws one. Each type declares its own limits (lua/mermaid_text/types/) and passes the ones in force.
 
 -- Interpreted on macOS arm64, not compiled by LuaJIT: see lua/mermaid_text/layout.lua.
@@ -74,6 +74,31 @@ function M.check(graph, limits)
     end
   end
   return nil
+end
+
+---Draw `graph` when it is within `limits`: check its size, lay it out, put the title above it.
+---@param graph mermaid_text.Graph what the type's parser returned
+---@param measure mermaid_text.Measure
+---@param limits table<string, integer> the limits in force for the type
+---@param title? string the title to put above the drawing; nil or "" puts none
+---@return mermaid_text.Canvas|nil canvas
+---@return mermaid_text.Error|nil err why there is no canvas
+function M.draw(graph, measure, limits, title)
+  local size_err = M.check(graph, limits)
+  if size_err then
+    return nil, size_err
+  end
+  -- Required here, not at the top: a type that requires this module at its top, for NODE_ROWS, does not load the
+  -- layout until it draws.
+  local canvas, boxes = require("mermaid_text.layout").draw(graph, measure)
+  if not canvas then
+    -- The layout returns its error in the place of the boxes.
+    return nil, boxes --[[@as mermaid_text.Error]]
+  end
+  if title and title ~= "" then
+    canvas:title(title)
+  end
+  return canvas
 end
 
 return M

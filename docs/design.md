@@ -126,7 +126,7 @@ text ─► source ─► init ─► types/* ─► parser ─► model ─► 
 | `zenuml_scanner.lua` | new | The tokens of a ZenUML diagram, without what draws nothing |
 | `graph.lua` | same | Model of a flowchart, a state diagram, a class diagram, a requirement diagram, an ER diagram, an agentflow diagram, a C4 diagram and a use case diagram: nodes, with or without compartments and notes, edges with a head and a text at each end, and subgraphs, which may be lanes or have regions |
 | `graph_parts.lua` | new | Takes the subgraphs with a direction of their own, and the unconnected ones that go into rows, out of that model, each as a graph of its own, for `layout.lua` |
-| `graph_limits.lua` | `init.lua`, in part | Size checks of that model, for every type that draws one |
+| `graph_limits.lua` | `init.lua`, in part | Size checks of that model, and its drawing with `layout.lua` and a title, for every type that draws one |
 | `sequence_limits.lua` | `init.lua`, in part | Size checks of the model of a sequence diagram, for sequence and ZenUML diagrams |
 | `layout.lua`, `sequence_layout.lua` | same | Layouts: a model to a canvas |
 | `architecture_grid.lua`, `architecture_routes.lua`, `architecture_layout.lua` | new | Layout of architecture diagrams: the cells of the nodes on a grid, the ways of the edges between them, and the canvas |

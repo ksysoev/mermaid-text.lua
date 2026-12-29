@@ -34,20 +34,9 @@ local function draw(source, measure, limits)
   if not graph then
     return nil, title --[[@as mermaid_text.Error]]
   end
-  local size_err = require("mermaid_text.graph_limits").check(graph, limits)
-  if size_err then
-    return nil, size_err
-  end
-  local canvas, boxes = require("mermaid_text.layout").draw(graph, measure)
-  if not canvas then
-    return nil, boxes --[[@as mermaid_text.Error]]
-  end
   -- As in Mermaid, the `title` of the diagram is drawn rather than the one of the front matter, also an empty one.
   title = title or source.title
-  if title and title ~= "" then
-    canvas:title(title --[[@as string]])
-  end
-  return canvas
+  return require("mermaid_text.graph_limits").draw(graph, measure, limits, title --[[@as string|nil]])
 end
 
 ---@type mermaid_text.Type
