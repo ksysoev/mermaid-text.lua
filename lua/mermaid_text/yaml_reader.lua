@@ -944,7 +944,7 @@ function M.without_directives(lines)
         width, exact = exact and width or spaces, true
         keep(text:sub(pos, line_end - 1))
         pos, started, structural = line_end, true, false
-      elseif first < line_end and not json.after_directive(text, first) then
+      elseif first < line_end and not Text.after_directive(text, first) then
         width = nil
       else
         -- A blank line, or one that may be blank or a part of the scalar without its directive.
@@ -956,7 +956,7 @@ function M.without_directives(lines)
       break
     end
     local char = text:sub(pos, pos)
-    local after = char == "%" and json.after_directive(text, pos) or nil
+    local after = char == "%" and Text.after_directive(text, pos) or nil
     if after then
       local _, breaks = text:sub(pos, after - 1):gsub("\n", "")
       if breaks > 0 then
@@ -1011,7 +1011,7 @@ function M.without_directives(lines)
         fresh, before_value, after_quotes = false, false, depth > 0
       elseif fresh and not in_anchor and char == "*" then
         after = text:match("^[^ \t\n,%[%]{}%%]+()", pos)
-        while text:find("^%%", after) and not json.after_directive(text, after) do
+        while text:find("^%%", after) and not Text.after_directive(text, after) do
           after = text:match("^[^ \t\n,%[%]{}%%]*()", after + 1)
         end
         keep(text:sub(pos, after - 1))

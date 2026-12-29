@@ -320,8 +320,8 @@ end
 
 ---Skip a `%%` comment, or a directive.
 function Scanner:skip_comment()
-  local after = Text.after_directive(self.source, self.pos)
-  self:skip(after and after - 1 or self:line_end())
+  local after = Text.after_comment(self.source, self.pos) --[[@as integer]]
+  self:skip(after - 1)
 end
 
 ---Read the text after a `:`, unless it is that of a class (`A:::hot`) or in brackets.

@@ -204,21 +204,6 @@ local function is_number(text)
   return pos == #text + 1
 end
 
----The position after the directive at `pos`, which may be on several lines, or nil when none starts there or nothing
----closes it before the next one.
----@param text string
----@param pos integer
----@return integer|nil
-function M.after_directive(text, pos)
-  if not text:find("^%%%%{", pos) then
-    return nil
-  end
-  local other = text:find("%%{", pos + 3, true)
-  -- The `%%` of its end and a brace after it look like the start of one: `%%{a}%%{`.
-  local _, last = text:sub(pos, other and other + 1):find("}%%", 1, true)
-  return last and pos + last
-end
-
 ---Move `state` over the white space of JSON and over directives.
 ---@param state mermaid_text.json.State
 ---@return string char the one after it, empty at the end
@@ -228,7 +213,7 @@ local function skip_space(state)
   local after = state.pos
   while after do
     state.pos = text:match("^[ \t\r\n]*()", after) --[[@as integer]]
-    after = M.after_directive(text, state.pos)
+    after = Text.after_directive(text, state.pos)
   end
   return text:sub(state.pos, state.pos)
 end
@@ -320,18 +305,6 @@ local function read_value(state, level)
   end
 end
 
----The position after the directive or the comment at `pos`, or nil when neither starts there. A directive may be on
----several lines; one that nothing closes is a comment, which ends with its line.
----@param text string
----@param pos integer
----@return integer|nil
-local function after_comment(text, pos)
-  if not text:find("^%%%%", pos) then
-    return nil
-  end
-  return M.after_directive(text, pos) or text:find("\n", pos, true) or #text + 1
-end
-
 ---The position of the first character at `pos` or after it that is no white space, on the same line. Around the value
 ---no-break spaces are white space, as in the other types.
 ---@param text string
@@ -354,7 +327,7 @@ function M.skip_to_statement(state)
   local text = state.text
   while true do
     state.pos = Text.skip_blanks(text, state.pos)
-    local after = after_comment(text, state.pos)
+    local after = Text.after_comment(text, state.pos)
     if not after then
       local word, word_end = text:match("^(%a+)()", state.pos)
       word = word and word:lower()
@@ -383,7 +356,7 @@ function M.check_line_end(state, what)
   local text = state.text
   while true do
     state.pos = skip_blanks(text, state.pos)
-    local after = after_comment(text, state.pos)
+    local after = Text.after_comment(text, state.pos)
     if not after then
       break
     end

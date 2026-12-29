@@ -193,10 +193,12 @@ function M.without_left_out(text, first, last, starts)
   end))
 end
 
----The position after the directive at `pos`. One that is not closed before the next one starts is a comment.
+---The position after the directive at `pos`, which may be on several lines, or nil when none starts there or nothing
+---closes it before the next one starts. For the callers that take no bare `%%` for a comment; `after_comment()` is for
+---the others.
 ---@param text string
 ---@param pos integer
----@return integer|nil
+---@return integer|nil after
 function M.after_directive(text, pos)
   if text:sub(pos, pos + 2) ~= "%%{" then
     return nil
@@ -213,6 +215,18 @@ function M.after_directive(text, pos)
     end
     from = found + 1
   end
+end
+
+---The position after the comment or the directive at `pos`, or nil when no `%%` starts there. A directive that is not
+---closed is a comment, which ends before its line break.
+---@param text string
+---@param pos integer
+---@return integer|nil after
+function M.after_comment(text, pos)
+  if text:sub(pos, pos + 1) ~= "%%" then
+    return nil
+  end
+  return M.after_directive(text, pos) or M.line_end(text, pos)
 end
 
 ---`text` without its directives. One that is not closed stays, as it is a comment or text.
@@ -246,7 +260,7 @@ function M.without_directives(text, quoted)
   end
 end
 
----The position after the white space, the comments and the directives at `pos`.
+---The position after the white space, the comments and the directives at `pos`, which end where `after_comment()` says.
 ---@param text string
 ---@param pos integer
 ---@param over_lines boolean whether line breaks are white space
@@ -262,7 +276,7 @@ function M.skip_comments(text, pos, over_lines, skip)
     local after = text:match(blank, pos)
     if not after then
       if text:sub(pos, pos + 1) == "%%" then
-        after = M.after_directive(text, pos) or M.line_end(text, pos)
+        after = M.after_comment(text, pos)
       elseif text:sub(pos, pos + #M.NBSP - 1) == M.NBSP then
         after = pos + #M.NBSP
       elseif text:sub(pos, pos + #M.WIDE_SPACE - 1) == M.WIDE_SPACE then
