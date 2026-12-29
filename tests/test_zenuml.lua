@@ -390,6 +390,13 @@ T["what draws nothing"]["is white space, also no-break and wide spaces"] = funct
   eq(items("\194\160A\194\160->\227\128\128B: x\n\194\160B.m()"), { "A-)B: x", "*->>B: m()" })
 end
 
+T["what draws nothing"]["reads many directives that nothing closes in linear time"] = function()
+  local start = vim.uv.hrtime()
+  local drawing = draw("zenuml\n" .. ("%%{ a\n"):rep(50000) .. "A->B: x")
+  eq((vim.uv.hrtime() - start) / 1e9 < 5, true)
+  eq(drawing, draw("zenuml\nA->B: x"))
+end
+
 T["errors"] = MiniTest.new_set()
 
 -- { statements, error }

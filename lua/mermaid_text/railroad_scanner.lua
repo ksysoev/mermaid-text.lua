@@ -61,7 +61,6 @@ local ESCAPES = { n = "\n", r = "\r", t = "\t" }
 ---@field items integer the terminals, names and special sequences read
 ---@field rule? string the name of the rule being read
 ---@field err? mermaid_text.Error the first error
----@field no_directive? boolean whether nothing closes a directive from here on
 local Scanner = {}
 Scanner.__index = Scanner
 
@@ -103,17 +102,7 @@ function Scanner:skip()
     local two = text:sub(self.pos, self.pos + 1)
     local closer = self.form.comments[two]
     if two == "%%" then
-      ---@type integer|nil, integer|nil
-      local first, last
-      if text:find("^{", self.pos + 2) and not self.no_directive then
-        first, last = text:find("}%%", self.pos + 3, true)
-        self.no_directive = not last
-        -- As in the other types, one that another starts in is a comment. The `%%` of its end and a brace after it
-        -- are no start of one: `%%{a}%%{`.
-        local other = text:find("%%{", self.pos + 3, true)
-        last = not (first and other and other < first) and last or nil
-      end
-      self.pos = last and last + 1 or text:find("\n", self.pos, true) or #text + 1
+      self.pos = Text.after_comment(text, self.pos) --[[@as integer]]
     elseif closer then
       local _, last = text:find(closer, self.pos + 2, true)
       if not last then
