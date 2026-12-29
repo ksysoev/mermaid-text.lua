@@ -231,7 +231,7 @@ function Parser:read_statement(indent)
       return nil, errors.at_line(errors.syntax("an icon or a class without a node before it"), lnum)
     end
     return self:read_decorations()
-  elseif Styling.is_mindmap_statement(Blanks.mask(line), #self.nodes > 0 and indent <= self.open[1].indent) then
+  elseif Styling.is_mindmap_statement(Blanks.mask(line), 1, #self.nodes > 0 and indent <= self.open[1].indent) then
     self:move(self.pos + #line)
     return true
   end
