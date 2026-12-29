@@ -43,21 +43,22 @@ function M.is_action(line, pos)
     or line:find("^call%s+[%w_]+%(", pos) ~= nil
 end
 
----Whether a line of a mindmap is styling. Mindmaps have no statements for it, and Mermaid reads it as the text of a node. So
----only what has the whole form of one is styling, and `style guide` is a node. What may as well be a text, such as
----`click the button`, is styling only where no node may be.
----@param line string without white space before it
+---Whether a line of a mindmap is styling, from `pos` on. Mindmaps have no statements for it, and Mermaid reads it as the
+---text of a node. So only what has the whole form of one is styling, and `style guide` is a node. What may as well be a
+---text, such as `click the button`, is styling only where no node may be.
+---@param line string
+---@param pos integer after the white space before it
 ---@param outside boolean whether no node may be here: the line is not below the root
 ---@return boolean
-function M.is_mindmap_statement(line, outside)
-  local word, after = line:match("^(%a+)%s+[%w_,%-]+%s+()")
+function M.is_mindmap_statement(line, pos, outside)
+  local word, after = line:match("^(%a+)%s+[%w_,%-]+%s+()", pos)
   if word == "classDef" or word == "style" or word == "linkStyle" then
     local property = line:match("^([%a%-]+)%s*:%s*%S", after)
     return property ~= nil and M.is_property(property)
   elseif word == "click" then
     return M.is_action(line, after) or outside
   end
-  return outside and word == "class" and Text.trim(line):find("^[%w_,%-]+%s*;?$", after) ~= nil
+  return outside and word == "class" and Text.trim(line:sub(pos)):find("^[%w_,%-]+%s*;?$", after - pos + 1) ~= nil
 end
 
 ---The names of the classes that the `classDef` statements of `lines` define.

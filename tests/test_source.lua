@@ -341,6 +341,30 @@ T["read()"]["keeps the lines of an Ishikawa diagram but comments on a line of th
   eq(assert(read("graph TD\nishikawa a %% b")).lines[2], "ishikawa a")
 end
 
+T["read()"]["keeps a space before the ideographic spaces that end a line after a directive"] = function()
+  local wide = "\227\128\128"
+  -- { header, rest of the line after the directive, what is left of the line }
+  local cases = {
+    -- The type does not know them: they are text.
+    { "erDiagram", wide, "A " .. wide },
+    { "erDiagram", " " .. wide .. wide .. " ", "A  " .. wide .. wide },
+    { "pie", wide, "A " .. wide },
+    -- The type does: they go, but not the space for the directive.
+    { "flowchart TD", wide, "A " },
+    { "flowchart TD", " " .. wide .. wide .. " ", "A " },
+    { "sequenceDiagram", wide, "A " },
+    { "kanban", wide, "A " },
+    -- Every type has these.
+    { "erDiagram", " \194\160\t", "A" },
+    { "flowchart TD", " \194\160\t", "A" },
+  }
+  for _, case in ipairs(cases) do
+    local header, rest, left = unpack(case)
+    eq({ header, rest, lines_after(header, "A %%{a}%%" .. rest)[1] }, { header, rest, left })
+    eq({ header, rest, lines_after(header, "A %%{a}%% %%{b}%%" .. rest)[1] }, { header, rest, left })
+  end
+end
+
 T["read()"]["keeps the metadata of an agentflow whole, but directives"] = function()
   -- { lines, what is left of them }
   for _, case in ipairs({
@@ -624,6 +648,8 @@ T["read()"]["takes a long hostile source at once"] = function()
     "{ (",
     "A %%{\n}%% ",
     '[" %%{ "\n}%% ',
+    "%%{a}%% ",
+    "a %%{a}%% ",
   }) do
     read("x\n" .. piece:rep(50000))
     read("x\nA " .. (piece .. "\n"):rep(20000))
