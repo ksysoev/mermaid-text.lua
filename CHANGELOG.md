@@ -85,10 +85,10 @@ Trees, lists and lanes:
   intermediate form (`railroad`): a track for each rule, with branches, lines past what is optional and lines back from
   what is repeated.
 
-Charts and maps, with bars exact to an eighth of a cell:
+Charts and maps:
 
-- Pie charts (`pie`), as a table: a row for each slice, with a bar in proportion to its value, its percentage and, with
-  `showData`, its value.
+- Pie charts (`pie`), as a table: a row for each slice, with a bar in proportion to its value, exact to an eighth of a cell,
+  its percentage and, with `showData`, its value.
 - Gantt charts (`gantt`): a row for each task with a bar on an axis of dates, where done, active and critical tasks have
   fills of their own and milestones are points. Dates are computed as in Mermaid, with `after`, `until` and `excludes`,
   and depend on neither the clock nor the time zone.
@@ -96,23 +96,29 @@ Charts and maps, with bars exact to an eighth of a cell:
   the points with their names.
 - XY charts (`xychart`), vertical and horizontal: bars and lines between two axes with their numbers and categories, and a
   legend.
-- Radar charts (`radar`), as a group of bars for each axis: a bar for each curve on one scale, with its value, and a
-  legend.
+- Radar charts (`radar`), as a group of bars for each axis: a bar for each curve, exact to an eighth of a cell, on one
+  scale, with its value, and a legend.
 - Wardley maps (`wardley`): components and anchors at their places in a frame, links as lines that go around everything
   else, movements as arrows, pipelines as boxes, notes and annotations.
 - Treemaps (`treemap`): nested boxes, with the cells of each leaf in proportion to its value.
 - Venn diagrams (`venn`), as a list of their regions in a frame: each set and each union, with its label, size and texts.
-- Sankey diagrams (`sankey`), as a list of the flows by source, each with a bar and its value, and a table of the nodes
-  with what flows in and out of them.
+- Sankey diagrams (`sankey`), as a list of the flows by source, each with a bar, exact to an eighth of a cell, and its
+  value, and a table of the nodes with what flows in and out of them.
 
-### In every type
+### In all or most types
 
-- The `title` of the front matter is drawn above the diagram. Its `config` is ignored.
+- The `title` of the front matter is drawn above the diagram, but for Ishikawa diagrams. A title in the diagram itself
+  wins over it. The `config` of the front matter is ignored.
 - `%%` comments, `%%{...}%%` directives, also over several lines, and `accTitle` and `accDescr` are skipped. In a few
   types some of these are text, as in Mermaid: the [support matrix](docs/support.md) says where.
 - A keyword with `-beta` after it, such as `sequenceDiagram-beta`, is read as the keyword.
-- As in Mermaid, no-break spaces and other white space of Unicode separate words in the types whose grammar has it so. A
-  file that starts with a byte order mark is drawn, whatever its type.
+- As in Mermaid, no-break spaces and other white space of Unicode are blanks between words in flowcharts, swimlane,
+  sequence, state, class, requirement, block, C4 (but not `c4-beta`), agentflow, Ishikawa and event modeling diagrams,
+  mindmaps, kanban boards, timelines, user journeys, and XY, gantt and quadrant charts. Before the keyword they are
+  skipped in every type, so a file that starts with a byte order mark is drawn.
+- Boxes and frames without any relation are put in rows of at most 120 columns, from top to bottom and bottom to top, in
+  every type made of nodes and edges but swimlanes.
 - Wrapped Chinese and Japanese text does not start a line with closing punctuation or end one with an opening bracket,
   unless the line has no other place to break.
-- Styling, such as `classDef`, `style` and `click`, is read and ignored.
+- Styling, such as `classDef`, `style` and `click`, is ignored in the types that have it, but for the cylinders and dashed
+  lines of `style` in `c4-beta` diagrams.

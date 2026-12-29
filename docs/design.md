@@ -1,7 +1,7 @@
 # Design: mermaid-text.lua
 
 Status: **released** as 0.1.0, with every diagram type of Mermaid 13. The [plan](#plan) says what is done and what comes
-next, the [roadmap](#roadmap) in which order the types came, and [Decisions](#decisions) what was chosen and why.
+next, the [roadmap](#roadmap) how the types were planned, and [Decisions](#decisions) what was chosen and why.
 
 ## Why
 
@@ -329,7 +329,7 @@ renderer too only when they cannot wait.
 
 ## Roadmap
 
-0.1.0 draws every diagram type of Mermaid 13. After flowcharts and sequence diagrams they came in these steps:
+0.1.0 draws every diagram type of Mermaid 13. After flowcharts and sequence diagrams they were planned in these steps:
 
 1. State, class and ER diagrams.
 2. The rest of the graph family: requirement, C4, use case, swimlanes, agentflow, architecture and block.
@@ -344,8 +344,8 @@ The [support matrix](support.md) has every type, the shape of its drawing, and w
 
 Made on 2026-12-26, the first one changed on 2026-12-29.
 
-1. **Distribution:** hosts depend on the package, from LuaRocks or as a plugin, and rubric.nvim does so first. The first
-   choice was a copy of a release in each plugin.
+1. **Distribution:** hosts depend on the package, from LuaRocks or as a plugin, and rubric.nvim will be the first to.
+   The first choice was a copy of a release in each plugin.
 2. **Git history:** imported from rubric with `git filter-repo`, since the layout's reasons are in its commits.
 3. **Errors:** `err` is a table with a `kind` and a `message`, so hosts need not match on text. A
    construct the parser recognizes and Mermaid accepts is `unsupported`; what cannot be parsed is `syntax`.
