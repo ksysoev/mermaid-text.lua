@@ -874,18 +874,14 @@ end
 ---@param place mermaid_text.source.Place
 ---@param texts mermaid_text.source.Texts|nil
 ---@param inside boolean whether `from` is after a text, in a statement
----@param kept string what is kept of what was before `from`
+---@param at_start boolean whether nothing is kept of what was before `from`
 ---@param root? integer see shape_text()
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after
-local function find_skipped_or_text(line, masked, from, place, texts, inside, kept, root)
-  if place == "members" and kept:find("}", 1, true) then
-    -- Statements again after the brace.
-    place = "classes"
-  end
+local function find_skipped_or_text(line, masked, from, place, texts, inside, at_start, root)
   if place == "note" or place == "members" then
-    local what, first, after = find_skipped_in_note(masked, from, kept == "")
+    local what, first, after = find_skipped_in_note(masked, from, at_start)
     local close = place == "members" and what ~= "line" and masked:find("}", from, true)
     if not close or (first and first < close) then
       return what, first, after
@@ -938,6 +934,9 @@ local function find_skipped_in_causes(line, from, at_start)
     return "directive", pos, last + 1
   end
 end
+
+-- The most parts that what is before the first statement of a line has: `gitGraph`, `:`, `LR` and `:`.
+local HEADER_PARTS = 4
 
 ---Where the first statement may be in `text` from `from` on, the start of a line of a git graph, a packet or a cynefin
 ---diagram: after its white space, and after the keyword and, in a git graph, the direction on the line that has them.
@@ -998,14 +997,15 @@ end
 ---quotes hold text there, double or single ones, with a `\` before a quote that is part of it.
 ---@param line string as with_quoted_attributes() gives it, but in a git graph
 ---@param from integer where what is left of the line starts
----@param kept string what is kept of what was before `from`
+---@param kept string[] what is kept of what was before `from`, in pieces
 ---@param quotes mermaid_text.source.Quotes changed in place
 ---@param place mermaid_text.source.Place
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after for a directive and a block: the position after its opening part
 local function find_skipped_after_quotes(line, from, kept, quotes, place)
-  if not quotes.open and after_header(kept, 1, place) > #kept then
+  local before = #kept <= HEADER_PARTS and table.concat(kept) or nil
+  if not quotes.open and before and after_header(before, 1, place) > #before then
     local statement = after_header(line, from, place)
     local start = place ~= "commits" and statement or skip_spaces(line, from)
     local what, after = accessibility(line, start)
@@ -1078,13 +1078,15 @@ end
 ---Where a statement starts in what is left of `line` of a quadrant chart, when what is kept of what was before it is no part of one.
 ---@param line string
 ---@param from integer
----@param kept string
+---@param kept string[] in pieces, with white space between them
 ---@return integer|nil
 local function first_statement(line, from, kept)
-  kept = Blanks.strip(kept)
-  if kept == "" then
+  local last = Blanks.strip(kept[#kept] or "")
+  if last == "" then
     return line:match("^quadrantChart[%w%-]*()", (Text.skip_blanks(line, from))) or from
-  elseif kept:find("^quadrantChart[%w%-]*$") or (kept:sub(-1) == ";" and not ends_code(kept, #kept)) then
+  elseif
+    (#kept == 1 and last:find("^quadrantChart[%w%-]*$")) or (last:sub(-1) == ";" and not ends_code(last, #last))
+  then
     return from
   end
 end
@@ -1092,7 +1094,7 @@ end
 ---The first thing in what is left of `line` of a quadrant chart that draws nothing in any type.
 ---@param line string as with_quoted_attributes() gives it
 ---@param from integer where what is left of the line starts
----@param kept string what is kept of what was before `from`
+---@param kept string[] what is kept of what was before `from`, in pieces
 ---@param quotes mermaid_text.source.Quotes changed in place
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
@@ -1151,7 +1153,7 @@ local function find_skipped_in_points(line, from, kept, quotes)
     elseif char == "%" and line:sub(pos, pos) == "%" then
       if
         found == first
-        or (found == from and kept ~= "")
+        or (found == from and #kept > 0)
         or (quotes.allowed and line:find('^["%]]', found - 1))
         or after_statement(line, found, "points")
       then
@@ -1169,13 +1171,13 @@ end
 ---be on one line.
 ---@param line string as with_quoted_attributes() gives it
 ---@param from integer where what is left of the line starts
----@param kept string what is kept of what was before `from`
+---@param at_start boolean whether nothing is kept of what was before `from`
 ---@param quotes mermaid_text.source.Quotes changed in place; the text of a `classDef` is open to its `;`
 ---@return mermaid_text.source.Skipped|nil what
 ---@return integer|nil first
 ---@return integer|nil after for a directive and a block: the position after its opening part
-local function find_skipped_in_tiles(line, from, kept, quotes)
-  if kept == "" then
+local function find_skipped_in_tiles(line, from, at_start, quotes)
+  if at_start then
     quotes.allowed = true
     quotes.open = quotes.open ~= ";" and quotes.open or nil
   end
@@ -1467,12 +1469,98 @@ local function with_quoted_attributes(raw, place, texts)
   return util.split(Text.quote_attributes(table.concat(raw, "\n")), "\n")
 end
 
----Whether a directive that nothing closes is text that the parser of the type knows, not a comment.
+---What is kept of a line, in pieces: a line may have many directives, and no copy is made of it for each.
+---@class mermaid_text.source.Kept
+---@field pieces string[] none is empty
+---@field space string what is between the last piece and the next one: a space in place of a directive
+---@field closed boolean whether a `}` is in them
+
+---@return mermaid_text.source.Kept
+local function new_kept()
+  return { pieces = {}, space = "", closed = false }
+end
+
+---Add `piece` to `kept`. When it is empty, nothing is added, and there is no space for a directive before it.
+---@param kept mermaid_text.source.Kept
+---@param piece string
+local function keep(kept, piece)
+  if piece ~= "" then
+    kept.pieces[#kept.pieces + 1] = kept.space .. piece
+    kept.closed = kept.closed or piece:find("}", 1, true) ~= nil
+  end
+  kept.space = ""
+end
+
+---The text of `kept`, and `rest` after it.
+---@param kept mermaid_text.source.Kept
+---@param rest string
+---@return string
+local function with_kept(kept, rest)
+  return table.concat(kept.pieces) .. kept.space .. rest
+end
+
+---The first word on a line, or nothing.
+---@param line string
+---@param from integer where what is left of the line starts
+---@param kept mermaid_text.source.Kept what is kept of what was before `from`
+---@return string
+local function word_on_line(line, from, kept)
+  local first = kept.pieces[1]
+  if first then
+    -- White space is where a directive was.
+    return first_word(first .. " ") or ""
+  end
+  local start = skip_spaces(line, from)
+  return first_word(Text.trim(line:sub(start, start + WORD_LENGTH - 1))) or ""
+end
+
+---The first thing in what is left of `line` that draws nothing in its place, or a text that may go on over lines.
+---@param line string
+---@param masked string see find_skipped_or_text()
+---@param from integer where what is left of the line starts
 ---@param place mermaid_text.source.Place
----@param kept string what is kept of what is before it on its line
----@return boolean
-local function keeps_unclosed(place, kept)
-  return place == "cards" or (place == "usecases" and kept ~= "")
+---@param texts mermaid_text.source.Texts|nil
+---@param kept mermaid_text.source.Kept what is kept of what was before `from`
+---@param quotes mermaid_text.source.Quotes changed in place
+---@return mermaid_text.source.Skipped|nil what
+---@return integer|nil first
+---@return integer|nil after
+local function find_first(line, masked, from, place, texts, kept, quotes)
+  local at_start = #kept.pieces == 0
+  if place == "usecases" then
+    return find_skipped_in_use_cases(masked, from, at_start)
+  elseif place == "cards" then
+    local what, first, after = find_skipped_in_note(masked, from, at_start)
+    if what == "line" then
+      -- Only a directive: the parser reads the comments.
+      return nil
+    end
+    return what, first, after
+  elseif place == "points" then
+    return find_skipped_in_points(masked, from, kept.pieces, quotes)
+  elseif place == "tiles" then
+    return find_skipped_in_tiles(line, from, at_start, quotes)
+  elseif util.contains(QUOTED_PLACES, place) then
+    return find_skipped_after_quotes(line, from, kept.pieces, quotes, place)
+  elseif place == "members" and kept.closed then
+    -- Statements again after the brace.
+    place = "classes"
+  end
+  return find_skipped_or_text(line, masked, from, place, texts, false, at_start, quotes.root)
+end
+
+---What is left of a line with a comment, or with a directive that nothing closes. That is text to the parsers of some types.
+---@param kept mermaid_text.source.Kept changed in place
+---@param before string what is between `kept` and the comment, without the white space at its end
+---@param rest string all that is after `kept`
+---@param place mermaid_text.source.Place
+---@return string
+local function with_unclosed(kept, before, rest, place)
+  if place == "cards" or (place == "usecases" and (#kept.pieces > 0 or before ~= "")) then
+    return with_kept(kept, rest)
+  end
+  keep(kept, before)
+  return with_kept(kept, "")
 end
 
 ---Read line `lnum` of `raw` into `lines`, and the lines below it that a directive or a block that starts
@@ -1488,10 +1576,10 @@ local function read_line(raw, lines, lnum, place, quotes)
   if place == "causes" then
     return read_causes(raw, lines, lnum, 1, "")
   end
-  -- What is kept of the line, and where what is still to be read of it starts. No copy is made of that, as a line may have
-  -- many directives.
-  ---@type string, integer
-  local kept, pos = "", 1
+  -- What is kept of the line, and where what is still to be read of it starts. Neither is copied for a directive, as a
+  -- line may have many.
+  ---@type mermaid_text.source.Kept, integer
+  local kept, pos = new_kept(), 1
   -- The texts that may be after `pos`.
   local texts = quotes.texts
   -- Whether something is taken out before `pos`, and the first word of the diagram is before it.
@@ -1511,7 +1599,7 @@ local function read_line(raw, lines, lnum, place, quotes)
     return masked
   end
   while true do
-    if place == "header" and kept == "" then
+    if place == "header" and #kept.pieces == 0 then
       local start = skip_spaces(raw[lnum], pos)
       local text = Blanks.mask(raw[lnum]:sub(start, start + WORD_LENGTH - 1))
       if place_on_line(text, 1, place) == "causes" then
@@ -1523,13 +1611,12 @@ local function read_line(raw, lines, lnum, place, quotes)
     local what, first, after
     -- The keyword of a type with quoted places may come after a directive, and a statement after the keyword.
     if place == "header" then
-      local start = skip_spaces(raw[lnum], pos)
-      local word = first_word(kept .. Text.trim(raw[lnum]:sub(start, start + WORD_LENGTH - 1))) or ""
+      local word = word_on_line(raw[lnum], pos, kept)
       if not begun then
         quotes.blanks = has_blanks(word, quotes.wide)
       end
       if M.is_keyword(word, WHOLE_LINE_WORDS) then
-        lines[lnum] = kept .. raw[lnum]:sub(pos)
+        lines[lnum] = with_kept(kept, raw[lnum]:sub(pos))
         return lnum
       end
       place = place_after(word) or place
@@ -1540,52 +1627,36 @@ local function read_line(raw, lines, lnum, place, quotes)
       -- Each line stays as long as it was, and `pos` where it is.
       raw = with_quoted_attributes(raw, place, kind)
     end
-    if place == "usecases" then
-      what, first, after = find_skipped_in_use_cases(masked_line(), pos, kept == "")
-    elseif place == "cards" then
-      -- Only a directive: the parser reads the comments.
-      what, first, after = find_skipped_in_note(masked_line(), pos, kept == "")
-      if what == "line" then
-        what = nil
-      end
-    elseif place == "points" then
-      what, first, after = find_skipped_in_points(masked_line(), pos, kept, quotes)
-    elseif place == "tiles" then
-      what, first, after = find_skipped_in_tiles(raw[lnum], pos, kept, quotes)
-    elseif util.contains(QUOTED_PLACES, place) then
-      what, first, after = find_skipped_after_quotes(raw[lnum], pos, kept, quotes, place)
-    else
-      what, first, after = find_skipped_or_text(raw[lnum], masked_line(), pos, place, texts, false, kept, quotes.root)
-      local inside = false
-      while what == "text" do
-        ---@cast first integer
-        ---@cast texts mermaid_text.source.Texts
-        local text, stop, unclosed = read_open_text(raw, lnum, first, texts, quotes.inside, quotes.comments)
-        if text then
-          text[1] = kept .. raw[lnum]:sub(pos, first - 1) .. text[1]
-          for index = 1, #text - 1 do
-            lines[lnum + index - 1] = text[index]
-          end
-          lnum, kept = lnum + #text - 1, text[#text]
-          ---@cast stop integer
-          pos, inside = stop, true
-        elseif unclosed then
-          -- The parser stops there. Not looked for again, as each of many lines may go on to the same end.
-          quotes.texts = nil
+    what, first, after = find_first(raw[lnum], masked_line(), pos, place, texts, kept, quotes)
+    local inside = false
+    while what == "text" do
+      ---@cast first integer
+      ---@cast texts mermaid_text.source.Texts
+      local text, stop, unclosed = read_open_text(raw, lnum, first, texts, quotes.inside, quotes.comments)
+      if text then
+        keep(kept, raw[lnum]:sub(pos, first - 1) .. text[1])
+        for index = 2, #text do
+          lines[lnum] = with_kept(kept, "")
+          lnum, kept = lnum + 1, new_kept()
+          keep(kept, text[index])
         end
-        -- A line of a mindmap has one node.
-        texts = text and texts == "metadata" and texts or nil
-        what, first, after = find_skipped_or_text(raw[lnum], masked_line(), pos, place, texts, inside, kept)
+        ---@cast stop integer
+        pos, inside = stop, true
+      elseif unclosed then
+        -- The parser stops there. Not looked for again, as each of many lines may go on to the same end.
+        quotes.texts = nil
       end
+      -- A line of a mindmap has one node.
+      texts = text and texts == "metadata" and texts or nil
+      what, first, after = find_skipped_or_text(raw[lnum], masked_line(), pos, place, texts, inside, #kept.pieces == 0)
     end
     if not what then
       local rest = raw[lnum]:sub(pos)
-      lines[lnum] = kept .. (cut and trim_end(rest, quotes.blanks) or rest)
+      lines[lnum] = with_kept(kept, cut and trim_end(rest, quotes.blanks) or rest)
       return lnum
     end
-    local before = kept
     -- No-break spaces are part of a name to a parser that does not know them: none stay before a cut.
-    kept = trim_end(kept .. raw[lnum]:sub(pos, first - 1), quotes.blanks)
+    local before = trim_end(raw[lnum]:sub(pos, first - 1), quotes.blanks)
     ---@type integer|nil, integer|nil
     local closer, next_pos
     if what ~= "line" then
@@ -1601,32 +1672,33 @@ local function read_line(raw, lines, lnum, place, quotes)
     end
     if not closer then
       -- Also a directive that nothing closes.
-      lines[lnum] = keeps_unclosed(place, kept) and before .. raw[lnum]:sub(pos) or kept
-      if place == "note" and kept == "" then
+      if place == "note" and #kept.pieces == 0 and before == "" then
         quotes.comments[lnum] = true
       end
+      lines[lnum] = with_unclosed(kept, before, raw[lnum]:sub(pos), place)
       return lnum
     end
-    if place == "header" and not begun and kept ~= "" then
+    keep(kept, before)
+    if place == "header" and not begun and #kept.pieces > 0 then
       -- What is after the directive may be on another line, without the word.
-      begun, quotes.blanks = true, has_blanks(first_word(kept), quotes.wide)
+      begun, quotes.blanks = true, has_blanks(first_word(kept.pieces[1]), quotes.wide)
     end
     ---@cast next_pos integer
     pos, cut = next_pos, true
     if closer > lnum then
-      lines[lnum] = kept
+      lines[lnum] = with_kept(kept, "")
       for index = lnum + 1, closer - 1 do
         lines[index] = ""
       end
-      kept, lnum = "", closer
+      kept, lnum = new_kept(), closer
       if place == "header" and not begun then
         -- The start of the first line is so already.
         raw[lnum] = plain_start(raw[lnum], pos)
       end
     end
     -- The blanks that Text.trim() knows, not all of a type that has more.
-    if kept ~= "" and skip_spaces(raw[lnum], pos) <= #raw[lnum] then
-      kept = kept .. " "
+    if #kept.pieces > 0 and skip_spaces(raw[lnum], pos) <= #raw[lnum] then
+      kept.space = " "
     end
   end
 end
