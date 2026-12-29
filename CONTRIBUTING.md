@@ -28,7 +28,8 @@ it in. A text that the default measure and Neovim measure differently does not b
 `tests/measure_samples.lua`.
 
 Both also run the README's Lua examples as written, and compare what each prints with the `text` block that follows it.
-An example that uses `vim` runs in Neovim only.
+An example that uses `vim` runs in Neovim only. A block that is a table, such as a plugin spec, does not run:
+the specs only check that it is valid Lua.
 
 ### Documentation
 
