@@ -57,8 +57,8 @@ diagram, the one with the keyword included, and an index in it is the line numbe
 `%%{...}%%` directives, `%%` comments, `accTitle` and `accDescr` are blank there: a parser has no code for them.
 A statement around a directive of several lines is one line, the last of them.
 The types that `source.lua` lists as skipping comments and directives themselves are the exception, such as JSON, YAML
-and ZenUML diagrams. Their parsers have no rule of their own for where one ends: `Text.after_comment()` and
-`Text.after_directive()` (`lua/mermaid_text/text.lua`) say it.
+and ZenUML diagrams. Such a parser takes the end of a directive from `Text.after_comment()` or `Text.after_directive()`
+(`lua/mermaid_text/text.lua`), and does not look for `}%%` itself.
 A type whose texts may go on over several lines leaves the lines of `source.left_out` out of them, by their numbers: they
 are blank in `source.lines`, but were none in the text.
 `source.title` is the title of the front matter, or nil. A type that shows it calls `canvas:title(source.title)` last,
