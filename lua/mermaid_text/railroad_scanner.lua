@@ -103,13 +103,15 @@ function Scanner:skip()
     local two = text:sub(self.pos, self.pos + 1)
     local closer = self.form.comments[two]
     if two == "%%" then
-      local last
+      ---@type integer|nil, integer|nil
+      local first, last
       if text:find("^{", self.pos + 2) and not self.no_directive then
-        last = select(2, text:find("}%%", self.pos + 3, true))
+        first, last = text:find("}%%", self.pos + 3, true)
         self.no_directive = not last
-        -- As in the other types, one that another starts in is a comment.
+        -- As in the other types, one that another starts in is a comment. The `%%` of its end and a brace after it
+        -- are no start of one: `%%{a}%%{`.
         local other = text:find("%%{", self.pos + 3, true)
-        last = last and not (other and other < last) and last or nil
+        last = not (first and other and other < first) and last or nil
       end
       self.pos = last and last + 1 or text:find("\n", self.pos, true) or #text + 1
     elseif closer then
