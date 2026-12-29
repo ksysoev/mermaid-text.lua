@@ -1,7 +1,7 @@
 # Design: mermaid-text.lua
 
-Status: **built**, up to the release of 0.1.0. The [plan](#plan) says what is done, the [roadmap](#roadmap) what comes
-next, and [Decisions](#decisions) what was chosen and why.
+Status: **released** as 0.1.0, with every diagram type of Mermaid 13. The [plan](#plan) says what is done and what comes
+next, the [roadmap](#roadmap) in which order the types came, and [Decisions](#decisions) what was chosen and why.
 
 ## Why
 
@@ -288,18 +288,20 @@ The modules turn LuaJIT's compiler off for themselves on macOS arm64, where comp
 
 ## Distribution
 
-rubric promises no plugin dependencies, and so should not ask its users to install a second plugin. Each plugin
-therefore carries a copy of a pinned release (option A).
+A host takes the package as a real dependency, from LuaRocks or as a plugin (options B and C). There is one copy of the
+code, and a fix reaches every host with an update of the package.
 
 | Option | For | Against |
 | --- | --- | --- |
-| **A. Copy into each plugin** (chosen) | Nothing to install; each plugin pins its version | A copy in each repository; updates need a sync |
-| B. LuaRocks dependency | One copy, normal versioning | Not every plugin manager installs rocks |
-| C. A plugin dependency | One copy, simple for us | Every user changes their config; versions can clash |
+| A. A copy in each plugin | Nothing to install; each plugin pins its version | A copy in each repository; updates need a sync |
+| **B. LuaRocks dependency** (chosen) | One copy, normal versioning | Not every plugin manager installs rocks |
+| **C. A plugin dependency** (chosen) | One copy; works with managers that install no rocks | Without a manager that reads dependencies, users add it themselves; all plugins share one version |
 
-A script in the plugin fetches a tagged release into, say, `lua/rubric/vendor/mermaid_text/` and rewrites the
-module prefix in `require()`. Two plugins with different versions then do not clash. The package is still published
-on LuaRocks for everyone else. Versions follow SemVer, starting at 0.1.0.
+rubric.nvim is to be the first such host ([plan](#plan), step 4): its rock will depend on `mermaid-text.lua`, and a
+plugin manager will install this repository beside it. The repository is a plugin as it is, since its modules are in
+`lua/`. Plugins in one Neovim share the module, so a host asks for a range of versions, such as `>=0.1.0`, not for an
+exact one. The package keeps no state or settings between calls, so its hosts do not disturb each other. Versions follow
+SemVer, starting at 0.1.0.
 
 ## Tests
 
@@ -317,30 +319,33 @@ on LuaRocks for everyone else. Versions follow SemVer, starting at 0.1.0.
    The calls to rubric's log, config and health check are cut here already: they cannot run outside it. **Done.**
 2. **Decouple**: `measure`, `util`, structured errors, no cache, no `vim`. Drawings must not change.
    **Done.**
-3. **Release 0.1.0** on LuaRocks. **Ready:** the maintainer pushes the tag.
-4. **Switch rubric** to the package and delete its copy. Its Mermaid screenshots must not change.
+3. **Release 0.1.0** on LuaRocks and as a tag for plugin managers. **Done.**
+4. **Switch rubric** to the package as a dependency and delete its built-in renderer. Its Mermaid screenshots
+   must not change.
 5. **Adopt in duet** as the default renderer. An external program runs only when `diagrams.cmd` names one.
 
-From step 1 to step 4 the code exists twice: renderer fixes should land here first, and be copied to rubric only when
-they cannot wait.
+From step 1 to step 4 the code exists twice: renderer fixes should land here first, and be made in rubric's built-in
+renderer too only when they cannot wait.
 
 ## Roadmap
 
-After 0.1.0 the package learns the other diagram types of Mermaid, in this order:
+0.1.0 draws every diagram type of Mermaid 13. After flowcharts and sequence diagrams they came in these steps:
 
-1. State, class and ER diagrams (drawn).
-2. The rest of the graph family: requirement (drawn), C4 (drawn), use case (drawn), swimlanes (drawn), agentflow (drawn), architecture (drawn), block (drawn).
-3. Trees, lists and lanes, from mindmaps to ZenUML: mindmaps (drawn), treeView (drawn), kanban (drawn), git graphs (drawn), Ishikawa (drawn), packet (drawn), cynefin (drawn), timelines (drawn), user journeys (drawn), JSON (drawn), YAML (drawn), event modeling (drawn), railroad (drawn), ZenUML (drawn), the others.
-4. Charts: pie (drawn), gantt (drawn), quadrant (drawn), XY charts (drawn), radar (drawn), Wardley maps (drawn), treemap (drawn), venn (drawn), sankey (drawn). Pie, radar, venn and sankey have no faithful shape in text and get substitutes, such
-   as percent bars.
+1. State, class and ER diagrams.
+2. The rest of the graph family: requirement, C4, use case, swimlanes, agentflow, architecture and block.
+3. Trees, lists and lanes: mindmaps, treeView, kanban, git graphs, Ishikawa, packet, cynefin, timelines, user journeys,
+   JSON, YAML, event modeling, railroad and ZenUML.
+4. Charts: pie, gantt, quadrant, XY charts, radar, Wardley maps, treemap, venn and sankey. Pie, radar, venn and sankey
+   have no faithful shape in text and get substitutes, such as percent bars.
 
 The [support matrix](support.md) has every type, the shape of its drawing, and what is not drawn.
 
 ## Decisions
 
-Made on 2026-12-26.
+Made on 2026-12-26, the first one changed on 2026-12-29.
 
-1. **Distribution:** each plugin copies in a pinned release, under its own module prefix. LuaRocks serves everyone else.
+1. **Distribution:** hosts depend on the package, from LuaRocks or as a plugin, and rubric.nvim does so first. The first
+   choice was a copy of a release in each plugin.
 2. **Git history:** imported from rubric with `git filter-repo`, since the layout's reasons are in its commits.
 3. **Errors:** `err` is a table with a `kind` and a `message`, so hosts need not match on text. A
    construct the parser recognizes and Mermaid accepts is `unsupported`; what cannot be parsed is `syntax`.
