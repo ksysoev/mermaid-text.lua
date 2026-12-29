@@ -88,7 +88,8 @@ function M.draw(graph, measure, limits, title)
   if size_err then
     return nil, size_err
   end
-  -- Required here, not at the top: a type that takes only NODE_ROWS from this module does not load the layout.
+  -- Required here, not at the top: a type that requires this module at its top, for NODE_ROWS, does not load the
+  -- layout until it draws.
   local canvas, boxes = require("mermaid_text.layout").draw(graph, measure)
   if not canvas then
     -- The layout returns its error in the place of the boxes.
