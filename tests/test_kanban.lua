@@ -692,6 +692,19 @@ T["opts.width"]["a long title without a long pause"] = function()
   end
 end
 
+T["opts.width"]["a long line of a card's text without a long pause"] = function()
+  -- Looking for a tag from each character of the line would take far longer than the 3 seconds.
+  local line = ("word "):rep(13108)
+  for _, text in ipairs({ line, line .. "<", line .. ">" }) do
+    local start = vim.uv.hrtime()
+    assert(mermaid.render("kanban\n  Todo\n    t1[" .. text .. "]\n"))
+    local elapsed = (vim.uv.hrtime() - start) / 1e6
+    if elapsed > 3000 then
+      error(("rendering a line that ends in %q took %.0f ms"):format(text:sub(-1), elapsed), 0)
+    end
+  end
+end
+
 T["opts.width"]["over the limit of columns is refused at once"] = function()
   local message = "too large to draw (1000000000 columns)"
   eq({ mermaid.render("kanban\na", { width = 1e9 }) }, { nil, { kind = "too_large", message = message } })
